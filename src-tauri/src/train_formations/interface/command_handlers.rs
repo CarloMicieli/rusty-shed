@@ -8,20 +8,22 @@ use crate::train_formations::application::{
     create_train_formation::CreateTrainFormationUseCase,
     delete_train_formation::DeleteTrainFormationUseCase,
     get_formation_categories::GetFormationCategoriesUseCase,
-    get_train_formation::GetTrainFormationUseCase, get_train_formations::GetTrainFormationsUseCase,
+    get_formation_usages::GetFormationUsagesUseCase, get_train_formation::GetTrainFormationUseCase,
+    get_train_formations::GetTrainFormationsUseCase,
+    move_rolling_stock_to_element::MoveRollingStockToElementUseCase,
     remove_formation_element::RemoveFormationElementUseCase,
     reorder_formation_elements::ReorderFormationElementsUseCase,
     set_traction_override::SetTractionOverrideUseCase,
     update_train_formation::UpdateTrainFormationUseCase,
 };
 use crate::train_formations::domain::{
-    FormationCategoryView, FormationElementView, TrainFormationDetail, TrainFormationSummary,
-    TrainFormationView,
+    FormationCategoryView, FormationElementView, FormationUsageView, TrainFormationDetail,
+    TrainFormationSummary, TrainFormationView,
 };
 use crate::train_formations::interface::command_args::{
     AddFormationElementArgs, AssignRollingStockToElementArgs, CreateFormationCategoryArgs,
-    CreateTrainFormationArgs, ReorderFormationElementsArgs, SetTractionOverrideArgs,
-    UpdateTrainFormationArgs,
+    CreateTrainFormationArgs, MoveRollingStockToElementArgs, ReorderFormationElementsArgs,
+    SetTractionOverrideArgs, UpdateTrainFormationArgs,
 };
 use garde::Validate;
 use tracing::info;
@@ -189,6 +191,35 @@ pub async fn assign_rolling_stock_to_element_inner(
     Ok(result)
 }
 
+pub async fn move_rolling_stock_to_element_inner(
+    state: &AppState,
+    element_id: String,
+    args: MoveRollingStockToElementArgs,
+    lang: Language,
+) -> Result<FormationElementView, CommandError> {
+    info!("Moving rolling stock to element {}: {:?}", element_id, args);
+
+    args.validate().map_err(CommandError::from)?;
+
+    let mut uow = state.unit_of_work().await?;
+    let result = MoveRollingStockToElementUseCase::execute(
+        &mut uow,
+        element_id,
+        args.owned_rolling_stock_id,
+        lang,
+    )
+    .await?;
+    uow.commit().await?;
+    Ok(result)
+}
+
+pub async fn get_formation_usages_inner(
+    state: &AppState,
+) -> Result<Vec<FormationUsageView>, CommandError> {
+    let mut session = state.read_session().await?;
+    Ok(GetFormationUsagesUseCase::execute(&mut session).await?)
+}
+
 pub async fn set_traction_override_inner(
     state: &AppState,
     element_id: String,
@@ -329,6 +360,27 @@ pub async fn assign_rolling_stock_to_element(
     lang: Language,
 ) -> Result<FormationElementView, CommandError> {
     assign_rolling_stock_to_element_inner(&state, element_id, args, lang).await
+}
+
+/// Assign an owned rolling stock to a formation element and free its slots in other formations.
+#[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
+pub async fn move_rolling_stock_to_element(
+    state: tauri::State<'_, AppState>,
+    element_id: String,
+    args: MoveRollingStockToElementArgs,
+    lang: Language,
+) -> Result<FormationElementView, CommandError> {
+    move_rolling_stock_to_element_inner(&state, element_id, args, lang).await
+}
+
+/// List which formations use which owned rolling stocks.
+#[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
+pub async fn get_formation_usages(
+    state: tauri::State<'_, AppState>,
+) -> Result<Vec<FormationUsageView>, CommandError> {
+    get_formation_usages_inner(&state).await
 }
 
 /// Override the traction status of a formation element.
@@ -638,5 +690,91 @@ mod tests {
             "Did not expect ValidationError, got: {:?}",
             result
         );
+    }
+
+    /// A place that can't take the model must not cost the model the place it has.
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_keep_the_old_slot_when_a_move_is_refused(pool: SqlitePool) {
+        let state = app_state(pool.clone());
+        let loco = insert_prototype(&pool).await;
+        sqlx::raw_sql(
+            "INSERT INTO prototypes
+               (id, railway_company_id, series_code, specification_type, is_motorized)
+             VALUES ('coach', 'trn:railway-company:test-co', 'COACH', 'PASSENGER_CAR', 0);
+             INSERT INTO manufacturers (id, name, status) VALUES ('mf', 'Maker', 'ACTIVE');
+             INSERT INTO railway_models
+               (id, manufacturer_id, product_code, power_method, scale, epoch, category)
+             VALUES ('rm', 'mf', '1', 'DC', 'H0', 'IV', 'LOCOMOTIVES');
+             INSERT INTO rolling_stocks (id, railway_model_id, prototype_id, is_dummy)
+             VALUES ('rs', 'rm', 'trn:prototype:test-loc', 0);
+             INSERT INTO collections (id, name) VALUES ('col', 'Mine');
+             INSERT INTO collection_items (id, collection_id, railway_model_id, added_date)
+             VALUES ('ci', 'col', 'rm', '2024-01-01');
+             INSERT INTO owned_rolling_stocks (id, collection_item_id, rolling_stock_id)
+             VALUES ('ors', 'ci', 'rs');",
+        )
+        .execute(&pool)
+        .await
+        .expect("insert the vehicle");
+
+        let mut slots = Vec::new();
+        for name in ["Old", "New"] {
+            let formation = create_train_formation_inner(
+                &state,
+                CreateTrainFormationArgs {
+                    name: name.into(),
+                    category_id: None,
+                    start_year: None,
+                    end_year: None,
+                    epoch: None,
+                    notes: None,
+                },
+            )
+            .await
+            .expect("create the formation");
+            for prototype_id in [loco.as_str(), "coach"] {
+                let slot = add_formation_element_inner(
+                    &state,
+                    formation.id.clone(),
+                    AddFormationElementArgs {
+                        prototype_id: prototype_id.into(),
+                        owned_rolling_stock_id: None,
+                    },
+                    Language::English,
+                )
+                .await
+                .expect("add the slot");
+                slots.push(slot.id);
+            }
+        }
+        let (old_loco, new_loco, new_coach) = (&slots[0], &slots[2], &slots[3]);
+        let move_to = async |slot: &str| {
+            move_rolling_stock_to_element_inner(
+                &state,
+                slot.into(),
+                MoveRollingStockToElementArgs {
+                    owned_rolling_stock_id: "ors".into(),
+                },
+                Language::English,
+            )
+            .await
+        };
+        let users = async || {
+            get_formation_usages_inner(&state)
+                .await
+                .expect("list the usages")
+                .into_iter()
+                .map(|usage| usage.formation_name)
+                .collect::<Vec<_>>()
+        };
+
+        move_to(old_loco).await.expect("a free model");
+        assert_eq!(users().await, ["Old"]);
+
+        assert!(move_to(new_coach).await.is_err());
+        assert_eq!(users().await, ["Old"]);
+
+        move_to(new_loco).await.expect("move");
+        assert_eq!(users().await, ["New"]);
     }
 }

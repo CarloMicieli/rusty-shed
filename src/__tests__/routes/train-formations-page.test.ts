@@ -12,6 +12,8 @@ const commands = vi.hoisted(() => ({
   removeFormationElement: vi.fn(),
   reorderFormationElements: vi.fn(),
   assignRollingStockToElement: vi.fn(),
+  moveRollingStockToElement: vi.fn(),
+  getFormationUsages: vi.fn(),
   setTractionOverride: vi.fn(),
   getPrototypes: vi.fn(),
   createPrototype: vi.fn(),
@@ -98,6 +100,7 @@ beforeEach(() => {
     makeDetail({ id: 'tee', name: 'TEE Settebello', elements })
   );
   commands.getFormationCategories.mockResolvedValue([makeCategory()]);
+  commands.getFormationUsages.mockResolvedValue([]);
   commands.getPrototypes.mockResolvedValue([elements[0].prototype, coach]);
   commands.getRailwayCompanies.mockResolvedValue([{ id: 'trn:railway-company:fs', name: 'FS' }]);
 });
@@ -292,6 +295,112 @@ describe('routes/train-formations/[id]/+page.svelte', () => {
       },
       'en'
     );
+  });
+
+  describe('with a model that other formations use', () => {
+    const owned = {
+      collectionItemId: 'trn:collection-item:7',
+      railwayModelId: 'model',
+      description: 'Coach',
+      category: 'PASSENGER_CAR',
+      seriesCode: 'Gran Confort',
+      manufacturerName: 'ACME',
+      productCode: '50001'
+    };
+    const usage = (vehicle: string, formation: string) => ({
+      owned_rolling_stock_id: vehicle,
+      formation_id: formation,
+      formation_name: formation
+    });
+
+    beforeEach(() => {
+      // Two copies of the same article
+      getDepot.mockResolvedValue({
+        ok: true,
+        data: {
+          rollingStocks: [
+            { ...owned, id: 'used', roadNumber: '61 83' },
+            { ...owned, id: 'free', roadNumber: '61 84' }
+          ]
+        }
+      });
+      commands.getFormationUsages.mockResolvedValue([
+        usage('used', 'Rapido'),
+        usage('used', 'Settebello')
+      ]);
+      commands.assignRollingStockToElement.mockResolvedValue({});
+      commands.moveRollingStockToElement.mockResolvedValue({});
+    });
+
+    async function openDrawer() {
+      await renderPage(FormationPage);
+      await fireEvent.click(screen.getAllByRole('button', { name: /^Assign a model/ })[0]);
+      return within(screen.getByRole('dialog'));
+    }
+
+    async function chooseUsed() {
+      const drawer = await openDrawer();
+      await fireEvent.click(await drawer.findByRole('button', { name: /61 83/ }));
+      return within(await screen.findByRole('alertdialog'));
+    }
+
+    it('names the formations, and can leave out the models in use', async () => {
+      const drawer = await openDrawer();
+      expect(await drawer.findByRole('button', { name: /61 83/ })).toHaveTextContent(
+        'In use: Rapido, Settebello'
+      );
+      expect(drawer.getByRole('button', { name: /61 84/ })).not.toHaveTextContent('In use');
+
+      await fireEvent.click(drawer.getByRole('button', { name: 'Only models not in use' }));
+      expect(drawer.queryByRole('button', { name: /61 83/ })).not.toBeInTheDocument();
+      expect(drawer.getByRole('button', { name: /61 84/ })).toBeInTheDocument();
+    });
+
+    it('moves the model', async () => {
+      const question = await chooseUsed();
+      expect(question.getByText(/Rapido, Settebello/)).toBeInTheDocument();
+      expect(commands.assignRollingStockToElement).not.toHaveBeenCalled();
+      await fireEvent.click(question.getByRole('button', { name: 'Move it here' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(commands.moveRollingStockToElement).toHaveBeenCalledExactlyOnceWith(
+        'coach-slot',
+        { owned_rolling_stock_id: 'used' },
+        'en'
+      );
+      expect(commands.assignRollingStockToElement).not.toHaveBeenCalled();
+    });
+
+    it('keeps the model in both', async () => {
+      const question = await chooseUsed();
+      await fireEvent.click(question.getByRole('button', { name: 'Keep both' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(commands.assignRollingStockToElement).toHaveBeenCalledExactlyOnceWith(
+        'coach-slot',
+        { owned_rolling_stock_id: 'used' },
+        'en'
+      );
+      expect(commands.moveRollingStockToElement).not.toHaveBeenCalled();
+    });
+
+    it.each(['Cancel', 'Escape'])('changes nothing after %s', async (way) => {
+      const question = await chooseUsed();
+      const cancel = question.getByRole('button', { name: 'Cancel' });
+      if (way === 'Cancel') await fireEvent.click(cancel);
+      else await fireEvent.keyDown(cancel, { key: 'Escape' });
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+      expect(commands.assignRollingStockToElement).not.toHaveBeenCalled();
+      expect(commands.moveRollingStockToElement).not.toHaveBeenCalled();
+    });
+
+    it('does not show models as free when their use is unknown', async () => {
+      commands.getFormationUsages.mockRejectedValueOnce(new Error('Usage unavailable'));
+      const drawer = await openDrawer();
+      expect(await drawer.findByRole('alert')).toHaveTextContent('An unexpected error occurred.');
+      expect(drawer.queryByRole('button', { name: /61 83/ })).not.toBeInTheDocument();
+      await fireEvent.click(drawer.getByRole('button', { name: 'Retry' }));
+      expect(await drawer.findByRole('button', { name: /61 83/ })).toHaveTextContent('In use');
+    });
   });
 
   it('tries again when the models to assign cannot be loaded', async () => {

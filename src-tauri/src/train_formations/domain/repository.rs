@@ -4,8 +4,8 @@ use crate::train_formations::domain::formation::assignment::{OwnedVehicle, SlotR
 use crate::train_formations::domain::formation::formation_element::FormationElement;
 use crate::train_formations::domain::formation::train_formation::TrainFormation;
 use crate::train_formations::domain::views::{
-    FormationCategoryView, FormationElementView, TrainFormationDetail, TrainFormationSummary,
-    TrainFormationView,
+    FormationCategoryView, FormationElementView, FormationUsageView, TrainFormationDetail,
+    TrainFormationSummary, TrainFormationView,
 };
 use async_trait::async_trait;
 
@@ -44,6 +44,12 @@ pub trait TrainFormationsRepository: Send + Sync {
     /// preorder that has yet to arrive.
     async fn find_owned_vehicle(&mut self, id: &str) -> Result<OwnedVehicle, DomainError>;
 
+    /// Load every formation in which a vehicle has a slot.
+    async fn find_formations_with_vehicle(
+        &mut self,
+        vehicle_id: &str,
+    ) -> Result<Vec<TrainFormation>, DomainError>;
+
     /// Persist (upsert) a formation aggregate.
     async fn save_formation(&mut self, formation: &TrainFormation) -> Result<(), DomainError>;
 
@@ -64,6 +70,10 @@ pub trait TrainFormationsRepository: Send + Sync {
     async fn get_all_formation_summaries(
         &mut self,
     ) -> Result<Vec<TrainFormationSummary>, DomainError>;
+
+    /// Return which formations use which vehicles, by formation name. Vehicles that were sold or
+    /// removed are included for as long as they keep their slots.
+    async fn get_formation_usages(&mut self) -> Result<Vec<FormationUsageView>, DomainError>;
 
     /// Append a new element slot to a formation.
     ///

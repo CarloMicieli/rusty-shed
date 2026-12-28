@@ -11,6 +11,7 @@ use crate::train_formations::domain::formation::assignment::{
 };
 use crate::train_formations::domain::formation::formation_element::FormationElement;
 use crate::train_formations::domain::formation::train_formation::TrainFormation;
+use crate::train_formations::domain::views::FormationUsageView;
 use crate::train_formations::infrastructure::entities::{
     FormationCategoryRow, FormationElementDetailRow, FormationElementRow, TrainFormationRow,
     TrainFormationSummaryRow,
@@ -575,6 +576,53 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
         self.find_by_id_raw(&formation_id).await
     }
 
+    /// Fetch every formation in which a vehicle has a slot.
+    pub async fn find_with_vehicle(
+        &mut self,
+        vehicle_id: &str,
+    ) -> Result<Vec<TrainFormation>, DomainError> {
+        let formation_ids: Vec<String> = sqlx::query_scalar(
+            "SELECT DISTINCT formation_id FROM formation_elements
+             WHERE owned_rolling_stock_id = ? ORDER BY formation_id",
+        )
+        .bind(vehicle_id)
+        .fetch_all(&mut *self.conn)
+        .await
+        .map_err(|e| DomainError::infrastructure(e.to_string()))?;
+
+        let mut formations = Vec::with_capacity(formation_ids.len());
+        for id in &formation_ids {
+            formations.push(self.find_by_id_raw(id).await?);
+        }
+        Ok(formations)
+    }
+
+    /// Return which formations use which vehicles, derived from the slots.
+    pub async fn list_usages(&mut self) -> Result<Vec<FormationUsageView>, DomainError> {
+        let rows: Vec<(String, String, String)> = sqlx::query_as(
+            "SELECT DISTINCT fe.owned_rolling_stock_id, tf.id AS formation_id,
+                    tf.name AS formation_name
+             FROM formation_elements fe
+             JOIN train_formations tf ON tf.id = fe.formation_id
+             WHERE fe.owned_rolling_stock_id IS NOT NULL
+             ORDER BY tf.name COLLATE NOCASE, tf.id, fe.owned_rolling_stock_id",
+        )
+        .fetch_all(&mut *self.conn)
+        .await
+        .map_err(|e| DomainError::infrastructure(e.to_string()))?;
+
+        Ok(rows
+            .into_iter()
+            .map(
+                |(owned_rolling_stock_id, formation_id, formation_name)| FormationUsageView {
+                    owned_rolling_stock_id,
+                    formation_id,
+                    formation_name,
+                },
+            )
+            .collect())
+    }
+
     /// Fetch what a slot with the given prototype asks for.
     pub async fn slot_requirement(
         &mut self,
@@ -839,6 +887,17 @@ impl TrainFormationsRepository for SqlxTrainFormationRepository<'_> {
         self.owned_vehicle(id).await
     }
 
+    async fn find_formations_with_vehicle(
+        &mut self,
+        vehicle_id: &str,
+    ) -> Result<Vec<TrainFormation>, DomainError> {
+        self.find_with_vehicle(vehicle_id).await
+    }
+
+    async fn get_formation_usages(&mut self) -> Result<Vec<FormationUsageView>, DomainError> {
+        self.list_usages().await
+    }
+
     async fn save_formation(&mut self, formation: &TrainFormation) -> Result<(), DomainError> {
         self.save(formation).await
     }
@@ -946,6 +1005,7 @@ mod tests {
     use crate::core::infrastructure::unit_of_work::SqliteUnitOfWork;
     use crate::train_formations::application::add_formation_element::AddFormationElementUseCase;
     use crate::train_formations::application::assign_rolling_stock_to_element::AssignRollingStockToElementUseCase;
+    use crate::train_formations::application::move_rolling_stock_to_element::MoveRollingStockToElementUseCase;
     use crate::train_formations::domain::formation::formation_element::FormationElement;
     use crate::train_formations::domain::formation::train_formation::TrainFormation;
     use crate::train_formations::domain::{AssignedModelView, FormationElementView};
@@ -984,6 +1044,50 @@ mod tests {
             Language::English,
         )
         .await
+    }
+
+    async fn move_vehicle(
+        repo: &mut SqlxTrainFormationRepository<'_>,
+        element_id: &str,
+        owned_id: &str,
+    ) -> Result<FormationElementView, DomainError> {
+        MoveRollingStockToElementUseCase::execute(
+            &mut ConnectionUow(&mut *repo.conn),
+            element_id.into(),
+            owned_id.into(),
+            Language::English,
+        )
+        .await
+    }
+
+    /// The vehicles in use, each with the name of a formation that it is in.
+    async fn usages(repo: &mut SqlxTrainFormationRepository<'_>) -> Vec<(String, String)> {
+        repo.list_usages()
+            .await
+            .expect("list usages")
+            .into_iter()
+            .map(|usage| (usage.owned_rolling_stock_id, usage.formation_name))
+            .collect()
+    }
+
+    /// Saves a formation with one empty slot; the ID of the slot is `el-<id>`.
+    async fn save_other_formation(
+        repo: &mut SqlxTrainFormationRepository<'_>,
+        id: &str,
+        name: &str,
+        prototype_id: &str,
+    ) {
+        let formation = TrainFormation::create(id.into(), name.into()).expect("create");
+        repo.save(&formation).await.expect("save");
+        let slot = FormationElement {
+            id: format!("el-{id}"),
+            prototype_id: prototype_id.into(),
+            owned_rolling_stock_id: None,
+            snapshot: None,
+            position_order: 0,
+            traction_override: 0,
+        };
+        repo.add_element(id, &slot).await.expect("add slot");
     }
 
     async fn add_with_vehicle(
@@ -1756,18 +1860,7 @@ mod tests {
         let mut uow = SqliteUnitOfWork::new(&pool).await.expect("create uow");
         let mut repo = SqlxTrainFormationRepository::new(&mut uow.tx);
         save_formation_of(&mut repo, &["loco", "loco"]).await;
-        let other =
-            TrainFormation::create("tf-other".into(), "Other".into()).expect("other formation");
-        repo.save(&other).await.expect("save the other formation");
-        let slot = FormationElement {
-            id: "el-other".into(),
-            prototype_id: "loco".into(),
-            owned_rolling_stock_id: None,
-            snapshot: None,
-            position_order: 0,
-            traction_override: 0,
-        };
-        repo.add_element("tf-other", &slot).await.expect("add slot");
+        save_other_formation(&mut repo, "other", "Other", "loco").await;
 
         for element_id in ["el-0", "el-0", "el-other"] {
             assign(&mut repo, element_id, Some("ors"))
@@ -1790,6 +1883,103 @@ mod tests {
         .execute(&mut *repo.conn)
         .await;
         assert!(result.is_err());
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_list_the_formations_that_use_a_vehicle(pool: SqlitePool) {
+        insert_test_companies(&pool).await;
+        insert_locomotive(&pool, "loco", "trn:railway-company:fs", "E.626").await;
+        insert_owned_stock_for_prototype(&pool, "ors", "rs", "loco").await;
+        // Another copy of the same article
+        sqlx::query(
+            "INSERT INTO owned_rolling_stocks (id, collection_item_id, rolling_stock_id)
+             VALUES ('ors-copy', 'ci-test', 'rs')",
+        )
+        .execute(&pool)
+        .await
+        .expect("insert the copy");
+        let mut uow = SqliteUnitOfWork::new(&pool).await.expect("create uow");
+        let mut repo = SqlxTrainFormationRepository::new(&mut uow.tx);
+        save_formation_of(&mut repo, &["loco", "loco"]).await;
+        save_other_formation(&mut repo, "a", "a train", "loco").await;
+        save_other_formation(&mut repo, "b", "B train", "loco").await;
+        assert_eq!(usages(&mut repo).await, []);
+
+        for (element_id, vehicle) in [
+            ("el-0", "ors"),
+            ("el-1", "ors-copy"),
+            ("el-b", "ors"),
+            ("el-a", "ors"),
+        ] {
+            assign(&mut repo, element_id, Some(vehicle))
+                .await
+                .expect("assign");
+        }
+        let used = |vehicle: &str, formation: &str| (vehicle.to_string(), formation.to_string());
+        assert_eq!(
+            usages(&mut repo).await,
+            [
+                used("ors", "a train"),
+                used("ors", "B train"),
+                used("ors", "Formation"),
+                used("ors-copy", "Formation"),
+            ]
+        );
+
+        // A sold vehicle keeps its slots, so it is still in use
+        sqlx::query("UPDATE collection_items SET removed_date = '2026-01-01'")
+            .execute(&mut *repo.conn)
+            .await
+            .expect("sell");
+        assert_eq!(usages(&mut repo).await.len(), 4);
+
+        repo.remove_element_and_shift("el-0")
+            .await
+            .expect("remove the slot");
+        repo.delete("b").await.expect("delete the formation");
+        assert_eq!(
+            usages(&mut repo).await,
+            [used("ors", "a train"), used("ors-copy", "Formation")]
+        );
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_move_a_vehicle_from_every_other_formation(pool: SqlitePool) {
+        insert_test_companies(&pool).await;
+        insert_locomotive(&pool, "loco", "trn:railway-company:fs", "E.626").await;
+        insert_owned_stock_for_prototype(&pool, "ors", "rs", "loco").await;
+        let mut uow = SqliteUnitOfWork::new(&pool).await.expect("create uow");
+        let mut repo = SqlxTrainFormationRepository::new(&mut uow.tx);
+        save_formation_of(&mut repo, &["loco", "loco"]).await;
+        save_other_formation(&mut repo, "a", "A", "loco").await;
+        save_other_formation(&mut repo, "b", "B", "loco").await;
+        for element_id in ["el-a", "el-b"] {
+            assign(&mut repo, element_id, Some("ors"))
+                .await
+                .expect("assign");
+        }
+
+        let moved = move_vehicle(&mut repo, "el-1", "ors").await.expect("move");
+
+        assert_eq!(moved.id, "el-1");
+        assert_eq!(moved.owned_rolling_stock_id.as_deref(), Some("ors"));
+        assert_eq!(
+            usages(&mut repo).await,
+            [("ors".to_string(), "Formation".to_string())]
+        );
+        // The slots stay, empty
+        let freed = repo.find_by_id_raw("a").await.expect("find");
+        assert_eq!(freed.elements.len(), 1);
+        assert!(freed.elements[0].snapshot.is_none());
+
+        let result = move_vehicle(&mut repo, "el-0", "ors").await;
+        assert!(matches!(
+            result,
+            Err(DomainError::BusinessRule {
+                reason: RefusalReason::VehicleInFormation,
+                ..
+            })
+        ));
     }
 
     /// A vehicle that was sold is no longer there to assign, nor to count as owned.

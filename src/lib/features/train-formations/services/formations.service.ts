@@ -19,6 +19,7 @@ import type {
   AddFormationElementArgs,
   ReorderFormationElementsArgs,
   AssignRollingStockToElementArgs,
+  MoveRollingStockToElementArgs,
   SetTractionOverrideArgs,
   PrototypeArgs,
   CreateFormationCategoryArgs
@@ -79,6 +80,14 @@ export async function assignRollingStockToElement(
   args: AssignRollingStockToElementArgs
 ): Promise<SafeResult<FormationElementView>> {
   return safeCmd(() => commands.assignRollingStockToElement(elementId, args, getLocale()));
+}
+
+/** Also frees the places that the vehicle has in the other formations */
+export async function moveRollingStockToElement(
+  elementId: string,
+  args: MoveRollingStockToElementArgs
+): Promise<SafeResult<FormationElementView>> {
+  return safeCmd(() => commands.moveRollingStockToElement(elementId, args, getLocale()));
 }
 
 export async function setTractionOverride(
