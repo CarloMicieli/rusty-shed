@@ -1,4 +1,5 @@
-use crate::core::domain::domain_error::DomainError;
+use crate::core::domain::domain_error::{DomainError, RefusalReason};
+use crate::train_formations::domain::formation::train_formation::is_same_name;
 use crate::train_formations::domain::{TrainFormationView, TrainFormationsUowExt};
 
 pub struct UpdateTrainFormationUseCase;
@@ -20,6 +21,15 @@ impl UpdateTrainFormationUseCase {
         let mut formation = repo.find_formation_by_id(&id).await?;
 
         if let Some(name) = name {
+            // Formations that share a name already, from before this check, can still be edited
+            if !is_same_name(&name, &formation.name)
+                && repo.find_formation_with_name(&name, &id).await?.is_some()
+            {
+                return Err(DomainError::business_rule(
+                    RefusalReason::DuplicateName,
+                    "A formation with this name already exists",
+                ));
+            }
             formation.rename(name)?;
         }
 
@@ -108,6 +118,9 @@ mod tests {
         repo.expect_find_formation_by_id()
             .times(1)
             .return_once(|_| Ok(formation));
+        repo.expect_find_formation_with_name()
+            .withf(|name, except| name == "Renamed" && except == "f-1")
+            .returning(|_, _| Ok(None));
         repo.expect_save_formation().times(1).returning(|_| Ok(()));
         repo.expect_get_formation_view()
             .times(1)

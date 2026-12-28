@@ -33,5 +33,6 @@
 <DeleteModelDialog
   bind:open={asking}
   name={model.description || `${model.manufacturer} ${model.productCode}`}
+  vehicleIds={item.rollingStocks.map(({ id }) => id)}
   onConfirm={() => onDelete(item)}
 />

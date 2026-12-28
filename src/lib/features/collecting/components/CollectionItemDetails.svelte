@@ -459,6 +459,7 @@
 <SellCollectionItemDialog
   open={showSellDialog}
   itemId={item.id}
+  vehicleIds={item.rollingStocks.map(({ id }) => id)}
   defaultCurrency={preferredCurrency()}
   purchaseDate={acquisitionDate}
   buyers={sellerChoice.sellers}

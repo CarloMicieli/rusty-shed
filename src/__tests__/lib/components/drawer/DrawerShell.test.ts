@@ -197,6 +197,19 @@ describe('DrawerShell', () => {
     opener.remove();
   });
 
+  it('restores focus when the drawer is removed while open', async () => {
+    const opener = document.createElement('button');
+    document.body.append(opener);
+    opener.focus();
+
+    const { unmount } = render(DrawerShellWrapper, { props: { open: true, onClose: vi.fn() } });
+    await waitFor(() => expect(screen.getByLabelText('close drawer')).toHaveFocus());
+    unmount();
+
+    expect(opener).toHaveFocus();
+    opener.remove();
+  });
+
   // ── Escape key ───────────────────────────────────────────────────────────────
 
   it('calls onClose on Escape when no changes', async () => {

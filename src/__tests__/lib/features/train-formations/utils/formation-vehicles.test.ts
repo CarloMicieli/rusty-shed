@@ -1,11 +1,14 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import type { DepotVehicle } from '#lib/features/depot/utils/depot-vehicles.ts';
 import {
   assignableVehicles,
+  formationMatches,
   moveItem,
   yearRange
 } from '#lib/features/train-formations/utils/formation-vehicles.ts';
-import { makeDetail, makeElement, makePrototype } from '../fixtures';
+import { categoryName } from '#lib/features/train-formations/utils/category-name.ts';
+import { overwriteGetLocale } from '#lib/paraglide/runtime.js';
+import { makeCategory, makeDetail, makeElement, makePrototype, makeSummary } from '../fixtures';
 
 const vehicle = (title: string, group: DepotVehicle['group'] = 'locomotives'): DepotVehicle => ({
   id: title,
@@ -83,5 +86,48 @@ describe('moveItem', () => {
     expect(moveItem(items, 2, 0)).toEqual(['c', 'a', 'b']);
     expect(moveItem(items, 0, 1)).toEqual(['b', 'a', 'c']);
     expect(items).toEqual(['a', 'b', 'c']);
+  });
+});
+
+describe('formationMatches', () => {
+  afterEach(() => overwriteGetLocale(() => 'en'));
+
+  it.each([
+    [1971, 1979, '1971', true],
+    [1971, 1979, '1975', true],
+    [1971, 1979, ' 1979 ', true],
+    [1971, 1979, '1980', false],
+    [1971, 1979, '197', true],
+    [1971, null, '1990', true],
+    [1971, null, '1970', false],
+    [null, 1979, '1960', true],
+    [null, null, '1975', false]
+  ])('%s to %s, searched for "%s"', (start_year, end_year, query, expected) => {
+    expect(formationMatches(makeSummary({ name: 'TEE', start_year, end_year }), query)).toBe(
+      expected
+    );
+  });
+
+  it('finds a built-in category by the name it has on screen', () => {
+    const freight = makeSummary({
+      category: makeCategory({ id: 'trn:formation-category:freight', name: 'Freight' })
+    });
+    expect(formationMatches(freight, 'freight')).toBe(true);
+    overwriteGetLocale(() => 'it');
+    expect(formationMatches(freight, 'merci')).toBe(true);
+    expect(formationMatches(freight, 'freight')).toBe(false);
+  });
+});
+
+describe('categoryName', () => {
+  afterEach(() => overwriteGetLocale(() => 'en'));
+
+  it('translates the built-in categories only', () => {
+    overwriteGetLocale(() => 'it');
+    expect(categoryName({ id: 'trn:formation-category:regional', name: 'Regional' })).toBe(
+      'Regionale'
+    );
+    expect(categoryName(makeCategory())).toBe('EuroCity');
+    expect(categoryName({ id: 'mine', name: 'Regional' })).toBe('Regional');
   });
 });

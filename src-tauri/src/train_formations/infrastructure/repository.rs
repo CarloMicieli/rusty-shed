@@ -10,7 +10,7 @@ use crate::train_formations::domain::formation::assignment::{
     AssignmentSnapshot, OwnedVehicle, SlotRequirement,
 };
 use crate::train_formations::domain::formation::formation_element::FormationElement;
-use crate::train_formations::domain::formation::train_formation::TrainFormation;
+use crate::train_formations::domain::formation::train_formation::{TrainFormation, is_same_name};
 use crate::train_formations::domain::views::FormationUsageView;
 use crate::train_formations::infrastructure::entities::{
     FormationCategoryRow, FormationElementDetailRow, FormationElementRow, TrainFormationRow,
@@ -597,6 +597,26 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
         Ok(formations)
     }
 
+    /// Look for another formation with the same name, whatever the case of the letters.
+    ///
+    /// The comparison is not in SQL, as SQLite knows the case of ASCII letters only.
+    pub async fn find_with_name(
+        &mut self,
+        name: &str,
+        except: &str,
+    ) -> Result<Option<String>, DomainError> {
+        let formations: Vec<(String, String)> =
+            sqlx::query_as("SELECT id, name FROM train_formations WHERE id != ? ORDER BY id")
+                .bind(except)
+                .fetch_all(&mut *self.conn)
+                .await
+                .map_err(|e| DomainError::infrastructure(e.to_string()))?;
+        Ok(formations
+            .into_iter()
+            .find(|(_, other)| is_same_name(other, name))
+            .map(|(id, _)| id))
+    }
+
     /// Return which formations use which vehicles, derived from the slots.
     pub async fn list_usages(&mut self) -> Result<Vec<FormationUsageView>, DomainError> {
         let rows: Vec<(String, String, String)> = sqlx::query_as(
@@ -892,6 +912,14 @@ impl TrainFormationsRepository for SqlxTrainFormationRepository<'_> {
         vehicle_id: &str,
     ) -> Result<Vec<TrainFormation>, DomainError> {
         self.find_with_vehicle(vehicle_id).await
+    }
+
+    async fn find_formation_with_name(
+        &mut self,
+        name: &str,
+        except: &str,
+    ) -> Result<Option<String>, DomainError> {
+        self.find_with_name(name, except).await
     }
 
     async fn get_formation_usages(&mut self) -> Result<Vec<FormationUsageView>, DomainError> {

@@ -88,6 +88,7 @@ it('receives a preorder on the local date', async () => {
     id: 'i',
     removedDate: null,
     notes: null,
+    rollingStocks: [],
     purchaseInfo: {
       kind: 'preOrdered',
       data: {

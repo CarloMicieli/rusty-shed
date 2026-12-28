@@ -385,6 +385,7 @@
           >
             <RailwayModelPreviewCard
               model={collectionItemToCardData(item)}
+              vehicleIds={item.rollingStocks.map(({ id }) => id)}
               onDelete={item.removedDate == null ? () => void deleteItem(item.id) : undefined}
             />
           </div>

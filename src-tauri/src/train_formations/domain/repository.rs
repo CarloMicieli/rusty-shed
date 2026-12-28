@@ -50,6 +50,15 @@ pub trait TrainFormationsRepository: Send + Sync {
         vehicle_id: &str,
     ) -> Result<Vec<TrainFormation>, DomainError>;
 
+    /// The ID of a formation with the given name, whatever the case of the letters.
+    ///
+    /// `except` is left out, as a formation doesn't take its own name.
+    async fn find_formation_with_name(
+        &mut self,
+        name: &str,
+        except: &str,
+    ) -> Result<Option<String>, DomainError>;
+
     /// Persist (upsert) a formation aggregate.
     async fn save_formation(&mut self, formation: &TrainFormation) -> Result<(), DomainError>;
 
