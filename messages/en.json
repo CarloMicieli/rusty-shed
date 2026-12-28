@@ -1406,6 +1406,7 @@
   "publications_error_duplicate_issue": "This issue is already among your publications",
   "publications_error_status": "Could not change the status",
   "publications_error_delete": "Could not delete the publication",
+  "publications_error_delete_purchased": "A publication you bought can't be deleted. Remove its purchase first.",
   "publications_error_rename": "Could not rename the magazine",
   "publications_error_rename_duplicate": "There is already a magazine with this name",
   "publications_validation_title": "Title is required",

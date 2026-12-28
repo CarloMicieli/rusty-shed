@@ -1406,6 +1406,7 @@
   "publications_error_duplicate_issue": "Questo numero è già tra le tue pubblicazioni",
   "publications_error_status": "Impossibile cambiare lo stato",
   "publications_error_delete": "Impossibile eliminare la pubblicazione",
+  "publications_error_delete_purchased": "Una pubblicazione acquistata non può essere eliminata. Rimuovi prima l'acquisto.",
   "publications_error_rename": "Impossibile rinominare la rivista",
   "publications_error_rename_duplicate": "Esiste già una rivista con questo nome",
   "publications_validation_title": "Il titolo è obbligatorio",
