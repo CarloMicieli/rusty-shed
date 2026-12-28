@@ -58,6 +58,7 @@ mod tests {
             owned_rolling_stock_id,
             snapshot_series_code: None,
             snapshot_company_name: None,
+            assigned_model: None,
             assigned_vehicle: None,
             stock_not_found: false,
             traction_override: 0,
