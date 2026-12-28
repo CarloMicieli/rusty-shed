@@ -1,3 +1,4 @@
+use crate::train_formations::domain::formation::assignment::AssignmentSnapshot;
 use serde::{Deserialize, Serialize};
 
 /// An ordered slot in a `TrainFormation`'s composition.
@@ -16,6 +17,9 @@ pub struct FormationElement {
 
     /// Optional reference to a specific owned physical model.
     pub owned_rolling_stock_id: Option<String>,
+
+    /// What was noted when a model was assigned.
+    pub snapshot: Option<AssignmentSnapshot>,
 
     /// 0-based sequential position within the formation.
     pub position_order: i32,

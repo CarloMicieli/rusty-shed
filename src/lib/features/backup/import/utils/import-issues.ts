@@ -24,6 +24,7 @@ const PART_LABELS: Record<Exclude<ImportRecordType, keyof RecordCounts>, () => s
 const REASONS: Record<ImportIssueReason, () => string> = {
   missingReference: () => m.import_issue_missing_reference(),
   linkRemoved: () => m.import_issue_link_removed(),
+  repeatedVehicle: () => m.import_issue_repeated_vehicle(),
   alreadyExists: () => m.import_issue_already_exists(),
   invalidValue: () => m.import_issue_invalid_value(),
   missingValue: () => m.import_issue_missing_value(),

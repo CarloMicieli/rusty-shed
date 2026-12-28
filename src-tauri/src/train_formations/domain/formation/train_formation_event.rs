@@ -1,3 +1,4 @@
+use crate::train_formations::domain::formation::assignment::AssignmentSnapshot;
 use crate::train_formations::domain::formation::formation_element::FormationElement;
 use serde::{Deserialize, Serialize};
 
@@ -37,6 +38,7 @@ pub enum TrainFormationEvent {
     RollingStockAssigned {
         element_id: String,
         owned_rolling_stock_id: String,
+        snapshot: AssignmentSnapshot,
     },
 
     /// The rolling-stock assignment was cleared from a slot.

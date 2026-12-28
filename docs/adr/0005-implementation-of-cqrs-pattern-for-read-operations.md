@@ -1,6 +1,6 @@
-# ADR 4: Implementation of CQRS Pattern for Read Operations
+# ADR 5: Implementation of CQRS Pattern for Read Operations
 
-Status: Accepted, partly replaced by [ADR 15](0015-database-access-for-queries-and-lock-contention.md): queries no longer run in the unit of work
+Status: Accepted, partly replaced by [ADR 13](0013-database-access-for-queries-and-lock-contention.md): queries no longer run in the unit of work
 
 Date: 2026-01-08
 

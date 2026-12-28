@@ -30,4 +30,15 @@ describe('describeIssue', () => {
       detail: 'Left out: a value is not allowed (email)'
     });
   });
+
+  it('tells that a place in a train was imported without its repeated vehicle', () => {
+    expect(
+      describeIssue({
+        recordType: 'formationElements',
+        record: 'IC 540: 3',
+        reason: 'repeatedVehicle',
+        detail: null
+      }).detail
+    ).toBe('Imported without its model, which already has another place in the same formation');
+  });
 });

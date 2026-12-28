@@ -663,6 +663,68 @@ mod tests {
         assert_eq!(migrated, rebuilt);
     }
 
+    /// A vehicle repeated in a formation keeps its first place; no place is removed.
+    #[sqlx::test(migrations = false)]
+    async fn it_should_free_the_repeated_places_of_a_vehicle(pool: SqlitePool) {
+        MIGRATOR
+            .run_to(28, &pool)
+            .await
+            .expect("earlier migrations should apply");
+        sqlx::raw_sql(
+            "INSERT INTO manufacturers (id, name) VALUES ('acme', 'ACME');
+             INSERT INTO railway_companies (id, name) VALUES ('fs', 'FS');
+             INSERT INTO prototypes (id, railway_company_id, series_code, specification_type)
+             VALUES ('p', 'fs', 'E.626', 'LOCOMOTIVE');
+             INSERT INTO railway_models (id, manufacturer_id, product_code, power_method, scale, epoch, category)
+             VALUES ('m', 'acme', '1', 'DC', 'H0', 'IV', 'LOCOMOTIVES');
+             INSERT INTO collections (id, name) VALUES ('c', 'C');
+             INSERT INTO collection_items (id, collection_id, railway_model_id, added_date)
+             VALUES ('i', 'c', 'm', '2026-01-01');
+             INSERT INTO owned_rolling_stocks (id, collection_item_id) VALUES ('v1', 'i'), ('v2', 'i');
+             INSERT INTO train_formations (id, name) VALUES ('a', 'A'), ('b', 'B');
+             INSERT INTO formation_elements
+               (id, formation_id, prototype_id, owned_rolling_stock_id, snapshot_series_code, snapshot_company_name, position_order)
+             VALUES ('a3', 'a', 'p', 'v1', 'E.626', 'FS', 3),
+                    ('a2', 'a', 'p', 'v2', 'E.626', 'FS', 2),
+                    ('a1', 'a', 'p', 'v1', 'E.626', 'FS', 1),
+                    ('a0', 'a', 'p', 'v1', 'E.626', 'FS', 0),
+                    ('a4', 'a', 'p', NULL, 'E.626', 'FS', 4),
+                    ('a5', 'a', 'p', NULL, NULL, NULL, 5),
+                    ('b0', 'b', 'p', 'v1', 'E.626', 'FS', 0);",
+        )
+        .execute(&pool)
+        .await
+        .expect("data should be inserted");
+
+        Database::run_migrations(&pool)
+            .await
+            .expect("the migration should apply");
+
+        let slots: Vec<(String, Option<String>, bool)> = sqlx::query_as(
+            "SELECT id, owned_rolling_stock_id, snapshot_series_code IS NOT NULL
+             FROM formation_elements ORDER BY id",
+        )
+        .fetch_all(&pool)
+        .await
+        .expect("slots");
+        let slots: Vec<_> = slots
+            .iter()
+            .map(|(id, vehicle, noted)| (id.as_str(), vehicle.as_deref(), *noted))
+            .collect();
+        assert_eq!(
+            slots,
+            [
+                ("a0", Some("v1"), true),
+                ("a1", None, false),
+                ("a2", Some("v2"), true),
+                ("a3", None, false),
+                ("a4", None, true),
+                ("a5", None, false),
+                ("b0", Some("v1"), true),
+            ]
+        );
+    }
+
     /// A product saved with an empty id gets a valid one, and what refers to it follows.
     #[sqlx::test(migrations = false)]
     async fn it_should_repair_empty_track_ids(pool: SqlitePool) {

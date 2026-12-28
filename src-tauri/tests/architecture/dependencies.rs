@@ -34,7 +34,7 @@ fn it_should_share_only_identifiers_between_depot_and_collection() {
     );
 }
 
-// ADR 0013: prototypes and liveries are master data that the rolling stocks of the
+// Prototypes and liveries are master data that the rolling stocks of the
 // catalogue refer to. The dependency has one direction: they only know the identifier
 // of the company they belong to.
 #[test]
@@ -51,6 +51,6 @@ fn it_should_share_only_the_railway_company_id_with_the_catalogue() {
         .collect();
     assert!(
         forbidden.is_empty(),
-        "ADR 0013: prototypes may use only `RailwayCompanyId` of the catalogue: {forbidden:?}"
+        "prototypes may use only `RailwayCompanyId` of the catalogue: {forbidden:?}"
     );
 }

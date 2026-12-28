@@ -152,7 +152,11 @@ impl IssueLog {
         self.issues
             .iter()
             .filter(|issue| {
-                issue.record_type == record_type && issue.reason != ImportIssueReason::LinkRemoved
+                issue.record_type == record_type
+                    && !matches!(
+                        issue.reason,
+                        ImportIssueReason::LinkRemoved | ImportIssueReason::RepeatedVehicle
+                    )
             })
             .count() as u32
     }

@@ -24,7 +24,7 @@ and pushes to `main`.
 | Every Tauri command participates in Specta type generation                                                | 0002, 0010       |
 | Every Tauri command has structured tracing and redacts transport/state payloads                           | 0012             |
 | `depot` uses only identifiers of `collecting`                                                             | -                |
-| `prototypes` uses only `RailwayCompanyId` of `catalog`                                                    | 0013             |
+| `prototypes` uses only `RailwayCompanyId` of `catalog`                                                    | -                |
 
 The dependency rules cover the current feature layout (`domain`,
 `application`, `infrastructure`, and `interface`) rather than enforcing a

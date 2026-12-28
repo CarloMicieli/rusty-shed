@@ -14,8 +14,8 @@ mod roundtrip {
     use crate::backup::application::ports::{ImportRepository, PackageManipulationPort};
     use crate::backup::application::{ExecuteImportUseCase, ValidatePackageUseCase};
     use crate::backup::domain::{
-        DataContainerDto, ExportEntitySelection, ImportIssueReason, ImportRecordType, ImportResult,
-        ImportSession, RecordCounts,
+        DataContainerDto, ExportEntitySelection, ImportIssue, ImportIssueReason, ImportRecordType,
+        ImportResult, ImportSession, RecordCounts,
     };
     use crate::backup::infrastructure::{
         ArchiveExtractor, InfrastructurePackageManipulation, SqliteImportRepository,
@@ -440,6 +440,57 @@ mod roundtrip {
         )
         .await;
         assert!(after.is_ok(), "{:?}", after.err());
+    }
+
+    /// An archive from before the rule that a vehicle has one place at most in a formation.
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_import_a_repeated_vehicle_once(pool: sqlx::SqlitePool) {
+        seed_pool(&pool).await;
+        for sql in [
+            "DROP INDEX idx_formation_elements_vehicle_unique",
+            "UPDATE formation_elements \
+             SET snapshot_series_code = 'BR 101', snapshot_company_name = 'Test Railway'",
+            "INSERT INTO formation_elements \
+             (id, formation_id, prototype_id, owned_rolling_stock_id, snapshot_series_code, \
+              snapshot_company_name, position_order) \
+             SELECT 'fe-again', formation_id, prototype_id, owned_rolling_stock_id, \
+                    snapshot_series_code, snapshot_company_name, 1 FROM formation_elements",
+        ] {
+            sqlx::query(sql).execute(&pool).await.expect("seed slots");
+        }
+        let media = tempfile::tempdir().expect("media");
+        let archive = build_archive(&pool, media.path()).await;
+        let import_pool = fresh_import_pool().await;
+
+        let result = run_import(&import_pool, &archive, media.path()).await;
+
+        assert_eq!(
+            result.issues,
+            [ImportIssue {
+                record_type: ImportRecordType::FormationElements,
+                record: "Test Formation: 1".into(),
+                reason: ImportIssueReason::RepeatedVehicle,
+                detail: None,
+            }]
+        );
+        let slots: Vec<(String, Option<String>, Option<String>)> = sqlx::query_as(
+            "SELECT id, owned_rolling_stock_id, snapshot_series_code \
+             FROM formation_elements ORDER BY position_order",
+        )
+        .fetch_all(&import_pool)
+        .await
+        .expect("imported slots");
+        assert_eq!(
+            slots,
+            [
+                (
+                    "fe-test-001".into(),
+                    Some("trn:owned-rolling-stock:test-001".into()),
+                    Some("BR 101".into())
+                ),
+                ("fe-again".into(), None, None),
+            ]
+        );
     }
 
     /// A slot with a model, one never assigned, and one whose model was deleted.

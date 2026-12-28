@@ -3,8 +3,12 @@ use crate::core::domain::domain_error::{DomainError, RefusalReason};
 use crate::core::domain::identifiers::Identifier;
 use crate::core::domain::metadata::Metadata;
 use crate::core::infrastructure::timestamps::parse_db_timestamp;
+use crate::prototypes::domain::classification::RollingStockCategory;
 use crate::prototypes::domain::prototype::{PrototypeId, PrototypeRepository, PrototypeView};
 use crate::prototypes::infrastructure::prototype::SqlitePrototypeRepository;
+use crate::train_formations::domain::formation::assignment::{
+    AssignmentSnapshot, OwnedVehicle, SlotRequirement,
+};
 use crate::train_formations::domain::formation::formation_element::FormationElement;
 use crate::train_formations::domain::formation::train_formation::TrainFormation;
 use crate::train_formations::infrastructure::entities::{
@@ -78,14 +82,6 @@ fn map_unique_violation(error: sqlx::Error, message: impl Into<String>) -> Domai
     }
 
     DomainError::infrastructure(error.to_string())
-}
-
-/// Railcars and multiple units are one kind; the other categories are a kind each.
-fn vehicle_kind(category: &str) -> &str {
-    match category {
-        "ELECTRIC_MULTIPLE_UNIT" => "RAILCAR",
-        other => other,
-    }
 }
 
 impl<'conn> SqlxTrainFormationRepository<'conn> {
@@ -206,6 +202,12 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
                 id: e.id,
                 prototype_id: e.prototype_id,
                 owned_rolling_stock_id: e.owned_rolling_stock_id,
+                snapshot: e.snapshot_series_code.zip(e.snapshot_company_name).map(
+                    |(series_code, company_name)| AssignmentSnapshot {
+                        series_code,
+                        company_name,
+                    },
+                ),
                 position_order: e.position_order,
                 traction_override: e.traction_override,
             })
@@ -424,12 +426,14 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
                (id, formation_id, prototype_id, owned_rolling_stock_id,
                 snapshot_series_code, snapshot_company_name,
                 position_order, traction_override, created_at, updated_at)
-               VALUES (?, ?, ?, ?, NULL, NULL, ?, ?, ?, ?)"#,
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"#,
         )
         .bind(&element.id)
         .bind(formation_id)
         .bind(&element.prototype_id)
         .bind(&element.owned_rolling_stock_id)
+        .bind(element.snapshot.as_ref().map(|s| &s.series_code))
+        .bind(element.snapshot.as_ref().map(|s| &s.company_name))
         .bind(position)
         .bind(element.traction_override)
         .bind(&now)
@@ -548,103 +552,85 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
         Ok(())
     }
 
-    /// Assign or unassign an owned model to/from an element.
-    ///
-    /// Any vehicle of the same kind as the prototype can be assigned, as long as the user has
-    /// it at home. Railcars and multiple units count as one kind: which of the two a vehicle
-    /// is depends on who catalogued it.
-    ///
-    /// When assigning, persists `snapshot_series_code` + `snapshot_company_name`
-    /// from the prototype/company at assignment time (FR-020).
-    /// When unassigning (`owned_id = None`), snapshots are cleared.
-    pub async fn assign_rolling_stock(
+    /// Fetch the formation that an element belongs to.
+    pub async fn find_by_element_id(
         &mut self,
         element_id: &str,
-        owned_id: Option<&str>,
-        lang: Language,
-    ) -> Result<FormationElementView, DomainError> {
-        let now = Utc::now().to_rfc3339();
-
-        if let Some(ref oid) = owned_id {
-            let snapshot: Option<(String, String, String)> = sqlx::query_as(
-                r#"SELECT p.specification_type, p.series_code, rc.name
-                   FROM formation_elements fe
-                   JOIN prototypes p ON p.id = fe.prototype_id
-                   JOIN railway_companies rc ON rc.id = p.railway_company_id
-                   WHERE fe.id = ?"#,
-            )
-            .bind(element_id)
-            .fetch_optional(&mut *self.conn)
-            .await
-            .map_err(|e| DomainError::infrastructure(e.to_string()))?;
-
-            let (specification_type, series_code, company_name) = snapshot.ok_or_else(|| {
-                DomainError::not_found("FormationElement", element_id.to_string())
-            })?;
-
-            let query = format!("SELECT category FROM {OWNED_VEHICLES} WHERE id = ? LIMIT 1");
-            let category: Option<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(query))
-                .bind(oid)
+    ) -> Result<TrainFormation, DomainError> {
+        let formation_id: String =
+            sqlx::query_scalar("SELECT formation_id FROM formation_elements WHERE id = ?")
+                .bind(element_id)
                 .fetch_optional(&mut *self.conn)
                 .await
-                .map_err(|e| DomainError::infrastructure(e.to_string()))?;
-            let category = category
-                .ok_or_else(|| DomainError::not_found("OwnedRollingStock", oid.to_string()))?;
+                .map_err(|e| DomainError::infrastructure(e.to_string()))?
+                .ok_or_else(|| DomainError::not_found("FormationElement", element_id))?;
+        self.find_by_id_raw(&formation_id).await
+    }
 
-            if vehicle_kind(&category) != vehicle_kind(&specification_type) {
-                return Err(DomainError::business_rule(
-                    RefusalReason::IncompatibleVehicle,
-                    "Owned rolling stock is not compatible with this formation element",
-                ));
-            }
+    /// Fetch what a slot with the given prototype asks for.
+    pub async fn slot_requirement(
+        &mut self,
+        prototype_id: &str,
+    ) -> Result<SlotRequirement, DomainError> {
+        let row: Option<(RollingStockCategory, String, String)> = sqlx::query_as(
+            r#"SELECT p.specification_type, p.series_code, rc.name
+               FROM prototypes p
+               JOIN railway_companies rc ON rc.id = p.railway_company_id
+               WHERE p.id = ?"#,
+        )
+        .bind(prototype_id)
+        .fetch_optional(&mut *self.conn)
+        .await
+        .map_err(|e| DomainError::infrastructure(e.to_string()))?;
 
-            let rows = sqlx::query(
-                r#"UPDATE formation_elements
-                   SET owned_rolling_stock_id = ?,
-                       snapshot_series_code = ?,
-                       snapshot_company_name = ?,
-                       updated_at = ?
-                   WHERE id = ?"#,
-            )
-            .bind(oid)
-            .bind(&series_code)
-            .bind(&company_name)
-            .bind(&now)
-            .bind(element_id)
-            .execute(&mut *self.conn)
+        let (category, series_code, company_name) =
+            row.ok_or_else(|| DomainError::not_found("Prototype", prototype_id))?;
+        Ok(SlotRequirement {
+            category,
+            series_code,
+            company_name,
+        })
+    }
+
+    /// Fetch a vehicle, as long as the user has it at home.
+    pub async fn owned_vehicle(&mut self, id: &str) -> Result<OwnedVehicle, DomainError> {
+        let query = format!("SELECT category FROM {OWNED_VEHICLES} WHERE id = ? LIMIT 1");
+        let category: RollingStockCategory = sqlx::query_scalar(sqlx::AssertSqlSafe(query))
+            .bind(id)
+            .fetch_optional(&mut *self.conn)
             .await
             .map_err(|e| DomainError::infrastructure(e.to_string()))?
-            .rows_affected();
-            if rows == 0 {
-                return Err(DomainError::not_found(
-                    "FormationElement",
-                    element_id.to_string(),
-                ));
-            }
-        } else {
-            let rows = sqlx::query(
-                r#"UPDATE formation_elements
-                   SET owned_rolling_stock_id = NULL,
-                       snapshot_series_code = NULL,
-                       snapshot_company_name = NULL,
-                       updated_at = ?
-                   WHERE id = ?"#,
-            )
-            .bind(&now)
-            .bind(element_id)
-            .execute(&mut *self.conn)
-            .await
-            .map_err(|e| DomainError::infrastructure(e.to_string()))?
-            .rows_affected();
-            if rows == 0 {
-                return Err(DomainError::not_found(
-                    "FormationElement",
-                    element_id.to_string(),
-                ));
-            }
+            .ok_or_else(|| DomainError::not_found("OwnedRollingStock", id))?;
+        Ok(OwnedVehicle {
+            id: id.to_string(),
+            category,
+        })
+    }
+
+    /// Save the model assigned to an element with its snapshot (FR-020), or that it has none.
+    pub async fn save_assignment(&mut self, element: &FormationElement) -> Result<(), DomainError> {
+        let snapshot = element.snapshot.as_ref();
+        let rows = sqlx::query(
+            r#"UPDATE formation_elements
+               SET owned_rolling_stock_id = ?,
+                   snapshot_series_code = ?,
+                   snapshot_company_name = ?,
+                   updated_at = ?
+               WHERE id = ?"#,
+        )
+        .bind(&element.owned_rolling_stock_id)
+        .bind(snapshot.map(|s| &s.series_code))
+        .bind(snapshot.map(|s| &s.company_name))
+        .bind(Utc::now().to_rfc3339())
+        .bind(&element.id)
+        .execute(&mut *self.conn)
+        .await
+        .map_err(|e| DomainError::infrastructure(e.to_string()))?
+        .rows_affected();
+        if rows == 0 {
+            return Err(DomainError::not_found("FormationElement", &element.id));
         }
-
-        self.get_element_view(element_id, lang).await
+        Ok(())
     }
 
     /// Update the `traction_override` for an element.
@@ -827,6 +813,24 @@ impl TrainFormationsRepository for SqlxTrainFormationRepository<'_> {
         self.find_by_id_raw(id).await
     }
 
+    async fn find_formation_by_element_id(
+        &mut self,
+        element_id: &str,
+    ) -> Result<TrainFormation, DomainError> {
+        self.find_by_element_id(element_id).await
+    }
+
+    async fn find_slot_requirement(
+        &mut self,
+        prototype_id: &str,
+    ) -> Result<SlotRequirement, DomainError> {
+        self.slot_requirement(prototype_id).await
+    }
+
+    async fn find_owned_vehicle(&mut self, id: &str) -> Result<OwnedVehicle, DomainError> {
+        self.owned_vehicle(id).await
+    }
+
     async fn save_formation(&mut self, formation: &TrainFormation) -> Result<(), DomainError> {
         self.save(formation).await
     }
@@ -881,14 +885,11 @@ impl TrainFormationsRepository for SqlxTrainFormationRepository<'_> {
         self.get_element_view(element_id, lang).await
     }
 
-    async fn assign_rolling_stock_to_element(
+    async fn save_element_assignment(
         &mut self,
-        element_id: &str,
-        owned_rolling_stock_id: Option<String>,
-        lang: Language,
-    ) -> Result<FormationElementView, DomainError> {
-        self.assign_rolling_stock(element_id, owned_rolling_stock_id.as_deref(), lang)
-            .await
+        element: &FormationElement,
+    ) -> Result<(), DomainError> {
+        self.save_assignment(element).await
     }
 
     async fn set_element_traction_override(
@@ -931,18 +932,58 @@ impl TrainFormationsUowExt for SqliteUnitOfWork {
 // ─────────────────────────────────────────────────────────────────────────────
 #[cfg(test)]
 mod tests {
-    use super::SqlxTrainFormationRepository;
+    use super::{SqlxTrainFormationRepository, TrainFormationsRepository, TrainFormationsUowExt};
     use crate::core::domain::Language;
-    use crate::core::domain::domain_error::DomainError;
+    use crate::core::domain::domain_error::{DomainError, RefusalReason};
     use crate::core::infrastructure::unit_of_work::SqliteUnitOfWork;
     use crate::train_formations::application::add_formation_element::AddFormationElementUseCase;
+    use crate::train_formations::application::assign_rolling_stock_to_element::AssignRollingStockToElementUseCase;
+    use crate::train_formations::domain::FormationElementView;
     use crate::train_formations::domain::formation::formation_element::FormationElement;
     use crate::train_formations::domain::formation::train_formation::TrainFormation;
     use chrono::Utc;
     use pretty_assertions::assert_eq;
-    use sqlx::SqlitePool;
+    use sqlx::{SqliteConnection, SqlitePool};
 
     // ── Test helpers ──────────────────────────────────────────────────────────
+
+    /// Lets a use case run on the connection of a repository.
+    struct ConnectionUow<'c>(&'c mut SqliteConnection);
+
+    impl TrainFormationsUowExt for ConnectionUow<'_> {
+        fn train_formations_repo(&mut self) -> Box<dyn TrainFormationsRepository + '_> {
+            Box::new(SqlxTrainFormationRepository::new(&mut *self.0))
+        }
+    }
+
+    async fn assign(
+        repo: &mut SqlxTrainFormationRepository<'_>,
+        element_id: &str,
+        owned_id: Option<&str>,
+    ) -> Result<FormationElementView, DomainError> {
+        AssignRollingStockToElementUseCase::execute(
+            &mut ConnectionUow(&mut *repo.conn),
+            element_id.into(),
+            owned_id.map(Into::into),
+            Language::English,
+        )
+        .await
+    }
+
+    async fn add_with_vehicle(
+        repo: &mut SqlxTrainFormationRepository<'_>,
+        prototype_id: &str,
+        owned_id: &str,
+    ) -> Result<FormationElementView, DomainError> {
+        AddFormationElementUseCase::execute(
+            &mut ConnectionUow(&mut *repo.conn),
+            "tf".into(),
+            prototype_id.into(),
+            Some(owned_id.into()),
+            Language::English,
+        )
+        .await
+    }
 
     /// Insert the three railway companies referenced by the default prototype seeds.
     async fn insert_test_companies(pool: &SqlitePool) {
@@ -1015,6 +1056,7 @@ mod tests {
                 id: format!("el-{position}"),
                 prototype_id: (*prototype_id).into(),
                 owned_rolling_stock_id: None,
+                snapshot: None,
                 position_order: position as i32,
                 traction_override: 0,
             };
@@ -1249,6 +1291,7 @@ mod tests {
                     id: eid.to_string(),
                     prototype_id: "proto-del-loco".into(),
                     owned_rolling_stock_id: None,
+                    snapshot: None,
                     position_order: pos,
                     traction_override: 0,
                 };
@@ -1290,6 +1333,7 @@ mod tests {
             id: "el-trac-loco".into(),
             prototype_id: "proto-trac-loco".into(),
             owned_rolling_stock_id: None,
+            snapshot: None,
             position_order: 0,
             traction_override: 0,
         };
@@ -1332,6 +1376,7 @@ mod tests {
                     id: eid.to_string(),
                     prototype_id: "proto-shift-loco".into(),
                     owned_rolling_stock_id: None,
+                    snapshot: None,
                     position_order: pos,
                     traction_override: 0,
                 };
@@ -1396,6 +1441,7 @@ mod tests {
                     id: eid.to_string(),
                     prototype_id: "proto-shift-first-loco".into(),
                     owned_rolling_stock_id: None,
+                    snapshot: None,
                     position_order: pos,
                     traction_override: 0,
                 };
@@ -1447,6 +1493,7 @@ mod tests {
                 id: eid.to_string(),
                 prototype_id: "proto-reorder-dup-loco".into(),
                 owned_rolling_stock_id: None,
+                snapshot: None,
                 position_order: pos,
                 traction_override: 0,
             };
@@ -1488,6 +1535,7 @@ mod tests {
                 id: eid.to_string(),
                 prototype_id: "proto-reorder-miss-loco".into(),
                 owned_rolling_stock_id: None,
+                snapshot: None,
                 position_order: pos,
                 traction_override: 0,
             };
@@ -1528,6 +1576,7 @@ mod tests {
             id: "el-rf-1".into(),
             prototype_id: "proto-reorder-foreign-loco".into(),
             owned_rolling_stock_id: None,
+            snapshot: None,
             position_order: 0,
             traction_override: 0,
         };
@@ -1535,6 +1584,7 @@ mod tests {
             id: "el-rf-2".into(),
             prototype_id: "proto-reorder-foreign-loco".into(),
             owned_rolling_stock_id: None,
+            snapshot: None,
             position_order: 0,
             traction_override: 0,
         };
@@ -1557,9 +1607,7 @@ mod tests {
         let mut uow = SqliteUnitOfWork::new(&pool).await.expect("create uow");
         let mut repo = SqlxTrainFormationRepository::new(&mut uow.tx);
 
-        let result = repo
-            .assign_rolling_stock("missing-element", Some("ors-1"), Language::English)
-            .await;
+        let result = assign(&mut repo, "missing-element", Some("ors-1")).await;
         assert!(matches!(result, Err(DomainError::NotFound { .. })));
     }
 
@@ -1586,6 +1634,7 @@ mod tests {
             id: "el-assign-1".into(),
             prototype_id: "proto-assign-a".into(),
             owned_rolling_stock_id: None,
+            snapshot: None,
             position_order: 0,
             traction_override: 0,
         };
@@ -1593,9 +1642,7 @@ mod tests {
             .await
             .expect("add element");
 
-        let result = repo
-            .assign_rolling_stock("el-assign-1", Some("ors-incompatible"), Language::English)
-            .await;
+        let result = assign(&mut repo, "el-assign-1", Some("ors-incompatible")).await;
         assert!(matches!(result, Err(DomainError::BusinessRule { .. })));
     }
 
@@ -1617,8 +1664,7 @@ mod tests {
         let mut repo = SqlxTrainFormationRepository::new(&mut uow.tx);
         save_formation_of(&mut repo, &["loco", "railcar"]).await;
 
-        let view = repo
-            .assign_rolling_stock("el-0", Some("ors"), Language::English)
+        let view = assign(&mut repo, "el-0", Some("ors"))
             .await
             .expect("assign a locomotive");
         let vehicle = view.assigned_vehicle.expect("assigned vehicle");
@@ -1630,9 +1676,103 @@ mod tests {
             .execute(&mut *repo.conn)
             .await
             .expect("change the prototype");
-        repo.assign_rolling_stock("el-1", Some("ors"), Language::English)
+        assign(&mut repo, "el-0", None).await.expect("unassign");
+        assign(&mut repo, "el-1", Some("ors"))
             .await
             .expect("assign a multiple unit as a railcar");
+    }
+
+    /// The two commands that assign a vehicle follow the same rules, and note the same.
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_apply_the_same_rules_when_adding_a_slot_with_a_vehicle(pool: SqlitePool) {
+        insert_test_companies(&pool).await;
+        insert_locomotive(&pool, "loco", "trn:railway-company:fs", "E.626").await;
+        insert_prototype(&pool, "coach", "PASSENGER_CAR").await;
+        insert_owned_stock_for_prototype(&pool, "ors", "rs", "loco").await;
+        let mut uow = SqliteUnitOfWork::new(&pool).await.expect("create uow");
+        let mut repo = SqlxTrainFormationRepository::new(&mut uow.tx);
+        save_formation_of(&mut repo, &["loco"]).await;
+
+        let result = add_with_vehicle(&mut repo, "coach", "ors").await;
+        assert!(matches!(
+            result,
+            Err(DomainError::BusinessRule {
+                reason: RefusalReason::IncompatibleVehicle,
+                ..
+            })
+        ));
+        for (prototype, vehicle) in [("loco", "unknown"), ("unknown", "ors")] {
+            let result = add_with_vehicle(&mut repo, prototype, vehicle).await;
+            assert!(matches!(result, Err(DomainError::NotFound { .. })));
+        }
+
+        let assigned = assign(&mut repo, "el-0", Some("ors"))
+            .await
+            .expect("assign");
+        let result = add_with_vehicle(&mut repo, "loco", "ors").await;
+        assert!(matches!(
+            result,
+            Err(DomainError::BusinessRule {
+                reason: RefusalReason::VehicleInFormation,
+                ..
+            })
+        ));
+        let formation = repo.find_by_id_raw("tf").await.expect("find");
+        assert_eq!(formation.elements.len(), 1);
+
+        assign(&mut repo, "el-0", None).await.expect("unassign");
+        let added = add_with_vehicle(&mut repo, "loco", "ors")
+            .await
+            .expect("add with the vehicle");
+        assert_eq!(added.owned_rolling_stock_id.as_deref(), Some("ors"));
+        assert_eq!(added.snapshot_series_code.as_deref(), Some("E.626"));
+        assert_eq!(added.snapshot_company_name.as_deref(), Some("FS"));
+        assert_eq!(added.snapshot_series_code, assigned.snapshot_series_code);
+        assert_eq!(added.snapshot_company_name, assigned.snapshot_company_name);
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_assign_a_vehicle_once_in_each_formation(pool: SqlitePool) {
+        insert_test_companies(&pool).await;
+        insert_locomotive(&pool, "loco", "trn:railway-company:fs", "E.626").await;
+        insert_owned_stock_for_prototype(&pool, "ors", "rs", "loco").await;
+        let mut uow = SqliteUnitOfWork::new(&pool).await.expect("create uow");
+        let mut repo = SqlxTrainFormationRepository::new(&mut uow.tx);
+        save_formation_of(&mut repo, &["loco", "loco"]).await;
+        let other =
+            TrainFormation::create("tf-other".into(), "Other".into()).expect("other formation");
+        repo.save(&other).await.expect("save the other formation");
+        let slot = FormationElement {
+            id: "el-other".into(),
+            prototype_id: "loco".into(),
+            owned_rolling_stock_id: None,
+            snapshot: None,
+            position_order: 0,
+            traction_override: 0,
+        };
+        repo.add_element("tf-other", &slot).await.expect("add slot");
+
+        for element_id in ["el-0", "el-0", "el-other"] {
+            assign(&mut repo, element_id, Some("ors"))
+                .await
+                .unwrap_or_else(|error| panic!("assign to {element_id}: {error}"));
+        }
+        let result = assign(&mut repo, "el-1", Some("ors")).await;
+        assert!(matches!(
+            result,
+            Err(DomainError::BusinessRule {
+                reason: RefusalReason::VehicleInFormation,
+                ..
+            })
+        ));
+
+        // Whatever skips the rule is stopped by the database
+        let result = sqlx::query(
+            "UPDATE formation_elements SET owned_rolling_stock_id = 'ors' WHERE id = 'el-1'",
+        )
+        .execute(&mut *repo.conn)
+        .await;
+        assert!(result.is_err());
     }
 
     /// A vehicle that was sold is no longer there to assign, nor to count as owned.
@@ -1645,7 +1785,7 @@ mod tests {
         let mut uow = SqliteUnitOfWork::new(&pool).await.expect("create uow");
         let mut repo = SqlxTrainFormationRepository::new(&mut uow.tx);
         save_formation_of(&mut repo, &["loco", "loco"]).await;
-        repo.assign_rolling_stock("el-0", Some("ors"), Language::English)
+        assign(&mut repo, "el-0", Some("ors"))
             .await
             .expect("assign");
         let summary = repo.list_summaries().await.expect("list").remove(0);
@@ -1665,9 +1805,7 @@ mod tests {
         assert!(detail.elements[0].stock_not_found);
         assert!(detail.elements[0].assigned_vehicle.is_none());
         assert!(!detail.elements[1].stock_not_found);
-        let result = repo
-            .assign_rolling_stock("el-1", Some("ors"), Language::English)
-            .await;
+        let result = assign(&mut repo, "el-1", Some("ors")).await;
         assert!(matches!(result, Err(DomainError::NotFound { .. })));
     }
 
@@ -1741,6 +1879,7 @@ mod tests {
             id: "el-assign-missing".into(),
             prototype_id: "proto-assign-missing-stock".into(),
             owned_rolling_stock_id: None,
+            snapshot: None,
             position_order: 0,
             traction_override: 0,
         };
@@ -1748,13 +1887,7 @@ mod tests {
             .await
             .expect("add element");
 
-        let result = repo
-            .assign_rolling_stock(
-                "el-assign-missing",
-                Some("ors-not-found"),
-                Language::English,
-            )
-            .await;
+        let result = assign(&mut repo, "el-assign-missing", Some("ors-not-found")).await;
         assert!(matches!(result, Err(DomainError::NotFound { .. })));
     }
 
@@ -1831,6 +1964,7 @@ mod tests {
                 id: "el-restrict-1".into(),
                 prototype_id: "proto-restricted".into(),
                 owned_rolling_stock_id: None,
+                snapshot: None,
                 position_order: 0,
                 traction_override: 0,
             };

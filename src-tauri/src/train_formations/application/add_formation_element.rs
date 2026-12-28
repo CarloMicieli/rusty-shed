@@ -19,17 +19,23 @@ impl AddFormationElementUseCase {
 
         let mut repo = uow.train_formations_repo();
 
-        // Verify formation exists and determine element position
-        let formation = repo.find_formation_by_id(&formation_id).await?;
+        let mut formation = repo.find_formation_by_id(&formation_id).await?;
+        let slot = repo.find_slot_requirement(&prototype_id).await?;
 
-        let element = FormationElement {
+        formation.add_element(FormationElement {
             id: element_id.clone(),
             prototype_id,
-            owned_rolling_stock_id,
+            owned_rolling_stock_id: None,
+            snapshot: None,
             position_order: formation.elements.len() as i32,
             traction_override: 0,
-        };
+        });
+        if let Some(vehicle_id) = owned_rolling_stock_id {
+            let vehicle = repo.find_owned_vehicle(&vehicle_id).await?;
+            formation.assign_rolling_stock(&element_id, &slot, &vehicle)?;
+        }
 
+        let element = formation.element(&element_id)?.clone();
         repo.add_formation_element(&formation_id, element).await?;
         repo.get_formation_element_view(&element_id, lang).await
     }
@@ -42,6 +48,7 @@ mod tests {
     use crate::core::domain::metadata::Metadata;
     use crate::prototypes::domain::classification::RollingStockCategory;
     use crate::prototypes::domain::prototype::{Prototype, PrototypeView};
+    use crate::train_formations::domain::formation::assignment::SlotRequirement;
     use crate::train_formations::domain::formation::train_formation::TrainFormation;
     use crate::train_formations::domain::repository::MockTrainFormationsRepository;
     use crate::train_formations::domain::views::FormationElementView;
@@ -90,6 +97,15 @@ mod tests {
         repo.expect_find_formation_by_id()
             .times(1)
             .return_once(|_| Ok(formation));
+        repo.expect_find_slot_requirement()
+            .times(1)
+            .return_once(|_| {
+                Ok(SlotRequirement {
+                    category: RollingStockCategory::Locomotive,
+                    series_code: "E.444".into(),
+                    company_name: "FS".into(),
+                })
+            });
         repo.expect_add_formation_element()
             .times(1)
             .returning(|_, _| Ok(()));
