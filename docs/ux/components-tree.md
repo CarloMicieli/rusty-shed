@@ -245,7 +245,7 @@ inventory tabs and dialogs and the purchase history are shared, under
     - **AddVehicleDrawer**  
       _Summary:_ Adds prototypes to the train; **PrototypeForm** creates one that is not listed.
     - **AssignModelDrawer**  
-      _Summary:_ Chooses a vehicle of the same kind from the depot.
+      _Summary:_ Chooses a vehicle that the place accepts from the depot.
     - **FormationDrawer**
     - **DeleteFormationDialog**
     - **RichTextEditor**  

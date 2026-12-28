@@ -17,7 +17,7 @@
   } from '#lib/shared/domain/index.ts';
   import { FormationUsageState } from '#lib/state/formation-usage.svelte.ts';
   import { prototypeName } from '#lib/utils/prototypes.ts';
-  import { candidateGroups, nextEmptyPlace } from '../utils/formation-vehicles';
+  import { candidateGroups, isWagonForCoach, nextEmptyPlace } from '../utils/formation-vehicles';
   import { epochWarning, type FormationPeriod } from '../utils/formation-period';
   import { acceptedFamily, matchDetails, typeAndClass } from '../utils/vehicle-match';
   import PeriodWarning from './PeriodWarning.svelte';
@@ -78,7 +78,7 @@
     matchesQuery(vehicle, query) && (!onlyFree || isFree(vehicle));
 
   const loadError = $derived(depot.error ?? usage.error ?? candidatesError);
-  const groups = $derived(candidateGroups(candidates ?? [], depot.vehicles, elements));
+  const groups = $derived(candidateGroups(element, candidates ?? [], depot.vehicles, elements));
   const hasMatch = $derived(
     groups.some(({ items }) =>
       items.some(({ candidate }) => candidate.comparison.outcome !== 'SUBSTITUTE')
@@ -222,12 +222,15 @@
             {#each section.items as { vehicle, candidate } (vehicle.id)}
               {const kind = $derived(typeAndClass(candidate.facts))}
               {const isSubstitute = $derived(candidate.comparison.outcome === 'SUBSTITUTE')}
-              <!-- The substitutes of the last group are other vehicles, which its title tells -->
+              <!-- The substitutes of the last group are other vehicles, which its title tells.
+                   A wagon is always marked, also when nothing else is known to be different. -->
               {const differences = $derived(
                 matchDetails(
                   element,
                   candidate,
-                  section.id === 'OTHER' && isSubstitute ? 'PROTOTYPE' : undefined
+                  section.id === 'OTHER' && isSubstitute && !isWagonForCoach(element, candidate)
+                    ? 'PROTOTYPE'
+                    : undefined
                 )
               )}
               <li class="border-b border-border">

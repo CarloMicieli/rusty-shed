@@ -3,7 +3,7 @@ use crate::core::domain::domain_error::{DomainError, RefusalReason};
 use crate::core::domain::identifiers::Identifier;
 use crate::core::domain::metadata::Metadata;
 use crate::core::infrastructure::timestamps::parse_db_timestamp;
-use crate::prototypes::domain::classification::RollingStockCategory;
+use crate::prototypes::domain::classification::{RollingStockCategory, RollingStockType};
 use crate::prototypes::domain::prototype::{PrototypeId, PrototypeRepository, PrototypeView};
 use crate::prototypes::infrastructure::prototype::SqlitePrototypeRepository;
 use crate::train_formations::domain::formation::assignment::{
@@ -828,13 +828,15 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
         self.owned_vehicle_rows(None, lang)
             .await?
             .into_iter()
-            .filter(|row| {
-                slot.accepts(&OwnedVehicle {
-                    id: row.id.clone(),
-                    category: row.category,
-                })
-            })
             .map(|row| mappers::owned_vehicle_row_to_candidate(row, &wanted, element.match_rule))
+            .filter(|candidate| match candidate {
+                Ok(candidate) => slot.accepts(&OwnedVehicle {
+                    id: candidate.owned_rolling_stock_id.clone(),
+                    category: candidate.facts.category,
+                    rolling_stock_type: candidate.facts.rolling_stock_type,
+                }),
+                Err(_) => true,
+            })
             .collect()
     }
 
@@ -896,16 +898,23 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
 
     /// Fetch a vehicle, as long as the user has it at home.
     pub async fn owned_vehicle(&mut self, id: &str) -> Result<OwnedVehicle, DomainError> {
-        let query = format!("SELECT category FROM {OWNED_VEHICLES} WHERE id = ? LIMIT 1");
-        let category: RollingStockCategory = sqlx::query_scalar(sqlx::AssertSqlSafe(query))
-            .bind(id)
-            .fetch_optional(&mut *self.conn)
-            .await
-            .map_err(|e| DomainError::infrastructure(e.to_string()))?
-            .ok_or_else(|| DomainError::not_found("OwnedRollingStock", id))?;
+        let query = format!(
+            "SELECT category, rolling_stock_type FROM {OWNED_VEHICLES} WHERE id = ? LIMIT 1"
+        );
+        let (category, rolling_stock_type): (RollingStockCategory, Option<String>) =
+            sqlx::query_as(sqlx::AssertSqlSafe(query))
+                .bind(id)
+                .fetch_optional(&mut *self.conn)
+                .await
+                .map_err(|e| DomainError::infrastructure(e.to_string()))?
+                .ok_or_else(|| DomainError::not_found("OwnedRollingStock", id))?;
         Ok(OwnedVehicle {
             id: id.to_string(),
             category,
+            rolling_stock_type: rolling_stock_type
+                .map(|value| RollingStockType::parse(category, &value))
+                .transpose()
+                .map_err(|error| DomainError::infrastructure(format!("{id}: {error}")))?,
         })
     }
 

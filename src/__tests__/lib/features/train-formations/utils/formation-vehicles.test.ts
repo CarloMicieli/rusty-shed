@@ -10,7 +10,14 @@ import {
 } from '#lib/features/train-formations/utils/formation-vehicles.ts';
 import { categoryName } from '#lib/features/train-formations/utils/category-name.ts';
 import { overwriteGetLocale } from '#lib/paraglide/runtime.js';
-import { makeCandidate, makeCategory, makeDetail, makeElement, makeSummary } from '../fixtures';
+import {
+  makeCandidate,
+  makeCategory,
+  makeDetail,
+  makeElement,
+  makePrototype,
+  makeSummary
+} from '../fixtures';
 
 const vehicle = (title: string, group: DepotVehicle['group'] = 'locomotives'): DepotVehicle => ({
   id: title,
@@ -31,6 +38,7 @@ const vehicle = (title: string, group: DepotVehicle['group'] = 'locomotives'): D
 describe('candidateGroups', () => {
   it('puts the best matches first, without the vehicles already in the train', () => {
     const groups = candidateGroups(
+      makeElement(),
       [
         makeCandidate('E.636.1', { closeness: 'OTHER' }),
         makeCandidate('E.656.10', { closeness: 'FAMILY_AND_TYPE' }),
@@ -51,6 +59,24 @@ describe('candidateGroups', () => {
       ['FAMILY', ['E.656.300']],
       ['OTHER', ['E.636.1']]
     ]);
+  });
+
+  it('puts the wagons after all the coaches in the place of a coach', () => {
+    const other = { closeness: 'OTHER', outcome: 'SUBSTITUTE' } as const;
+    const titles = (category: 'PASSENGER_CAR' | 'FREIGHT_CAR') =>
+      candidateGroups(
+        makeElement({ prototype: makePrototype({ category }) }),
+        [
+          makeCandidate('A wagon', other, { category: 'FREIGHT_CAR' }),
+          makeCandidate('B coach', other),
+          makeCandidate('C wagon', other, { category: 'FREIGHT_CAR' }),
+          makeCandidate('D coach', other)
+        ],
+        ['D coach', 'C wagon', 'B coach', 'A wagon'].map((title) => vehicle(title)),
+        []
+      ).map(({ items }) => items.map((item) => item.vehicle.title));
+    expect(titles('PASSENGER_CAR')).toEqual([['B coach', 'D coach', 'A wagon', 'C wagon']]);
+    expect(titles('FREIGHT_CAR')).toEqual([['A wagon', 'B coach', 'C wagon', 'D coach']]);
   });
 });
 

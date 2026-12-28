@@ -620,7 +620,9 @@ impl TrainFormation {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::prototypes::domain::classification::ServiceLevel;
+    use crate::prototypes::domain::classification::{
+        PassengerCarType, RollingStockType, ServiceLevel,
+    };
     use pretty_assertions::assert_eq;
 
     fn slot(category: RollingStockCategory) -> SlotRequirement {
@@ -636,6 +638,7 @@ mod tests {
         OwnedVehicle {
             id: id.into(),
             category,
+            rolling_stock_type: None,
         }
     }
 
@@ -955,6 +958,39 @@ mod tests {
             formation.release_rolling_stock("ors-1"),
             Err(DomainError::NotFound { .. })
         ));
+    }
+
+    #[test]
+    fn it_should_accept_mail_and_luggage_vans_in_passenger_and_freight_trains() {
+        use RollingStockCategory::{FreightCar, Locomotive, PassengerCar, Railcar};
+        let coach = |kind| OwnedVehicle {
+            rolling_stock_type: Some(RollingStockType::PassengerCar(kind)),
+            ..vehicle("ors-1", PassengerCar)
+        };
+        for van in [
+            PassengerCarType::BaggageCar,
+            PassengerCarType::CombineCar,
+            PassengerCarType::RailwayPostOffice,
+        ] {
+            assert!(slot(PassengerCar).accepts(&coach(van)));
+            assert!(slot(FreightCar).accepts(&coach(van)));
+            assert!(!slot(Locomotive).accepts(&coach(van)));
+            assert!(!slot(Railcar).accepts(&coach(van)));
+        }
+        assert!(!slot(FreightCar).accepts(&coach(PassengerCarType::OpenCoach)));
+    }
+
+    #[test]
+    fn it_should_accept_any_wagon_in_the_place_of_a_coach_only() {
+        use RollingStockCategory::{
+            ElectricMultipleUnit, FreightCar, Locomotive, PassengerCar, Railcar,
+        };
+        let wagon = vehicle("ors-1", FreightCar);
+        assert!(slot(PassengerCar).accepts(&wagon));
+        for other in [Locomotive, Railcar, ElectricMultipleUnit] {
+            assert!(!slot(other).accepts(&wagon));
+            assert!(!slot(PassengerCar).accepts(&vehicle("ors-1", other)));
+        }
     }
 
     #[test]

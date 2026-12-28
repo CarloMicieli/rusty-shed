@@ -568,6 +568,39 @@ describe('routes/train-formations/[id]/+page.svelte', () => {
       expect(await screen.findByText(/None of these/)).toBeInTheDocument();
     });
 
+    it('marks a wagon in the place of a coach, also when only its prototype is different', async () => {
+      show(place('empty'));
+      getDepot.mockResolvedValue({
+        ok: true,
+        data: {
+          rollingStocks: [
+            {
+              id: 'van',
+              collectionItemId: 'trn:collection-item:van',
+              railwayModelId: 'model',
+              description: 'Luggage van',
+              category: 'FREIGHT_CAR',
+              seriesCode: 'DUI',
+              manufacturerName: 'ACME',
+              productCode: '50001'
+            }
+          ]
+        }
+      });
+      commands.getFormationCandidates.mockResolvedValue([
+        makeCandidate(
+          'van',
+          { outcome: 'SUBSTITUTE', closeness: 'OTHER', different: ['PROTOTYPE'] },
+          { category: 'FREIGHT_CAR', series_code: 'DUI', rolling_stock_type: null }
+        )
+      ]);
+      await renderPage(FormationPage);
+      await click(/^Assign a model/);
+      expect(await screen.findByRole('button', { name: /DUI/ })).toHaveTextContent(
+        'Vehicle: expected UIC-X, this is DUI'
+      );
+    });
+
     it('goes on from the menu of the place once it has a model', async () => {
       show(place('empty'));
       commands.getFormationCandidates.mockResolvedValue([makeCandidate(...firstClass)]);

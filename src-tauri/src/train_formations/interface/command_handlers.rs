@@ -751,7 +751,7 @@ mod tests {
     use super::*;
     use crate::core::domain::calendar::Year;
     use crate::core::domain::domain_error::RefusalReason;
-    use crate::train_formations::domain::formation::matching::MatchRule;
+    use crate::train_formations::domain::formation::matching::{MatchOutcome, MatchRule};
     use crate::train_formations::domain::formation::place_details::Evidence;
     use crate::train_formations::domain::formation::train_route::TrainRoute;
     use crate::train_formations::domain::formation::wagon_load::{ContainerSize, WagonLoad};
@@ -1849,6 +1849,111 @@ mod tests {
         assert_eq!(
             missing().await[1],
             row("TEST-LOC", MatchRule::Prototype, 2, "A 1, B 1")
+        );
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_offer_a_van_for_a_freight_place_as_a_substitute(pool: SqlitePool) {
+        let state = app_state(pool.clone());
+        insert_vehicle(&pool).await;
+        sqlx::raw_sql(
+            "INSERT INTO prototypes
+               (id, railway_company_id, series_code, specification_type, freight_car_type,
+                is_motorized)
+             VALUES ('wagon', 'trn:railway-company:test-co', 'WAGON', 'FREIGHT_CAR',
+                     'GONDOLA', 0);
+             UPDATE prototypes SET passenger_car_type = 'BAGGAGE_CAR' WHERE id = 'coach';
+             UPDATE rolling_stocks SET prototype_id = 'coach' WHERE id = 'rs';",
+        )
+        .execute(&pool)
+        .await
+        .expect("a wagon and a van");
+        let id = create_train_formation_inner(&state, args_named("Freight"))
+            .await
+            .expect("create")
+            .id;
+        let place = add_places(&state, &id, places_of("wagon"))
+            .await
+            .expect("add the wagon")
+            .remove(0);
+
+        let candidates = get_formation_candidates_inner(&state, place.clone(), Language::English)
+            .await
+            .expect("candidates");
+        let outcomes: Vec<_> = candidates
+            .iter()
+            .map(|candidate| {
+                let comparison = &candidate.comparison;
+                (
+                    candidate.owned_rolling_stock_id.as_str(),
+                    comparison.outcome,
+                )
+            })
+            .collect();
+        assert_eq!(outcomes, [("ors", MatchOutcome::Substitute)]);
+
+        let args = AssignRollingStockToElementArgs {
+            owned_rolling_stock_id: Some("ors".into()),
+        };
+        let assigned =
+            assign_rolling_stock_to_element_inner(&state, place, args, Language::English)
+                .await
+                .expect("assign the van");
+        let vehicle = assigned.assigned_vehicle.expect("the van");
+        assert_eq!(vehicle.comparison.outcome, MatchOutcome::Substitute);
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_count_a_place_with_a_wagon_for_a_coach_as_filled(pool: SqlitePool) {
+        let state = app_state(pool.clone());
+        insert_vehicle(&pool).await;
+        // Of the same series, and without a type: only the kind tells that it is another vehicle
+        sqlx::raw_sql(
+            "INSERT INTO prototypes
+               (id, railway_company_id, series_code, specification_type, is_motorized)
+             VALUES ('wagon', 'trn:railway-company:test-co', 'COACH', 'FREIGHT_CAR', 0);
+             UPDATE rolling_stocks SET prototype_id = 'wagon' WHERE id = 'rs';",
+        )
+        .execute(&pool)
+        .await
+        .expect("a wagon");
+        let id = create_train_formation_inner(&state, args_named("Express"))
+            .await
+            .expect("create")
+            .id;
+        let place = add_places(&state, &id, places_of("coach"))
+            .await
+            .expect("add the coach")
+            .remove(0);
+        let missing = get_missing_models_inner(&state, Language::English)
+            .await
+            .expect("missing models");
+        assert_eq!(missing.len(), 1);
+
+        let candidates = get_formation_candidates_inner(&state, place.clone(), Language::English)
+            .await
+            .expect("candidates");
+        assert_eq!(candidates.len(), 1);
+        assert_eq!(candidates[0].comparison.outcome, MatchOutcome::Substitute);
+
+        let args = AssignRollingStockToElementArgs {
+            owned_rolling_stock_id: Some("ors".into()),
+        };
+        let assigned =
+            assign_rolling_stock_to_element_inner(&state, place, args, Language::English)
+                .await
+                .expect("assign the wagon");
+        let vehicle = assigned.assigned_vehicle.expect("the wagon");
+        assert_eq!(vehicle.comparison.outcome, MatchOutcome::Substitute);
+
+        let missing = get_missing_models_inner(&state, Language::English)
+            .await
+            .expect("missing models");
+        assert_eq!(missing.len(), 0);
+        let summaries = get_train_formations_inner(&state).await.expect("the list");
+        assert_eq!(
+            (summaries[0].element_count, summaries[0].owned_count),
+            (1, 1)
         );
     }
 }

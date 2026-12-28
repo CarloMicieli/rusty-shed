@@ -110,6 +110,7 @@ mod tests {
             Ok(OwnedVehicle {
                 id: id.into(),
                 category: RollingStockCategory::Locomotive,
+                rolling_stock_type: None,
             })
         });
         repo.expect_save_element_assignment()
