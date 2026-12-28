@@ -114,7 +114,7 @@ jobs:
         working-directory: src-tauri
 
       - name: 🗄️ Validate the migrations
-        run: cargo run --bin check_seed -- --migrations
+        run: cargo run --example check_seed -- --migrations
         working-directory: src-tauri
 
       - name: 🌱 Validate the seed files
@@ -132,7 +132,7 @@ jobs:
         run: pnpm rust:architecture
 
       - name: Run Specta Generation
-        run: cargo run --bin gen_types
+        run: cargo run --example gen_types
         working-directory: src-tauri
 
       - name: Verify Bindings are up-to-date
