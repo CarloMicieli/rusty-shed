@@ -18,12 +18,20 @@ vi.mock('#lib/features/depot/DepotState.svelte.ts', async (importOriginal) => {
   return { ...actual, getDepotContext: () => actual.createDepotState() };
 });
 
-import type { DepotRollingStockView } from '#lib/bindings.ts';
+import type { DepotRollingStockView, FormationUsageView } from '#lib/bindings.ts';
 import DepotPage from '../../routes/depot/+page.svelte';
 import { makeVehicle } from '../lib/features/depot/fixtures';
 
+const usages = vi.fn<() => Promise<FormationUsageView[]>>();
+
+function answerWith(...rollingStocks: DepotRollingStockView[]) {
+  invoke.mockImplementation((command: string) =>
+    command === 'get_formation_usages' ? usages() : Promise.resolve({ rollingStocks })
+  );
+}
+
 async function renderDepot(...rollingStocks: DepotRollingStockView[]) {
-  invoke.mockResolvedValue({ rollingStocks });
+  answerWith(...rollingStocks);
   render(DepotPage);
   await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument());
 }
@@ -31,6 +39,7 @@ async function renderDepot(...rollingStocks: DepotRollingStockView[]) {
 describe('routes/depot/+page.svelte', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    usages.mockResolvedValue([]);
     vi.spyOn(console, 'error').mockImplementation(() => {});
   });
 
@@ -45,7 +54,7 @@ describe('routes/depot/+page.svelte', () => {
     render(DepotPage);
     expect(await screen.findByRole('alert')).toHaveTextContent('An unexpected error occurred.');
 
-    invoke.mockResolvedValue({ rollingStocks: [makeVehicle('1')] });
+    answerWith(makeVehicle('1'));
     await fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findByRole('table')).toBeInTheDocument();
   });
@@ -64,6 +73,34 @@ describe('routes/depot/+page.svelte', () => {
     await fireEvent.click(screen.getByText('44'));
     expect(goto).toHaveBeenCalledOnce();
     expect(goto).toHaveBeenCalledWith('/collection/abc');
+  });
+
+  it('links each vehicle to the formations it is in', async () => {
+    const [used, free] = [makeVehicle('used'), makeVehicle('free', { roadNumber: '002' })];
+    usages.mockResolvedValue([
+      { owned_rolling_stock_id: used.id, formation_id: 'rapido', formation_name: 'Rapido' },
+      { owned_rolling_stock_id: used.id, formation_id: 'tee', formation_name: 'TEE' }
+    ]);
+    await renderDepot(used, free);
+
+    const row = within(screen.getByRole('rowheader', { name: /E\.444 001/ }));
+    expect(await row.findByRole('link', { name: 'Rapido' })).toHaveAttribute(
+      'href',
+      '/train-formations/rapido'
+    );
+    const link = row.getByRole('link', { name: 'TEE' });
+    await fireEvent.click(link);
+    expect(goto).not.toHaveBeenCalled();
+    expect(screen.getByRole('rowheader', { name: /E\.444 002/ })).not.toHaveTextContent(
+      'Formations'
+    );
+  });
+
+  it('shows the depot, and says so, when the formations cannot be read', async () => {
+    usages.mockRejectedValue(new Error('Usage unavailable'));
+    await renderDepot(makeVehicle('1'));
+    expect(await screen.findByText(/Couldn't check which formations/)).toBeInTheDocument();
+    expect(screen.getByRole('table')).toBeInTheDocument();
   });
 
   it('searches and clears a search that finds nothing', async () => {

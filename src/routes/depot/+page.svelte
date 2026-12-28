@@ -10,15 +10,18 @@
   import { getDepotContext } from '#lib/features/depot/DepotState.svelte.ts';
   import DepotTable from '#lib/features/depot/components/DepotTable.svelte';
   import { groupTitle } from '#lib/features/depot/utils/group-title.ts';
+  import { FormationUsageState } from '#lib/state/formation-usage.svelte.ts';
   import { getErrorMessage } from '#lib/shared/domain/index.ts';
 
   const depot = getDepotContext();
   const drawers = getGlobalDrawers();
+  const formationUsage = new FormationUsageState();
 
   let showDrawer = $state(false);
 
   onMount(() => {
     void depot.load();
+    void formationUsage.load();
     return drawers.onSaved('purchase', () => void depot.load());
   });
 </script>
@@ -96,11 +99,16 @@
         </p>
       </div>
 
+      {#if formationUsage.error}
+        <p class="text-sm text-muted-foreground">{m.formations_usage_error()}</p>
+      {/if}
+
       {#if depot.resultCount > 0}
         <DepotTable
           groups={depot.groups}
           sort={depot.sort}
           onSort={(key) => depot.toggleSort(key)}
+          formationsOf={(vehicleId) => formationUsage.formationsOf(vehicleId)}
         />
       {:else}
         <div
