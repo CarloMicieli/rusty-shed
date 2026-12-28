@@ -8,10 +8,3 @@
 export { safeCmd } from './safe-cmd';
 export { logged } from './logged';
 export { normalizeError, isConflict } from './TauriAdapter';
-export {
-  LocaleService,
-  setLocaleService,
-  getLocaleService,
-  setActiveLocale
-} from './LocaleService.svelte';
-export { AppService, setAppService, getAppService } from './AppService.svelte';
