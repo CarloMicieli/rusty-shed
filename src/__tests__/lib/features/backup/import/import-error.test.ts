@@ -7,22 +7,30 @@ describe('importErrorMessage', () => {
   it.each([
     [
       { NotFound: { message: 'manifest.json', error_id: 'e-1' } },
-      `${m['import.error.manifestMissing']()} (manifest.json)`
+      m['import.error.manifestMissing']()
     ],
-    [
-      { DatabaseError: { message: 'locked', error_id: 'e-2' } },
-      `${m['import.error.importFailed']()} (locked)`
-    ],
-    [
-      { Unknown: { message: 'record 12', error_id: 'e-3' } },
-      `${m['import.error.analyzeFailed']()} (record 12)`
-    ],
+    [{ DatabaseError: { message: 'locked', error_id: 'e-2' } }, m['import.error.importFailed']()],
+    [{ Unknown: { message: 'record 12', error_id: 'e-3' } }, m['import.error.analyzeFailed']()],
     [
       { ValidationError: { fields: { version: [{ code: 'x' }] }, error_id: 'e-4' } },
       m.import_error_unsupported_version()
     ],
     [
       { ValidationError: { fields: { path: [{ code: 'x' }] }, error_id: 'e-5' } },
+      m['import.error.analyzeFailed']()
+    ],
+    [
+      {
+        BusinessRule: {
+          reason: { code: 'UNSUPPORTED_VERSION' },
+          message: 'from the backend',
+          error_id: 'e-6'
+        }
+      },
+      `${m['import.error.analyzeFailed']()} (${m.refusal_unsupported_version()})`
+    ],
+    [
+      { BusinessRule: { reason: { code: 'OTHER' }, message: 'from the backend', error_id: 'e-7' } },
       m['import.error.analyzeFailed']()
     ],
     [new Error('Network error'), m['import.error.analyzeFailed']()]
