@@ -5,4 +5,5 @@ pub mod place_details;
 pub mod repositories;
 pub mod train_formation;
 pub mod train_formation_event;
+pub mod train_route;
 pub mod wagon_load;

@@ -31,7 +31,10 @@
     epochWarning,
     yearsWarning
   } from '#lib/features/train-formations/utils/formation-period.ts';
-  import { yearRange } from '#lib/features/train-formations/utils/formation-vehicles.ts';
+  import {
+    yearRange,
+    routeLabel
+  } from '#lib/features/train-formations/utils/formation-vehicles.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { getErrorMessage, type SafeResult } from '#lib/shared/domain/index.ts';
   import { toaster } from '#lib/toaster.ts';
@@ -64,6 +67,7 @@
           .join(' · ')
       : ''
   );
+  const route = $derived(formation && routeLabel(formation.route));
   const ownedCount = $derived(
     formation?.elements.filter((element) => element.assigned_vehicle).length ?? 0
   );
@@ -150,7 +154,8 @@
         start_year: formation.start_year,
         end_year: formation.end_year,
         epoch: formation.epoch,
-        notes: notes.trim() || null
+        notes: notes.trim() || null,
+        route: formation.route
       })
     );
     // The editor stays open, with the text, when saving is rejected
@@ -198,6 +203,7 @@
         <div class="min-w-0 basis-full wrap-anywhere sm:flex-1 sm:basis-0">
           <h1 class="text-2xl font-bold text-foreground lg:text-3xl">{formation.name}</h1>
           {#if details}<p class="text-muted-foreground">{details}</p>{/if}
+          {#if route}<p class="text-muted-foreground">{route}</p>{/if}
           <PeriodWarning text={yearsWarning(formation)} />
         </div>
         <div class="flex items-center gap-2">

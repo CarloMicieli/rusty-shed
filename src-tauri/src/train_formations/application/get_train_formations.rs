@@ -18,6 +18,7 @@ impl GetTrainFormationsUseCase {
 mod tests {
     use super::*;
     use crate::app_uow::testing::MockAppUow;
+    use crate::train_formations::domain::formation::train_route::TrainRoute;
     use crate::train_formations::domain::repository::MockTrainFormationsRepository;
     use crate::train_formations::domain::views::TrainFormationSummary;
     use pretty_assertions::assert_eq;
@@ -30,6 +31,7 @@ mod tests {
             start_year: None,
             end_year: None,
             epoch: None,
+            route: TrainRoute::default(),
             element_count: 0,
             has_traction: false,
             owned_count: 0,

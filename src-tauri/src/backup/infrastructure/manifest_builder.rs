@@ -1283,7 +1283,8 @@ async fn export_train_formations_if_needed(
     }
 
     let tf_rows = sqlx::query(
-        "SELECT id, name, category_id, start_year, end_year, epoch, notes \
+        "SELECT id, name, category_id, start_year, end_year, epoch, notes, \
+                origin, destination, train_number \
          FROM train_formations ORDER BY name",
     )
     .fetch_all(pool)
@@ -1352,6 +1353,11 @@ async fn export_train_formations_if_needed(
             })));
         }
 
+        let optional_text = |column: &str| {
+            tf_row
+                .try_get::<Option<String>, _>(column)
+                .map_err(|e| ExportError::DatabaseError(e.to_string()))
+        };
         train_formations.push(strip_null_fields(json!({
             "id": tf_id,
             "name": tf_row.try_get::<String, _>("name").ok(),
@@ -1360,6 +1366,9 @@ async fn export_train_formations_if_needed(
             "endYear": tf_row.try_get::<Option<i64>, _>("end_year").ok().flatten(),
             "epoch": tf_row.try_get::<Option<String>, _>("epoch").ok().flatten(),
             "notes": tf_row.try_get::<Option<String>, _>("notes").ok().flatten(),
+            "origin": optional_text("origin")?,
+            "destination": optional_text("destination")?,
+            "trainNumber": optional_text("train_number")?,
             "elements": elements,
         })));
     }

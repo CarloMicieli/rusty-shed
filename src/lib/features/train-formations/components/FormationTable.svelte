@@ -7,7 +7,7 @@
   import ActionMenu from '#lib/components/ActionMenu.svelte';
   import * as m from '#lib/paraglide/messages.js';
   import { categoryName } from '../utils/category-name';
-  import { yearRange } from '../utils/formation-vehicles';
+  import { routeLabel, yearRange } from '../utils/formation-vehicles';
 
   interface Props {
     formations: TrainFormationSummary[];
@@ -47,6 +47,7 @@
         {const period = $derived(
           [formation.epoch, yearRange(formation)].filter(Boolean).join(' · ')
         )}
+        {const route = $derived(routeLabel(formation.route))}
         {const details = $derived([category, period].filter(Boolean).join(' · '))}
         <tr class="hover:bg-muted/50">
           <!-- Long words may break, or they would push the table past a phone screen -->
@@ -57,6 +58,7 @@
             >
               {formation.name}
             </a>
+            {#if route}<span class="line-clamp-1 text-muted-foreground">{route}</span>{/if}
             {#if details}
               <span class="line-clamp-1 text-muted-foreground @2xl:hidden">{details}</span>
             {/if}

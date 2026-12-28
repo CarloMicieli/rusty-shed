@@ -5,6 +5,7 @@ use crate::prototypes::domain::livery::LiveryId;
 use crate::prototypes::domain::prototype::PrototypeId;
 use crate::train_formations::domain::formation::matching::MatchRule;
 use crate::train_formations::domain::formation::place_details::PlaceDetails;
+use crate::train_formations::domain::formation::train_route::TrainRoute;
 use crate::train_formations::domain::formation::wagon_load::WagonLoad;
 use sqlx::FromRow;
 
@@ -18,6 +19,8 @@ pub struct TrainFormationRow {
     pub end_year: Option<i32>,
     pub epoch: Option<String>,
     pub notes: Option<String>,
+    #[sqlx(flatten)]
+    pub route: TrainRoute,
     pub created_at: String,
     pub updated_at: String,
     pub version: i64,
@@ -123,6 +126,8 @@ pub struct TrainFormationSummaryRow {
     pub start_year: Option<i32>,
     pub end_year: Option<i32>,
     pub epoch: Option<String>,
+    #[sqlx(flatten)]
+    pub route: TrainRoute,
     pub element_count: i64,
     pub owned_count: i64,
     pub version: i64,

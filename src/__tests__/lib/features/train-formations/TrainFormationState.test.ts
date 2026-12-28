@@ -30,7 +30,8 @@ const values = {
   epoch: 'IV',
   start_year: null,
   end_year: null,
-  notes: null
+  notes: null,
+  route: { origin: null, destination: null, train_number: null }
 } as const;
 
 const failure = (message: string) => ({ ok: false, error: { message } });

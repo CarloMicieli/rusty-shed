@@ -1,10 +1,12 @@
 use crate::core::domain::domain_error::{DomainError, RefusalReason};
 use crate::train_formations::domain::formation::train_formation::TrainFormation;
+use crate::train_formations::domain::formation::train_route::TrainRoute;
 use crate::train_formations::domain::{TrainFormationView, TrainFormationsUowExt};
 
 pub struct CreateTrainFormationUseCase;
 
 impl CreateTrainFormationUseCase {
+    #[allow(clippy::too_many_arguments)]
     #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
     pub async fn execute<U: TrainFormationsUowExt + Send>(
         uow: &mut U,
@@ -14,11 +16,13 @@ impl CreateTrainFormationUseCase {
         end_year: Option<i32>,
         epoch: Option<String>,
         notes: Option<String>,
+        route: TrainRoute,
     ) -> Result<TrainFormationView, DomainError> {
         let id = uuid::Uuid::new_v4().to_string();
         let mut formation = TrainFormation::create(id.clone(), name)?;
 
         formation.update_metadata(category_id, start_year, end_year, epoch, notes)?;
+        formation.set_route(route);
 
         let mut repo = uow.train_formations_repo();
         if repo
@@ -53,6 +57,7 @@ mod tests {
             end_year: None,
             epoch: None,
             notes: None,
+            route: TrainRoute::default(),
             element_count: 0,
             has_traction: false,
         }
@@ -87,6 +92,7 @@ mod tests {
             Some(1985),
             Some("IV".into()),
             None,
+            TrainRoute::default(),
         )
         .await;
 
@@ -112,6 +118,7 @@ mod tests {
             None,
             None,
             None,
+            TrainRoute::default(),
         )
         .await;
         assert!(result.is_err());

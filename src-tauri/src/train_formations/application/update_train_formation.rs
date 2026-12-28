@@ -1,5 +1,6 @@
 use crate::core::domain::domain_error::{DomainError, RefusalReason};
 use crate::train_formations::domain::formation::train_formation::is_same_name;
+use crate::train_formations::domain::formation::train_route::TrainRoute;
 use crate::train_formations::domain::{TrainFormationView, TrainFormationsUowExt};
 
 pub struct UpdateTrainFormationUseCase;
@@ -16,6 +17,7 @@ impl UpdateTrainFormationUseCase {
         end_year: Option<i32>,
         epoch: Option<String>,
         notes: Option<String>,
+        route: TrainRoute,
     ) -> Result<TrainFormationView, DomainError> {
         let mut repo = uow.train_formations_repo();
         let mut formation = repo.find_formation_by_id(&id).await?;
@@ -34,6 +36,7 @@ impl UpdateTrainFormationUseCase {
         }
 
         formation.update_metadata(category_id, start_year, end_year, epoch, notes)?;
+        formation.set_route(route);
 
         repo.save_formation(&formation).await?;
         repo.get_formation_view(&id).await
@@ -60,6 +63,7 @@ mod tests {
             end_year: None,
             epoch: None,
             notes: None,
+            route: TrainRoute::default(),
             elements: vec![],
             pending_events: vec![],
             metadata: Metadata::default(),
@@ -75,6 +79,7 @@ mod tests {
             end_year: None,
             epoch: None,
             notes: None,
+            route: TrainRoute::default(),
             element_count: 0,
             has_traction: false,
         }
@@ -101,6 +106,7 @@ mod tests {
             None,
             None,
             None,
+            TrainRoute::default(),
         )
         .await;
 
@@ -136,6 +142,7 @@ mod tests {
             None,
             None,
             None,
+            TrainRoute::default(),
         )
         .await;
 

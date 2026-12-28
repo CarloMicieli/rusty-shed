@@ -259,8 +259,8 @@ mod roundtrip {
 
         sqlx::query(
             "INSERT INTO train_formations \
-             (id, name, category_id, epoch, notes) \
-             VALUES (?, ?, ?, ?, ?)",
+             (id, name, category_id, epoch, notes, origin, destination, train_number) \
+             VALUES (?, ?, ?, ?, ?, 'Milano', 'Zürich', 'TEE 57')",
         )
         .bind("tf-test-001")
         .bind("Test Formation")
@@ -635,6 +635,12 @@ mod roundtrip {
             .fetch_all(&import_pool)
             .await
             .expect("imported slots");
+        let route: (String, String, String) =
+            sqlx::query_as("SELECT origin, destination, train_number FROM train_formations")
+                .fetch_one(&import_pool)
+                .await
+                .expect("imported route");
+        assert_eq!(route, ("Milano".into(), "Zürich".into(), "TEE 57".into()));
         assert_eq!(exported.len(), 3);
         assert_eq!(imported, exported);
         let rules: Vec<&str> = imported.iter().map(|slot| slot.7.as_str()).collect();
@@ -2682,7 +2688,10 @@ mod roundtrip {
             ),
             ("maintenance_cards", "last_maintenance_date"),
             ("maintenance_events", "notes"),
-            ("train_formations", "epoch, notes"),
+            (
+                "train_formations",
+                "epoch, notes, origin, destination, train_number",
+            ),
             ("wishlists", "notes"),
             (
                 "wishlist_items",

@@ -3,7 +3,8 @@ import type {
   FormationCandidateView,
   FormationElementView,
   PrototypeView,
-  TrainFormationSummary
+  TrainFormationSummary,
+  TrainRoute
 } from '#lib/bindings.ts';
 import type { DepotVehicle } from '#lib/features/depot/index.ts';
 import * as m from '#lib/paraglide/messages.js';
@@ -64,11 +65,27 @@ export function yearRange(formation: Years): string | null {
   return start === end ? String(start) : `${start}–${end}`;
 }
 
+/** "TEE 57 · Milano → Zürich", as far as it is known */
+export function routeLabel({ origin, destination, train_number }: TrainRoute): string {
+  const run = origin || destination ? [origin, '→', destination].filter(Boolean).join(' ') : null;
+  return [train_number, run].filter(Boolean).join(' · ');
+}
+
 export function formationMatches(formation: TrainFormationSummary, query: string): boolean {
-  const { name, category, epoch } = formation;
+  const { name, category, epoch, route } = formation;
   return (
-    includesText([name, category && categoryName(category), epoch, yearRange(formation)], query) ||
-    ranInYear(formation, query)
+    includesText(
+      [
+        name,
+        category && categoryName(category),
+        epoch,
+        yearRange(formation),
+        route.train_number,
+        route.origin,
+        route.destination
+      ],
+      query
+    ) || ranInYear(formation, query)
   );
 }
 

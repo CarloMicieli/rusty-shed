@@ -167,6 +167,8 @@ describe('routes/train-formations/+page.svelte', () => {
     await click('New Formation');
     await fireEvent.input(screen.getByLabelText(/Name/), { target: { value: '  Rapido  ' } });
     await fireEvent.input(screen.getByLabelText('Start Year'), { target: { value: '1975' } });
+    await fireEvent.input(screen.getByLabelText('Origin'), { target: { value: ' Milano ' } });
+    await fireEvent.input(screen.getByLabelText('Train number'), { target: { value: 'TEE 57' } });
     await click('Save');
     await waitFor(() => expect(goto).toHaveBeenCalledWith('/train-formations/new'));
     expect(commands.createTrainFormation).toHaveBeenCalledExactlyOnceWith({
@@ -175,7 +177,8 @@ describe('routes/train-formations/+page.svelte', () => {
       start_year: 1975,
       end_year: null,
       epoch: null,
-      notes: null
+      notes: null,
+      route: { origin: 'Milano', destination: null, train_number: 'TEE 57' }
     });
   });
 

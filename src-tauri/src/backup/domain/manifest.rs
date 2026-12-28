@@ -793,6 +793,13 @@ pub struct TrainFormationRecord {
     pub epoch: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub notes: Option<String>,
+    /// Where the real train ran, and under which number
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub destination: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub train_number: Option<String>,
     #[serde(default)]
     pub elements: Vec<FormationElementRecord>,
 }

@@ -2471,6 +2471,7 @@ export type CreateTrainFormationArgs_Deserialize = {
 	end_year?: Year | null,
 	epoch?: string | null,
 	notes?: string | null,
+	route: TrainRoute_Deserialize,
 };
 
 /**  Arguments for `create_train_formation`. */
@@ -2482,6 +2483,7 @@ export type CreateTrainFormationArgs_Serialize = {
 	end_year: Year | null,
 	epoch: string | null,
 	notes: string | null,
+	route: TrainRoute_Serialize,
 };
 
 /**  Arguments structure for creating a new wishlist. */
@@ -7549,6 +7551,7 @@ export type TrainFormationDetail_Deserialize = {
 	end_year?: number | null,
 	epoch?: string | null,
 	notes?: string | null,
+	route: TrainRoute_Deserialize,
 	/**  Ordered composition slots. */
 	elements: FormationElementView_Deserialize[],
 	/**  Whether the formation has at least one effective traction slot. */
@@ -7564,6 +7567,7 @@ export type TrainFormationDetail_Serialize = {
 	end_year: number | null,
 	epoch: string | null,
 	notes: string | null,
+	route: TrainRoute_Serialize,
 	/**  Ordered composition slots. */
 	elements: FormationElementView_Serialize[],
 	/**  Whether the formation has at least one effective traction slot. */
@@ -7581,6 +7585,7 @@ export type TrainFormationSummary_Deserialize = {
 	start_year?: number | null,
 	end_year?: number | null,
 	epoch?: string | null,
+	route: TrainRoute_Deserialize,
 	element_count: number,
 	/**  Whether the formation has at least one effective traction slot. */
 	has_traction: boolean,
@@ -7598,6 +7603,7 @@ export type TrainFormationSummary_Serialize = {
 	start_year: number | null,
 	end_year: number | null,
 	epoch: string | null,
+	route: TrainRoute_Serialize,
 	element_count: number,
 	/**  Whether the formation has at least one effective traction slot. */
 	has_traction: boolean,
@@ -7619,6 +7625,7 @@ export type TrainFormationView_Deserialize = {
 	end_year?: number | null,
 	epoch?: string | null,
 	notes?: string | null,
+	route: TrainRoute_Deserialize,
 	element_count: number,
 	has_traction: boolean,
 };
@@ -7632,8 +7639,28 @@ export type TrainFormationView_Serialize = {
 	end_year: number | null,
 	epoch: string | null,
 	notes: string | null,
+	route: TrainRoute_Serialize,
 	element_count: number,
 	has_traction: boolean,
+};
+
+/**  The ends of the run of a real train, and its number. All of it is optional. */
+export type TrainRoute = TrainRoute_Serialize | TrainRoute_Deserialize;
+
+/**  The ends of the run of a real train, and its number. All of it is optional. */
+export type TrainRoute_Deserialize = {
+	origin?: string | null,
+	destination?: string | null,
+	/**  With its prefix, if it has one, as in `TEE 57`. */
+	train_number?: string | null,
+};
+
+/**  The ends of the run of a real train, and its number. All of it is optional. */
+export type TrainRoute_Serialize = {
+	origin: string | null,
+	destination: string | null,
+	/**  With its prefix, if it has one, as in `TEE 57`. */
+	train_number: string | null,
 };
 
 /**  Arguments structure for updating a single mutable field of a collection item. */
@@ -8138,6 +8165,7 @@ export type UpdateTrainFormationArgs_Deserialize = {
 	end_year?: Year | null,
 	epoch?: string | null,
 	notes?: string | null,
+	route: TrainRoute_Deserialize,
 };
 
 /**  Arguments for `update_train_formation`. */
@@ -8149,6 +8177,7 @@ export type UpdateTrainFormationArgs_Serialize = {
 	end_year: Year | null,
 	epoch: string | null,
 	notes: string | null,
+	route: TrainRoute_Serialize,
 };
 
 /**

@@ -127,7 +127,8 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
         let updated_rows = sqlx::query(
             r#"UPDATE train_formations
                SET name = ?, category_id = ?, start_year = ?, end_year = ?,
-                   epoch = ?, notes = ?, updated_at = ?,
+                   epoch = ?, notes = ?, origin = ?, destination = ?, train_number = ?,
+                   updated_at = ?,
                    version = version + 1
                WHERE id = ? AND version = ?"#,
         )
@@ -137,6 +138,9 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
         .bind(formation.end_year)
         .bind(&formation.epoch)
         .bind(&formation.notes)
+        .bind(&formation.route.origin)
+        .bind(&formation.route.destination)
+        .bind(&formation.route.train_number)
         .bind(&now)
         .bind(&formation.id)
         .bind(expected_version)
@@ -171,8 +175,8 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
         sqlx::query(
             r#"INSERT INTO train_formations
                (id, name, category_id, start_year, end_year, epoch, notes,
-                created_at, updated_at, version)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)"#,
+                origin, destination, train_number, created_at, updated_at, version)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)"#,
         )
         .bind(&formation.id)
         .bind(&formation.name)
@@ -181,6 +185,9 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
         .bind(formation.end_year)
         .bind(&formation.epoch)
         .bind(&formation.notes)
+        .bind(&formation.route.origin)
+        .bind(&formation.route.destination)
+        .bind(&formation.route.train_number)
         .bind(&now)
         .bind(&now)
         .execute(&mut *self.conn)
@@ -198,7 +205,7 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
     pub async fn find_by_id_raw(&mut self, id: &str) -> Result<TrainFormation, DomainError> {
         let row: Option<TrainFormationRow> = sqlx::query_as(
             "SELECT id, name, category_id, start_year, end_year, epoch, notes,
-                    created_at, updated_at, version
+                    origin, destination, train_number, created_at, updated_at, version
              FROM train_formations WHERE id = ?",
         )
         .bind(id)
@@ -266,6 +273,7 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
             end_year: row.end_year,
             epoch: row.epoch,
             notes: row.notes,
+            route: row.route,
             elements: domain_elements,
             pending_events: Vec::new(),
             metadata: Metadata {
@@ -303,7 +311,7 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
     ) -> Result<TrainFormationDetail, DomainError> {
         let row: Option<TrainFormationRow> = sqlx::query_as(
             "SELECT id, name, category_id, start_year, end_year, epoch, notes,
-                    created_at, updated_at, version
+                    origin, destination, train_number, created_at, updated_at, version
              FROM train_formations WHERE id = ?",
         )
         .bind(id)
@@ -340,6 +348,7 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
             end_year: row.end_year,
             epoch: row.epoch,
             notes: row.notes,
+            route: row.route,
             elements,
             has_traction,
         })
@@ -357,6 +366,9 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
                    tf.start_year,
                    tf.end_year,
                    tf.epoch,
+                   tf.origin,
+                   tf.destination,
+                   tf.train_number,
                    COUNT(fe.id) AS element_count,
                    COUNT(v.id) AS owned_count,
                    tf.version,
@@ -402,7 +414,7 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
     pub async fn get_view(&mut self, id: &str) -> Result<TrainFormationView, DomainError> {
         let row: TrainFormationRow = sqlx::query_as(
             "SELECT id, name, category_id, start_year, end_year, epoch, notes,
-                    created_at, updated_at, version
+                    origin, destination, train_number, created_at, updated_at, version
              FROM train_formations WHERE id = ?",
         )
         .bind(id)

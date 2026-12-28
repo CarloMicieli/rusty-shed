@@ -6,6 +6,7 @@ use crate::prototypes::domain::livery::LiveryId;
 use crate::prototypes::domain::prototype::PrototypeView;
 use crate::train_formations::domain::formation::matching::{MatchRule, VehicleMatch};
 use crate::train_formations::domain::formation::place_details::Evidence;
+use crate::train_formations::domain::formation::train_route::TrainRoute;
 use crate::train_formations::domain::formation::wagon_load::{LoadsTooLong, WagonLoad};
 
 /// Post-write response for `create_train_formation` and `update_train_formation`.
@@ -18,6 +19,7 @@ pub struct TrainFormationView {
     pub end_year: Option<i32>,
     pub epoch: Option<String>,
     pub notes: Option<String>,
+    pub route: TrainRoute,
     pub element_count: i64,
     pub has_traction: bool,
 }
@@ -31,6 +33,7 @@ pub struct TrainFormationSummary {
     pub start_year: Option<i32>,
     pub end_year: Option<i32>,
     pub epoch: Option<String>,
+    pub route: TrainRoute,
     pub element_count: i64,
     /// Whether the formation has at least one effective traction slot.
     pub has_traction: bool,
@@ -50,6 +53,7 @@ pub struct TrainFormationDetail {
     pub end_year: Option<i32>,
     pub epoch: Option<String>,
     pub notes: Option<String>,
+    pub route: TrainRoute,
     /// Ordered composition slots.
     pub elements: Vec<FormationElementView>,
     /// Whether the formation has at least one effective traction slot.

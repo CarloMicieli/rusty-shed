@@ -174,6 +174,7 @@ pub fn summary_row_to_view(
         start_year: row.start_year,
         end_year: row.end_year,
         epoch: row.epoch,
+        route: row.route,
         element_count: row.element_count,
         has_traction,
         owned_count,
@@ -196,6 +197,7 @@ pub fn formation_row_to_view(
         end_year: row.end_year,
         epoch: row.epoch,
         notes: row.notes,
+        route: row.route,
         element_count,
         has_traction,
     }

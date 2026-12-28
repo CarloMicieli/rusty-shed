@@ -25,6 +25,7 @@ mod tests {
     use crate::prototypes::domain::classification::RollingStockCategory;
     use crate::prototypes::domain::prototype::{Prototype, PrototypeView};
     use crate::train_formations::domain::formation::matching::MatchRule;
+    use crate::train_formations::domain::formation::train_route::TrainRoute;
     use crate::train_formations::domain::repository::MockTrainFormationsRepository;
     use crate::train_formations::domain::views::{
         FormationElementView, PlaceDetailsView, TrainFormationDetail,
@@ -40,6 +41,7 @@ mod tests {
             end_year: None,
             epoch: Some("V".into()),
             notes: None,
+            route: TrainRoute::default(),
             elements: vec![FormationElementView {
                 id: "el-1".into(),
                 position_order: 0,

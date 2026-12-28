@@ -7,6 +7,7 @@ use crate::train_formations::domain::formation::formation_element::FormationElem
 use crate::train_formations::domain::formation::matching::MatchRule;
 use crate::train_formations::domain::formation::place_details::PlaceDetails;
 use crate::train_formations::domain::formation::train_formation_event::TrainFormationEvent;
+use crate::train_formations::domain::formation::train_route::TrainRoute;
 use crate::train_formations::domain::formation::wagon_load::WagonLoad;
 use serde::{Deserialize, Serialize};
 
@@ -36,6 +37,9 @@ pub struct TrainFormation {
 
     /// Optional Markdown notes.
     pub notes: Option<String>,
+
+    /// Where the train ran.
+    pub route: TrainRoute,
 
     /// Ordered composition slots.
     pub elements: Vec<FormationElement>,
@@ -103,6 +107,7 @@ impl TrainFormation {
             end_year: None,
             epoch: None,
             notes: None,
+            route: TrainRoute::default(),
             elements: Vec::new(),
             pending_events: Vec::new(),
             metadata: Metadata::default(),
@@ -137,6 +142,7 @@ impl TrainFormation {
         };
         copy.pending_events.push(ev.clone());
         copy.apply_event(&ev);
+        copy.set_route(self.route.clone());
         for (position, element) in (0..).zip(&self.elements) {
             copy.add_element(element.copy(new_id(), position, with_models));
         }
@@ -193,6 +199,15 @@ impl TrainFormation {
         self.pending_events.push(ev.clone());
         self.apply_event(&ev);
         Ok(())
+    }
+
+    /// Tell where the train ran, and under which number.
+    pub fn set_route(&mut self, route: TrainRoute) {
+        let ev = TrainFormationEvent::RouteSet {
+            route: route.trimmed(),
+        };
+        self.pending_events.push(ev.clone());
+        self.apply_event(&ev);
     }
 
     /// The slot with the given ID.
@@ -529,6 +544,9 @@ impl TrainFormation {
                 self.end_year = *end_year;
                 self.epoch = epoch.clone();
                 self.notes = notes.clone();
+            }
+            TrainFormationEvent::RouteSet { route } => {
+                self.route = route.clone();
             }
             TrainFormationEvent::ElementAdded { element } => {
                 self.elements.push(element.clone());

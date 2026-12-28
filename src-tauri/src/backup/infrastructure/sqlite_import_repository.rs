@@ -1823,8 +1823,9 @@ impl SqliteImportRepository {
             let label = formation.name.clone();
             let result = sqlx::query(
                 "INSERT INTO train_formations \
-                 (id, name, category_id, start_year, end_year, epoch, notes) \
-                 VALUES (?, ?, ?, ?, ?, ?, ?)",
+                 (id, name, category_id, start_year, end_year, epoch, notes, \
+                  origin, destination, train_number) \
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             )
             .bind(&formation.id)
             .bind(&formation.name)
@@ -1833,6 +1834,9 @@ impl SqliteImportRepository {
             .bind(formation.end_year)
             .bind(&formation.epoch)
             .bind(&formation.notes)
+            .bind(&formation.origin)
+            .bind(&formation.destination)
+            .bind(&formation.train_number)
             .execute(&mut **tx)
             .await;
             if !log.saved(ImportRecordType::TrainFormations, &label, result)? {
@@ -3559,6 +3563,9 @@ mod tests {
                 end_year: None,
                 epoch: Some("V".to_string()),
                 notes: None,
+                origin: None,
+                destination: None,
+                train_number: None,
                 elements: vec![crate::backup::domain::FormationElementRecord {
                     id: "trn:formation-element:e2e:001".to_string(),
                     prototype_id: "trn:prototype:e2e:001".to_string(),

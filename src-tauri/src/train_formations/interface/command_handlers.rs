@@ -56,6 +56,7 @@ pub async fn create_train_formation_inner(
         args.end_year.map(|y| y.value()),
         args.epoch,
         args.notes,
+        args.route,
     )
     .await?;
     uow.commit().await?;
@@ -81,6 +82,7 @@ pub async fn update_train_formation_inner(
         args.end_year.map(|y| y.value()),
         args.epoch,
         args.notes,
+        args.route,
     )
     .await?;
     uow.commit().await?;
@@ -640,6 +642,7 @@ mod tests {
     use crate::core::domain::domain_error::RefusalReason;
     use crate::train_formations::domain::formation::matching::MatchRule;
     use crate::train_formations::domain::formation::place_details::Evidence;
+    use crate::train_formations::domain::formation::train_route::TrainRoute;
     use crate::train_formations::domain::formation::wagon_load::{ContainerSize, WagonLoad};
     use crate::train_formations::interface::command_args::WagonLoadArgs;
     use pretty_assertions::{assert_eq, assert_ne};
@@ -700,6 +703,7 @@ mod tests {
             end_year: None,
             epoch: None,
             notes: None,
+            route: TrainRoute::default(),
         };
         let result = create_train_formation_inner(&state, args).await;
         assert!(
@@ -719,6 +723,7 @@ mod tests {
             end_year: None,
             epoch: None,
             notes: None,
+            route: TrainRoute::default(),
         };
         let result = create_train_formation_inner(&state, args).await;
         assert!(
@@ -741,6 +746,7 @@ mod tests {
                 end_year: None,
                 epoch: None,
                 notes: None,
+                route: TrainRoute::default(),
             },
         )
         .await
@@ -756,6 +762,7 @@ mod tests {
                 end_year: None,
                 epoch: None,
                 notes: Some("Updated in test".to_string()),
+                route: TrainRoute::default(),
             },
         )
         .await
@@ -779,6 +786,7 @@ mod tests {
                 end_year: None,
                 epoch: None,
                 notes: None,
+                route: TrainRoute::default(),
             },
         )
         .await
@@ -826,6 +834,7 @@ mod tests {
                 end_year: None,
                 epoch: None,
                 notes: None,
+                route: TrainRoute::default(),
             },
         )
         .await
@@ -1038,6 +1047,7 @@ mod tests {
             end_year: None,
             epoch: None,
             notes: None,
+            route: TrainRoute::default(),
         };
         create_train_formation_inner(&state, args)
             .await
@@ -1076,6 +1086,7 @@ mod tests {
                     end_year: None,
                     epoch: None,
                     notes: None,
+                    route: TrainRoute::default(),
                 },
             )
             .await
@@ -1138,6 +1149,7 @@ mod tests {
             end_year: None,
             epoch: None,
             notes: None,
+            route: TrainRoute::default(),
         }
     }
 
@@ -1149,6 +1161,7 @@ mod tests {
             end_year: None,
             epoch: None,
             notes: Some("Edited".into()),
+            route: TrainRoute::default(),
         }
     }
 
@@ -1317,6 +1330,11 @@ mod tests {
             start_year: Year::try_from(1974).ok(),
             epoch: Some("IV".into()),
             notes: Some("Classic".into()),
+            route: TrainRoute {
+                origin: Some(" Milano ".into()),
+                destination: Some("  ".into()),
+                train_number: Some("TEE 57".into()),
+            },
             ..args_named("Gottardo")
         };
         let id = create_train_formation_inner(&state, args)
@@ -1363,6 +1381,14 @@ mod tests {
             assert_eq!(copy.start_year, Some(1974));
             assert_eq!(copy.epoch.as_deref(), Some("IV"));
             assert_eq!(copy.notes.as_deref(), Some("Classic"));
+            assert_eq!(
+                copy.route,
+                TrainRoute {
+                    origin: Some("Milano".into()),
+                    destination: None,
+                    train_number: Some("TEE 57".into()),
+                }
+            );
             assert_eq!(copy.elements.len(), 2);
             let place = &copy.elements[0];
             assert_ne!(place.id, engine);
@@ -1441,7 +1467,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn it_should_keep_the_loads_in_a_copy_and_after_an_undo(pool: SqlitePool) {
+    async fn it_should_keep_the_route_and_the_loads_in_a_copy(pool: SqlitePool) {
         let state = app_state(pool.clone());
         insert_vehicle(&pool).await;
         sqlx::query(
@@ -1450,7 +1476,16 @@ mod tests {
             .execute(&pool)
             .await
             .expect("make it a wagon");
-        let id = create_train_formation_inner(&state, args_named("Containers"))
+        let route = TrainRoute {
+            origin: Some("Genova".into()),
+            destination: Some("Basel".into()),
+            train_number: Some("43012".into()),
+        };
+        let args = CreateTrainFormationArgs {
+            route: route.clone(),
+            ..args_named("Containers")
+        };
+        let id = create_train_formation_inner(&state, args)
             .await
             .expect("create")
             .id;
@@ -1516,7 +1551,9 @@ mod tests {
         )
         .await
         .expect("duplicate");
-        let copied = detail_of(&state, &copy.id).await.elements.remove(0);
+        let mut copy = detail_of(&state, &copy.id).await;
+        assert_eq!(copy.route, route);
+        let copied = copy.elements.remove(0);
         assert_eq!(copied.loads, loads);
         assert_eq!(copied.match_rule, MatchRule::Family);
         assert_eq!(copied.details.road_number.as_deref(), Some("4505 123"));

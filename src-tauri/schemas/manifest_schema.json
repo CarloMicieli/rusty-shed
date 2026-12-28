@@ -1755,6 +1755,9 @@
           "description": "Roman-numeral modelling epoch for the formation"
         },
         "notes": { "type": "string", "description": "Optional notes about the formation" },
+        "origin": { "type": "string", "description": "Where the real train started" },
+        "destination": { "type": "string", "description": "Where the real train ended" },
+        "trainNumber": { "type": "string", "description": "Number of the real train" },
         "elements": {
           "type": "array",
           "items": { "$ref": "#/$defs/FormationElement" },

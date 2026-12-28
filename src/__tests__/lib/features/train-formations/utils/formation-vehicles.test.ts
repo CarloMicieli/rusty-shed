@@ -5,6 +5,7 @@ import {
   formationMatches,
   moveItem,
   nextEmptyPlace,
+  routeLabel,
   yearRange
 } from '#lib/features/train-formations/utils/formation-vehicles.ts';
 import { categoryName } from '#lib/features/train-formations/utils/category-name.ts';
@@ -62,6 +63,18 @@ describe('yearRange', () => {
     [null, null, null]
   ])('%s to %s', (start_year, end_year, expected) => {
     expect(yearRange(makeDetail({ start_year, end_year }))).toBe(expected);
+  });
+});
+
+describe('routeLabel', () => {
+  it.each([
+    [null, null, null, ''],
+    [null, null, 'TEE 57', 'TEE 57'],
+    ['Milano', 'Zürich', 'TEE 57', 'TEE 57 · Milano → Zürich'],
+    ['Milano', null, null, 'Milano →'],
+    [null, 'Zürich', null, '→ Zürich']
+  ])('from %s to %s as %s', (origin, destination, train_number, expected) => {
+    expect(routeLabel({ origin, destination, train_number })).toBe(expected);
   });
 });
 
@@ -123,6 +136,15 @@ describe('formationMatches', () => {
     expect(formationMatches(makeSummary({ name: 'TEE', start_year, end_year }), query)).toBe(
       expected
     );
+  });
+
+  it('finds a train by its number and by where it ran', () => {
+    const route = { origin: 'Milano', destination: 'Zürich', train_number: 'TEE 57' };
+    const train = makeSummary({ route });
+    for (const query of ['milano', 'zürich', 'tee 57']) {
+      expect(formationMatches(train, query)).toBe(true);
+    }
+    expect(formationMatches(train, 'Basel')).toBe(false);
   });
 
   it('finds a built-in category by the name it has on screen', () => {
