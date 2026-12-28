@@ -12,6 +12,10 @@ default-run = "rusty-shed"
 name = "gen_types"
 path = "src/bin/gen_types.rs"
 
+[[bin]]
+name = "check_seed"
+path = "src/bin/check_seed.rs"
+
 [lib]
 # The `_lib` suffix may seem redundant, but it is necessary
 # to make the lib name unique and wouldn't conflict with the bin name.

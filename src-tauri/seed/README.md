@@ -190,87 +190,52 @@ classification and flags for the actual vehicle.
 
 ## 5. Validate before committing
 
-At minimum, check the following before opening a pull request:
+Run this from the repository root:
 
-- [ ] The CSV opens as separate columns in a spreadsheet application.
-- [ ] GitHub recognizes it as a CSV and displays a normal table
-      preview.
-- [ ] The file is UTF-8 and comma-delimited.
-- [ ] Every row has exactly the same number of fields as the header.
-- [ ] There are no duplicate prototype IDs.
-- [ ] Every `railway_company_id` exists in the railway-company seed
-      CSV.
-- [ ] Every translation `prototype_id` exists in the prototype
-      master-data CSV.
-- [ ] There is no more than one translation row for a given
-      `prototype_id`.
-- [ ] The master-data and translation files use their exact existing
-      headers.
-- [ ] Enum values match values already supported by the project.
-- [ ] Boolean values follow the existing `0`/`1` convention.
-- [ ] Empty values are represented by empty fields, not placeholder
-      text.
-
-### Optional validation with Python
-
-Run this from the repository root, adjusting the paths to the actual
-seed filenames:
-
-```python
-import csv
-from pathlib import Path
-
-master_path = Path("seed/railway_prototypes.csv")
-companies_path = Path("seed/railway_companies.csv")
-translations_path = Path("seed/railway_prototype_translations.csv")
-
-def read_csv(path):
-    # utf-8-sig also detects and removes a BOM if one is present.
-    with path.open("r", encoding="utf-8-sig", newline="") as file:
-        reader = csv.DictReader(file)
-        if reader.fieldnames is None:
-            raise ValueError(f"{path}: missing header")
-        rows = list(reader)
-        expected_columns = len(reader.fieldnames)
-        for line_number, row in enumerate(rows, start=2):
-            if None in row or any(value is None for value in row.values()):
-                raise ValueError(
-                    f"{path}:{line_number}: wrong number of columns"
-                )
-        return reader.fieldnames, rows
-
-company_headers, companies = read_csv(companies_path)
-master_headers, prototypes = read_csv(master_path)
-translation_headers, translations = read_csv(translations_path)
-
-company_ids = {row["id"] for row in companies}
-prototype_ids = [row["id"] for row in prototypes]
-prototype_id_set = set(prototype_ids)
-
-assert len(prototype_ids) == len(prototype_id_set), "Duplicate prototype IDs"
-
-for row in prototypes:
-    assert row["railway_company_id"] in company_ids, (
-        f"Unknown railway company: {row['railway_company_id']}"
-    )
-
-translation_ids = [row["prototype_id"] for row in translations]
-assert len(translation_ids) == len(set(translation_ids)), (
-    "Duplicate translation rows"
-)
-
-for prototype_id in translation_ids:
-    assert prototype_id in prototype_id_set, (
-        f"Translation references unknown prototype: {prototype_id}"
-    )
-
-print("CSV structure and references look valid.")
+```sh
+pnpm seed:check
 ```
 
-Check the actual filenames and headers in your repository before running
-the script. If the project has a schema validator or import test, run
-that as well; structural CSV validation does not prove that enum values
-or business rules are valid.
+It creates an empty database in a temporary folder, never the one of the
+application, runs the migrations, imports every file of this folder and
+reads the records back. It lists all the problems at once, each with its
+file, row and id, for example:
+
+```text
+prototypes.csv:12 [trn:prototype:rhb-example] specification_type: `WAGON` is not a category
+```
+
+The command checks:
+
+- the header, and the number of columns of every row;
+- ids that are repeated, or don't have the right prefix, and records that
+  are the same under another id;
+- railway companies, manufacturers and prototypes that a row refers to;
+- categories, types, service levels, statuses and the other values that
+  the application must know;
+- numbers, dates and `0`/`1` values;
+- the names of a livery, which are needed in all four languages.
+
+It also warns, in one line, about prototypes that have no row of
+translations. That is not an error.
+
+To check files that are somewhere else, give their folder. The files that
+are not in it are taken from the application:
+
+```sh
+pnpm seed:check /path/to/folder
+```
+
+CI runs the same command before the tests. The tests have no copy of the
+data, so a change in a CSV needs no change in a test. A new column is added
+to `SeedFile::columns` in `src-tauri/src/core/infrastructure/seed_files.rs`.
+
+The command can't tell whether the data is true. Check these by hand:
+
+- [ ] GitHub recognizes the file as a CSV and displays a normal table
+      preview.
+- [ ] Empty values are represented by empty fields, not placeholder
+      text.
 
 ## 6. Keep the dataset useful and maintainable
 
@@ -301,7 +266,7 @@ In the pull request description, include:
 - Whether a railway company was added to the company seed data.
 - Any new enum values or schema changes required (these should be
   coordinated with the application changes).
-- Confirmation that the CSV validation checklist was completed.
+- Confirmation that `pnpm seed:check` passes.
 
 A contribution is ready when the master row, translation row, company
 reference, and CSV formatting are all consistent.

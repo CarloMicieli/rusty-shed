@@ -31,6 +31,7 @@
     "rust:coverage": "cargo llvm-cov --manifest-path src-tauri/Cargo.toml --lcov --output-path coverage/lcov.info",
     "rust:crap": "cargo crap --path src-tauri/ --lcov coverage/lcov.info",
     "specta:generate": "cargo run --bin gen_types --manifest-path src-tauri/Cargo.toml",
+    "seed:check": "cargo run --bin check_seed --manifest-path src-tauri/Cargo.toml",
     "release:version": "node scripts/set-version.mjs"
   },
   "license": "MIT",

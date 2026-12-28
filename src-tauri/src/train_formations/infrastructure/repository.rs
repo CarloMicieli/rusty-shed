@@ -2117,36 +2117,6 @@ mod tests {
 
     // ── prototype_repo tests ──────────────────────────────────────────────────
 
-    /// Running the prototype seed twice must not change the row count (`INSERT OR IGNORE`).
-    #[sqlx::test(migrations = "./migrations")]
-    async fn it_should_seed_prototypes_idempotently(pool: SqlitePool) {
-        crate::core::infrastructure::seeder::seed_railway_companies(&pool)
-            .await
-            .expect("seed railway companies");
-
-        crate::core::infrastructure::seeder::seed_prototypes(&pool)
-            .await
-            .expect("first seed");
-        let count_first: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM prototypes")
-            .fetch_one(&pool)
-            .await
-            .expect("count after first seed");
-
-        crate::core::infrastructure::seeder::seed_prototypes(&pool)
-            .await
-            .expect("second seed");
-        let count_second: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM prototypes")
-            .fetch_one(&pool)
-            .await
-            .expect("count after second seed");
-
-        assert!(count_first > 0, "seed must insert at least one prototype");
-        assert_eq!(
-            count_first, count_second,
-            "second seed must not change row count (INSERT OR IGNORE)"
-        );
-    }
-
     /// Attempting to delete a prototype referenced by a formation element must fail
     /// with a FOREIGN KEY constraint error (`ON DELETE RESTRICT`).
     #[sqlx::test(migrations = "./migrations")]
