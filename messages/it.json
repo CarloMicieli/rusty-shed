@@ -316,6 +316,7 @@
   "enum_track_type_straight": "Rettilineo",
   "enum_track_type_curve": "Curvo",
   "enum_track_type_turnout": "Scambio",
+  "enum_track_type_crossing": "Incrocio",
   "enum_track_type_flex_track": "Binario flessibile",
   "enum_track_code_70": "Code 70",
   "enum_track_code_75": "Code 75",

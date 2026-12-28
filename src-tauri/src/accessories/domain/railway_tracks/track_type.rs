@@ -12,6 +12,7 @@ pub enum TrackType {
     Straight,
     Curve,
     Turnout,
+    Crossing,
     FlexTrack,
 }
 
@@ -33,6 +34,9 @@ mod validator_tests {
     #[rstest]
     #[case("STRAIGHT")]
     #[case("CURVE")]
+    #[case("TURNOUT")]
+    #[case("CROSSING")]
+    #[case("FLEX_TRACK")]
     fn it_should_accept_every_valid_track_type(#[case] s: &str) {
         assert!(validate_track_type(s, &()).is_ok());
         assert!(validate_track_type(&s.to_lowercase(), &()).is_ok());

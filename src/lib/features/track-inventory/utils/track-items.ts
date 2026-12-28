@@ -26,6 +26,8 @@ export function trackTypeLabel(type: TrackType): string {
       return m.enum_track_type_curve();
     case 'TURNOUT':
       return m.enum_track_type_turnout();
+    case 'CROSSING':
+      return m.enum_track_type_crossing();
     case 'FLEX_TRACK':
       return m.enum_track_type_flex_track();
     default:

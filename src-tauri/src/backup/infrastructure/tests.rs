@@ -1825,9 +1825,9 @@ mod roundtrip {
             "INSERT INTO track_products \
              (id, track_id, manufacturer_id, product_code, track_type, track_code) \
              VALUES ('tp-2', 'trn:track:test-manufacturer:24224', 'trn:manufacturer:test-manufacturer', \
-                     '24224', 'CURVE', 'CODE_83')",
+                     '24224', 'CROSSING', 'CODE_83')",
             "INSERT INTO track_product_translations (track_id, language_code, description) VALUES \
-             ('trn:track:test-manufacturer:24224', 'de', 'Bogen')",
+             ('trn:track:test-manufacturer:24224', 'de', 'Kreuzung')",
             "INSERT INTO railway_model_translations (railway_model_id, language_code, description) VALUES \
              ('trn:railway-model:test-manufacturer:test-001', 'de', 'Testlokomotive')",
             "INSERT INTO track_inventories (id, name) VALUES ('trn:track-inventory:main', 'Main')",
@@ -1858,7 +1858,7 @@ mod roundtrip {
         for sql in [
             "SELECT track_id || language_code || COALESCE(description, '-') || COALESCE(details, '-') \
              FROM track_product_translations ORDER BY 1",
-            "SELECT track_id || COALESCE(length_mm, '-') || '/' || COALESCE(radius_mm, '-') \
+            "SELECT track_id || track_type || COALESCE(length_mm, '-') || '/' || COALESCE(radius_mm, '-') \
              FROM track_products ORDER BY 1",
             "SELECT railway_model_id || language_code || COALESCE(description, '-') \
              FROM railway_model_translations ORDER BY 1",
