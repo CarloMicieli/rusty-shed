@@ -87,6 +87,7 @@
     type="text"
     value={query}
     placeholder={m.app_search_placeholder()}
+    aria-label={m.app_search_label()}
     class="focus:border-primary-500 rounded-full py-2 pl-10 text-sm transition-colors"
     oninput={(e) => handleInput((e.currentTarget as HTMLInputElement).value)}
     onkeydown={handleKeydown}
@@ -151,6 +152,7 @@
           type="text"
           value={query}
           placeholder={m.app_search_mobile_placeholder()}
+          aria-label={m.app_search_label()}
           class="border-primary-500 rounded-xl py-4 pl-12 text-lg shadow-xl"
           autofocus
           oninput={(e) => handleInput((e.currentTarget as HTMLInputElement).value)}

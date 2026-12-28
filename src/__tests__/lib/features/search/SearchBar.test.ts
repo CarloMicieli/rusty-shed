@@ -45,6 +45,14 @@ describe('SearchBar', () => {
     vi.restoreAllMocks();
   });
 
+  it('gives both search fields a name', async () => {
+    const { container } = render(SearchBar);
+    // The button that opens the field of small windows
+    await fireEvent.click(container.querySelector('button')!);
+
+    expect(screen.getAllByRole('textbox', { name: m.app_search_label() })).toHaveLength(2);
+  });
+
   it('does not search for less than 2 characters', async () => {
     render(SearchBar);
     await searchFor('a');

@@ -81,7 +81,7 @@
         <span class="text-xs tracking-widest text-muted-foreground uppercase">
           {m.signal_failure_label_error_code()}
         </span>
-        <span class="font-mono text-sm break-all text-white">{errorId}</span>
+        <span class="font-mono text-sm break-all text-foreground">{errorId}</span>
       </div>
 
       <!-- MODULE -->
@@ -89,7 +89,7 @@
         <span class="text-xs tracking-widest text-muted-foreground uppercase">
           {m.signal_failure_label_module()}
         </span>
-        <span class="text-sm text-white">{moduleLabel}</span>
+        <span class="text-sm text-foreground">{moduleLabel}</span>
       </div>
 
       <!-- STATUS -->
@@ -97,7 +97,7 @@
         <span class="text-xs tracking-widest text-muted-foreground uppercase">
           {m.signal_failure_label_status()}
         </span>
-        <span class="text-sm text-white">{m.signal_failure_status_value()}</span>
+        <span class="text-sm text-foreground">{m.signal_failure_status_value()}</span>
       </div>
     </div>
 
@@ -111,7 +111,7 @@
       </button>
       <button
         onclick={handleReport}
-        class="flex-1 rounded-[6px] border border-layout-border px-6 py-3 text-sm font-medium text-muted-foreground transition-colors hover:text-white"
+        class="flex-1 rounded-[6px] border border-layout-border px-6 py-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
       >
         {m.signal_failure_action_report()}
       </button>
