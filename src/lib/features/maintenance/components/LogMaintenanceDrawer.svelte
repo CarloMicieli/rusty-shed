@@ -182,7 +182,6 @@
             : null
       });
       if (!result.ok) {
-        console.error('[LogMaintenanceDrawer] Submit error:', result.error);
         error = sparePartsErrorMessage(result.error, m.maintenance_add_event_error());
         return;
       }

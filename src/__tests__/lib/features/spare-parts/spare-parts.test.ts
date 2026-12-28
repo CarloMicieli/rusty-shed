@@ -56,7 +56,7 @@ describe('spare parts utilities', () => {
     expect(message(stockError('error_pieces_already_used', 3, 47))).toBe(
       'These pieces were already used by a service: 47 would be missing'
     );
-    expect(message(new Error('Disk full'))).toBe('Failed: Disk full');
+    expect(message(new Error('Disk full'))).toBe('Failed: An unexpected error occurred.');
   });
 });
 

@@ -100,7 +100,7 @@ describe('RenameInventoryDialog', () => {
     });
     await fireEvent.submit(screen.getByRole('dialog').querySelector('form') as HTMLFormElement);
 
-    expect(await screen.findByText(/: Rename failed$/)).toBeInTheDocument();
+    expect(await screen.findByText(/: error_toast_unknown$/)).toBeInTheDocument();
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 });

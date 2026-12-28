@@ -152,7 +152,7 @@ describe('routes/accessories/tracks/+page.svelte', () => {
     async (command) => {
       commands[command].mockRejectedValueOnce(new Error('Track database unavailable'));
       render(RailwayTracksPage);
-      expect(await screen.findByRole('alert')).toHaveTextContent('Track database unavailable');
+      expect(await screen.findByRole('alert')).toHaveTextContent('An unexpected error occurred.');
 
       await fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
       expect(await screen.findByRole('table')).toBeInTheDocument();
@@ -160,7 +160,7 @@ describe('routes/accessories/tracks/+page.svelte', () => {
   );
 
   it.each(['getRailwayTrackInventories', 'getRailwayTrackInventory'] as const)(
-    'shows the backend message when %s is rejected by a command',
+    'explains the error without the text of the backend when %s is rejected by a command',
     async (command) => {
       commands[command].mockRejectedValueOnce({
         DatabaseError: { message: 'disk I/O error', error_id: 'ERR-1' }
@@ -168,8 +168,8 @@ describe('routes/accessories/tracks/+page.svelte', () => {
       render(RailwayTracksPage);
 
       const alert = await screen.findByRole('alert');
-      expect(alert).toHaveTextContent('disk I/O error');
-      expect(alert).not.toHaveTextContent('[object Object]');
+      expect(alert).toHaveTextContent("The database can't be read or changed.");
+      expect(alert).not.toHaveTextContent('disk I/O error');
     }
   );
 

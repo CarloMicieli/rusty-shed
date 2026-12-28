@@ -74,7 +74,6 @@
       onSaved(result.data);
       return;
     }
-    console.error('[Prototypes] Failed to save the livery:', result.error);
     saveError =
       result.error.kind === 'conflict'
         ? m.liveries_error_duplicate()

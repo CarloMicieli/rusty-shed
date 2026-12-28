@@ -29,7 +29,7 @@
     upload_error_unknown,
     uploading
   } from '#lib/paraglide/messages.js';
-  import { getToastMessage, type SafeResult } from '#lib/shared/domain/index.ts';
+  import { getErrorMessage, type SafeResult } from '#lib/shared/domain/index.ts';
   import { log } from '#lib/tauri-logger.ts';
 
   // Module-level cache — not $state so setting it never re-triggers the $effect
@@ -187,7 +187,7 @@
       const normalizedFileName = fileName.replace(/\.[^.]+$/, '.jpg');
       const result = await onSave(normalizedFileName, fileData);
       if (!result.ok) {
-        saveError = `${upload_error_unknown()}: ${getToastMessage(result.error)}`;
+        saveError = `${upload_error_unknown()}: ${getErrorMessage(result.error)}`;
         return;
       }
     } catch (err) {

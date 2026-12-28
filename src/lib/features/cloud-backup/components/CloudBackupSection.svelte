@@ -6,7 +6,7 @@
   import X from '@lucide/svelte/icons/x';
   import { Button } from '#lib/components/ui/button/index.ts';
   import * as m from '#lib/paraglide/messages.js';
-  import { getToastMessage, type NormalizedError } from '#lib/shared/domain/index.ts';
+  import { getErrorMessage, type NormalizedError } from '#lib/shared/domain/index.ts';
   import { regionalManager } from '#lib/state/regional.svelte.ts';
   import { toaster } from '#lib/toaster.ts';
   import { getCloudBackupContext } from '../CloudBackupState.svelte';
@@ -59,7 +59,7 @@
       class="mt-4 flex items-start gap-3 rounded-lg border border-destructive/50 bg-destructive/10 p-3 text-sm"
       role="alert"
     >
-      <p class="min-w-0 flex-1 break-words">{getToastMessage(failure)}</p>
+      <p class="min-w-0 flex-1 break-words">{getErrorMessage(failure)}</p>
       <button
         type="button"
         class="cursor-pointer rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -74,7 +74,7 @@
       class="mt-4 flex flex-wrap items-center justify-between gap-4 rounded-lg border border-destructive/50 bg-destructive/10 p-3 text-sm"
       role="alert"
     >
-      <p class="min-w-0 break-words">{getToastMessage(cloud.error)}</p>
+      <p class="min-w-0 break-words">{getErrorMessage(cloud.error)}</p>
       <Button variant="outline" size="sm" onclick={() => void cloud.loadAccount()}>
         {m.errors_retry_page()}
       </Button>

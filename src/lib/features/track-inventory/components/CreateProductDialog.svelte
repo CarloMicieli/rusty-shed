@@ -60,7 +60,6 @@
     }
     const result = await product.save(toTrackProductArgs(form.values, localeState.activeLocale));
     if (!result.ok) {
-      console.error('[Tracks] Failed to create the product:', result.error);
       error = `${m.track_product_toast_error()}: ${getErrorMessage(result.error)}`;
       return;
     }

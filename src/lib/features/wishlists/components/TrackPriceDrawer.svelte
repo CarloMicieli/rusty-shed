@@ -110,7 +110,6 @@
         observedOn: data.observedOn
       });
       if (!result.ok) {
-        console.error('[Wishlist] Failed to save the price:', result.error);
         error = `${m.wishlist_price_error_save()}: ${getErrorMessage(result.error)}`;
         return;
       }

@@ -309,10 +309,11 @@ CommandError (Rust) → normalizeError in the service → SafeResult → state o
 | An action without a form    | Toast                                                    |
 | Startup                     | `SignalFailureView`                                      |
 
-- Text for the user MUST come from Paraglide. `getToastMessage` gives it for each `kind`;
-  `getErrorMessage` is technical and is for logs.
+- Text for the user MUST come from Paraglide. `getErrorMessage` gives it for each `kind`. The
+  `message` and the `fields` of an error are technical and are for logs.
 - Failures MUST be logged with `log` of `#lib/tauri-logger.ts`, with the `errorId` when there is one.
-  Logs MUST NOT contain tokens or the content of the user's records.
+  The state does it with `logged` of the shared services. Logs MUST NOT contain tokens or the content
+  of the user's records.
 
 ## 9. Components and pages
 
@@ -460,7 +461,5 @@ The code is older than these rules. New code follows them; existing code changes
 on or in a planned migration.
 
 - Some features keep pure functions in `domain/`, or at their root, instead of `utils/`.
-- `getErrorMessage` is shown to the user in many places, but only the refusals of the backend are
-  localized. The other errors, such as those of the database, are in English.
 - The refusals of the cloud backup have no reason of their own yet, so their text comes from Rust and
   isn't localized.

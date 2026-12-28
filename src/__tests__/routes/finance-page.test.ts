@@ -264,7 +264,7 @@ describe('routes/finance/+page.svelte', () => {
     await enterAmount('20');
     await click('Save');
     const drawer = within(screen.getByRole('dialog'));
-    expect(await drawer.findByText('locked')).toBeInTheDocument();
+    expect(await drawer.findByText("The database can't be read or changed.")).toBeInTheDocument();
     expect(toaster.error).not.toHaveBeenCalled();
 
     commands.addExtraBudget.mockResolvedValue(null);
@@ -280,7 +280,7 @@ describe('routes/finance/+page.svelte', () => {
     await click('Edit budget');
     await click('Save');
     const drawer = within(screen.getByRole('dialog'));
-    expect(await drawer.findByText('locked')).toBeInTheDocument();
+    expect(await drawer.findByText("The database can't be read or changed.")).toBeInTheDocument();
     expect(toaster.success).not.toHaveBeenCalled();
   });
 

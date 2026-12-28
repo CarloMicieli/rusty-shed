@@ -41,7 +41,8 @@ export interface NormalizedError {
   kind: ErrorKind;
 
   /**
-   * Human-readable error message. For a refusal with a reason, in the language of the user.
+   * For the log. Only a refusal with a reason and an exchange rate have it in the language of the
+   * user, who reads the text of `getErrorMessage`.
    */
   message: string;
 
@@ -81,50 +82,39 @@ export interface NormalizedError {
  */
 export type SafeResult<T> = { ok: true; data: T } | { ok: false; error: NormalizedError };
 
-/**
- * Extract a user-friendly error message from a NormalizedError.
- *
- * For validation errors with multiple fields, creates a summary message.
- *
- * @param error - The normalized error to extract a message from
- * @returns A human-readable error message
- */
-export function getErrorMessage(error: NormalizedError): string {
-  if (error.kind === 'validation' && error.fields && Object.keys(error.fields).length > 0) {
-    const fieldErrors = Object.entries(error.fields)
-      .map(([field, msg]) => `${field}: ${msg}`)
-      .join(', ');
-    return `${error.message} (${fieldErrors})`;
-  }
-  // Its text is for the log
-  if (error.reason?.code === 'OTHER') return m.refusal_other();
-  return error.message;
+/** The broken rules that have a text of their own; the others are for the log */
+const VALIDATION_MESSAGES: Record<string, () => string> = {
+  error_name_without_letters_or_digits: () => m.quick_add_name_symbols_only(),
+  error_date_in_future: () => m.purchase_validation_future_date(),
+  unknown_country: () => m.quick_add_country_unknown()
+};
+
+function validationMessage(issues: ValidationIssue[]): string {
+  const messages = issues.flatMap(({ code }) => VALIDATION_MESSAGES[code]?.() ?? []);
+  return [...new Set(messages)].join(' · ') || m.error_toast_validation();
 }
 
 /**
- * Get a shortened error message suitable for toast notifications.
- *
- * @param error - The normalized error
- * @returns A concise error message
+ * Explains an error in the language of the user. The technical text of the backend is only for the
+ * log, except for a refusal without a reason that the app knows.
  */
-export function getToastMessage(error: NormalizedError): string {
+export function getErrorMessage(error: NormalizedError): string {
   switch (error.kind) {
     case 'not_found':
       return m.error_toast_not_found();
     case 'validation':
-      return m.error_toast_validation();
+      return validationMessage(Object.values(error.issues ?? {}).flat());
     case 'permission_denied':
       return m.error_toast_permission_denied();
     case 'database':
       return m.error_toast_database();
     case 'business_rule':
     case 'conflict':
-      return getErrorMessage(error);
+      return error.reason?.code === 'OTHER' ? m.refusal_other() : error.message;
     case 'exchange_rate':
       // Already in the language of the user
       return error.message;
     case 'unknown':
-    default:
       return m.error_toast_unknown();
   }
 }

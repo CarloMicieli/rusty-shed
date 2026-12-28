@@ -150,7 +150,7 @@ describe('AddTracksPurchaseDrawer', () => {
     expect(onClose).not.toHaveBeenCalled();
 
     const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent('refused');
+    expect(alert).toHaveTextContent('An unexpected error occurred.');
     expect(alert.closest('form')).toBeNull();
   });
 

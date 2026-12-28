@@ -22,7 +22,7 @@ it('tells that the model was deleted', () => {
 
 it.each([
   ['not_found', 'Item not found'],
-  ['database', 'Failed to remove item: locked']
+  ['database', "Failed to remove item: The database can't be read or changed."]
 ] as const)('explains a failure of kind %s', (kind, message) => {
   showDeleteResult(failure(kind));
   expect(toaster.error).toHaveBeenCalledExactlyOnceWith(message);

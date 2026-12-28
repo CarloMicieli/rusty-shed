@@ -4,7 +4,7 @@
   import type { AppTheme, Language } from '#lib/bindings.ts';
   import { Button } from '#lib/components/ui/button/index.ts';
   import * as m from '#lib/paraglide/messages.js';
-  import { getToastMessage, type NormalizedError } from '#lib/shared/domain/index.ts';
+  import { getErrorMessage, type NormalizedError } from '#lib/shared/domain/index.ts';
   import { applyLanguage, localeState } from '#lib/state/locale.svelte.ts';
   import { themeState } from '#lib/state/theme.svelte.ts';
   import { OnboardingState } from './OnboardingState.svelte';
@@ -138,7 +138,7 @@
                 class="rounded-lg border border-destructive/50 bg-destructive/10 p-3 text-sm break-words"
                 role="alert"
               >
-                {getToastMessage(failure)}
+                {getErrorMessage(failure)}
               </p>
             {/if}
 

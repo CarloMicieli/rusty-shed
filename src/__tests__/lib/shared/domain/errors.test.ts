@@ -1,123 +1,75 @@
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect } from 'vitest';
+import { locales, overwriteGetLocale } from '#lib/paraglide/runtime.js';
 import {
   getErrorMessage,
-  getToastMessage,
   isValidationError,
   isNotFoundError,
   isRetryableError,
+  type ErrorKind,
   type NormalizedError
 } from '#lib/shared/domain/errors.ts';
 
 describe('getErrorMessage', () => {
-  it('should return message for non-validation errors', () => {
-    const error: NormalizedError = {
-      kind: 'database',
-      message: 'Connection failed',
-      retryable: true
-    };
-
-    expect(getErrorMessage(error)).toBe('Connection failed');
+  const failure = (kind: ErrorKind, more: Partial<NormalizedError> = {}): NormalizedError => ({
+    kind,
+    message: 'from the backend',
+    retryable: false,
+    ...more
   });
 
-  it('should combine message and fields for validation errors', () => {
-    const error: NormalizedError = {
-      kind: 'validation',
-      message: 'Validation failed',
-      retryable: false,
-      fields: {
-        name: 'Name is required',
-        email: 'Invalid email'
-      }
-    };
+  afterEach(() => overwriteGetLocale(() => 'en'));
 
-    const result = getErrorMessage(error);
-    expect(result).toContain('Validation failed');
-    expect(result).toContain('name: Name is required');
-    expect(result).toContain('email: Invalid email');
+  it.each([
+    ['database', "The database can't be read or changed."],
+    ['not_found', "The entry wasn't found."],
+    ['permission_denied', "The app doesn't have the permission for this."],
+    ['validation', "Some of the values aren't valid."],
+    ['unknown', 'An unexpected error occurred.']
+  ] as const)('explains %s without the text of the backend', (kind, text) => {
+    expect(getErrorMessage(failure(kind))).toBe(text);
   });
 
-  it('should handle validation errors with empty fields', () => {
-    const error: NormalizedError = {
-      kind: 'validation',
-      message: 'Validation failed',
-      retryable: false,
-      fields: {}
-    };
-
-    expect(getErrorMessage(error)).toBe('Validation failed');
-  });
-
-  it('should handle validation errors without fields property', () => {
-    const error: NormalizedError = {
-      kind: 'validation',
-      message: 'Validation failed',
-      retryable: false
-    };
-
-    expect(getErrorMessage(error)).toBe('Validation failed');
-  });
-});
-
-describe('getToastMessage', () => {
-  it('should return short message for not_found', () => {
-    const error: NormalizedError = {
-      kind: 'not_found',
-      message: 'Item with id 123 not found',
-      retryable: false
-    };
-
-    expect(getToastMessage(error)).toBe('Resource not found');
-  });
-
-  it('should return short message for validation', () => {
-    const error: NormalizedError = {
-      kind: 'validation',
-      message: 'Multiple fields failed validation',
-      retryable: false,
-      fields: { name: 'Required' }
-    };
-
-    expect(getToastMessage(error)).toBe('Validation failed');
-  });
-
-  it('should return short message for permission_denied', () => {
-    const error: NormalizedError = {
-      kind: 'permission_denied',
-      message: 'You do not have permission to delete this resource',
-      retryable: false
-    };
-
-    expect(getToastMessage(error)).toBe('Permission denied');
-  });
-
-  it('should return short message for database', () => {
-    const error: NormalizedError = {
-      kind: 'database',
-      message: 'SQLSTATE[HY000]: General error: 1 disk I/O error',
-      retryable: true
-    };
-
-    expect(getToastMessage(error)).toBe('Database error occurred');
-  });
-
-  it.each(['business_rule', 'conflict'] as const)(
-    'should return the backend message for %s',
+  it.each(['database', 'not_found', 'permission_denied', 'validation', 'unknown'] as const)(
+    'explains %s in each language',
     (kind) => {
-      const error: NormalizedError = { kind, message: 'Already exists', retryable: false };
-
-      expect(getToastMessage(error)).toBe('Already exists');
+      const texts = locales.map((locale) => {
+        overwriteGetLocale(() => locale);
+        return getErrorMessage(failure(kind));
+      });
+      expect(new Set(texts).size).toBe(locales.length);
+      expect(texts).not.toContain('from the backend');
     }
   );
 
-  it('should return short message for unknown', () => {
-    const error: NormalizedError = {
-      kind: 'unknown',
-      message: 'Something unexpected happened',
-      retryable: false
-    };
-
-    expect(getToastMessage(error)).toBe('An unexpected error occurred');
+  it('explains the broken rules that it knows, once each', () => {
+    const issue = (code: string) => ({ code, params: {} });
+    const error = failure('validation', {
+      fields: { purchase_date: 'error_date_in_future', sale_date: 'error_date_in_future' },
+      issues: {
+        purchase_date: [issue('error_date_in_future')],
+        sale_date: [issue('error_date_in_future')],
+        name: [issue('error_name_without_letters_or_digits'), issue('invalid')]
+      }
+    });
+    expect(getErrorMessage(error)).toBe(
+      'The date cannot be in the future · The name needs at least one letter or digit.'
+    );
   });
+
+  it('hides the fields and the rules that it does not know', () => {
+    const error = failure('validation', {
+      fields: { owner_id: 'must be a uuid' },
+      issues: { owner_id: [{ code: 'invalid', params: {} }] }
+    });
+    expect(getErrorMessage(error)).toBe("Some of the values aren't valid.");
+  });
+
+  it.each(['business_rule', 'conflict', 'exchange_rate'] as const)(
+    'keeps the specific text of %s',
+    (kind) => {
+      expect(getErrorMessage(failure(kind, { message: 'Already sold' }))).toBe('Already sold');
+    }
+  );
 });
 
 describe('isValidationError', () => {

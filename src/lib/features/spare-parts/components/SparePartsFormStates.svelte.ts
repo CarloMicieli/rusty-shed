@@ -5,6 +5,7 @@ import type {
   SpareProductView
 } from '#lib/bindings.ts';
 import type { SafeResult } from '#lib/shared/domain/index.ts';
+import { logged } from '#lib/shared/services/index.ts';
 import {
   getSparePartManufacturers,
   getSpareProducts,
@@ -57,7 +58,7 @@ export class SparePurchaseOptions {
 
   /** Reads only the products again, so that the rest of the form stays as it is */
   async reloadProducts(): Promise<SafeResult<SpareProductView[]>> {
-    const result = await getSpareProducts();
+    const result = await logged('[SpareParts] Failed to load the products', getSpareProducts());
     if (result.ok) this.#products = result.data;
     return result;
   }
@@ -102,6 +103,6 @@ export class SpareProductEditor {
 
   /** Updates the product with the id, or creates one without it. Returns the id. */
   save(id: string | null, args: SpareProductArgs): Promise<SafeResult<string>> {
-    return saveSpareProduct(id, args);
+    return logged('[SpareParts] Failed to save the product', saveSpareProduct(id, args));
   }
 }

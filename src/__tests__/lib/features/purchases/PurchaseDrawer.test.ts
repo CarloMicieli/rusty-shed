@@ -360,7 +360,7 @@ describe('PurchaseDrawer', () => {
     const dialog = within(await screen.findByRole('dialog', { name: /Create Track Inventory/i }));
     await fireEvent.input(dialog.getAllByRole('textbox')[0], { target: { value: 'Attic' } });
     await fireEvent.click(dialog.getByRole('button', { name: /^Create/ }));
-    expect(await dialog.findByText(/Disk full/)).toBeInTheDocument();
+    expect(await dialog.findByText(/: An unexpected error occurred\.$/)).toBeInTheDocument();
 
     await fireEvent.click(dialog.getByRole('button', { name: /^Create/ }));
     await waitFor(() => expect(screen.getByLabelText('Inventory *')).toHaveTextContent('Attic'));

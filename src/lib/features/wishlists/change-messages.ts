@@ -14,7 +14,6 @@ export async function announceChange<T>(
   if (result.ok) {
     toaster.success(m.collection_toast_success(), { duration: 2000 });
   } else {
-    console.error('[Wishlist] Failed to save a change:', result.error);
     toaster.error(getErrorMessage(result.error) || m.collection_toast_error(), {
       duration: 5000,
       action: isRetryableError(result.error)

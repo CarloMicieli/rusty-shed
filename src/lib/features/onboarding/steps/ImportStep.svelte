@@ -9,7 +9,7 @@
   import { ImportState, ImportWizard } from '#lib/features/backup/index.ts';
   import { isCloudBackupAvailable } from '#lib/features/cloud-backup/index.ts';
   import * as m from '#lib/paraglide/messages.js';
-  import { getToastMessage, type NormalizedError } from '#lib/shared/domain/index.ts';
+  import { getErrorMessage, type NormalizedError } from '#lib/shared/domain/index.ts';
   import DriveRestore from '../components/DriveRestore.svelte';
   import type { OnboardingState } from '../OnboardingState.svelte';
 
@@ -81,7 +81,7 @@
       class="rounded-lg border border-destructive/50 bg-destructive/10 p-3 text-sm break-words"
       role="alert"
     >
-      {getToastMessage(failure)}
+      {getErrorMessage(failure)}
     </p>
   {/if}
 

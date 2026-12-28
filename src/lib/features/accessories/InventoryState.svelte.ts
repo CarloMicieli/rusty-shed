@@ -1,4 +1,5 @@
 import type { NormalizedError, SafeResult } from '#lib/shared/domain/index.ts';
+import { logged } from '#lib/shared/services/index.ts';
 
 /**
  * A list of inventories and the one on screen: what tracks and scenery load in the same way.
@@ -41,7 +42,7 @@ export abstract class InventoryState<Summary extends { id: string }, Inventory> 
     const request = ++this.#listRequest;
     const activeBefore = this.#activeId;
     this.#error = null;
-    const result = await this.readInventories();
+    const result = await logged('[Inventories] Failed to load', this.readInventories());
     if (request !== this.#listRequest) return;
     if (!result.ok) {
       this.#error = result.error;
@@ -65,7 +66,7 @@ export abstract class InventoryState<Summary extends { id: string }, Inventory> 
     this.#error = null;
     if (id === null) return;
 
-    const result = await this.readInventory(id);
+    const result = await logged('[Inventories] Failed to load one', this.readInventory(id));
     // This or another one was asked for again in the meantime
     if (request !== this.#inventoryRequest) return;
     if (result.ok) this.#inventory = result.data;
@@ -73,14 +74,14 @@ export abstract class InventoryState<Summary extends { id: string }, Inventory> 
   }
 
   protected async thenLoad<T>(change: Promise<SafeResult<T>>): Promise<SafeResult<T>> {
-    const result = await change;
+    const result = await logged('[Inventories] Failed to save a change', change);
     if (result.ok) await this.load();
     return result;
   }
 
   /** Opens the inventory that the change creates */
   protected async thenOpen(change: Promise<SafeResult<string>>): Promise<SafeResult<string>> {
-    const result = await change;
+    const result = await logged('[Inventories] Failed to save a change', change);
     if (result.ok) await this.load(result.data);
     return result;
   }

@@ -1,5 +1,6 @@
 import { setContext, getContext } from 'svelte';
 import { getErrorMessage, type SafeResult } from '#lib/shared/domain/index.ts';
+import { logged } from '#lib/shared/services/index.ts';
 import * as service from './services/MaintenanceService';
 import type {
   MaintenanceCardView,
@@ -37,7 +38,7 @@ export default class MaintenanceDetailState {
   async #load(id: string, request: number): Promise<void> {
     this.#isLoading = true;
     this.#error = null;
-    const result = await service.getCard(id);
+    const result = await logged('[Maintenance] Failed to load a card', service.getCard(id));
     // Whoever waits for this load looks for the card next, and leaves the page when there is none
     if (request !== this.#request) return this.#latestLoad;
 

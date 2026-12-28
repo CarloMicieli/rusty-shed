@@ -117,7 +117,7 @@ describe('AddMaintenanceCardModal', () => {
   it('says so when the vehicles cannot be loaded', async () => {
     invoke.mockRejectedValue({ DatabaseError: { message: 'database is locked', error_id: 'e1' } });
     renderModal();
-    expect(await screen.findByText('database is locked')).toBeInTheDocument();
+    expect(await screen.findByText("The database can't be read or changed.")).toBeInTheDocument();
     expect(submit()).toBeDisabled();
   });
 });

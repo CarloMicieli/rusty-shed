@@ -6,6 +6,7 @@ import type {
   SellerView
 } from '#lib/bindings.ts';
 import type { SafeResult } from '#lib/shared/domain/index.ts';
+import { logged } from '#lib/shared/services/index.ts';
 import {
   getSceneryProductForm,
   getSceneryProducts,
@@ -104,6 +105,6 @@ export class SceneryProductEditor {
 
   /** Updates the product with the id, or creates one without it. Returns the id. */
   save(id: string | null, args: SceneryProductArgs): Promise<SafeResult<string>> {
-    return saveSceneryProduct(id, args);
+    return logged('[Scenery] Failed to save the product', saveSceneryProduct(id, args));
   }
 }

@@ -137,7 +137,11 @@ describe('CollectionItemDetails', () => {
       error: { kind: 'database', message: 'locked', retryable: true }
     });
     await fireEvent.click(screen.getByRole('button', { name: 'collection_item_receive_action' }));
-    await waitFor(() => expect(toaster.error).toHaveBeenCalledWith('locked', { duration: 5000 }));
+    await waitFor(() =>
+      expect(toaster.error).toHaveBeenCalledWith('error_toast_database', {
+        duration: 5000
+      })
+    );
     expect(onItemUpdated).toHaveBeenCalledOnce();
   });
 

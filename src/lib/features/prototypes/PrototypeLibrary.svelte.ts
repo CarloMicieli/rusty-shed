@@ -1,6 +1,7 @@
 import { createContext } from 'svelte';
 import type { LiveryView, LocalizedText, PrototypeArgs, PrototypeView } from '#lib/bindings.ts';
 import { getErrorMessage, type SafeResult } from '#lib/shared/domain/index.ts';
+import { logged } from '#lib/shared/services/index.ts';
 import * as service from './services/PrototypesService';
 
 /**
@@ -40,11 +41,10 @@ export class PrototypeLibrary {
   }
 
   async #load(request: number): Promise<void> {
-    const result = await service.getPrototypesAndLiveries();
+    const result = await logged('[Prototypes] Failed to load', service.getPrototypesAndLiveries());
     // Whoever waits for this load reads `error` next: it has to be the one of the newest load
     if (request !== this.#request) return this.#latestLoad;
     if (!result.ok) {
-      console.error('[Prototypes] Failed to load:', result.error);
       this.#error = getErrorMessage(result.error);
       return;
     }
@@ -85,7 +85,7 @@ export class PrototypeLibrary {
   }
 
   async #thenLoad<T>(change: Promise<SafeResult<T>>): Promise<SafeResult<T>> {
-    const result = await change;
+    const result = await logged('[Prototypes] Failed to save a change', change);
     if (result.ok) {
       this.#onChanged();
       await this.load();

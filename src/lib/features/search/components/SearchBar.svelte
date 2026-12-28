@@ -9,7 +9,7 @@
   import { Button } from '#lib/components/ui/button/index.ts';
   import { Input } from '#lib/components/ui/input/index.ts';
   import * as m from '#lib/paraglide/messages.js';
-  import { getToastMessage } from '#lib/shared/domain/index.ts';
+  import { getErrorMessage } from '#lib/shared/domain/index.ts';
   import { isSearchable, SearchState } from '../SearchState.svelte';
   import { resultPath, sourceLabel } from '../utils/search-results';
 
@@ -106,7 +106,7 @@
         <div class="px-4 py-3 text-xs text-zinc-500">{m.search_loading()}</div>
       {:else if search.error}
         <div class="px-4 py-3 text-xs text-destructive" role="alert">
-          {getToastMessage(search.error)}
+          {getErrorMessage(search.error)}
         </div>
       {:else if results.length === 0}
         <div class="px-4 py-3 text-xs text-zinc-500">{m.app_search_no_results()}</div>
@@ -166,7 +166,7 @@
         </div>
       {:else if search.error}
         <div class="mt-8 text-center text-sm text-destructive" role="alert">
-          {getToastMessage(search.error)}
+          {getErrorMessage(search.error)}
         </div>
       {:else if results.length > 0}
         <div class="mt-4 space-y-2">

@@ -129,7 +129,6 @@
       onSaved(result.data);
       return;
     }
-    console.error('[Prototypes] Failed to save:', result.error);
     saveError =
       result.error.kind === 'conflict'
         ? m.prototypes_error_duplicate()

@@ -14,6 +14,7 @@ import type {
   SellCollectionItemArgs
 } from '#lib/bindings.ts';
 import type { NormalizedError, SafeResult } from '#lib/shared/domain/index.ts';
+import { logged } from '#lib/shared/services/index.ts';
 import { todayIsoDate } from '#lib/utils/local-date.ts';
 import { isDeletedItem, isOwnedItem, isSoldItem } from '#lib/utils/collection-item.ts';
 import * as service from './services/CollectionService';
@@ -288,7 +289,7 @@ export class CollectionState {
     this.#isLoading = true;
     this.#error = null;
     this.#loadingLanguage = getLocale();
-    const result = await service.getCollection();
+    const result = await logged('[Collection] Failed to load', service.getCollection());
     // Whoever waits for this load reads the collection next: it has to be the newest one
     if (request !== this.#request) return this.#latestLoad;
 
@@ -296,7 +297,6 @@ export class CollectionState {
     const language = this.#loadingLanguage;
     this.#loadingLanguage = null;
     if (!result.ok) {
-      console.error('Failed to fetch collection:', result.error);
       this.#error = result.error;
       return;
     }
@@ -394,7 +394,7 @@ export class CollectionState {
     this.#thenLoad(service.removeItem({ collectionItemId: id, removedDate: todayIsoDate() }));
 
   async #thenLoad<T>(change: Promise<SafeResult<T>>): Promise<SafeResult<T>> {
-    const result = await change;
+    const result = await logged('[Collection] Failed to save a change', change);
     if (result.ok) await this.forceRefresh();
     return result;
   }

@@ -8,7 +8,6 @@
 export type { NormalizedError, SafeResult, ErrorKind } from './errors';
 export {
   getErrorMessage,
-  getToastMessage,
   isValidationError,
   isNotFoundError,
   isDatabaseError,

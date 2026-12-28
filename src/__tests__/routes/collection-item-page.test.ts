@@ -116,7 +116,7 @@ describe('routes/collection/[itemId]/+page.svelte', () => {
     render(CollectionItemPage);
 
     await waitFor(() => {
-      expect(screen.getByText('Collection unavailable')).toBeInTheDocument();
+      expect(screen.getByText('error_toast_database')).toBeInTheDocument();
     });
     expect(screen.queryByText('collection_item_not_found')).toBeNull();
   });

@@ -39,7 +39,7 @@ describe('ExportArchiveSection', () => {
     await exportWith({ ok: false, error: { kind: 'database', message: 'locked' } });
     await waitFor(() =>
       expect(toaster.error).toHaveBeenCalledWith({
-        title: 'Failed to export archive: Database error occurred'
+        title: "Failed to export archive: The database can't be read or changed."
       })
     );
   });

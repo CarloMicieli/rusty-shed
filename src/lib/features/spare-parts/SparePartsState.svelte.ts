@@ -6,6 +6,7 @@ import type {
   SparePurchaseView
 } from '#lib/bindings.ts';
 import type { NormalizedError, SafeResult } from '#lib/shared/domain/index.ts';
+import { logged } from '#lib/shared/services/index.ts';
 import * as service from './services/SparePartsService';
 import { filterSpareProducts } from './utils/spare-parts';
 
@@ -51,7 +52,7 @@ export class SparePartsState {
   async load(): Promise<void> {
     const request = ++this.#listRequest;
     this.#error = null;
-    const result = await service.getSpareProducts();
+    const result = await logged('[SpareParts] Failed to load', service.getSpareProducts());
     if (request !== this.#listRequest) return;
     if (!result.ok) {
       this.#error = result.error;
@@ -102,7 +103,7 @@ export class SparePartsState {
   }
 
   async #thenLoad<T>(change: Promise<SafeResult<T>>): Promise<SafeResult<T>> {
-    const result = await change;
+    const result = await logged('[SpareParts] Failed to save a change', change);
     if (result.ok) await this.load();
     return result;
   }

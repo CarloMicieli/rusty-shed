@@ -61,7 +61,7 @@ describe('BackupList', () => {
   it('says why they could not be loaded, keeps the old ones and tries again', async () => {
     show({ backups: [backup('b1')], backupsError: { kind: 'database', message: 'locked' } });
     const alert = screen.getByRole('alert');
-    expect(alert).toHaveTextContent('Database error occurred');
+    expect(alert).toHaveTextContent("The database can't be read or changed.");
     expect(screen.getByRole('listitem')).toBeInTheDocument();
     await fireEvent.click(alert.querySelector('button')!);
     expect(cloud.loadBackups).toHaveBeenCalledOnce();

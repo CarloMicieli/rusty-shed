@@ -19,6 +19,8 @@ vi.mock('#lib/paraglide/messages.js', () => ({
   collection_toast_success: () => 'Success',
   collection_toast_error: () => 'Error',
   collection_toast_retry: () => 'Retry',
+  error_toast_database: () => 'Database error',
+  error_toast_unknown: () => 'Unknown error',
   railway_model_field_delivery_date: () => 'Delivery Date',
   add_model_missing_details_filled: ({ code, details }: { code: string; details: string }) =>
     `${code} completed: ${details}`,

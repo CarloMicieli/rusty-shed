@@ -68,7 +68,7 @@ describe('CreateInventoryDialog', () => {
     });
     await fireEvent.submit(screen.getByRole('dialog').querySelector('form') as HTMLFormElement);
 
-    expect(await screen.findByText(/Database write failed/)).toBeInTheDocument();
+    expect(await screen.findByText(/: error_toast_database$/)).toBeInTheDocument();
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 });

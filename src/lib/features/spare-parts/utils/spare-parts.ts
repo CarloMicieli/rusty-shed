@@ -41,7 +41,7 @@ export function filterSpareProducts(
   });
 }
 
-/** Explains a stock that is not enough in the language of the app, and any other error as it is */
+/** Explains a stock that is not enough with its numbers, and any other error after the fallback */
 export function sparePartsErrorMessage(error: NormalizedError, fallback: string): string {
   const issue = error.issues?.quantity?.[0];
   const amount = (name: string) => Number(issue?.params[name] ?? 0);

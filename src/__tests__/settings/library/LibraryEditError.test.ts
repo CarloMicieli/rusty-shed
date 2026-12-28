@@ -85,7 +85,9 @@ describe('Library save errors', () => {
     mockCommands.getSellers.mockRejectedValue(failure);
     render(LibraryHarness);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Database error occurred');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      "The database can't be read or changed."
+    );
     expect(screen.getAllByText('ACME').length).toBeGreaterThan(0);
   });
 
@@ -111,7 +113,7 @@ describe('Library save errors', () => {
       { BusinessRule: { reason: { code: 'PROTECTED' }, message: 'Reworded', error_id: 'e-1' } },
       'This entity is protected and cannot be deleted.'
     ],
-    [failure, 'Could not delete entity: Database error occurred']
+    [failure, "Could not delete entity: The database can't be read or changed."]
   ])('tells why a manufacturer could not be deleted: %o', async (error, message) => {
     mockCommands.deleteManufacturer.mockRejectedValue(error);
     render(LibraryHarness);

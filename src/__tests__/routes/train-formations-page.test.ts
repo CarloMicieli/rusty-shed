@@ -302,7 +302,9 @@ describe('routes/train-formations/[id]/+page.svelte', () => {
     await renderPage(FormationPage);
     await fireEvent.click(screen.getAllByRole('button', { name: /^Assign a model/ })[0]);
     const drawer = within(screen.getByRole('dialog'));
-    expect(await drawer.findByRole('alert')).toHaveTextContent('Depot unavailable');
+    expect(await drawer.findByRole('alert')).toHaveTextContent(
+      "The database can't be read or changed."
+    );
 
     getDepot.mockResolvedValueOnce({ ok: true, data: { rollingStocks: [] } });
     await fireEvent.click(drawer.getByRole('button', { name: 'Retry' }));
@@ -344,7 +346,9 @@ describe('routes/train-formations/[id]/+page.svelte', () => {
     commands.removeFormationElement.mockRejectedValueOnce(new Error('Locked'));
     await renderPage(FormationPage);
     await chooseAction(/More actions: 2,/, 'Remove from formation');
-    await waitFor(() => expect(toaster.error).toHaveBeenCalledWith('Locked'));
+    await waitFor(() =>
+      expect(toaster.error).toHaveBeenCalledWith('An unexpected error occurred.')
+    );
     expect(toaster.success).not.toHaveBeenCalled();
 
     commands.removeFormationElement.mockResolvedValue(null);
@@ -357,7 +361,9 @@ describe('routes/train-formations/[id]/+page.svelte', () => {
     await renderPage(FormationPage);
     commands.getTrainFormation.mockRejectedValue(new Error('Refresh failed'));
     await chooseAction(/More actions: 1,/, "Don't count as powered");
-    await waitFor(() => expect(toaster.error).toHaveBeenCalledWith('Refresh failed'));
+    await waitFor(() =>
+      expect(toaster.error).toHaveBeenCalledWith('An unexpected error occurred.')
+    );
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('TEE Settebello');
   });
 
@@ -367,10 +373,10 @@ describe('routes/train-formations/[id]/+page.svelte', () => {
     await renderPage(FormationPage);
     await click('Add vehicle');
     const drawer = within(screen.getByRole('dialog'));
-    expect(await drawer.findByRole('alert')).toHaveTextContent('Prototypes unavailable');
+    expect(await drawer.findByRole('alert')).toHaveTextContent('An unexpected error occurred.');
     await click('Retry');
     await fireEvent.click(await screen.findByRole('button', { name: /Gran Confort.*In train: 2/ }));
-    expect(await drawer.findByRole('alert')).toHaveTextContent('Not added');
+    expect(await drawer.findByRole('alert')).toHaveTextContent('An unexpected error occurred.');
   });
 
   it('adds vehicles one after the other', async () => {
@@ -434,7 +440,9 @@ describe('routes/train-formations/[id]/+page.svelte', () => {
       await fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
     };
     await confirm();
-    await waitFor(() => expect(toaster.error).toHaveBeenCalledWith('Locked'));
+    await waitFor(() =>
+      expect(toaster.error).toHaveBeenCalledWith("The database can't be read or changed.")
+    );
     expect(goto).not.toHaveBeenCalled();
     commands.deleteTrainFormation.mockResolvedValueOnce(null);
     await confirm();

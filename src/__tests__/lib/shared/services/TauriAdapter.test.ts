@@ -3,11 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { safeCmd } from '#lib/shared/services/safe-cmd.ts';
 import { normalizeError } from '#lib/shared/services/TauriAdapter.ts';
 import type { CommandError_Serialize, RefusalReason } from '#lib/bindings.ts';
-import {
-  getErrorMessage,
-  getToastMessage,
-  type NormalizedError
-} from '#lib/shared/domain/errors.ts';
+import { getErrorMessage, type NormalizedError } from '#lib/shared/domain/errors.ts';
 
 const run = vi.fn<() => Promise<unknown>>();
 
@@ -92,18 +88,16 @@ describe('normalizeError with refusals', () => {
     const error = refusal({ code: 'SHARED_PRODUCT', product: '4711' });
     expect(error.message).toMatch(/Both manufacturers have the product “4711”/);
     expect(getErrorMessage(error)).toBe(error.message);
-    expect(getToastMessage(error)).toBe(error.message);
   });
 
   it('keeps the text of an internal refusal for the log, and shows a general one', () => {
     const error = refusal({ code: 'OTHER' });
     expect(error.message).toBe('from the backend');
     expect(getErrorMessage(error)).toBe("This change isn't possible.");
-    expect(getToastMessage(error)).toBe("This change isn't possible.");
   });
 
   it('shows the text of the cloud backup, which has no reasons yet', () => {
-    expect(getToastMessage(refusal({ code: 'CLOUD_BACKUP' }))).toBe('from the backend');
+    expect(getErrorMessage(refusal({ code: 'CLOUD_BACKUP' }))).toBe('from the backend');
   });
 
   it('shows the text of the backend for a reason it does not know', () => {
