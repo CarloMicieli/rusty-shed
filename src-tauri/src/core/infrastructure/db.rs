@@ -953,6 +953,327 @@ mod tests {
         assert_eq!(italian, "Roco Line G1/2 Straight Track 115mm");
     }
 
+    /// The products of Tillig that the older seed had, and the present one has not.
+    const NO_LONGER_BUILT_IN: [(&str, Option<f64>, Option<f64>, &str); 3] = [
+        ("83108", None, Some(484.0), "Tillig HO Elite Curved R31 30°"),
+        (
+            "83126",
+            Some(890.0),
+            None,
+            "Tillig HO Elite Flex Track Concrete Sleeper",
+        ),
+        (
+            "83301",
+            None,
+            Some(366.0),
+            "Tillig HO Elite Curved Turnout Right R11/R21",
+        ),
+    ];
+
+    /// Puts back what the older seed had, before migration 37 corrected it.
+    async fn restore_the_older_tillig_tracks(pool: &SqlitePool) {
+        for (code, length, radius, description) in NO_LONGER_BUILT_IN {
+            let track_id = format!("trn:track:tillig:{code}");
+            sqlx::query(
+                "INSERT INTO track_products (id, track_id, manufacturer_id, product_code, length_mm, radius_mm)
+                 VALUES (?1, ?1, 'trn:manufacturer:tillig', ?2, ?3, ?4)",
+            )
+            .bind(&track_id)
+            .bind(code)
+            .bind(length)
+            .bind(radius)
+            .execute(pool)
+            .await
+            .expect("the older product should be stored");
+            sqlx::query(
+                "INSERT INTO track_product_translations (track_id, language_code, description)
+                 VALUES (?1, 'en', ?2)",
+            )
+            .bind(&track_id)
+            .bind(description)
+            .execute(pool)
+            .await
+            .expect("the description of the older product should be stored");
+        }
+        let older: [(&str, Option<f64>, Option<f64>, &str); 21] = [
+            (
+                "83100",
+                Some(475.0),
+                None,
+                "Tillig HO Elite Straight G6 475mm",
+            ),
+            (
+                "83101",
+                Some(166.0),
+                None,
+                "Tillig HO Elite Straight G1 166mm",
+            ),
+            (
+                "83102",
+                Some(129.0),
+                None,
+                "Tillig HO Elite Straight G2 129mm",
+            ),
+            (
+                "83103",
+                Some(114.0),
+                None,
+                "Tillig HO Elite Straight G3 114mm",
+            ),
+            (
+                "83104",
+                Some(106.0),
+                None,
+                "Tillig HO Elite Straight G4 106.5mm",
+            ),
+            (
+                "83105",
+                Some(57.0),
+                None,
+                "Tillig HO Elite Straight G5 57mm",
+            ),
+            (
+                "83125",
+                Some(890.0),
+                None,
+                "Tillig HO Elite Flex Track Wood Sleeper",
+            ),
+            ("83106", None, Some(366.0), "Tillig HO Elite Curved R11 30°"),
+            ("83107", None, Some(425.0), "Tillig HO Elite Curved R21 30°"),
+            ("83109", None, Some(543.0), "Tillig HO Elite Curved R41 30°"),
+            ("83110", None, Some(59.0), "Tillig HO Elite Curved R12 7.5°"),
+            (
+                "83113",
+                None,
+                Some(1350.0),
+                "Tillig HO Elite Curved R51 15°",
+            ),
+            (
+                "83321",
+                Some(228.0),
+                Some(866.0),
+                "Tillig HO Elite Left Turnout EW1 15°",
+            ),
+            (
+                "83322",
+                Some(228.0),
+                Some(866.0),
+                "Tillig HO Elite Right Turnout EW1 15°",
+            ),
+            (
+                "83331",
+                Some(284.0),
+                Some(1350.0),
+                "Tillig HO Elite Left Turnout EW2 11°",
+            ),
+            (
+                "83332",
+                Some(284.0),
+                Some(1350.0),
+                "Tillig HO Elite Right Turnout EW2 11°",
+            ),
+            (
+                "83341",
+                Some(389.0),
+                Some(2180.0),
+                "Tillig HO Elite Left Turnout EW3 9°",
+            ),
+            (
+                "83342",
+                Some(389.0),
+                Some(2180.0),
+                "Tillig HO Elite Right Turnout EW3 9°",
+            ),
+            (
+                "83380",
+                Some(228.0),
+                None,
+                "Tillig HO Elite Double Slip DKW1 15°",
+            ),
+            (
+                "83300",
+                None,
+                Some(366.0),
+                "Tillig HO Elite Curved Turnout Left R11/R21",
+            ),
+            (
+                "83361",
+                Some(284.0),
+                None,
+                "Tillig HO Elite Three Way Turnout DWW",
+            ),
+        ];
+        for (code, length, radius, description) in older {
+            let track_id = format!("trn:track:tillig:{code}");
+            sqlx::query(
+                "UPDATE track_products SET length_mm = ?2, radius_mm = ?3 WHERE track_id = ?1",
+            )
+            .bind(&track_id)
+            .bind(length)
+            .bind(radius)
+            .execute(pool)
+            .await
+            .expect("the older measures should be stored");
+            sqlx::query(
+                "UPDATE track_product_translations SET description = ?2 WHERE track_id = ?1",
+            )
+            .bind(&track_id)
+            .bind(description)
+            .execute(pool)
+            .await
+            .expect("the older description should be stored");
+        }
+    }
+
+    #[sqlx::test(migrations = false)]
+    async fn it_should_correct_the_built_in_tillig_tracks_like_in_a_new_installation(
+        pool: SqlitePool,
+    ) {
+        Database::run_migrations(&pool).await.expect("migrations");
+        Database::run_initial_seed(&pool).await.expect("seed");
+        let new_installation = track_products(&pool).await;
+
+        restore_the_older_tillig_tracks(&pool).await;
+        sqlx::raw_sql(
+            "DELETE FROM _sqlx_migrations WHERE version = 37;
+             INSERT INTO track_inventories (id, name) VALUES ('inventory', 'Layout');
+             INSERT INTO track_inventory_items (inventory_id, track_id, quantity)
+             VALUES ('inventory', 'trn:track:tillig:83102', 4);
+             INSERT INTO track_purchases
+                 (id, inventory_id, track_id, quantity, price_amount, price_currency, purchase_date)
+             VALUES ('purchase', 'inventory', 'trn:track:tillig:83102', 4, 1200, 'EUR', '2026-01-02'),
+                    ('other', 'inventory', 'trn:track:tillig:83108', 2, 600, 'EUR', '2026-01-02');",
+        )
+        .execute(&pool)
+        .await
+        .expect("the older installation should be stored");
+        let changed = track_products(&pool)
+            .await
+            .iter()
+            .filter(|old| !new_installation.contains(old))
+            .count();
+        assert_eq!(changed, 21 + NO_LONGER_BUILT_IN.len());
+
+        Database::run_migrations(&pool).await.expect("migrations");
+        Database::run_initial_seed(&pool).await.expect("seed");
+        // Only the products that are no longer built in are left over, as they were
+        let (left_over, built_in): (Vec<_>, Vec<_>) = track_products(&pool)
+            .await
+            .into_iter()
+            .partition(|(id, ..)| {
+                NO_LONGER_BUILT_IN
+                    .iter()
+                    .any(|(code, ..)| *id == format!("trn:track:tillig:{code}"))
+            });
+        assert_eq!(built_in, new_installation);
+        assert_eq!(
+            left_over,
+            NO_LONGER_BUILT_IN.map(|(code, length, radius, description)| (
+                format!("trn:track:tillig:{code}"),
+                length,
+                radius,
+                Some(description.to_string())
+            ))
+        );
+        let kept: i64 = sqlx::query_scalar(
+            "SELECT quantity FROM track_purchases WHERE track_id = 'trn:track:tillig:83108'",
+        )
+        .fetch_one(&pool)
+        .await
+        .expect("the purchase of the older product should still be there");
+        assert_eq!(kept, 2);
+
+        // The purchase is still the one of the same product, with its new length
+        let owned: (i64, i64, f64) = sqlx::query_as(
+            "SELECT u.quantity, i.quantity, p.length_mm
+             FROM track_purchases u
+             JOIN track_inventory_items i USING (inventory_id, track_id)
+             JOIN track_products p USING (track_id)
+             WHERE u.id = 'purchase'",
+        )
+        .fetch_one(&pool)
+        .await
+        .expect("the purchase should still be there");
+        assert_eq!(owned, (4, 4, 83.0));
+    }
+
+    /// The length, the radius and the description are corrected apart from each other.
+    #[sqlx::test(migrations = false)]
+    async fn it_should_keep_the_tillig_tracks_that_the_user_changed(pool: SqlitePool) {
+        MIGRATOR.run_to(36, &pool).await.expect("migrations");
+        Database::run_initial_seed(&pool).await.expect("seed");
+        restore_the_older_tillig_tracks(&pool).await;
+        sqlx::raw_sql(
+            "UPDATE track_products SET length_mm = 130 WHERE product_code = '83321';
+             UPDATE track_products SET radius_mm = 600 WHERE product_code = '83331';
+             UPDATE track_products SET radius_mm = 1200 WHERE product_code = '83380';
+             UPDATE track_products SET length_mm = NULL WHERE product_code = '83102';
+             UPDATE track_product_translations SET description = 'My curve' WHERE track_id = 'trn:track:tillig:83106';
+             INSERT INTO track_product_translations (track_id, language_code, description)
+             VALUES ('trn:track:tillig:83101', 'it', 'Tillig HO Elite Straight G1 166mm');
+             DELETE FROM track_product_translations WHERE track_id = 'trn:track:tillig:83103';
+             DELETE FROM track_products WHERE track_id = 'trn:track:tillig:83103';",
+        )
+        .execute(&pool)
+        .await
+        .expect("the tracks should be edited");
+
+        Database::run_migrations(&pool).await.expect("migrations");
+        Database::run_initial_seed(&pool).await.expect("seed");
+
+        let products = track_products(&pool).await;
+        let found = |code: &str| {
+            products
+                .iter()
+                .find(|(id, ..)| *id == format!("trn:track:tillig:{code}"))
+                .map(|(_, length, radius, text)| (*length, *radius, text.as_deref()))
+        };
+        for (code, length, radius, description) in [
+            (
+                "83321",
+                Some(130.0),
+                Some(353.0),
+                "Tillig TT Right Turnout EW1 15°",
+            ),
+            (
+                "83331",
+                Some(166.0),
+                Some(600.0),
+                "Tillig TT Right Turnout EW2 15°",
+            ),
+            (
+                "83380",
+                Some(167.0),
+                Some(1200.0),
+                "Tillig TT Outer Curved Turnout ABW 15°",
+            ),
+            ("83102", None, None, "Tillig TT Straight 83mm"),
+            ("83106", None, Some(353.0), "My curve"),
+            // No longer built in
+            (
+                "83126",
+                Some(890.0),
+                None,
+                "Tillig HO Elite Flex Track Concrete Sleeper",
+            ),
+        ] {
+            assert_eq!(
+                found(code),
+                Some((length, radius, Some(description))),
+                "{code}"
+            );
+        }
+        // Nor does the deleted one come back
+        assert_eq!(found("83103"), None);
+        let italian: String = sqlx::query_scalar(
+            "SELECT description FROM track_product_translations WHERE language_code = 'it'",
+        )
+        .fetch_one(&pool)
+        .await
+        .expect("the text in Italian should still be there");
+        assert_eq!(italian, "Tillig HO Elite Straight G1 166mm");
+    }
+
     /// A product saved with an empty id gets a valid one, and what refers to it follows.
     #[sqlx::test(migrations = false)]
     async fn it_should_repair_empty_track_ids(pool: SqlitePool) {

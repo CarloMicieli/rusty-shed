@@ -425,7 +425,16 @@ pub async fn seed_track_products(pool: &SqlitePool) -> anyhow::Result<()> {
         format!("trn:manufacturer:{}", record.get(2).unwrap_or_default())
     })
     .await?;
-    let records = take_new_records(&mut tx, "track_products", records).await?;
+    let mut records = take_new_records(&mut tx, "track_products", records).await?;
+
+    // An imported product has an id of its own, and is known by its track_id
+    let track_ids: HashSet<String> = sqlx::query_scalar("SELECT track_id FROM track_products")
+        .fetch_all(&mut *tx)
+        .await
+        .context("Failed to read the known track products")?
+        .into_iter()
+        .collect();
+    records.retain(|record| record.get(0).is_some_and(|id| !track_ids.contains(id)));
 
     let insert_cmd = r#"
         INSERT INTO track_products (
@@ -488,21 +497,10 @@ pub async fn seed_track_products(pool: &SqlitePool) -> anyhow::Result<()> {
                 .push_bind(0i32);
         });
 
-        // Only for the ids that are twice in the CSV file: the last line wins
-        qb.push(" ON CONFLICT(track_id) DO UPDATE SET ");
-        qb.push("manufacturer_id = EXCLUDED.manufacturer_id, ");
-        qb.push("product_code = EXCLUDED.product_code, ");
-        qb.push("with_roadbed = EXCLUDED.with_roadbed, ");
-        qb.push("length_mm = EXCLUDED.length_mm, ");
-        qb.push("radius_mm = EXCLUDED.radius_mm, ");
-        qb.push("track_code = EXCLUDED.track_code, ");
-        qb.push("track_type = EXCLUDED.track_type, ");
-        qb.push("updated_at = EXCLUDED.updated_at");
-
         qb.build()
             .execute(&mut *tx)
             .await
-            .context("Failed to execute track_products upsert chunk")?;
+            .context("Failed to insert the track products")?;
 
         for record in chunk {
             let track_id = record.get(0).unwrap_or_default().to_string();
@@ -877,23 +875,6 @@ mod tests {
         rdr.records().count() as i64
     }
 
-    fn csv_unique_column_count(csv_content: &str, flexible: bool, column_index: usize) -> i64 {
-        let mut rdr = ReaderBuilder::new()
-            .has_headers(true)
-            .flexible(flexible)
-            .from_reader(csv_content.as_bytes());
-
-        let mut unique_values = HashSet::new();
-
-        for record in rdr.records().flatten() {
-            if let Some(value) = record.get(column_index) {
-                unique_values.insert(value.to_string());
-            }
-        }
-
-        unique_values.len() as i64
-    }
-
     #[sqlx::test(migrations = "./migrations")]
     async fn it_should_seed_railway_companies(pool: SqlitePool) {
         seed_railway_companies(&pool)
@@ -980,25 +961,83 @@ mod tests {
             .await
             .expect("count query");
 
-        // track_products uses ON CONFLICT(track_id), so duplicate keys collapse to one row.
-        // CSV column 0 is the seeded track_id value.
-        let expected = csv_unique_column_count(TRACK_PRODUCTS, true, 0);
+        assert_eq!(count, csv_record_count(TRACK_PRODUCTS, true));
+    }
+
+    /// Of two products with the same id, only one can reach the application.
+    #[test]
+    fn it_should_have_every_track_product_id_once() {
+        let mut seen = HashSet::new();
+        let repeated: Vec<String> = csv_records(TRACK_PRODUCTS)
+            .expect("tracks")
+            .iter()
+            .map(|record| record[0].to_string())
+            .filter(|id| !seen.insert(id.clone()))
+            .collect();
+        assert_eq!(repeated, Vec::<String>::new());
+    }
+
+    const PECO_FLEX_TRACKS: &str =
+        "SELECT p.product_code || '|' || CAST(p.length_mm AS INTEGER) || '|' || p.track_code || '|' || t.description
+         FROM track_products p JOIN track_product_translations t USING (track_id)
+         WHERE p.track_id IN ('trn:track:peco:sl-100f', 'trn:track:peco:sl-102')
+         ORDER BY 1";
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_add_the_wooden_code_75_track_of_peco(pool: SqlitePool) {
+        start(&pool).await;
+        let wooden = "sl-100f|914|CODE_75|Peco Streamline Code 75 Flex Track Wood";
         assert_eq!(
-            count, expected,
-            "track_products row count should match unique CSV track_id values"
+            texts(&pool, PECO_FLEX_TRACKS).await,
+            [
+                wooden,
+                "sl-102|914|CODE_100|Peco Streamline Code 100 Flex Concrete Sleeper"
+            ]
+        );
+
+        // An older installation, where the user changed the other track
+        execute(
+            &pool,
+            "DELETE FROM track_product_translations WHERE track_id = 'trn:track:peco:sl-100f';
+             DELETE FROM track_products WHERE id = 'trn:track:peco:sl-100f';
+             DELETE FROM seeded_entries WHERE id = 'trn:track:peco:sl-100f';
+             UPDATE track_products SET length_mm = 900 WHERE id = 'trn:track:peco:sl-102';",
+        )
+        .await;
+        start(&pool).await;
+        assert_eq!(
+            texts(&pool, PECO_FLEX_TRACKS).await,
+            [
+                wooden,
+                "sl-102|900|CODE_100|Peco Streamline Code 100 Flex Concrete Sleeper"
+            ]
+        );
+    }
+
+    /// The user can have added a product before the seed had it. An import gives it another id.
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_keep_an_imported_track_product_of_the_user(pool: SqlitePool) {
+        start(&pool).await;
+        execute(
+            &pool,
+            "UPDATE track_products SET id = 'imported', length_mm = 500 WHERE id = 'trn:track:peco:sl-100f';
+             UPDATE track_product_translations SET description = 'Mine' WHERE track_id = 'trn:track:peco:sl-100f';
+             DELETE FROM seeded_entries WHERE id = 'trn:track:peco:sl-100f';",
+        )
+        .await;
+        start(&pool).await;
+        assert_eq!(
+            texts(&pool, PECO_FLEX_TRACKS).await[0],
+            "sl-100f|500|CODE_75|Mine"
         );
     }
 
     /// A description such as "Straight 171.7mm" has the length. One in parentheses with two
-    /// numbers has radii instead. The rows of Tillig are left out: some of its articles are for
-    /// another scale, and have other measures.
+    /// numbers has radii instead.
     #[test]
     fn it_should_have_the_track_lengths_of_the_descriptions() {
         let mut checked = 0;
         for record in csv_records(TRACK_PRODUCTS).expect("tracks") {
-            if record.get(2) == Some("tillig") {
-                continue;
-            }
             let description = record.get(9).expect("description");
             let measures: Vec<f64> = description
                 .split([' ', '(', ')', '/'])
@@ -1010,7 +1049,7 @@ mod tests {
                 checked += 1;
             }
         }
-        assert_eq!(checked, 10);
+        assert_eq!(checked, 16);
     }
 
     #[sqlx::test(migrations = "./migrations")]
