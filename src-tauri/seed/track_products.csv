@@ -1,22 +1,22 @@
 id,track_id,manufacturer_id,product_code,with_roadbed,length_mm,radius_mm,track_code,track_type,description
-trn:track:trix:62172,62172,trix,62172,1,171,,83,straight,Trix C Track Straight 171.7mm
-trn:track:trix:62188,62188,trix,62188,1,188,,83,straight,Trix C Track Straight 188.3mm
+trn:track:trix:62172,62172,trix,62172,1,171.7,,83,straight,Trix C Track Straight 171.7mm
+trn:track:trix:62188,62188,trix,62188,1,188.3,,83,straight,Trix C Track Straight 188.3mm
 trn:track:trix:62130,62130,trix,62130,1,,360,83,curved,Trix C Track Curved R1 30°
 trn:track:trix:62230,62230,trix,62230,1,,437,83,curved,Trix C Track Curved R2 30°
-trn:track:trix:62611,62611,trix,62611,1,188,,83,turnout,Trix C Track Left Turnout
+trn:track:trix:62611,62611,trix,62611,1,188.3,,83,turnout,Trix C Track Left Turnout
 trn:track:piko:55200,55200,piko,55200,0,239,,100,straight,Piko A-Gleis Straight G239
 trn:track:piko:55201,55201,piko,55201,0,231,,100,straight,Piko A-Gleis Straight G231
 trn:track:piko:55212,55212,piko,55212,0,,422,100,curved,Piko A-Gleis Curved R2 30°
 trn:track:piko:55221,55221,piko,55221,0,239,,100,turnout,Piko A-Gleis Right Turnout WR
-trn:track:marklin:24172,24172,marklin,24172,1,171,,83,straight,Marklin C Track Straight 171.7mm
-trn:track:marklin:24188,24188,marklin,24188,1,188,,83,straight,Marklin C Track Straight 188.3mm
+trn:track:marklin:24172,24172,marklin,24172,1,171.7,,83,straight,Marklin C Track Straight 171.7mm
+trn:track:marklin:24188,24188,marklin,24188,1,188.3,,83,straight,Marklin C Track Straight 188.3mm
 trn:track:marklin:24130,24130,marklin,24130,1,,360,83,curved,Marklin C Track Curved R1 30°
 trn:track:marklin:24230,24230,marklin,24230,1,,437,83,curved,Marklin C Track Curved R2 30°
-trn:track:marklin:24611,24611,marklin,24611,1,188,,83,turnout,Marklin C Track Left Turnout
+trn:track:marklin:24611,24611,marklin,24611,1,188.3,,83,turnout,Marklin C Track Left Turnout
 trn:track:roco:42510,42510,roco,42510,1,230,,83,straight,Roco Line w/Bedding G1 Straight
-trn:track:roco:42511,42511,roco,42511,1,115,,83,straight,Roco Line w/Bedding G1/2 Straight
-trn:track:roco:42512,42512,roco,42512,1,58,,83,straight,Roco Line w/Bedding G1/4 Straight
-trn:track:roco:42513,42513,roco,42513,1,107,,83,straight,Roco Line w/Bedding G1/2 Diagonal
+trn:track:roco:42511,42511,roco,42511,1,119,,83,straight,Roco Line w/Bedding DG1 Diagonal
+trn:track:roco:42512,42512,roco,42512,1,115,,83,straight,Roco Line w/Bedding G1/2 Straight
+trn:track:roco:42513,42513,roco,42513,1,57.5,,83,straight,Roco Line w/Bedding G1/4 Straight
 trn:track:roco:42506,42506,roco,42506,1,920,,83,straight,Roco Line w/Bedding G4 Extra Long Straight
 trn:track:roco:42521,42521,roco,42521,1,,358,83,curved,Roco Line w/Bedding R2 Curve 7.5°
 trn:track:roco:42522,42522,roco,42522,1,,358,83,curved,Roco Line w/Bedding R2 Curve 30°
@@ -42,9 +42,9 @@ trn:track:roco:42517,42517,roco,42517,1,115,,83,straight,Roco Line w/Bedding Unc
 trn:track:roco:42519,42519,roco,42519,1,115,,83,straight,Roco Line w/Bedding Uncoupler Track (Electric)
 trn:track:roco:42406,42406,roco,42406,0,920,,83,straight,Roco Line G4 Straight Track 920mm
 trn:track:roco:42410,42410,roco,42410,0,230,,83,straight,Roco Line G1 Straight Track 230mm
-trn:track:roco:42411,42411,roco,42411,0,115,,83,straight,Roco Line G1/2 Straight Track 115mm
-trn:track:roco:42412,42412,roco,42412,0,57,,83,straight,Roco Line G1/4 Straight Track 57.5mm
-trn:track:roco:42413,42413,roco,42413,0,107,,83,straight,Roco Line DG1 Diagonal Straight 107.5mm
+trn:track:roco:42411,42411,roco,42411,0,119,,83,straight,Roco Line DG1 Diagonal Straight 119mm
+trn:track:roco:42412,42412,roco,42412,0,115,,83,straight,Roco Line G1/2 Straight Track 115mm
+trn:track:roco:42413,42413,roco,42413,0,57.5,,83,straight,Roco Line G1/4 Straight Track 57.5mm
 trn:track:roco:42400,42400,roco,42400,0,920,,83,flex,Roco Line Flex Track (Wood Sleepers)
 trn:track:roco:42401,42401,roco,42401,0,920,,83,flex,Roco Line Flex Track (Concrete Sleepers)
 trn:track:roco:42421,42421,roco,42421,0,,358,83,curved,Roco Line Curved Track R2 7.5°
@@ -83,7 +83,7 @@ trn:track:peco:sl-e190,sl-e190,peco,sl-e190,0,249,,75,turnout,Peco Code 75 Doubl
 trn:track:peco:sl-e194,sl-e194,peco,sl-e194,0,219,,75,turnout,Peco Code 75 Long Crossing
 trn:track:peco:sl-e193,sl-e193,peco,sl-e193,0,127,,75,turnout,Peco Code 75 Short Crossing
 trn:track:peco:sl-e199,sl-e199,peco,sl-e199,0,210,762,75,turnout,Peco Code 75 Three Way Turnout
-trn:track:peco:sl-108f,sl-108f,peco,sl-108f,0,168,,75,straight,Peco Streamline Code 75 Bullhead Flex (914mm)
+trn:track:peco:sl-108f,sl-108f,peco,sl-108f,0,914,,75,straight,Peco Streamline Code 75 Bullhead Flex (914mm)
 trn:track:peco:sl-e1491,sl-e1491,peco,sl-e1491,0,188,762,75,turnout,Peco Code 75 Bullhead RH Turnout
 trn:track:peco:sl-e1492,sl-e1492,peco,sl-e1492,0,188,762,75,turnout,Peco Code 75 Bullhead LH Turnout
 trn:track:peco:sl-100,sl-100,peco,sl-100,0,914,,100,flex,Peco Streamline Code 100 Flex Wood Sleeper

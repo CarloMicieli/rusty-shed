@@ -989,6 +989,30 @@ mod tests {
         );
     }
 
+    /// A description such as "Straight 171.7mm" has the length. One in parentheses with two
+    /// numbers has radii instead. The rows of Tillig are left out: some of its articles are for
+    /// another scale, and have other measures.
+    #[test]
+    fn it_should_have_the_track_lengths_of_the_descriptions() {
+        let mut checked = 0;
+        for record in csv_records(TRACK_PRODUCTS).expect("tracks") {
+            if record.get(2) == Some("tillig") {
+                continue;
+            }
+            let description = record.get(9).expect("description");
+            let measures: Vec<f64> = description
+                .split([' ', '(', ')', '/'])
+                .filter_map(|word| word.strip_suffix("mm")?.parse().ok())
+                .collect();
+            if let [length] = measures[..] {
+                let stored = record.get(5).and_then(|text| text.parse().ok());
+                assert_eq!(stored, Some(length), "{description}");
+                checked += 1;
+            }
+        }
+        assert_eq!(checked, 10);
+    }
+
     #[sqlx::test(migrations = "./migrations")]
     async fn it_should_seed_sellers(pool: SqlitePool) {
         seed_sellers(&pool)
