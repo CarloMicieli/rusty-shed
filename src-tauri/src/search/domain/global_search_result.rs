@@ -22,6 +22,14 @@ pub struct GlobalSearchResult {
     pub product_code: String,
 }
 
+/// Some of the results of a search, best first, and how many there are in all.
+#[derive(Debug, Clone)]
+pub struct GlobalSearchPage {
+    pub results: Vec<GlobalSearchResult>,
+    /// Every result of the search, not only the ones on this page.
+    pub total: u32,
+}
+
 /// Discriminator for which list this search result originated from.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SearchSource {

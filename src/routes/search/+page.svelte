@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { page, navigating } from '$app/state';
   import { goto } from '$app/navigation';
   import * as m from '#lib/paraglide/messages.js';
@@ -21,6 +21,16 @@
     untrack(() => void search.search(text));
   });
 
+  let list = $state<HTMLOListElement>();
+
+  async function showMore() {
+    const shown = search.results.length;
+    await search.loadMore();
+    await tick();
+    // The button may be gone, and the new results start here
+    if (search.results.length > shown) list?.querySelectorAll('button')[shown]?.focus();
+  }
+
   const isNavigating = $derived(!!navigating.to);
 </script>
 
@@ -37,7 +47,7 @@
       </h1>
       {#if !search.isLoading && !isNavigating && search.results.length > 0}
         <p class="mt-1 text-sm text-muted-foreground">
-          {m.search_result_count({ count: search.results.length })}
+          {m.search_result_count({ count: search.total })}
         </p>
       {/if}
     {:else}
@@ -64,13 +74,26 @@
 
     <!-- Results -->
   {:else if search.results.length > 0}
-    <ol class="space-y-2">
+    <ol bind:this={list} class="space-y-2">
       {#each search.results as result (result.itemId)}
         <li>
           <SearchResultCard {result} onclick={() => void goto(resultPath(result))} />
         </li>
       {/each}
     </ol>
+    {#if search.hasMore}
+      <div class="mt-6 flex flex-col items-center gap-3">
+        <p class="text-sm text-muted-foreground">
+          {m.search_results_shown({ shown: search.results.length, total: search.total })}
+        </p>
+        {#if search.moreError}
+          <p class="text-sm text-destructive" role="alert">{getToastMessage(search.moreError)}</p>
+        {/if}
+        <Button variant="outline" onclick={showMore} disabled={search.isLoadingMore}>
+          {search.isLoadingMore ? m.search_loading() : m.search_show_more()}
+        </Button>
+      </div>
+    {/if}
 
     <!-- Empty state (only shown after a real search) -->
   {:else if isSearchable(query)}

@@ -1,5 +1,5 @@
 use crate::core::domain::{Language, domain_error::DomainError, full_text::to_fts_query};
-use crate::search::domain::global_search_result::GlobalSearchResult;
+use crate::search::domain::global_search_result::GlobalSearchPage;
 use crate::search::domain::repository::GlobalSearchUowExt;
 
 /// Input for [`GlobalSearch::execute`].
@@ -8,6 +8,8 @@ pub struct GlobalSearchInput {
     pub query: String,
     /// Language for the search.
     pub lang: Language,
+    /// How many of the best results to skip.
+    pub offset: u32,
 }
 
 /// Use case that performs a cross-domain full-text search over the collection and wishlist.
@@ -20,11 +22,12 @@ impl GlobalSearch {
     /// Execute the global search use case.
     ///
     /// Transforms the raw user query into a FTS5 prefix query and delegates
-    /// to the repository. Returns at most 50 results ordered by BM25 relevance.
+    /// to the repository. Returns at most 50 results ordered by BM25 relevance, and how many
+    /// there are in all.
     ///
     /// # Arguments
     /// * `unit_of_work` - Unit of work providing the `GlobalSearchRepository`.
-    /// * `input`        - Validated search input (query and language).
+    /// * `input`        - Validated search input (query, language and offset).
     ///
     /// # Errors
     /// - [`DomainError::Validation`] when `query` is shorter than 2 characters.
@@ -33,7 +36,7 @@ impl GlobalSearch {
     pub async fn execute<U>(
         unit_of_work: &mut U,
         input: GlobalSearchInput,
-    ) -> Result<Vec<GlobalSearchResult>, DomainError>
+    ) -> Result<GlobalSearchPage, DomainError>
     where
         U: GlobalSearchUowExt + Send,
     {
@@ -51,7 +54,7 @@ impl GlobalSearch {
         }
 
         let mut repo = unit_of_work.global_search_repo();
-        repo.search(&fts_query, input.lang).await
+        repo.search(&fts_query, input.lang, input.offset).await
     }
 }
 
@@ -90,6 +93,7 @@ mod tests {
             GlobalSearchInput {
                 query: "a".into(),
                 lang: Language::English,
+                offset: 0,
             },
         )
         .await;
@@ -103,8 +107,15 @@ mod tests {
         let mut repo = MockGlobalSearchRepository::new();
         repo.expect_search()
             .times(1)
-            .withf(move |query, lang| *query == expected && *lang == Language::Italian)
-            .return_once(|_, _| Ok(vec![make_result()]));
+            .withf(move |query, lang, offset| {
+                *query == expected && *lang == Language::Italian && *offset == 50
+            })
+            .return_once(|_, _, _| {
+                Ok(GlobalSearchPage {
+                    results: vec![make_result()],
+                    total: 51,
+                })
+            });
 
         let mut uow = MockAppUow::new().with_global_search(repo);
         let result = GlobalSearch::execute(
@@ -112,12 +123,14 @@ mod tests {
             GlobalSearchInput {
                 query: " diesel loco ".into(),
                 lang: Language::Italian,
+                offset: 50,
             },
         )
         .await;
 
-        assert!(result.is_ok(), "{result:?}");
-        assert_eq!(result.unwrap().len(), 1);
+        let page = result.expect("the search should succeed");
+        assert_eq!(page.results.len(), 1);
+        assert_eq!(page.total, 51);
     }
 
     #[test]

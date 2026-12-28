@@ -784,6 +784,8 @@
   "search_no_results_title": "Nessun modello trovato",
   "search_no_results_body": "Nessun elemento nella tua collezione o lista dei desideri corrisponde a \"{query}\".",
   "search_result_count": "{count} risultati trovati",
+  "search_results_shown": "{shown} di {total} visualizzati",
+  "search_show_more": "Mostra altri",
   "search_min_length_hint": "Digita almeno 2 caratteri per cercare",
   "search_loading": "Ricerca in corso…",
   "rolling_stock_create_drawer_title": "Aggiungi Materiale Rotabile",

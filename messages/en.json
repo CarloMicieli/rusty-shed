@@ -895,6 +895,8 @@
   "search_no_results_title": "No models found",
   "search_no_results_body": "No items in your collection or wishlist match \"{query}\".",
   "search_result_count": "{count} results found",
+  "search_results_shown": "Showing {shown} of {total}",
+  "search_show_more": "Show more",
   "search_min_length_hint": "Type at least 2 characters to search",
   "search_loading": "Searching…",
   "rolling_stock_create_drawer_title": "Add Rolling Stock",

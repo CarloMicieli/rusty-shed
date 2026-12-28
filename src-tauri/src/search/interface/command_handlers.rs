@@ -4,13 +4,15 @@ use tracing::info;
 use crate::core::infrastructure::error::CommandError;
 use crate::search::application::global_search::{GlobalSearch, GlobalSearchInput};
 use crate::search::domain::global_search_result::SearchSource;
-use crate::search::interface::command_args::{GlobalSearchArgs, GlobalSearchResultView};
+use crate::search::interface::command_args::{
+    GlobalSearchArgs, GlobalSearchPageView, GlobalSearchResultView,
+};
 use crate::state::AppState;
 
 pub async fn global_search_inner(
     state: &AppState,
     args: GlobalSearchArgs,
-) -> Result<Vec<GlobalSearchResultView>, CommandError> {
+) -> Result<GlobalSearchPageView, CommandError> {
     info!(
         "Global search with query: {:?} lang: {:?}",
         args.query, args.lang
@@ -21,12 +23,14 @@ pub async fn global_search_inner(
     let input = GlobalSearchInput {
         query: args.query,
         lang: args.lang,
+        offset: args.offset,
     };
 
     let mut session = state.read_session().await?;
-    let results = GlobalSearch::execute(&mut session, input).await?;
+    let page = GlobalSearch::execute(&mut session, input).await?;
 
-    let views = results
+    let results = page
+        .results
         .into_iter()
         .map(|r| GlobalSearchResultView {
             railway_model_id: r.railway_model_id.to_string(),
@@ -42,25 +46,28 @@ pub async fn global_search_inner(
         })
         .collect();
 
-    Ok(views)
+    Ok(GlobalSearchPageView {
+        results,
+        total: page.total,
+    })
 }
 
 /// Perform a cross-domain full-text search over the user's collection and wishlist.
 ///
 /// # Arguments
 /// - `state` - Tauri-managed application state providing the DB pool.
-/// - `args`  - Validated search input (query string and locale).
+/// - `args`  - Validated search input (query string, locale and offset).
 ///
 /// # Returns
-/// An ordered list of at most 50 `GlobalSearchResultView` items, ranked by
-/// FTS5 BM25 relevance. A model appearing in both collection and wishlist
+/// At most 50 `GlobalSearchResultView` items after the offset, ranked by FTS5 BM25
+/// relevance, and how many there are in all. A model appearing in both collection and wishlist
 /// produces two separate result entries.
 #[tauri::command]
 #[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 pub async fn global_search(
     state: tauri::State<'_, AppState>,
     args: GlobalSearchArgs,
-) -> Result<Vec<GlobalSearchResultView>, CommandError> {
+) -> Result<GlobalSearchPageView, CommandError> {
     global_search_inner(&state, args).await
 }
 
@@ -71,7 +78,9 @@ mod tests {
     use crate::catalog::domain::railway_model::RailwayModelId;
     use crate::core::domain::Language;
     use crate::core::domain::identifiers::Identifier;
-    use crate::search::domain::global_search_result::{GlobalSearchResult, SearchSource};
+    use crate::search::domain::global_search_result::{
+        GlobalSearchPage, GlobalSearchResult, SearchSource,
+    };
     use crate::search::domain::repository::MockGlobalSearchRepository;
     use pretty_assertions::assert_eq;
     use sqlx::SqlitePool;
@@ -98,6 +107,7 @@ mod tests {
         let args = GlobalSearchArgs {
             query: "x".to_string(),
             lang: Language::English,
+            offset: 0,
         };
 
         let result = global_search_inner(&state, args).await;
@@ -107,18 +117,21 @@ mod tests {
     #[tokio::test]
     async fn it_should_map_the_wishlist_result_view() {
         let mut repo = MockGlobalSearchRepository::new();
-        repo.expect_search().times(1).returning(|_, _| {
-            Ok(vec![GlobalSearchResult {
-                railway_model_id: RailwayModelId::from_string_unchecked(
-                    "trn:railway-model:acme:p100".to_string(),
-                ),
-                source: SearchSource::Wishlist,
-                item_id: "wishlist-item-1".to_string(),
-                parent_id: Some("wishlist-1".to_string()),
-                display_name: "E.656".to_string(),
-                manufacturer_name: "ACME".to_string(),
-                product_code: "60100".to_string(),
-            }])
+        repo.expect_search().times(1).returning(|_, _, _| {
+            Ok(GlobalSearchPage {
+                total: 51,
+                results: vec![GlobalSearchResult {
+                    railway_model_id: RailwayModelId::from_string_unchecked(
+                        "trn:railway-model:acme:p100".to_string(),
+                    ),
+                    source: SearchSource::Wishlist,
+                    item_id: "wishlist-item-1".to_string(),
+                    parent_id: Some("wishlist-1".to_string()),
+                    display_name: "E.656".to_string(),
+                    manufacturer_name: "ACME".to_string(),
+                    product_code: "60100".to_string(),
+                }],
+            })
         });
 
         let uow = MockAppUow::new().with_global_search(repo);
@@ -126,12 +139,15 @@ mod tests {
         let args = GlobalSearchArgs {
             query: "diesel".to_string(),
             lang: Language::English,
+            offset: 0,
         };
 
-        let results = global_search_inner(&state, args)
+        let page = global_search_inner(&state, args)
             .await
             .expect("global search should succeed");
 
+        assert_eq!(page.total, 51);
+        let results = page.results;
         assert_eq!(results.len(), 1);
         assert_eq!(results[0].source, "wishlist");
         assert_eq!(results[0].item_id, "wishlist-item-1");
