@@ -1,7 +1,8 @@
 <script lang="ts">
-  import { onDestroy, onMount } from 'svelte';
+  import { onDestroy, onMount, type Snippet } from 'svelte';
   import { Button } from '#lib/components/ui/button/index.ts';
   import * as Dialog from '#lib/components/ui/dialog/index.ts';
+  import ImagePlus from '@lucide/svelte/icons/image-plus';
   import Upload from '@lucide/svelte/icons/upload';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import * as m from '#lib/paraglide/messages.js';
@@ -19,8 +20,12 @@
     editable?: boolean;
     /** A thumbnail that opens the full image */
     compact?: boolean;
+    /** Whether a new image joins the others, instead of replacing this one */
+    adds?: boolean;
     /** Changing it reads the file again */
     version?: number;
+    /** More buttons, before those that change the image */
+    actions?: Snippet;
     onBrowseImage?: () => void;
     onDeleteImage?: () => void;
     onImageDropped?: (file: File, src: string) => void;
@@ -34,7 +39,9 @@
     label = alt,
     editable = false,
     compact = false,
+    adds = false,
     version = 0,
+    actions,
     onBrowseImage,
     onDeleteImage,
     onImageDropped,
@@ -45,6 +52,9 @@
 
   let panel = $state<HTMLElement | null>(null);
   let isEnlarged = $state(false);
+
+  const browseLabel = $derived(adds ? m.model_image_add() : m.replace_image());
+  const BrowseIcon = $derived(adds ? ImagePlus : Upload);
 
   const src = $derived(imageUrl ?? image.url);
 
@@ -130,14 +140,10 @@
     {/if}
     {#if editable}
       <div class={['absolute right-2 z-20 flex gap-2', compact ? 'bottom-2' : 'top-2']}>
-        <Button
-          variant="secondary"
-          size="sm"
-          onclick={onBrowseImage}
-          aria-label={m.replace_image()}
-        >
-          <Upload class="h-4 w-4" />
-          {#if !compact}<span class="ml-2">{m.replace_image()}</span>{/if}
+        {@render actions?.()}
+        <Button variant="secondary" size="sm" onclick={onBrowseImage} aria-label={browseLabel}>
+          <BrowseIcon class="h-4 w-4" />
+          {#if !compact}<span class="ml-2">{browseLabel}</span>{/if}
         </Button>
         {#if onDeleteImage}
           <Button

@@ -1,11 +1,13 @@
-//! Commands for the images of railway models, tracks, scenery products and publications.
+//! Commands for the images of tracks, scenery products and publications, which have one each.
+//!
+//! Those of railway models have their own commands, as a model can have several.
 
 use crate::core::domain::domain_error::RefusalReason;
 use crate::core::infrastructure::error::CommandError;
 use crate::media::application::{
     DeleteImage, EncodeAvif, GetImage, ImageSource, ImageUseCaseError, PreviewImage, UploadImage,
 };
-use crate::media::domain::{ImageKind, StorageError};
+use crate::media::domain::{ImageKind, StorageError, StoredImage};
 use crate::state::AppState;
 use garde::Validate;
 use serde::{Deserialize, Serialize};
@@ -69,7 +71,7 @@ fn map_storage_error(err: StorageError) -> CommandError {
     }
 }
 
-fn map_error(err: ImageUseCaseError) -> CommandError {
+pub(super) fn map_error(err: ImageUseCaseError) -> CommandError {
     match err {
         ImageUseCaseError::OwnerNotFound(id) => CommandError::not_found(id),
         ImageUseCaseError::Storage(e) => map_storage_error(e),
@@ -191,7 +193,11 @@ pub async fn encode_avif(
 ///
 /// The product is already gone, so a failure is only logged.
 pub async fn discard_product_image(state: &AppState, image: &ImageKind) {
-    if let Err(err) = state.image_storage().delete(image).await {
+    if let Err(err) = state
+        .image_storage()
+        .delete(&StoredImage::from(image))
+        .await
+    {
         tracing::warn!("Failed to delete the image of {}: {err}", image.as_ref());
     }
 }
@@ -209,10 +215,6 @@ mod tests {
     async fn setup(pool: &SqlitePool, dir: &Path) -> AppState {
         for sql in [
             "INSERT INTO manufacturers (id, name) VALUES ('trn:manufacturer:acme', 'ACME')",
-            "INSERT INTO railway_models \
-             (id, manufacturer_id, product_code, power_method, scale, epoch, category) \
-             VALUES ('trn:railway-model:acme:1', 'trn:manufacturer:acme', '1', 'DC', 'H0', 'VI', \
-                     'LOCOMOTIVES')",
             "INSERT INTO track_products (id, track_id, manufacturer_id, product_code) \
              VALUES ('tp', 'trn:track:acme:1', 'trn:manufacturer:acme', '1')",
             "INSERT INTO scenery_products (id, manufacturer_id, product_code, scale) \
@@ -243,7 +245,6 @@ mod tests {
         let chosen = dir.path().join("photo.png");
         std::fs::write(&chosen, png()).unwrap();
         for image in [
-            kind("railwayModel", "trn:railway-model:acme:1"),
             kind("track", "trn:track:acme:1"),
             kind("accessory", "trn:scenery:acme:1"),
         ] {
@@ -269,7 +270,6 @@ mod tests {
         let dir = tempfile::tempdir().expect("tempdir");
         let state = setup(&pool, dir.path()).await;
         for image in [
-            kind("railwayModel", "trn:railway-model:acme:9"),
             kind("track", "trn:track:acme:9"),
             kind("accessory", "trn:scenery:acme:9"),
             kind("publication", "trn:publication:unknown"),

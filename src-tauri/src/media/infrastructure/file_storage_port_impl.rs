@@ -1,7 +1,7 @@
 use super::image_layout::{ImageFolder, file_name};
 use crate::media::application::{ImageSource, MediaStoragePort};
 use crate::media::domain::{
-    ImageFormat, ImageKind, ImageValidator, MAX_FILE_SIZE_BYTES, StorageError,
+    ImageFormat, ImageValidator, MAX_FILE_SIZE_BYTES, StorageError, StoredImage,
 };
 use std::fs::File;
 use std::io::{BufReader, ErrorKind, Read, Seek, Write};
@@ -117,10 +117,10 @@ async fn canonicalize(path: &Path) -> Result<Option<PathBuf>, StorageError> {
 impl MediaStoragePort for FileStoragePortImpl {
     async fn store(
         &self,
-        image: &ImageKind,
+        image: &StoredImage,
         source: ImageSource,
     ) -> Result<ImageFormat, StorageError> {
-        let id = image.storage_id()?.to_string();
+        let id = image.storage_id()?;
         let folder = ImageFolder::from(image);
         let candidates = folder.candidates(&self.media_root, &id);
         let folder = folder.path(&self.media_root);
@@ -129,13 +129,13 @@ impl MediaStoragePort for FileStoragePortImpl {
             .map_err(write_error)?
     }
 
-    async fn find(&self, image: &ImageKind) -> Result<Option<PathBuf>, StorageError> {
+    async fn find(&self, image: &StoredImage) -> Result<Option<PathBuf>, StorageError> {
         let id = image.storage_id()?;
         let folder = ImageFolder::from(image);
         let Some(base) = canonicalize(&folder.path(&self.media_root)).await? else {
             return Ok(None);
         };
-        for candidate in folder.candidates(&self.media_root, id) {
+        for candidate in folder.candidates(&self.media_root, &id) {
             let Some(path) = canonicalize(&candidate).await? else {
                 continue;
             };
@@ -151,9 +151,9 @@ impl MediaStoragePort for FileStoragePortImpl {
         Ok(None)
     }
 
-    async fn delete(&self, image: &ImageKind) -> Result<(), StorageError> {
+    async fn delete(&self, image: &StoredImage) -> Result<(), StorageError> {
         let id = image.storage_id()?;
-        for path in ImageFolder::from(image).candidates(&self.media_root, id) {
+        for path in ImageFolder::from(image).candidates(&self.media_root, &id) {
             // Removes a link, not the file it leads to
             remove_result(&path, tokio::fs::remove_file(&path).await)?;
         }
@@ -164,22 +164,26 @@ impl MediaStoragePort for FileStoragePortImpl {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::media::domain::ValidationError;
+    use crate::media::domain::{ImageKind, ValidationError};
     use crate::media::test_images::{avif, jpeg, png, webp};
     use pretty_assertions::assert_eq;
     use serde_json::json;
     use tempfile::TempDir;
 
-    fn kind(kind: &str, id: &str) -> ImageKind {
-        serde_json::from_value(json!({ "kind": kind, "id": id })).expect("image kind")
+    const MODEL_IMAGE: &str = "550e8400-e29b-41d4-a716-446655440000";
+
+    fn kind(kind: &str, id: &str) -> StoredImage {
+        let image: ImageKind =
+            serde_json::from_value(json!({ "kind": kind, "id": id })).expect("image kind");
+        StoredImage::from(&image)
     }
 
     /// An image of each kind, with its file without extension.
-    fn every_kind() -> [(ImageKind, &'static str); 4] {
+    fn every_kind() -> [(StoredImage, &'static str); 4] {
         [
             (
-                kind("railwayModel", "trn:railway-model:roco:1"),
-                "models/trn_railway-model_roco_1",
+                StoredImage::RailwayModel(MODEL_IMAGE.parse().expect("image id")),
+                "models/550e8400-e29b-41d4-a716-446655440000",
             ),
             (kind("track", "trn:track:roco:1"), "tracks/trn_track_roco_1"),
             (
@@ -309,7 +313,7 @@ mod tests {
     async fn it_should_reject_unsafe_ids() {
         let (dir, storage) = setup().await;
         let image = kind("track", "trn:track:/../../secret");
-        let invalid = StorageError::InvalidId(image.as_ref().to_string());
+        let invalid = StorageError::InvalidId("trn:track:/../../secret".to_string());
 
         assert_eq!(storage.find(&image).await, Err(invalid.clone()));
         assert_eq!(storage.delete(&image).await, Err(invalid.clone()));

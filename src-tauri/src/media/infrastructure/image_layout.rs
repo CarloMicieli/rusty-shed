@@ -2,7 +2,7 @@
 //!
 //! Shared by the storage and by the backups, which copy the files as they are.
 
-use crate::media::domain::ImageKind;
+use crate::media::domain::{ImageKind, StoredImage};
 use std::path::{Path, PathBuf};
 
 /// The extensions of the stored images; an import can also bring `.jpeg` files.
@@ -17,13 +17,13 @@ pub enum ImageFolder {
     Publications,
 }
 
-impl From<&ImageKind> for ImageFolder {
-    fn from(image: &ImageKind) -> Self {
+impl From<&StoredImage> for ImageFolder {
+    fn from(image: &StoredImage) -> Self {
         match image {
-            ImageKind::RailwayModel(_) => Self::Models,
-            ImageKind::Track(_) => Self::Tracks,
-            ImageKind::Accessory(_) => Self::Accessories,
-            ImageKind::Publication(_) => Self::Publications,
+            StoredImage::RailwayModel(_) => Self::Models,
+            StoredImage::Single(ImageKind::Track(_)) => Self::Tracks,
+            StoredImage::Single(ImageKind::Accessory(_)) => Self::Accessories,
+            StoredImage::Single(ImageKind::Publication(_)) => Self::Publications,
         }
     }
 }

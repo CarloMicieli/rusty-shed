@@ -674,6 +674,16 @@ export const commands = {
 	cloudBackupListBackups: (options?: InvokeOptions) => __TAURI_INVOKE<BackupListResponse>("cloud_backup_list_backups", undefined, options),
 	/** Restore database from backup */
 	cloudBackupRestore: (args: RestoreBackupArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("cloud_backup_restore", { args }, options),
+	/** The images of a railway model, in order. */
+	getRailwayModelImages: (modelId: RailwayModelId, options?: InvokeOptions) => __TAURI_INVOKE<RailwayModelImageView[]>("get_railway_model_images", { modelId }, options),
+	/** The absolute path of the image that stands for a railway model, if it has any. */
+	getRailwayModelImage: (modelId: RailwayModelId, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("get_railway_model_image", { modelId }, options),
+	/** Adds an image to a railway model, after those it has, and returns its id. */
+	addRailwayModelImage: (args: AddRailwayModelImageArgs, options?: InvokeOptions) => __TAURI_INVOKE<RailwayModelImageId>("add_railway_model_image", { args }, options),
+	/** Chooses the image that stands for a railway model. */
+	setPreferredRailwayModelImage: (args: RailwayModelImageArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_preferred_railway_model_image", { args }, options),
+	/** Deletes an image of a railway model. If it stood for the model, the first of the others does. */
+	deleteRailwayModelImage: (args: RailwayModelImageArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_railway_model_image", { args }, options),
 	/** The absolute path of an image, if there is one. */
 	getImage: (image: ImageKind, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("get_image", { image }, options),
 	/** Adds or replaces an image with the given content. */
@@ -945,6 +955,13 @@ export type AddMaintenanceArgs_Serialize = {
 	notes: string | null,
 	/**  Optional scheduled date for the next maintenance event. */
 	nextMaintenanceDate: string | null,
+};
+
+export type AddRailwayModelImageArgs = {
+	modelId: RailwayModelId,
+	/**  The original name of the file, only for the log */
+	fileName: string,
+	fileData: number[],
 };
 
 /**  Result returned by `add_railway_model_to_collection` and `add_railway_model_to_wish_list`. */
@@ -2900,15 +2917,11 @@ export type DetailedCollectionItemView = DetailedCollectionItemView_Serialize | 
 
 export type DetailedCollectionItemView_Deserialize = {
 	model?: RailwayModelView_Deserialize | null,
-	/**  Absolute path of the image of the model, if it has one */
-	image_path?: string | null,
 	seller?: SellerView_Deserialize | null,
 };
 
 export type DetailedCollectionItemView_Serialize = {
 	model: RailwayModelView_Serialize | null,
-	/**  Absolute path of the image of the model, if it has one */
-	image_path: string | null,
 	seller: SellerView_Serialize | null,
 };
 
@@ -3628,9 +3641,10 @@ export type ImageFailureDto = {
 /**
  *  What an image belongs to: each of these can have one image.
  *
- *  The image of a publication is its cover.
+ *  The image of a publication is its cover. Railway models can have several images, see
+ *  [`RailwayModelImage`](super::RailwayModelImage).
  */
-export type ImageKind = { kind: "railwayModel"; id: RailwayModelId } | { kind: "track"; id: TrackId } |
+export type ImageKind = { kind: "track"; id: TrackId } |
 /**  A scenery product */
 { kind: "accessory"; id: SceneryId } | { kind: "publication"; id: PublicationId };
 
@@ -5657,6 +5671,23 @@ export type RailwayModelDetail = "description" | "details" | "deliveryDate" | "a
  *  trn:railway-model:{manufacturer_slug}:{product_code}
  */
 export type RailwayModelId = string;
+
+/**  One of the images of a railway model */
+export type RailwayModelImageArgs = {
+	modelId: RailwayModelId,
+	imageId: RailwayModelImageId,
+};
+
+/**  The id of one image of a railway model, which is also the name of its file. */
+export type RailwayModelImageId = string;
+
+export type RailwayModelImageView = {
+	id: RailwayModelImageId,
+	/**  Absolute path of the file */
+	path: string,
+	/**  Whether it stands for the model in lists: the one the user chose, or else the first */
+	isPreferred: boolean,
+};
 
 /**  Lightweight manufacturer information used by the UI view layer. */
 export type RailwayModelManufacturer = {

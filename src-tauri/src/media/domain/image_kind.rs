@@ -1,17 +1,16 @@
 use crate::accessories::domain::railway_tracks::TrackId;
 use crate::accessories::domain::scenery_kits::SceneryId;
-use crate::catalog::domain::railway_model::RailwayModelId;
 use crate::media::domain::StorageError;
 use crate::publications::domain::PublicationId;
 use serde::{Deserialize, Serialize};
 
 /// What an image belongs to: each of these can have one image.
 ///
-/// The image of a publication is its cover.
+/// The image of a publication is its cover. Railway models can have several images, see
+/// [`RailwayModelImage`](super::RailwayModelImage).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(tag = "kind", content = "id", rename_all = "camelCase")]
 pub enum ImageKind {
-    RailwayModel(RailwayModelId),
     Track(TrackId),
     /// A scenery product
     Accessory(SceneryId),
@@ -21,7 +20,6 @@ pub enum ImageKind {
 impl AsRef<str> for ImageKind {
     fn as_ref(&self) -> &str {
         match self {
-            Self::RailwayModel(id) => id.as_ref(),
             Self::Track(id) => id.as_ref(),
             Self::Accessory(id) => id.as_ref(),
             Self::Publication(id) => id.as_ref(),
@@ -36,8 +34,6 @@ impl ImageKind {
     pub fn storage_id(&self) -> Result<&str, StorageError> {
         let id = self.as_ref();
         let prefix = match self {
-            // An import can keep models with ids in another format
-            Self::RailwayModel(_) => "",
             Self::Track(_) => "trn:track:",
             Self::Accessory(_) => "trn:scenery:",
             Self::Publication(_) => "trn:publication:",
@@ -64,8 +60,6 @@ mod tests {
     #[test]
     fn it_should_accept_the_ids_of_every_kind() {
         for (name, id) in [
-            ("railwayModel", "trn:railway-model:roco:43210"),
-            ("railwayModel", "local:model"),
             ("track", "trn:track:roco:42410"),
             ("accessory", "trn:scenery:faller:110"),
             ("publication", "trn:publication:steam"),
@@ -80,10 +74,16 @@ mod tests {
     }
 
     #[test]
+    fn it_should_refuse_railway_models() {
+        let image = json!({ "kind": "railwayModel", "id": "trn:railway-model:roco:43210" });
+        assert!(serde_json::from_value::<ImageKind>(image).is_err());
+    }
+
+    #[test]
     fn it_should_reject_ids_that_are_unsafe_or_of_another_kind() {
         for (name, id) in [
-            ("railwayModel", ""),
-            ("railwayModel", "trn:railway-model:../secret:1"),
+            ("track", ""),
+            ("track", "trn:track:../secret:1"),
             ("track", "trn:track:/etc/passwd"),
             ("track", "trn:scenery:faller:110"),
             ("accessory", "trn:scenery:a\\b"),

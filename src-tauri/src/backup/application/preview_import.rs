@@ -178,6 +178,7 @@ impl PreviewImportUseCase {
 fn collect_referenced_images(manifest: &crate::backup::domain::ManifestDto) -> HashSet<String> {
     let data = &manifest.data;
     let models = data.railway_models.iter().map(|model| &model.image);
+    let galleries = data.railway_models.iter().flat_map(|model| &model.images);
     let items = data.collection_items.iter().map(|item| &item.image);
     let tracks = data.track_products.iter().map(|product| &product.image);
     let scenery = data.scenery_products.iter().map(|product| &product.image);
@@ -191,6 +192,7 @@ fn collect_referenced_images(manifest: &crate::backup::domain::ManifestDto) -> H
         .chain(scenery)
         .chain(publications)
         .flatten()
+        .chain(galleries)
         .filter(|image| !image.is_empty())
         .cloned()
         .collect()

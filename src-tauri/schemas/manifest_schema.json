@@ -305,7 +305,13 @@
         },
         "image": {
           "type": "string",
-          "description": "Filename in /images/ folder"
+          "description": "Filename in /images/ folder of the image chosen to stand for the model"
+        },
+        "images": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "uniqueItems": true,
+          "description": "Filenames in /images/ folder of every image of the model, in order"
         },
         "rollingStocks": {
           "type": "array",

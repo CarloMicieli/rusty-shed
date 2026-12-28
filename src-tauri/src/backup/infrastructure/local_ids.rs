@@ -19,8 +19,6 @@ type RenamedIds = HashMap<String, String>;
 #[derive(Debug)]
 pub struct LocalizedData {
     pub data: DataContainerDto,
-    /// Local ids of the railway models that have another id in the archive
-    pub renamed_model_ids: HashSet<String>,
     /// Ids in the archive of the models that repeat one before them, no longer in `data`
     pub repeated_model_ids: Vec<String>,
     /// Models repeated in the archive, or sharing a product code
@@ -391,7 +389,6 @@ pub async fn use_local_ids(
 
     Ok(LocalizedData {
         data,
-        renamed_model_ids: models.into_values().collect(),
         repeated_model_ids,
         warnings: warnings.into_warnings(&names),
         manufacturer_names: names,

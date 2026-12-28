@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import * as AlertDialog from '#lib/components/ui/alert-dialog/index.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { clearCachedImage } from '#lib/state/image-cache.ts';
@@ -22,6 +23,10 @@
     isCover?: boolean;
     /** A thumbnail that opens the full image, for headers */
     compact?: boolean;
+    /** Whether a new image joins the others, instead of replacing this one */
+    adds?: boolean;
+    /** More buttons, before those that change the image */
+    actions?: Snippet;
     onSave: (fileName: string, fileData: number[]) => Promise<SafeResult<unknown>>;
     onDelete: () => Promise<SafeResult<unknown>>;
     /** Called after the image was saved or deleted */
@@ -38,6 +43,8 @@
     editable = false,
     isCover = false,
     compact = false,
+    adds = false,
+    actions,
     onSave,
     onDelete,
     onChanged,
@@ -110,6 +117,8 @@
   {label}
   {editable}
   {compact}
+  {adds}
+  {actions}
   {version}
   onBrowseImage={editable ? handleBrowse : undefined}
   onImageDropped={editable ? handleDropped : undefined}

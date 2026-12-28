@@ -1,7 +1,7 @@
 import type { RailwayModelView, WishlistItem } from '#lib/bindings.ts';
 import type { NormalizedError } from '#lib/shared/domain/index.ts';
 import { logged } from '#lib/shared/services/index.ts';
-import { getModelWithImage, getWishlist } from './services/WishlistService';
+import { getModel, getWishlist } from './services/WishlistService';
 
 /** One item of a wishlist, for its own page */
 export class WishlistItemState {
@@ -10,7 +10,6 @@ export class WishlistItemState {
   #item = $state.raw<WishlistItem | null>(null);
   #wishlistName = $state('');
   #model = $state.raw<RailwayModelView | null>(null);
-  #imagePath = $state<string | null>(null);
   #isMissing = $state(false);
   #error = $state.raw<NormalizedError | null>(null);
   #request = 0;
@@ -30,10 +29,6 @@ export class WishlistItemState {
 
   get model(): RailwayModelView | null {
     return this.#model;
-  }
-
-  get imagePath(): string | null {
-    return this.#imagePath;
   }
 
   /** The wishlist is gone, or no longer has the item */
@@ -65,13 +60,10 @@ export class WishlistItemState {
       return;
     }
 
-    const details = await logged(
-      '[Wishlist] Failed to load a model',
-      getModelWithImage(item.railwayModelId)
-    );
+    const model = await logged('[Wishlist] Failed to load a model', getModel(item.railwayModelId));
     if (request !== this.#request) return;
-    if (!details.ok) {
-      this.#error = details.error;
+    if (!model.ok) {
+      this.#error = model.error;
       return;
     }
 
@@ -79,7 +71,6 @@ export class WishlistItemState {
     this.#isMissing = false;
     this.#wishlistName = wishlist.data.name;
     this.#item = item;
-    this.#model = details.data.model;
-    this.#imagePath = details.data.imagePath;
+    this.#model = model.data;
   }
 }

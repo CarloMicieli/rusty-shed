@@ -321,9 +321,39 @@ async fn export_manufacturers_if_needed(
     Ok(())
 }
 
+/// The names of the image files of a railway model, in order, and that of the chosen one.
+async fn railway_model_images(
+    pool: &SqlitePool,
+    media_root: &Path,
+    model_id: &str,
+) -> Result<(Vec<String>, Option<String>), ExportError> {
+    let rows: Vec<(String, bool)> = sqlx::query_as(
+        "SELECT id, is_preferred FROM railway_model_images \
+         WHERE railway_model_id = ? ORDER BY position",
+    )
+    .bind(model_id)
+    .fetch_all(pool)
+    .await
+    .map_err(|e| ExportError::DatabaseError(e.to_string()))?;
+
+    let mut names = Vec::new();
+    let mut preferred = None;
+    for (id, is_preferred) in rows {
+        let Some(name) = probe_image(media_root, ImageFolder::Models, &id) else {
+            continue;
+        };
+        if is_preferred {
+            preferred = Some(name.clone());
+        }
+        names.push(name);
+    }
+    Ok((names, preferred))
+}
+
 async fn export_railway_models_if_needed(
     data: &mut Value,
     pool: &SqlitePool,
+    media_root: &Path,
     should_export: bool,
 ) -> Result<(), ExportError> {
     if !should_export {
@@ -441,6 +471,8 @@ async fn export_railway_models_if_needed(
             db_availability_status_to_schema,
         );
 
+        let (images, image) = railway_model_images(pool, media_root, &model_id).await?;
+
         models.push(strip_null_fields(json!({
             "id": model_id,
             "manufacturerId": row.try_get::<String, _>("manufacturer_id").ok(),
@@ -454,6 +486,8 @@ async fn export_railway_models_if_needed(
             "deliveryDate": row.try_get::<Option<String>, _>("delivery_date").ok().flatten(),
             "availabilityStatus": availability_status,
             "totalLengthMillimeters": row.try_get::<Option<f64>, _>("total_length_mm").ok().flatten(),
+            "image": image,
+            "images": if images.is_empty() { Value::Null } else { json!(images) },
             "rollingStocks": rolling_stocks,
         })));
     }
@@ -465,7 +499,6 @@ async fn export_railway_models_if_needed(
 async fn export_collection_items_if_needed(
     data: &mut Value,
     pool: &SqlitePool,
-    media_root: &Path,
     should_export: bool,
 ) -> Result<(), ExportError> {
     if !should_export {
@@ -543,10 +576,6 @@ async fn export_collection_items_if_needed(
                 Value::Null
             };
 
-            let model_id_for_image: Option<String> = row.try_get::<String, _>("railway_model_id").ok();
-            let image = model_id_for_image
-                .as_deref()
-                .and_then(|id| probe_image(media_root, ImageFolder::Models, id));
             strip_null_fields(json!({
                 "id": row.try_get::<String, _>("id").ok(),
                 "railwayModelId": row.try_get::<String, _>("railway_model_id").ok(),
@@ -565,7 +594,6 @@ async fn export_collection_items_if_needed(
                     db_box_condition_to_schema,
                 ),
                 "notes": row.try_get::<Option<String>, _>("notes").ok().flatten(),
-                "image": image,
                 "purchase": purchase,
             }))
         })
@@ -1707,15 +1735,15 @@ pub async fn build_manifest(
     )
     .await?;
 
-    export_railway_models_if_needed(&mut data, pool, inclusions.include_railway_models).await?;
-
-    export_collection_items_if_needed(
+    export_railway_models_if_needed(
         &mut data,
         pool,
         media_root,
-        inclusions.include_collection_items,
+        inclusions.include_railway_models,
     )
     .await?;
+
+    export_collection_items_if_needed(&mut data, pool, inclusions.include_collection_items).await?;
 
     export_sellers_if_needed(&mut data, pool, inclusions.include_sellers).await?;
 

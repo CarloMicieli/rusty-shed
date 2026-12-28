@@ -32,7 +32,7 @@
   const itemState = new CollectionItemState(itemId, collectionState);
   const collectionItem = $derived(itemState.item);
   const displayModel = $derived(
-    itemState.model ? toRailwayModel(itemState.model, collectionItem, itemState.imagePath) : null
+    itemState.model ? toRailwayModel(itemState.model, collectionItem) : null
   );
 
   const dashboard = getDashboardContext();

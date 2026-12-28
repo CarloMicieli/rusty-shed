@@ -23,6 +23,7 @@ describe('WishlistService', () => {
   it.each([
     ['get_wishlists', () => service.getWishlists(), undefined],
     ['get_wishlist_by_id', () => service.getWishlist('w'), { id: 'w', lang: 'en' }],
+    ['get_railway_model_by_id', () => service.getModel('m'), { railwayModelId: 'm', lang: 'en' }],
     ['create_wishlist', () => service.createWishlist({ name: 'A' }), { input: { name: 'A' } }],
     [
       'rename_wishlist',
@@ -44,19 +45,5 @@ describe('WishlistService', () => {
 
     invoke.mockRejectedValueOnce({ DatabaseError: { message: 'locked', error_id: 'e-1' } });
     expect(await call()).toMatchObject({ ok: false, error: { kind: 'database' } });
-  });
-
-  it('reads a model together with its image, and fails when either does', async () => {
-    invoke.mockImplementation(async (command) => (command === 'get_image' ? '/a.png' : model));
-    expect(await service.getModelWithImage('m')).toEqual({
-      ok: true,
-      data: { model, imagePath: '/a.png' }
-    });
-
-    invoke.mockImplementation(async (command) => {
-      if (command === 'get_image') throw { DatabaseError: { message: 'locked', error_id: 'e-1' } };
-      return model;
-    });
-    expect(await service.getModelWithImage('m')).toMatchObject({ ok: false });
   });
 });

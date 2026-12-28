@@ -33,7 +33,6 @@ function makeModel(): RailwayModel {
     descriptionLang: 'en',
     details: null,
     detailsLang: null,
-    image_path: null,
     status: 'InCollection',
     rolling_stock: [makeRollingStock()]
   };

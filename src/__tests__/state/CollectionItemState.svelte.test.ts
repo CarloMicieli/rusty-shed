@@ -13,7 +13,7 @@ const item = (notes = '') => ({
   purchaseInfo: { kind: 'purchased', data: { seller: 'seller-1' } },
   rollingStocks: []
 });
-const details = (id: string) => ({ model: { id }, image_path: null, seller: null });
+const details = (id: string) => ({ model: { id }, seller: null });
 
 let answers: Record<string, () => unknown>;
 const count = (name: string) => invoke.mock.calls.filter(([command]) => command === name).length;

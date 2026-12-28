@@ -16,7 +16,6 @@ export class CollectionItemState {
 
   #item = $state.raw<CollectionItemView | null>(null);
   #model = $state.raw<RailwayModelView | null>(null);
-  #imagePath = $state.raw<string | null>(null);
   #seller = $state.raw<SellerView | null>(null);
   #isLoading = $state(true);
   #isMissing = $state(false);
@@ -37,10 +36,6 @@ export class CollectionItemState {
 
   get model(): RailwayModelView | null {
     return this.#model;
-  }
-
-  get imagePath(): string | null {
-    return this.#imagePath;
   }
 
   get seller(): SellerView | null {
@@ -95,7 +90,6 @@ export class CollectionItemState {
     this.#error = result.ok ? null : result.error;
     if (!result.ok) return;
     this.#model = result.data.model;
-    this.#imagePath = result.data.image_path;
     this.#seller = result.data.seller;
   }
 

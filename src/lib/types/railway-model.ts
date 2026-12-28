@@ -22,7 +22,6 @@ export interface RailwayModel {
   descriptionLang: Language;
   details: string | null;
   detailsLang: Language | null;
-  image_path: string | null;
   status: 'InCollection' | 'Wishlist';
   rolling_stock: RollingStock[];
 }

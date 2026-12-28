@@ -49,7 +49,9 @@ vi.mock('#lib/state/global-drawers.svelte.ts', () => ({
   getGlobalDrawers: () => ({ logMaintenance: vi.fn() })
 }));
 vi.mock('$app/navigation', () => ({ goto }));
-vi.mock('#lib/bindings.ts', () => ({ commands: { getImage: vi.fn().mockResolvedValue(null) } }));
+vi.mock('#lib/bindings.ts', () => ({
+  commands: { getRailwayModelImage: vi.fn().mockResolvedValue(null) }
+}));
 vi.mock('#lib/features/collecting/CollectionState.svelte.ts', () => ({
   getCollectionContext: () => collectionState,
   availableScales: []

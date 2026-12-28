@@ -97,8 +97,8 @@ The relevant entity groups are:
 
 - `manufacturers`: manufacturers and their contact/address metadata.
 - `railwayCompanies`: railway companies and operating periods.
-- `railwayModels`: catalogue models, including localized descriptions/details and nested rolling-stock records.
-- `collectionItems`: owned collection records, condition, notes, images, and purchase/sale information.
+- `railwayModels`: catalogue models, including localized descriptions/details and nested rolling-stock records. `images` lists the image files of a model in order, and `image` is the one the user chose to stand for it; without `image`, the first of them does. Versions of the application from before `images` refuse an archive that has it. Optional: archives made before it existed still import, with the image stated by the model or by its collection items.
+- `collectionItems`: owned collection records, condition, notes, and purchase/sale information. Their `image` is only in archives made before models had `images`.
 - `ownedRollingStocks`: physical rolling-stock instances owned by a collection item.
 - `sellers`: shops or private sellers and optional addresses. `isFavourite` is `true` for a favourite and `false` when the user removed the seller from the favourites, so that it isn't added again automatically; without it, nothing was decided yet. On import, a seller that is already in the app takes the value only when nothing was decided there. Versions of the application from before `isFavourite` refuse an archive that has it. Optional: archives made before it existed still import.
 - `budget`: the spending limit, and `extraBudgets`: the amounts added to single months.
@@ -195,6 +195,8 @@ The vehicles of a collection item that is already present under another id are m
 - A vehicle without a counterpart is skipped and reported, and so are its roster entry and its maintenance card. Its place in a formation is imported empty, and reported.
 - A roster entry with another address or decoder than the local vehicle is skipped and reported.
 - A maintenance card is added when the local vehicle has none. Otherwise it is skipped and reported. A card without `ownedRollingStockId` goes to the vehicle of its item when there is only one.
+
+The images of a railway model are imported only when it has none here, whether the model is new or already present. They get new names in this installation.
 
 The image of a track or scenery product that is already present is imported only when that product has no image yet; an existing image is never replaced. Images are stored under the id the product has in this installation.
 

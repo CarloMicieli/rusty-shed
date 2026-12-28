@@ -1,9 +1,8 @@
 use crate::accessories::domain::railway_tracks::TracksInventoryUowExt;
 use crate::accessories::domain::scenery_kits::SceneryInventoryUowExt;
-use crate::catalog::domain::railway_model::RailwayModelUowExt;
 use crate::core::domain::domain_error::DomainError;
 use crate::media::application::{ImageCodecPort, ImageSource, MediaStoragePort};
-use crate::media::domain::{ImageKind, StorageError};
+use crate::media::domain::{ImageKind, StorageError, StoredImage};
 use crate::publications::domain::PublicationsUowExt;
 use std::path::PathBuf;
 
@@ -28,7 +27,7 @@ impl GetImage {
         image: &ImageKind,
         storage: &dyn MediaStoragePort,
     ) -> Result<Option<PathBuf>, ImageUseCaseError> {
-        Ok(storage.find(image).await?)
+        Ok(storage.find(&StoredImage::from(image)).await?)
     }
 }
 
@@ -67,10 +66,10 @@ impl UploadImage {
         session: &mut U,
     ) -> Result<(), ImageUseCaseError>
     where
-        U: RailwayModelUowExt + TracksInventoryUowExt + SceneryInventoryUowExt + PublicationsUowExt,
+        U: TracksInventoryUowExt + SceneryInventoryUowExt + PublicationsUowExt,
     {
         ensure_owner_exists(image, session).await?;
-        storage.store(image, source).await?;
+        storage.store(&StoredImage::from(image), source).await?;
         Ok(())
     }
 }
@@ -85,21 +84,20 @@ impl DeleteImage {
         session: &mut U,
     ) -> Result<(), ImageUseCaseError>
     where
-        U: RailwayModelUowExt + TracksInventoryUowExt + SceneryInventoryUowExt + PublicationsUowExt,
+        U: TracksInventoryUowExt + SceneryInventoryUowExt + PublicationsUowExt,
     {
         ensure_owner_exists(image, session).await?;
-        storage.delete(image).await?;
+        storage.delete(&StoredImage::from(image)).await?;
         Ok(())
     }
 }
 
 async fn ensure_owner_exists<U>(image: &ImageKind, session: &mut U) -> Result<(), ImageUseCaseError>
 where
-    U: RailwayModelUowExt + TracksInventoryUowExt + SceneryInventoryUowExt + PublicationsUowExt,
+    U: TracksInventoryUowExt + SceneryInventoryUowExt + PublicationsUowExt,
 {
     let id = image.storage_id()?;
     let exists = match image {
-        ImageKind::RailwayModel(id) => session.railway_model_repository().exists_by_id(id).await?,
         ImageKind::Track(id) => session
             .track_products_repo()
             .find_by_id(id)

@@ -389,6 +389,7 @@ Both pages log services through the **LogMaintenanceDrawer** of the root layout.
   - **Summary:** Shows details for a specific collection item.
   - **Children:**
     - **RailwayModelCard**
+      - **ModelGallery** — the image on screen, with the thumbnails of the others below it
     - **CollectionItemSidebar**  
       _(Show model details and sidebar for actions.)_
 
@@ -417,6 +418,7 @@ Both pages log services through the **LogMaintenanceDrawer** of the root layout.
   - **Summary:** Shows details for a specific wishlist item.
   - **Children:**
     - **RailwayModelCard**
+      - **ModelGallery**
     - **WishlistItemSidebar**
     - **PurchaseDialog**  
       _(Show model details, sidebar, and purchase dialog.)_
