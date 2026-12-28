@@ -186,7 +186,7 @@ Pass extra Cargo flags after `--`, for example:
 
 ```bash
 pnpm run rust:build -- --release
-pnpm run rust:run -- --bin <binary-name>
+pnpm run rust:run -- --example <example-name>
 ```
 
 These commands let you invoke Cargo for the `src-tauri` crate without changing directories.

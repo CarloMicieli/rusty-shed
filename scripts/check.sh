@@ -306,7 +306,7 @@ main() {
 
     run_step "Generate Specta bindings" \
         cargo run --manifest-path src-tauri/Cargo.toml \
-            --bin gen_types
+            --example gen_types
 
     run_step "Verify generated bindings" \
         check_bindings
