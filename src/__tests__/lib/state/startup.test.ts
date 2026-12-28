@@ -9,6 +9,8 @@ const mocks = vi.hoisted(() => {
     commands: {
       showMainWindow: step('window'),
       getAppVersion: step('version'),
+      checkDatabase: step('check'),
+      getDatabasePath: vi.fn(),
       initDatabase: step('database')
     },
     settingsState: {
@@ -39,7 +41,7 @@ import { AppStartup } from '#lib/state/startup.svelte.ts';
 
 const { calls, commands, settingsState } = mocks;
 const failure = { DatabaseError: { message: 'locked', error_id: 'e-1' } };
-const PREFERENCES = ['window', 'settings', 'language', 'region', 'theme'];
+const FIRST_STEPS = ['window', 'settings', 'language', 'region', 'theme', 'check'];
 
 describe('AppStartup', () => {
   let startup: AppStartup;
@@ -63,7 +65,7 @@ describe('AppStartup', () => {
 
     await startup.start();
 
-    expect(calls).toEqual([...PREFERENCES, 'database', 'data']);
+    expect(calls).toEqual([...FIRST_STEPS, 'database', 'data']);
     expect(phaseWhileLoading).toBe('ready');
     expect(startup.phase).toBe('ready');
     expect(mocks.appState.setVersion).toHaveBeenCalledWith('1.2.3');
@@ -74,7 +76,7 @@ describe('AppStartup', () => {
 
     await startup.start();
     expect(startup.phase).toBe('welcome');
-    expect(calls).toEqual(PREFERENCES);
+    expect(calls).toEqual(FIRST_STEPS);
 
     calls.length = 0;
     const finished = startup.finishWelcome();
@@ -89,6 +91,7 @@ describe('AppStartup', () => {
     ['the settings', settingsState.initialize],
     ['the language', mocks.applyLanguage],
     ['the regional format', mocks.regionalManager.init],
+    ['the check of the database', commands.checkDatabase],
     ['the database', commands.initDatabase]
   ])('fails and logs it when a start breaks at %s', async (_, step) => {
     step.mockRejectedValueOnce(failure);
@@ -117,6 +120,32 @@ describe('AppStartup', () => {
     commands.initDatabase.mockRejectedValueOnce(failure);
     await startup.start();
     expect(mocks.log.error).toHaveBeenCalledWith(expect.stringContaining('locked'));
+  });
+
+  it.each([
+    ['is not one', commands.checkDatabase],
+    ['is damaged further on', commands.initDatabase]
+  ])('tells where the database is when it %s', async (_, step) => {
+    commands.getDatabasePath.mockResolvedValue('/data/database.sqlite');
+    step.mockRejectedValueOnce(failure);
+    await startup.start();
+    expect(startup.phase).toBe('failed');
+    expect(startup.databaseFailure).toEqual({ path: '/data/database.sqlite', reason: 'locked' });
+  });
+
+  it('does not offer the welcome over a database that cannot be read', async () => {
+    settingsState.settings.has_completed_onboarding = false;
+    commands.getDatabasePath.mockRejectedValue(failure);
+    commands.checkDatabase.mockRejectedValueOnce(failure);
+    await startup.start();
+    expect(startup.phase).toBe('failed');
+    expect(startup.databaseFailure).toEqual({ path: null, reason: 'locked' });
+  });
+
+  it('does not blame the database for another failure', async () => {
+    settingsState.initialize.mockRejectedValueOnce(failure);
+    await startup.start();
+    expect(startup.databaseFailure).toBeNull();
   });
 
   it('fails when the data cannot be loaded', async () => {

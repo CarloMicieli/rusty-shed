@@ -1,14 +1,19 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import * as m from '#lib/paraglide/messages.js';
   import { toaster } from '#lib/toaster.ts';
 
   interface Props {
     errorId: string;
     moduleLabel: string;
+    /** What happened, if that is known */
+    subtext?: string;
+    /** What the user can do about it */
+    children?: Snippet;
     onReset?: () => void;
   }
 
-  const { errorId, moduleLabel, onReset }: Props = $props();
+  const { errorId, moduleLabel, subtext, children, onReset }: Props = $props();
 
   async function handleReset() {
     if (onReset) {
@@ -70,9 +75,11 @@
         {m.signal_failure_headline()}
       </h1>
       <p class="max-w-sm text-sm leading-relaxed text-muted-foreground">
-        {m.signal_failure_subtext()}
+        {subtext ?? m.signal_failure_subtext()}
       </p>
     </div>
+
+    {@render children?.()}
 
     <!-- Metadata Footer: three-column grid -->
     <div class="grid w-full grid-cols-3 gap-4 border-t border-layout-border pt-6">

@@ -5,6 +5,7 @@
   import './layout.css';
   import SidebarNavigation from '#lib/components/SidebarNavigation.svelte';
   import BottomNavigation from '#lib/components/BottomNavigation.svelte';
+  import DatabaseFailureView from '#lib/components/signal-failure/DatabaseFailureView.svelte';
   import SignalFailureView from '#lib/components/signal-failure/SignalFailureView.svelte';
   import TrainFront from '@lucide/svelte/icons/train-front';
   import { fade } from 'svelte/transition';
@@ -98,7 +99,15 @@
   });
 </script>
 
-{#if startup.phase === 'failed'}
+{#if startup.phase === 'failed' && startup.databaseFailure}
+  <DatabaseFailureView
+    failure={startup.databaseFailure}
+    errorId={generateErrorId()}
+    onReset={() => {
+      window.location.href = '/';
+    }}
+  />
+{:else if startup.phase === 'failed'}
   <SignalFailureView
     errorId={generateErrorId()}
     moduleLabel={m.module_label_signal_box()}

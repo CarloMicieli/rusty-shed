@@ -1,4 +1,11 @@
-import { getAppVersion, initDatabase, showMainWindow } from '#lib/services/app-shell.ts';
+import {
+  checkDatabase,
+  getAppVersion,
+  getDatabasePath,
+  initDatabase,
+  showMainWindow
+} from '#lib/services/app-shell.ts';
+import type { SafeResult } from '#lib/shared/domain/index.ts';
 import { mayLackTauriBridge, waitForTauriBridge } from '#lib/tauri-bridge.ts';
 import { log } from '#lib/tauri-logger.ts';
 import { appState } from './app.svelte';
@@ -7,12 +14,21 @@ import { regionalManager } from './regional.svelte';
 import { settingsState } from './settings.svelte';
 import { themeState } from './theme.svelte';
 
+/** What the user needs to restore a database that can't be read */
+export interface DatabaseFailure {
+  /** Null if not even that is known */
+  path: string | null;
+  /** Why, in the words of the database */
+  reason: string;
+}
+
 /**
  * Starts the app. A new installation stops at the welcome, and goes on when it is finished.
  * Pages query the database as soon as they mount, so they wait for `ready`.
  */
 export class AppStartup {
   #phase = $state<'loading' | 'welcome' | 'ready' | 'failed'>('loading');
+  #databaseFailure = $state.raw<DatabaseFailure | null>(null);
   readonly #loadData: () => Promise<unknown>;
 
   /** @param loadData Loads what the pages share, once the database is open */
@@ -22,6 +38,11 @@ export class AppStartup {
 
   get phase() {
     return this.#phase;
+  }
+
+  /** Only for the phase `failed`, if the database is the cause */
+  get databaseFailure(): DatabaseFailure | null {
+    return this.#databaseFailure;
   }
 
   start(): Promise<void> {
@@ -42,6 +63,9 @@ export class AppStartup {
       await regionalManager.init();
       themeState.apply(settingsState.settings.theme);
 
+      // Also before the welcome, which would be in vain
+      await this.#require(await checkDatabase());
+
       if (settingsState.settings.has_completed_onboarding) await this.#open();
       else this.#phase = 'welcome';
     });
@@ -60,11 +84,20 @@ export class AppStartup {
     const version = await getAppVersion();
     if (version.ok) appState.setVersion(version.data);
 
-    const database = await initDatabase();
-    if (!database.ok) throw new Error(database.error.message);
+    await this.#require(await initDatabase());
 
     this.#phase = 'ready';
     await this.#loadData();
+  }
+
+  async #require(database: SafeResult<unknown>): Promise<void> {
+    if (database.ok) return;
+    const { kind, message } = database.error;
+    if (kind === 'database') {
+      const path = await getDatabasePath();
+      this.#databaseFailure = { path: path.ok ? path.data : null, reason: message };
+    }
+    throw new Error(message);
   }
 
   async #run(steps: () => Promise<void>): Promise<void> {
