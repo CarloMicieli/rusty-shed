@@ -3,19 +3,23 @@
   import { resolve } from '$app/paths';
   import ArrowDown from '@lucide/svelte/icons/arrow-down';
   import ArrowUp from '@lucide/svelte/icons/arrow-up';
+  import Crosshair from '@lucide/svelte/icons/crosshair';
   import GripVertical from '@lucide/svelte/icons/grip-vertical';
+  import Layers from '@lucide/svelte/icons/layers';
   import Link2 from '@lucide/svelte/icons/link-2';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import Unlink from '@lucide/svelte/icons/unlink';
   import Zap from '@lucide/svelte/icons/zap';
   import { flip } from 'svelte/animate';
   import { dragHandle, dragHandleZone, type DndEvent } from 'svelte-dnd-action';
-  import type { FormationElementView } from '#lib/bindings.ts';
+  import type { FormationElementView, MatchRule } from '#lib/bindings.ts';
   import ActionMenu, { type MenuAction } from '#lib/components/ActionMenu.svelte';
   import { Button } from '#lib/components/index.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { isTractionSlot } from '../domain/traction';
   import { assignedVehicleLabel, moveItem, prototypeDetails } from '../utils/formation-vehicles';
+  import { acceptedFamily } from '../utils/vehicle-match';
+  import MatchMark from './MatchMark.svelte';
   import VehicleShape from './VehicleShape.svelte';
 
   interface Props {
@@ -23,11 +27,20 @@
     onReorder: (elements: FormationElementView[]) => void;
     onAssign: (element: FormationElementView) => void;
     onUnassign: (element: FormationElementView) => void;
+    onMatchRule: (element: FormationElementView, rule: MatchRule) => void;
     onToggleTraction: (element: FormationElementView) => void;
     onRemove: (element: FormationElementView) => void;
   }
 
-  const { elements, onReorder, onAssign, onUnassign, onToggleTraction, onRemove }: Props = $props();
+  const {
+    elements,
+    onReorder,
+    onAssign,
+    onUnassign,
+    onMatchRule,
+    onToggleTraction,
+    onRemove
+  }: Props = $props();
 
   const FLIP_MS = 200;
 
@@ -36,6 +49,7 @@
 
   function actionsFor(element: FormationElementView, index: number): MenuAction[] {
     const move = (to: number) => () => onReorder(moveItem(elements, index, to));
+    const { familyCode } = element.prototype;
     const hasModel = Boolean(element.assigned_vehicle) || element.stock_not_found;
     return [
       {
@@ -52,6 +66,23 @@
             }
           ]
         : []),
+      ...(acceptedFamily(element)
+        ? [
+            {
+              label: m.formations_accept_prototype(),
+              icon: Crosshair,
+              onSelect: () => onMatchRule(element, 'PROTOTYPE')
+            }
+          ]
+        : familyCode
+          ? [
+              {
+                label: m.formations_accept_family({ family: familyCode }),
+                icon: Layers,
+                onSelect: () => onMatchRule(element, 'FAMILY')
+              }
+            ]
+          : []),
       {
         label: isTractionSlot(element)
           ? m.formations_exclude_traction()
@@ -109,9 +140,11 @@
 >
   {#each items as element, index (element.id)}
     {const series = $derived(element.prototype.seriesCode)}
+    {const family = $derived(acceptedFamily(element))}
     {const assigned = $derived(assignedVehicleLabel(element))}
     <li
       animate:flip={{ duration: FLIP_MS }}
+      data-place={element.id}
       class="flex items-center gap-2 border-b border-border bg-background py-3 sm:gap-4"
     >
       <span
@@ -148,16 +181,22 @@
         <p class="line-clamp-1 text-muted-foreground">
           {prototypeDetails(element.prototype)} · {element.prototype.railwayCompanyName}
         </p>
+        {#if family}
+          <p class="text-foreground">{m.formations_any_of_family({ family })}</p>
+        {/if}
         {#if element.assigned_vehicle}
-          <a
-            href={resolve(
-              `collection/${element.assigned_vehicle.collection_item_id.split(':').pop() ?? ''}`
-            )}
-            aria-label={`${m.maintenance_open_model()}: ${assigned}`}
-            class="inline-flex min-h-11 items-center rounded-sm font-medium text-[color:var(--primary-text,var(--primary))] outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring md:min-h-0"
-          >
-            {assigned}
-          </a>
+          <div class="flex flex-wrap items-center gap-x-1">
+            <a
+              href={resolve(
+                `collection/${element.assigned_vehicle.collection_item_id.split(':').pop() ?? ''}`
+              )}
+              aria-label={`${m.maintenance_open_model()}: ${assigned}`}
+              class="inline-flex min-h-11 items-center rounded-sm font-medium text-[color:var(--primary-text,var(--primary))] outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring md:min-h-0"
+            >
+              {assigned}
+            </a>
+            <MatchMark {element} />
+          </div>
         {:else if element.stock_not_found}
           <p class="font-medium text-foreground">{m.formations_stock_not_found()}</p>
         {/if}

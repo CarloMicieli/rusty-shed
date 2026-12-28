@@ -1,8 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import Plus from '@lucide/svelte/icons/plus';
-  import type { FormationElementView, PrototypeView } from '#lib/bindings.ts';
-  import { Button, Input, Skeleton } from '#lib/components/index.ts';
+  import type { FormationElementView, MatchRule, PrototypeView } from '#lib/bindings.ts';
+  import { Button, Checkbox, Input, Skeleton } from '#lib/components/index.ts';
   import { DrawerHeader, DrawerShell } from '#lib/components/drawer/index.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { getErrorMessage, type SafeResult } from '#lib/shared/domain/index.ts';
@@ -21,7 +21,7 @@
     formations: TrainFormationState;
     /** The vehicles in the train so far */
     elements: FormationElementView[];
-    onAdd: (prototype: PrototypeView) => Promise<SafeResult<unknown>>;
+    onAdd: (prototype: PrototypeView, rule: MatchRule) => Promise<SafeResult<unknown>>;
     onClose: () => void;
   }
 
@@ -29,6 +29,8 @@
 
   let query = $state('');
   let kind = $state<VehicleKind | null>(null);
+  /** Whether the places added from now on accept the family of their prototype */
+  let acceptsFamilies = $state(false);
   let isCreating = $state(false);
   let isFormDirty = $state(false);
   let isAdding = $state(false);
@@ -49,7 +51,10 @@
     if (isAdding) return;
     isAdding = true;
     error = null;
-    const result = await onAdd(prototype);
+    const result = await onAdd(
+      prototype,
+      acceptsFamilies && prototype.familyCode ? 'FAMILY' : 'PROTOTYPE'
+    );
     isAdding = false;
     if (!result.ok) error = getErrorMessage(result.error);
   }
@@ -117,6 +122,11 @@
           </button>
         {/each}
       </div>
+
+      <label class="flex min-h-11 cursor-pointer items-center gap-3 text-sm md:min-h-9">
+        <Checkbox bind:checked={acceptsFamilies} />
+        {m.formations_accept_families()}
+      </label>
 
       {#if formations.prototypes === null && formations.prototypesError}
         <div class="space-y-4 p-4 text-center" role="alert">

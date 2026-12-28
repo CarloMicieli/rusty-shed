@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, untrack } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
@@ -8,7 +8,7 @@
   import Plus from '@lucide/svelte/icons/plus';
   import TrainFront from '@lucide/svelte/icons/train-front';
   import Trash2 from '@lucide/svelte/icons/trash-2';
-  import type { FormationElementView } from '#lib/bindings.ts';
+  import type { FormationElementView, MatchOutcome } from '#lib/bindings.ts';
   import { Button, EmptyState, Skeleton } from '#lib/components/index.ts';
   import ActionMenu from '#lib/components/ActionMenu.svelte';
   import DetailBackLink from '#lib/components/DetailBackLink.svelte';
@@ -51,6 +51,24 @@
     formation?.elements.filter((element) => element.assigned_vehicle).length ?? 0
   );
 
+  const countOf = (outcome: MatchOutcome) =>
+    formation?.elements.filter(
+      ({ assigned_vehicle }) => assigned_vehicle?.comparison.outcome === outcome
+    ).length ?? 0;
+  /** How many of the models are the right ones, and how many only stand in for them */
+  const matchSummary = $derived.by(() => {
+    if (ownedCount === 0) return '';
+    const substitutes = countOf('SUBSTITUTE');
+    const unknown = countOf('UNKNOWN');
+    return [
+      m.formations_match_summary({ count: countOf('MEETS') }),
+      substitutes > 0 && m.formations_substitute_summary({ count: substitutes }),
+      unknown > 0 && m.formations_not_certain_summary({ count: unknown })
+    ]
+      .filter(Boolean)
+      .join(' · ');
+  });
+
   $effect(() => {
     const formationId = id;
     untrack(() => void formations.loadDetail(formationId));
@@ -66,6 +84,16 @@
     const error = result.ok ? formations.detailError : result.error;
     if (error) toaster.error(getErrorMessage(error));
     return result.ok;
+  }
+
+  /** The button that opened the drawer is gone once the place has a model: its menu is still there */
+  async function closeAssign(elementId: string) {
+    toAssign = null;
+    await tick();
+    if (document.activeElement !== document.body) return;
+    document
+      .querySelector<HTMLElement>(`[data-place="${CSS.escape(elementId)}"] [aria-haspopup="menu"]`)
+      ?.focus();
   }
 
   async function removeVehicle(element: FormationElementView) {
@@ -161,6 +189,9 @@
                 total: formation.elements.length
               })}
             </p>
+            {#if matchSummary}
+              <p class="text-sm text-muted-foreground">{matchSummary}</p>
+            {/if}
             {#if !formations.hasTraction}
               <p class="text-sm font-medium text-[color:var(--primary-text,var(--primary))]">
                 {m.formations_no_traction()}
@@ -177,6 +208,7 @@
               void report(
                 formations.assignRollingStock(element.id, { owned_rolling_stock_id: null })
               )}
+            onMatchRule={(element, rule) => void report(formations.setMatchRule(element.id, rule))}
             onToggleTraction={(element) =>
               void report(
                 formations.setTractionOverride(element.id, toggledTractionOverride(element))
@@ -243,10 +275,11 @@
     <AddVehicleDrawer
       {formations}
       elements={formation.elements}
-      onAdd={(prototype) =>
+      onAdd={(prototype, rule) =>
         formations.addElement(formation.id, {
           prototype_id: prototype.id,
-          owned_rolling_stock_id: null
+          owned_rolling_stock_id: null,
+          match_rule: rule
         })}
       onClose={() => (isAdding = false)}
     />
@@ -256,10 +289,11 @@
     <AssignModelDrawer
       {element}
       elements={formation.elements}
+      loadCandidates={() => formations.loadCandidates(element.id)}
       onAssign={(vehicleId) =>
         formations.assignRollingStock(element.id, { owned_rolling_stock_id: vehicleId })}
       onMove={(vehicleId) => formations.moveRollingStock(element.id, vehicleId)}
-      onClose={() => (toAssign = null)}
+      onClose={() => void closeAssign(element.id)}
     />
   {/if}
   {#if isDeleting}

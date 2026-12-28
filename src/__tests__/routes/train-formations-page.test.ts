@@ -15,6 +15,8 @@ const commands = vi.hoisted(() => ({
   moveRollingStockToElement: vi.fn(),
   getFormationUsages: vi.fn(),
   setTractionOverride: vi.fn(),
+  getFormationCandidates: vi.fn(),
+  setMatchRule: vi.fn(),
   getPrototypes: vi.fn(),
   createPrototype: vi.fn(),
   getRailwayCompanies: vi.fn()
@@ -34,6 +36,7 @@ vi.mock('$app/state', () => ({
 import FormationPage from '../../routes/train-formations/[id]/+page.svelte';
 import FormationsPage from '../../routes/train-formations/+page.svelte';
 import {
+  makeCandidate,
   makeCategory,
   makeDetail,
   makeElement,
@@ -49,6 +52,12 @@ const coach = makePrototype({
   isMotorized: false
 });
 
+/** What the comparison says of a model in the train */
+function compared(...args: Parameters<typeof makeCandidate>) {
+  const { facts, comparison } = makeCandidate(...args);
+  return { facts, comparison };
+}
+
 const elements = [
   makeElement({
     id: 'loco-slot',
@@ -60,7 +69,8 @@ const elements = [
       railway_model_id: 'model',
       series_code: 'E.444',
       road_number: 'E.444.005',
-      livery: null
+      livery: null,
+      ...compared('owned-loco')
     }
   }),
   makeElement({ id: 'coach-slot', prototype: coach, is_traction_slot: false }),
@@ -101,6 +111,7 @@ beforeEach(() => {
   );
   commands.getFormationCategories.mockResolvedValue([makeCategory()]);
   commands.getFormationUsages.mockResolvedValue([]);
+  commands.getFormationCandidates.mockResolvedValue([]);
   commands.getPrototypes.mockResolvedValue([elements[0].prototype, coach]);
   commands.getRailwayCompanies.mockResolvedValue([{ id: 'trn:railway-company:fs', name: 'FS' }]);
 });
@@ -278,6 +289,8 @@ describe('routes/train-formations/[id]/+page.svelte', () => {
         ]
       }
     });
+    // The other kinds are not among the candidates
+    commands.getFormationCandidates.mockResolvedValue([makeCandidate('owned-coach')]);
     commands.assignRollingStockToElement.mockResolvedValue(
       makeElement({ ...elements[1], owned_rolling_stock_id: 'owned-coach' })
     );
@@ -295,6 +308,196 @@ describe('routes/train-formations/[id]/+page.svelte', () => {
       },
       'en'
     );
+  });
+
+  describe('with models that are not quite the ones of the train', () => {
+    const uicX = makePrototype({
+      id: 'uic-x',
+      railwayCompanyName: 'FS',
+      category: 'PASSENGER_CAR',
+      seriesCode: 'UIC-X Tipo 1968',
+      familyCode: 'UIC-X',
+      rollingStockType: 'COMPARTMENT_COACH',
+      serviceLevel: 'SECOND',
+      isMotorized: false
+    });
+    const firstClass = [
+      'first',
+      { outcome: 'SUBSTITUTE', closeness: 'FAMILY', different: ['SERVICE_LEVEL'] },
+      { series_code: 'UIC-X Tipo 1982', service_level: 'FIRST' }
+    ] satisfies Parameters<typeof makeCandidate>;
+    const difference = 'Service Level: expected 2nd class, this is 1st class';
+
+    const place = (id: string, model?: Parameters<typeof makeCandidate>) =>
+      makeElement({
+        id,
+        prototype: uicX,
+        match_rule: 'FAMILY',
+        is_traction_slot: false,
+        assigned_vehicle: model
+          ? {
+              collection_item_id: `trn:collection-item:${id}`,
+              railway_model_id: 'model',
+              series_code: 'UIC-X',
+              road_number: null,
+              livery: null,
+              ...compared(...model)
+            }
+          : null
+      });
+
+    const show = (...places: ReturnType<typeof makeElement>[]) =>
+      commands.getTrainFormation.mockResolvedValue(makeDetail({ id: 'tee', elements: places }));
+
+    it('marks the substitutes, and counts them on their own', async () => {
+      show(
+        place('right', ['right']),
+        place('first', firstClass),
+        place('unknown', ['unknown', { outcome: 'UNKNOWN', unknown: ['SERVICE_LEVEL'] }]),
+        place('empty')
+      );
+      await renderPage(FormationPage);
+      expect(screen.getByText('3 of 4 with your own model')).toBeInTheDocument();
+      expect(
+        screen.getByText('As in the real train: 1 · Substitutes: 1 · Not certain: 1')
+      ).toBeInTheDocument();
+
+      const [right, substitute, unknown, empty] = screen.getAllByRole('listitem');
+      expect(
+        within(substitute).getByRole('button', { name: `Substitute. ${difference}` })
+      ).toBeInTheDocument();
+      expect(within(unknown).getByRole('button', { name: /^Not certain\./ })).toBeInTheDocument();
+      for (const row of [right, empty]) {
+        expect(row).toHaveTextContent('Any of the family UIC-X');
+        expect(row).not.toHaveTextContent(/Substitute|Not certain/);
+      }
+    });
+
+    it('offers the best matches first, and says why the others are not', async () => {
+      show(place('empty'));
+      getDepot.mockResolvedValue({
+        ok: true,
+        data: {
+          rollingStocks: ['other', 'first', 'sibling'].map((id) => ({
+            id,
+            collectionItemId: `trn:collection-item:${id}`,
+            railwayModelId: 'model',
+            description: 'With interior lights',
+            category: 'PASSENGER_CAR',
+            seriesCode: 'Coach',
+            roadNumber: id,
+            manufacturerName: 'ACME',
+            productCode: '50001'
+          }))
+        }
+      });
+      const other = makeCandidate('other', {
+        outcome: 'SUBSTITUTE',
+        closeness: 'OTHER',
+        different: ['PROTOTYPE']
+      });
+      commands.getFormationCandidates.mockResolvedValue([
+        other,
+        makeCandidate(...firstClass),
+        makeCandidate('sibling', { closeness: 'FAMILY_AND_TYPE' })
+      ]);
+      await renderPage(FormationPage);
+      await click(/^Assign a model/);
+      const drawer = within(screen.getByRole('dialog'));
+      const sibling = await drawer.findByRole('button', { name: /sibling/ });
+      expect(
+        drawer.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent.trim())
+      ).toEqual(['Same family, type and class', 'Same family', 'Other vehicles']);
+      expect(sibling).toHaveTextContent('Compartment coach · 2nd class');
+      expect(sibling).toHaveTextContent('With interior lights');
+      expect(drawer.getByRole('button', { name: /first/ })).toHaveTextContent(difference);
+      expect(drawer.queryByText(/None of these/)).not.toBeInTheDocument();
+
+      await click('Cancel');
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      commands.getFormationCandidates.mockResolvedValue([other]);
+      await click(/^Assign a model/);
+      expect(await screen.findByText(/None of these/)).toBeInTheDocument();
+    });
+
+    it('goes on from the menu of the place once it has a model', async () => {
+      show(place('empty'));
+      commands.getFormationCandidates.mockResolvedValue([makeCandidate(...firstClass)]);
+      getDepot.mockResolvedValue({
+        ok: true,
+        data: {
+          rollingStocks: [
+            {
+              id: 'first',
+              collectionItemId: 'trn:collection-item:7',
+              railwayModelId: 'model',
+              description: 'Coach',
+              category: 'PASSENGER_CAR',
+              seriesCode: 'UIC-X Tipo 1982',
+              roadNumber: null,
+              manufacturerName: 'ACME',
+              productCode: '50001'
+            }
+          ]
+        }
+      });
+      commands.assignRollingStockToElement.mockResolvedValue(place('empty', firstClass));
+      await renderPage(FormationPage);
+      const assign = screen.getByRole('button', { name: /^Assign a model/ });
+      assign.focus();
+      await fireEvent.click(assign);
+      const drawer = within(screen.getByRole('dialog'));
+      const option = await drawer.findByRole('button', { name: /UIC-X Tipo 1982/ });
+      show(place('empty', firstClass));
+      await fireEvent.click(option);
+
+      await waitFor(() => expect(assign).not.toBeInTheDocument());
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: /^More actions: 1/ })).toHaveFocus()
+      );
+    });
+
+    it('chooses between the prototype and its family', async () => {
+      show(place('empty'));
+      commands.setMatchRule.mockResolvedValue(place('empty'));
+      await renderPage(FormationPage);
+      await chooseAction(/More actions: 1,/, 'Accept only this prototype');
+      expect(commands.setMatchRule).toHaveBeenCalledWith(
+        'empty',
+        { match_rule: 'PROTOTYPE' },
+        'en'
+      );
+    });
+
+    it('does not offer a family that the prototype does not have', async () => {
+      show(place('empty'), makeElement({ id: 'no-family', prototype: coach }));
+      await renderPage(FormationPage);
+      const trigger = screen.getByRole('button', { name: /More actions: 2,/ });
+      await fireEvent.pointerDown(trigger, { button: 0 });
+      await fireEvent.click(trigger);
+      expect(await screen.findByRole('menuitem', { name: 'Move forward' })).toBeInTheDocument();
+      expect(screen.queryByRole('menuitem', { name: /^Accept/ })).not.toBeInTheDocument();
+    });
+
+    it.each([
+      ['UIC-X Tipo 1968', 'uic-x', 'FAMILY'],
+      ['Gran Confort', 'coach', 'PROTOTYPE']
+    ])('accepts the family of %s only when there is one', async (series, id, rule) => {
+      commands.getPrototypes.mockResolvedValue([uicX, coach]);
+      commands.addFormationElement.mockResolvedValue({});
+      await renderPage(FormationPage);
+      await click('Add vehicle');
+      await fireEvent.click(await screen.findByRole('checkbox'));
+      const drawer = within(screen.getByRole('dialog'));
+      await fireEvent.click(drawer.getByRole('button', { name: new RegExp(series) }));
+      await waitFor(() =>
+        expect(commands.addFormationElement).toHaveBeenCalledExactlyOnceWith(
+          'tee',
+          { prototype_id: id, owned_rolling_stock_id: null, match_rule: rule },
+          'en'
+        )
+      );
+    });
   });
 
   describe('with a model that other formations use', () => {
@@ -327,6 +530,10 @@ describe('routes/train-formations/[id]/+page.svelte', () => {
       commands.getFormationUsages.mockResolvedValue([
         usage('used', 'Rapido'),
         usage('used', 'Settebello')
+      ]);
+      commands.getFormationCandidates.mockResolvedValue([
+        makeCandidate('used'),
+        makeCandidate('free')
       ]);
       commands.assignRollingStockToElement.mockResolvedValue({});
       commands.moveRollingStockToElement.mockResolvedValue({});
@@ -499,7 +706,8 @@ describe('routes/train-formations/[id]/+page.svelte', () => {
         'tee',
         {
           prototype_id: 'coach',
-          owned_rolling_stock_id: null
+          owned_rolling_stock_id: null,
+          match_rule: 'PROTOTYPE'
         },
         'en'
       )
@@ -525,7 +733,8 @@ describe('routes/train-formations/[id]/+page.svelte', () => {
         'tee',
         {
           prototype_id: 'custom',
-          owned_rolling_stock_id: null
+          owned_rolling_stock_id: null,
+          match_rule: 'PROTOTYPE'
         },
         'en'
       )

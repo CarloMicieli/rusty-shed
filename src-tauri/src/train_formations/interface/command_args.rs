@@ -1,4 +1,5 @@
 use crate::core::domain::calendar::Year;
+use crate::train_formations::domain::formation::matching::MatchRule;
 use garde::Validate;
 
 /// Arguments for `create_train_formation`.
@@ -55,6 +56,10 @@ pub struct AddFormationElementArgs {
 
     #[garde(skip)]
     pub owned_rolling_stock_id: Option<String>,
+
+    /// Which vehicles are the right ones; only the prototype when missing.
+    #[garde(skip)]
+    pub match_rule: Option<MatchRule>,
 }
 
 /// Arguments for `reorder_formation_elements`.
@@ -86,6 +91,13 @@ pub struct SetTractionOverrideArgs {
     /// 0 = use prototype default, 1 = force count, -1 = force exclude.
     #[garde(range(min = -1, max = 1))]
     pub traction_override: i32,
+}
+
+/// Arguments for `set_match_rule`.
+#[derive(Debug, Clone, serde::Deserialize, specta::Type, Validate)]
+pub struct SetMatchRuleArgs {
+    #[garde(skip)]
+    pub match_rule: MatchRule,
 }
 
 /// Arguments for `create_formation_category`.

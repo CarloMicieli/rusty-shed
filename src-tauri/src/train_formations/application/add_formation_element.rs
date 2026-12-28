@@ -1,6 +1,7 @@
 use crate::core::domain::Language;
 use crate::core::domain::domain_error::DomainError;
 use crate::train_formations::domain::formation::formation_element::FormationElement;
+use crate::train_formations::domain::formation::matching::MatchRule;
 use crate::train_formations::domain::{FormationElementView, TrainFormationsUowExt};
 use uuid::Uuid;
 
@@ -13,6 +14,7 @@ impl AddFormationElementUseCase {
         formation_id: String,
         prototype_id: String,
         owned_rolling_stock_id: Option<String>,
+        match_rule: MatchRule,
         lang: Language,
     ) -> Result<FormationElementView, DomainError> {
         let element_id = Uuid::new_v4().to_string();
@@ -29,7 +31,9 @@ impl AddFormationElementUseCase {
             snapshot: None,
             position_order: formation.elements.len() as i32,
             traction_override: 0,
+            match_rule: MatchRule::default(),
         });
+        formation.set_match_rule(&element_id, match_rule, &slot)?;
         if let Some(vehicle_id) = owned_rolling_stock_id {
             let vehicle = repo.find_owned_vehicle(&vehicle_id).await?;
             formation.assign_rolling_stock(&element_id, &slot, &vehicle)?;
@@ -85,6 +89,7 @@ mod tests {
             assigned_vehicle: None,
             stock_not_found: false,
             traction_override: 0,
+            match_rule: MatchRule::default(),
             is_traction_slot: true,
         }
     }
@@ -105,6 +110,7 @@ mod tests {
                     category: RollingStockCategory::Locomotive,
                     series_code: "E.444".into(),
                     company_name: "FS".into(),
+                    family_code: None,
                 })
             });
         repo.expect_add_formation_element()
@@ -120,6 +126,7 @@ mod tests {
             "f-1".into(),
             "pt-1".into(),
             None,
+            MatchRule::default(),
             Language::English,
         )
         .await;

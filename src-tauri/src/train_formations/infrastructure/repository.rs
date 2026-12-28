@@ -11,10 +11,10 @@ use crate::train_formations::domain::formation::assignment::{
 };
 use crate::train_formations::domain::formation::formation_element::FormationElement;
 use crate::train_formations::domain::formation::train_formation::{TrainFormation, is_same_name};
-use crate::train_formations::domain::views::FormationUsageView;
+use crate::train_formations::domain::views::{FormationCandidateView, FormationUsageView};
 use crate::train_formations::infrastructure::entities::{
-    FormationCategoryRow, FormationElementDetailRow, FormationElementRow, TrainFormationRow,
-    TrainFormationSummaryRow,
+    FormationCategoryRow, FormationElementDetailRow, FormationElementRow, OwnedVehicleRow,
+    TrainFormationRow, TrainFormationSummaryRow,
 };
 use crate::train_formations::infrastructure::mappers::{
     self, FormationCategoryView, FormationElementView, TrainFormationDetail, TrainFormationSummary,
@@ -29,10 +29,14 @@ use std::collections::{HashMap, HashSet};
 ///
 /// There is a row for each language: every query needs a condition on `language_code`.
 const OWNED_VEHICLES: &str = r#"(SELECT ors.id, ci.id AS collection_item_id, ci.railway_model_id,
-                          rs.language_code, rs.category, rs.series_code, rs.road_number, rs.livery
+                          rs.language_code, rs.category, rs.series_code, rs.road_number, rs.livery,
+                          rs.prototype_id, rs.railway_company_id, rs.railway_company_name,
+                          rs.variant_code, rs.series_label, rs.rolling_stock_type,
+                          rs.service_level, p.family_code, p.is_custom
                    FROM owned_rolling_stocks ors
                    JOIN collection_items ci ON ci.id = ors.collection_item_id
                    JOIN rolling_stock_details rs ON rs.rolling_stock_id = ors.rolling_stock_id
+                   JOIN prototypes p ON p.id = rs.prototype_id
                    WHERE ci.removed_date IS NULL
                      AND NOT EXISTS (
                          SELECT 1 FROM purchase_infos pi
@@ -49,6 +53,7 @@ const ELEMENT_DETAIL_COLUMNS: &str = r#"SELECT
                    fe.snapshot_company_name,
                    fe.position_order,
                    fe.traction_override,
+                   fe.match_rule,
                    m.name AS model_manufacturer,
                    rm.product_code AS model_product_code,
                    v.collection_item_id AS assigned_collection_item_id,
@@ -195,7 +200,7 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
         let elements: Vec<FormationElementRow> = sqlx::query_as(
             r#"SELECT id, formation_id, prototype_id, owned_rolling_stock_id,
                       snapshot_series_code, snapshot_company_name,
-                      position_order, traction_override, created_at, updated_at
+                      position_order, traction_override, match_rule, created_at, updated_at
                FROM formation_elements
                WHERE formation_id = ?
                ORDER BY position_order ASC"#,
@@ -219,6 +224,7 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
                 ),
                 position_order: e.position_order,
                 traction_override: e.traction_override,
+                match_rule: e.match_rule,
             })
             .collect();
 
@@ -434,8 +440,8 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
             r#"INSERT INTO formation_elements
                (id, formation_id, prototype_id, owned_rolling_stock_id,
                 snapshot_series_code, snapshot_company_name,
-                position_order, traction_override, created_at, updated_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"#,
+                position_order, traction_override, match_rule, created_at, updated_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"#,
         )
         .bind(&element.id)
         .bind(formation_id)
@@ -445,6 +451,7 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
         .bind(element.snapshot.as_ref().map(|s| &s.company_name))
         .bind(position)
         .bind(element.traction_override)
+        .bind(element.match_rule)
         .bind(&now)
         .bind(&now)
         .execute(&mut *self.conn)
@@ -648,8 +655,8 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
         &mut self,
         prototype_id: &str,
     ) -> Result<SlotRequirement, DomainError> {
-        let row: Option<(RollingStockCategory, String, String)> = sqlx::query_as(
-            r#"SELECT p.specification_type, p.series_code, rc.name
+        let row: Option<(RollingStockCategory, String, String, Option<String>)> = sqlx::query_as(
+            r#"SELECT p.specification_type, p.series_code, rc.name, p.family_code
                FROM prototypes p
                JOIN railway_companies rc ON rc.id = p.railway_company_id
                WHERE p.id = ?"#,
@@ -659,13 +666,76 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
         .await
         .map_err(|e| DomainError::infrastructure(e.to_string()))?;
 
-        let (category, series_code, company_name) =
+        let (category, series_code, company_name, family_code) =
             row.ok_or_else(|| DomainError::not_found("Prototype", prototype_id))?;
         Ok(SlotRequirement {
             category,
             series_code,
             company_name,
+            family_code,
         })
+    }
+
+    /// Fetch the vehicles at home, or only one, with what is compared with a slot.
+    async fn owned_vehicle_rows(
+        &mut self,
+        id: Option<&str>,
+        lang: Language,
+    ) -> Result<Vec<OwnedVehicleRow>, DomainError> {
+        let condition = if id.is_some() { "AND v.id = ?" } else { "" };
+        let query = format!(
+            "SELECT * FROM {OWNED_VEHICLES} v
+             WHERE v.language_code = ? {condition} ORDER BY v.id"
+        );
+        let mut query = sqlx::query_as(sqlx::AssertSqlSafe(query)).bind(lang.to_string());
+        if let Some(id) = id {
+            query = query.bind(id);
+        }
+        query
+            .fetch_all(&mut *self.conn)
+            .await
+            .map_err(|e| DomainError::infrastructure(e.to_string()))
+    }
+
+    /// Fetch the vehicles of the kind of an element, compared with what it asks for.
+    pub async fn list_candidates(
+        &mut self,
+        element_id: &str,
+        lang: Language,
+    ) -> Result<Vec<FormationCandidateView>, DomainError> {
+        let element = self.get_element_view(element_id, lang).await?;
+        let slot = self.slot_requirement(element.prototype.id.as_ref()).await?;
+        self.owned_vehicle_rows(None, lang)
+            .await?
+            .into_iter()
+            .filter(|row| {
+                slot.accepts(&OwnedVehicle {
+                    id: row.id.clone(),
+                    category: row.category,
+                })
+            })
+            .map(|row| {
+                mappers::owned_vehicle_row_to_candidate(row, &element.prototype, element.match_rule)
+            })
+            .collect()
+    }
+
+    /// Save which vehicles are the right ones for an element.
+    pub async fn save_match_rule(&mut self, element: &FormationElement) -> Result<(), DomainError> {
+        let rows = sqlx::query(
+            "UPDATE formation_elements SET match_rule = ?, updated_at = ? WHERE id = ?",
+        )
+        .bind(element.match_rule)
+        .bind(Utc::now().to_rfc3339())
+        .bind(&element.id)
+        .execute(&mut *self.conn)
+        .await
+        .map_err(|e| DomainError::infrastructure(e.to_string()))?
+        .rows_affected();
+        if rows == 0 {
+            return Err(DomainError::not_found("FormationElement", &element.id));
+        }
+        Ok(())
     }
 
     /// Fetch a vehicle, as long as the user has it at home.
@@ -738,7 +808,7 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
         self.get_element_view(element_id, lang).await
     }
 
-    /// Adds the prototypes to the elements.
+    /// Adds the prototypes to the elements, and compares their vehicles with them.
     async fn element_views(
         &mut self,
         rows: Vec<FormationElementDetailRow>,
@@ -759,7 +829,20 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
                     prototype
                 }
             };
-            views.push(mappers::element_detail_row_to_view(row, prototype));
+            let mut vehicle = None;
+            if row.assigned_collection_item_id.is_some()
+                && let Some(found) = self
+                    .owned_vehicle_rows(row.owned_rolling_stock_id.as_deref(), lang)
+                    .await?
+                    .pop()
+            {
+                vehicle = Some(mappers::owned_vehicle_row_to_candidate(
+                    found,
+                    &prototype,
+                    row.match_rule,
+                )?);
+            }
+            views.push(mappers::element_detail_row_to_view(row, prototype, vehicle));
         }
         Ok(views)
     }
@@ -980,6 +1063,21 @@ impl TrainFormationsRepository for SqlxTrainFormationRepository<'_> {
         self.get_element_view(element_id, lang).await
     }
 
+    async fn save_element_match_rule(
+        &mut self,
+        element: &FormationElement,
+    ) -> Result<(), DomainError> {
+        self.save_match_rule(element).await
+    }
+
+    async fn get_element_candidates(
+        &mut self,
+        element_id: &str,
+        lang: Language,
+    ) -> Result<Vec<FormationCandidateView>, DomainError> {
+        self.list_candidates(element_id, lang).await
+    }
+
     async fn save_element_assignment(
         &mut self,
         element: &FormationElement,
@@ -1034,7 +1132,11 @@ mod tests {
     use crate::train_formations::application::add_formation_element::AddFormationElementUseCase;
     use crate::train_formations::application::assign_rolling_stock_to_element::AssignRollingStockToElementUseCase;
     use crate::train_formations::application::move_rolling_stock_to_element::MoveRollingStockToElementUseCase;
+    use crate::train_formations::application::set_match_rule::SetMatchRuleUseCase;
     use crate::train_formations::domain::formation::formation_element::FormationElement;
+    use crate::train_formations::domain::formation::matching::{
+        MatchAspect, MatchOutcome, MatchRule,
+    };
     use crate::train_formations::domain::formation::train_formation::TrainFormation;
     use crate::train_formations::domain::{AssignedModelView, FormationElementView};
     use chrono::Utc;
@@ -1114,6 +1216,7 @@ mod tests {
             snapshot: None,
             position_order: 0,
             traction_override: 0,
+            match_rule: MatchRule::default(),
         };
         repo.add_element(id, &slot).await.expect("add slot");
     }
@@ -1128,6 +1231,7 @@ mod tests {
             "tf".into(),
             prototype_id.into(),
             Some(owned_id.into()),
+            MatchRule::default(),
             Language::English,
         )
         .await
@@ -1207,6 +1311,7 @@ mod tests {
                 snapshot: None,
                 position_order: position as i32,
                 traction_override: 0,
+                match_rule: MatchRule::default(),
             };
             repo.add_element("tf", &element).await.expect("add element");
         }
@@ -1414,6 +1519,7 @@ mod tests {
             "tf".into(),
             "loco".into(),
             None,
+            MatchRule::default(),
             Language::English,
         )
         .await
@@ -1442,6 +1548,7 @@ mod tests {
                     snapshot: None,
                     position_order: pos,
                     traction_override: 0,
+                    match_rule: MatchRule::default(),
                 };
                 repo.add_element("tf-del-1", &el)
                     .await
@@ -1484,6 +1591,7 @@ mod tests {
             snapshot: None,
             position_order: 0,
             traction_override: 0,
+            match_rule: MatchRule::default(),
         };
         repo.add_element("tf-trac-1", &loco)
             .await
@@ -1527,6 +1635,7 @@ mod tests {
                     snapshot: None,
                     position_order: pos,
                     traction_override: 0,
+                    match_rule: MatchRule::default(),
                 };
                 repo.add_element("tf-shift-1", &element)
                     .await
@@ -1592,6 +1701,7 @@ mod tests {
                     snapshot: None,
                     position_order: pos,
                     traction_override: 0,
+                    match_rule: MatchRule::default(),
                 };
                 repo.add_element("tf-shift-first", &element)
                     .await
@@ -1644,6 +1754,7 @@ mod tests {
                 snapshot: None,
                 position_order: pos,
                 traction_override: 0,
+                match_rule: MatchRule::default(),
             };
             repo.add_element("tf-reorder-dup", &element)
                 .await
@@ -1686,6 +1797,7 @@ mod tests {
                 snapshot: None,
                 position_order: pos,
                 traction_override: 0,
+                match_rule: MatchRule::default(),
             };
             repo.add_element("tf-reorder-miss", &element)
                 .await
@@ -1727,6 +1839,7 @@ mod tests {
             snapshot: None,
             position_order: 0,
             traction_override: 0,
+            match_rule: MatchRule::default(),
         };
         let f2_el = FormationElement {
             id: "el-rf-2".into(),
@@ -1735,6 +1848,7 @@ mod tests {
             snapshot: None,
             position_order: 0,
             traction_override: 0,
+            match_rule: MatchRule::default(),
         };
         repo.add_element("tf-reorder-foreign-1", &f1_el)
             .await
@@ -1785,6 +1899,7 @@ mod tests {
             snapshot: None,
             position_order: 0,
             traction_override: 0,
+            match_rule: MatchRule::default(),
         };
         repo.add_element("tf-assign", &element)
             .await
@@ -1832,6 +1947,79 @@ mod tests {
     }
 
     /// The two commands that assign a vehicle follow the same rules, and note the same.
+    /// The drawer, the list and the summary show the same comparison.
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_compare_the_vehicles_with_what_the_slot_accepts(pool: SqlitePool) {
+        insert_test_companies(&pool).await;
+        insert_prototype(&pool, "wanted", "PASSENGER_CAR").await;
+        insert_prototype(&pool, "sibling", "PASSENGER_CAR").await;
+        insert_prototype(&pool, "loner", "PASSENGER_CAR").await;
+        insert_owned_stock_for_prototype(&pool, "ors", "rs", "sibling").await;
+        sqlx::raw_sql(
+            "UPDATE prototypes SET passenger_car_type = 'OPEN_COACH', service_level = 'SECOND';
+             UPDATE prototypes SET family_code = 'Coaches' WHERE id <> 'loner';",
+        )
+        .execute(&pool)
+        .await
+        .expect("set the family");
+
+        let mut uow = SqliteUnitOfWork::new(&pool).await.expect("create uow");
+        let mut repo = SqlxTrainFormationRepository::new(&mut uow.tx);
+        save_formation_of(&mut repo, &["wanted", "loner"]).await;
+        let set_rule = async |repo: &mut SqlxTrainFormationRepository<'_>, id: &str| {
+            SetMatchRuleUseCase::execute(
+                &mut ConnectionUow(&mut *repo.conn),
+                id.into(),
+                MatchRule::Family,
+                Language::English,
+            )
+            .await
+        };
+
+        let view = assign(&mut repo, "el-0", Some("ors"))
+            .await
+            .expect("assign");
+        assert_eq!(view.match_rule, MatchRule::Prototype);
+        let vehicle = view.assigned_vehicle.expect("vehicle");
+        assert_eq!(vehicle.comparison.outcome, MatchOutcome::Substitute);
+        assert_eq!(vehicle.comparison.different, [MatchAspect::Prototype]);
+        assert_eq!(vehicle.facts.series_code, "sibling");
+
+        let view = set_rule(&mut repo, "el-0")
+            .await
+            .expect("accept the family");
+        assert_eq!(view.match_rule, MatchRule::Family);
+        let vehicle = view.assigned_vehicle.expect("vehicle");
+        assert_eq!(vehicle.comparison.outcome, MatchOutcome::Meets);
+        let refused = set_rule(&mut repo, "el-1").await;
+        assert!(matches!(refused, Err(DomainError::Validation { .. })));
+
+        // A class of its own, which its prototype doesn't have
+        sqlx::query("UPDATE rolling_stocks SET service_level_override = 'FIRST'")
+            .execute(&mut *repo.conn)
+            .await
+            .expect("change the class");
+        let candidates = repo
+            .list_candidates("el-0", Language::English)
+            .await
+            .expect("candidates");
+        assert_eq!(candidates.len(), 1);
+        assert_eq!(candidates[0].owned_rolling_stock_id, "ors");
+        assert_eq!(
+            candidates[0].comparison.different,
+            [MatchAspect::ServiceLevel]
+        );
+        let detail = repo
+            .get_detail("tf", Language::English)
+            .await
+            .expect("detail");
+        let vehicle = detail.elements[0].assigned_vehicle.as_ref();
+        assert_eq!(
+            vehicle.map(|vehicle| &vehicle.comparison),
+            Some(&candidates[0].comparison)
+        );
+    }
+
     #[sqlx::test(migrations = "./migrations")]
     async fn it_should_apply_the_same_rules_when_adding_a_slot_with_a_vehicle(pool: SqlitePool) {
         insert_test_companies(&pool).await;
@@ -2119,6 +2307,7 @@ mod tests {
             snapshot: None,
             position_order: 0,
             traction_override: 0,
+            match_rule: MatchRule::default(),
         };
         repo.add_element("tf-assign-missing", &element)
             .await
@@ -2174,6 +2363,7 @@ mod tests {
                 snapshot: None,
                 position_order: 0,
                 traction_override: 0,
+                match_rule: MatchRule::default(),
             };
             repo.add_element("tf-restrict-1", &element)
                 .await

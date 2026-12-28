@@ -4,8 +4,8 @@ use crate::train_formations::domain::formation::assignment::{OwnedVehicle, SlotR
 use crate::train_formations::domain::formation::formation_element::FormationElement;
 use crate::train_formations::domain::formation::train_formation::TrainFormation;
 use crate::train_formations::domain::views::{
-    FormationCategoryView, FormationElementView, FormationUsageView, TrainFormationDetail,
-    TrainFormationSummary, TrainFormationView,
+    FormationCandidateView, FormationCategoryView, FormationElementView, FormationUsageView,
+    TrainFormationDetail, TrainFormationSummary, TrainFormationView,
 };
 use async_trait::async_trait;
 
@@ -112,6 +112,21 @@ pub trait TrainFormationsRepository: Send + Sync {
         element_id: &str,
         lang: Language,
     ) -> Result<FormationElementView, DomainError>;
+
+    /// Persist which vehicles are the right ones for an element.
+    async fn save_element_match_rule(
+        &mut self,
+        element: &FormationElement,
+    ) -> Result<(), DomainError>;
+
+    /// Return the vehicles at home that an element could have, compared with what it asks for.
+    ///
+    /// Returns [`DomainError::NotFound`] when no element has the ID.
+    async fn get_element_candidates(
+        &mut self,
+        element_id: &str,
+        lang: Language,
+    ) -> Result<Vec<FormationCandidateView>, DomainError>;
 
     /// Persist the model assigned to an element, with its snapshot, or that it has none.
     async fn save_element_assignment(

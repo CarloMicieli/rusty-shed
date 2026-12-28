@@ -721,6 +721,10 @@ export const commands = {
 	moveRollingStockToElement: (elementId: string, args: MoveRollingStockToElementArgs, lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<FormationElementView_Serialize>("move_rolling_stock_to_element", { elementId, args, lang }, options),
 	/** List which formations use which owned rolling stocks. */
 	getFormationUsages: (options?: InvokeOptions) => __TAURI_INVOKE<FormationUsageView[]>("get_formation_usages", undefined, options),
+	/** Compare the vehicles at home with what a formation element asks for. */
+	getFormationCandidates: (elementId: string, lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<FormationCandidateView_Serialize[]>("get_formation_candidates", { elementId, lang }, options),
+	/** Choose which vehicles are the right ones for a formation element. */
+	setMatchRule: (elementId: string, args: SetMatchRuleArgs, lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<FormationElementView_Serialize>("set_match_rule", { elementId, args, lang }, options),
 	/** Override the traction status of a formation element. */
 	setTractionOverride: (elementId: string, args: SetTractionOverrideArgs, lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<FormationElementView_Serialize>("set_traction_override", { elementId, args, lang }, options),
 	/** List all formation categories. */
@@ -864,12 +868,16 @@ export type AddFormationElementArgs = AddFormationElementArgs_Serialize | AddFor
 export type AddFormationElementArgs_Deserialize = {
 	prototype_id: string,
 	owned_rolling_stock_id?: string | null,
+	/**  Which vehicles are the right ones; only the prototype when missing. */
+	match_rule?: MatchRule | null,
 };
 
 /**  Arguments for `add_formation_element`. */
 export type AddFormationElementArgs_Serialize = {
 	prototype_id: string,
 	owned_rolling_stock_id: string | null,
+	/**  Which vehicles are the right ones; only the prototype when missing. */
+	match_rule: MatchRule | null,
 };
 
 /**  Arguments for adding a maintenance record. */
@@ -1290,6 +1298,9 @@ export type AssignedVehicleView_Deserialize = {
 	series_code?: string | null,
 	road_number?: string | null,
 	livery?: string | null,
+	facts: VehicleFactsView_Deserialize,
+	/**  How well it fits the slot. */
+	comparison: VehicleMatch,
 };
 
 /**  The owned vehicle that takes a slot of a formation. */
@@ -1301,6 +1312,9 @@ export type AssignedVehicleView_Serialize = {
 	series_code: string | null,
 	road_number: string | null,
 	livery: string | null,
+	facts: VehicleFactsView_Serialize,
+	/**  How well it fits the slot. */
+	comparison: VehicleMatch,
 };
 
 /**
@@ -1636,6 +1650,11 @@ export type ChassisType =
 "PLASTIC" |
 /**  Metal die-cast chassis construction (heavier, metal cast chassis parts). */
 "METAL_DIE_CAST";
+
+/**  The groups in which the vehicles are offered for a place, the best ones first. */
+export type Closeness = "PROTOTYPE" |
+/**  The same family, with the same type and class. */
+"FAMILY_AND_TYPE" | "FAMILY" | "OTHER";
 
 /**
  *  Identifier for a collection.
@@ -3118,6 +3137,23 @@ export type FeatureFlag =
  */
 "NOT_APPLICABLE";
 
+/**  An owned vehicle that a slot could have. */
+export type FormationCandidateView = FormationCandidateView_Serialize | FormationCandidateView_Deserialize;
+
+/**  An owned vehicle that a slot could have. */
+export type FormationCandidateView_Deserialize = {
+	owned_rolling_stock_id: string,
+	facts: VehicleFactsView_Deserialize,
+	comparison: VehicleMatch,
+};
+
+/**  An owned vehicle that a slot could have. */
+export type FormationCandidateView_Serialize = {
+	owned_rolling_stock_id: string,
+	facts: VehicleFactsView_Serialize,
+	comparison: VehicleMatch,
+};
+
 /**  A formation category (seeded or custom). */
 export type FormationCategoryView = {
 	id: string,
@@ -3145,6 +3181,8 @@ export type FormationElementView_Deserialize = {
 	/**  `true` when a vehicle was assigned but the user no longer has it. */
 	stock_not_found: boolean,
 	traction_override: number,
+	/**  Which vehicles are the right ones for this slot. */
+	match_rule: MatchRule,
 	/**  Derived: whether this slot counts as a traction source. */
 	is_traction_slot: boolean,
 };
@@ -3166,6 +3204,8 @@ export type FormationElementView_Serialize = {
 	/**  `true` when a vehicle was assigned but the user no longer has it. */
 	stock_not_found: boolean,
 	traction_override: number,
+	/**  Which vehicles are the right ones for this slot. */
+	match_rule: MatchRule,
 	/**  Derived: whether this slot counts as a traction source. */
 	is_traction_slot: boolean,
 };
@@ -4084,6 +4124,25 @@ export type Manufacturer_Serialize = {
 	isSystemSeeded: boolean,
 	usageCount: number,
 };
+
+/**  Something that a place can ask for. */
+export type MatchAspect = "PROTOTYPE" | "TYPE" | "SERVICE_LEVEL";
+
+/**  How well a vehicle fits a place. */
+export type MatchOutcome =
+/**  It is what the place asks for. */
+"MEETS" |
+/**  Something is known to be different. */
+"SUBSTITUTE" |
+/**  Nothing is known to be different, but not everything is known. */
+"UNKNOWN";
+
+/**  Which vehicles are the right ones for a place. */
+export type MatchRule =
+/**  Only the prototype of the place. */
+"PROTOTYPE" |
+/**  Any prototype of the same family. */
+"FAMILY";
 
 /**  Measurement system for dimensions */
 export type MeasureUnit = "Metric" | "Imperial";
@@ -6476,6 +6535,11 @@ export type SetBudgetConfigArgs_Serialize = {
 	currency: string | null,
 };
 
+/**  Arguments for `set_match_rule`. */
+export type SetMatchRuleArgs = {
+	match_rule: MatchRule,
+};
+
 export type SetPublicationOwnershipArgs = SetPublicationOwnershipArgs_Serialize | SetPublicationOwnershipArgs_Deserialize;
 
 export type SetPublicationOwnershipArgs_Deserialize = {
@@ -8050,6 +8114,39 @@ export type ValidationStatus =
 ({ parseError: {
 	message: string,
 } }) & { invalid?: never };
+
+/**  What a vehicle is, to tell how it differs from the one that a slot asks for. */
+export type VehicleFactsView = VehicleFactsView_Serialize | VehicleFactsView_Deserialize;
+
+/**  What a vehicle is, to tell how it differs from the one that a slot asks for. */
+export type VehicleFactsView_Deserialize = {
+	category: RollingStockCategory,
+	railway_company_name: string,
+	series_code: string,
+	series_label?: string | null,
+	rolling_stock_type?: RollingStockType | null,
+	service_level?: ServiceLevel | null,
+};
+
+/**  What a vehicle is, to tell how it differs from the one that a slot asks for. */
+export type VehicleFactsView_Serialize = {
+	category: RollingStockCategory,
+	railway_company_name: string,
+	series_code: string,
+	series_label: string | null,
+	rolling_stock_type: RollingStockType | null,
+	service_level: ServiceLevel | null,
+};
+
+/**  The result of comparing a vehicle with a place. */
+export type VehicleMatch = {
+	outcome: MatchOutcome,
+	closeness: Closeness,
+	/**  What is not as the place asks. */
+	different: MatchAspect[],
+	/**  What the place asks and the model doesn't say. */
+	unknown: MatchAspect[],
+};
 
 /**
  *  Strongly-typed identifier for a wishlist.

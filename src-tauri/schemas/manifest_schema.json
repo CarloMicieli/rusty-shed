@@ -1799,6 +1799,11 @@
           "type": "integer",
           "enum": [-1, 0, 1],
           "description": "Per-slot traction override where -1, 0, and 1 adjust traction behavior"
+        },
+        "matchRule": {
+          "type": "string",
+          "enum": ["PROTOTYPE", "FAMILY"],
+          "description": "Whether only the prototype is right for the element, or its whole family; the prototype when omitted"
         }
       },
       "additionalProperties": false

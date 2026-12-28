@@ -504,9 +504,11 @@ mod roundtrip {
             Option<String>,
             i64,
             i64,
+            String,
         );
         const SLOTS: &str = "SELECT id, prototype_id, owned_rolling_stock_id, \
-                snapshot_series_code, snapshot_company_name, position_order, traction_override \
+                snapshot_series_code, snapshot_company_name, position_order, traction_override, \
+                match_rule \
              FROM formation_elements ORDER BY position_order";
         seed_pool(&pool).await;
         for sql in [
@@ -517,6 +519,7 @@ mod roundtrip {
               position_order, traction_override) \
              VALUES ('fe-never-assigned', 'tf-test-001', 'proto-test-001', NULL, NULL, 1, -1), \
                     ('fe-deleted', 'tf-test-001', 'proto-test-001', 'BR 101', 'Test Railway', 2, 1)",
+            "UPDATE formation_elements SET match_rule = 'FAMILY' WHERE id = 'fe-deleted'",
         ] {
             sqlx::query(sql).execute(&pool).await.expect("seed slots");
         }
@@ -537,6 +540,8 @@ mod roundtrip {
             .expect("imported slots");
         assert_eq!(exported.len(), 3);
         assert_eq!(imported, exported);
+        let rules: Vec<&str> = imported.iter().map(|slot| slot.7.as_str()).collect();
+        assert_eq!(rules, ["PROTOTYPE", "PROTOTYPE", "FAMILY"]);
         tokio::fs::remove_file(&archive).await.ok();
     }
 

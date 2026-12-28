@@ -95,18 +95,17 @@ impl Prototype {
         Ok(self)
     }
 
-    /// Whether both belong to one family. Only the case of the letters may differ: similar names,
-    /// such as those of freight wagons, are different families.
-    ///
-    /// Without a family, a prototype has nothing in common with any other.
+    /// The family it belongs to, if any.
+    pub fn family(&self) -> Option<PrototypeFamily> {
+        self.family_code
+            .as_deref()
+            .map(|code| PrototypeFamily::new(&self.railway_company_id, self.category, code))
+    }
+
+    /// Whether both belong to one family. Without one, a prototype has nothing in common with
+    /// any other.
     pub fn is_same_family(&self, other: &Self) -> bool {
-        self.railway_company_id == other.railway_company_id
-            && self.category == other.category
-            && self
-                .family_code
-                .as_deref()
-                .zip(other.family_code.as_deref())
-                .is_some_and(|(one, two)| one.to_lowercase() == two.to_lowercase())
+        self.family().is_some() && self.family() == other.family()
     }
 
     /// Takes the spelling that the family has in the other prototypes, so that it has only one.
@@ -117,6 +116,31 @@ impl Prototype {
             .and_then(|other| other.family_code.clone());
         self.family_code = known.or(self.family_code);
         self
+    }
+}
+
+/// A family of prototypes, such as the series of a class.
+///
+/// The name counts only within a company and a category. Only the case of its letters may differ:
+/// similar names, such as those of freight wagons, are different families.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PrototypeFamily {
+    railway_company_id: RailwayCompanyId,
+    category: RollingStockCategory,
+    code: String,
+}
+
+impl PrototypeFamily {
+    pub fn new(
+        railway_company_id: &RailwayCompanyId,
+        category: RollingStockCategory,
+        code: &str,
+    ) -> Self {
+        Self {
+            railway_company_id: railway_company_id.clone(),
+            category,
+            code: code.to_lowercase(),
+        }
     }
 }
 

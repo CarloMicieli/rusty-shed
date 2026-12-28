@@ -24,6 +24,7 @@ mod tests {
     use crate::core::domain::domain_error::DomainError;
     use crate::prototypes::domain::classification::RollingStockCategory;
     use crate::prototypes::domain::prototype::{Prototype, PrototypeView};
+    use crate::train_formations::domain::formation::matching::MatchRule;
     use crate::train_formations::domain::repository::MockTrainFormationsRepository;
     use crate::train_formations::domain::views::{FormationElementView, TrainFormationDetail};
     use pretty_assertions::assert_eq;
@@ -53,6 +54,7 @@ mod tests {
                 assigned_vehicle: None,
                 stock_not_found: false,
                 traction_override: 0,
+                match_rule: MatchRule::default(),
                 is_traction_slot: true,
             }],
             has_traction: true,

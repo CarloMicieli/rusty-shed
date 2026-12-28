@@ -2,8 +2,10 @@ import type {
   AddFormationElementArgs,
   AssignRollingStockToElementArgs,
   CreateTrainFormationArgs,
+  FormationCandidateView,
   FormationCategoryView,
   FormationElementView,
+  MatchRule,
   PrototypeArgs,
   PrototypeView,
   RailwayCompany,
@@ -191,6 +193,21 @@ export class TrainFormationState {
     return this.#thenLoadDetail(
       'move the model',
       service.moveRollingStockToElement(elementId, { owned_rolling_stock_id: vehicleId })
+    );
+  }
+
+  /** The models that a place can have, compared with what it asks for */
+  loadCandidates(elementId: string): Promise<SafeResult<FormationCandidateView[]>> {
+    return logged(
+      '[Formations] Failed to compare the models',
+      service.getFormationCandidates(elementId)
+    );
+  }
+
+  setMatchRule(elementId: string, rule: MatchRule): Promise<SafeResult<unknown>> {
+    return this.#thenLoadDetail(
+      'change what the place accepts',
+      service.setMatchRule(elementId, { match_rule: rule })
     );
   }
 

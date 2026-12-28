@@ -7,6 +7,7 @@ pub struct SlotRequirement {
     pub category: RollingStockCategory,
     pub series_code: String,
     pub company_name: String,
+    pub family_code: Option<String>,
 }
 
 impl SlotRequirement {

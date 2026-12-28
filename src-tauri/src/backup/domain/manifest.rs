@@ -816,6 +816,9 @@ pub struct FormationElementRecord {
     pub position_order: i64,
     /// 1 = traction required, -1 = traction excluded, 0 = default
     pub traction_override: i64,
+    /// `FAMILY` when any vehicle of the family is right; only the prototype is when missing
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub match_rule: Option<String>,
 }
 
 /// A user wishlist with its items.
