@@ -6,11 +6,20 @@ vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
 
 import YearlySpendingChart from '#lib/features/dashboard/components/YearlySpendingChart.svelte';
 
-const point = (year: number, amount = 0, accessories = 0, decoders = 0): YearlySpendingPoint => ({
+const point = (
+  year: number,
+  amount = 0,
+  accessories = 0,
+  decoders = 0,
+  spareParts = 0,
+  publications = 0
+): YearlySpendingPoint => ({
   year,
   amount,
   accessoriesAmount: accessories,
   decodersAmount: decoders,
+  sparePartsAmount: spareParts,
+  publicationsAmount: publications,
   currency: 'EUR'
 });
 
@@ -59,11 +68,23 @@ describe('YearlySpendingChart', () => {
     expect(legend.map((item) => item.textContent?.trim())).toEqual([
       'Models',
       'Accessories',
-      'Decoders'
+      'Decoders',
+      'Spare parts',
+      'Publications'
     ]);
     expect(
-      screen.getByRole('row', { name: '2021 €250.00 €100.00 €50.00 €400.00' })
+      screen.getByRole('row', { name: '2021 €250.00 €100.00 €50.00 €0.00 €0.00 €400.00' })
     ).toBeInTheDocument();
+  });
+
+  it('shows spare parts and publications apart from the models', () => {
+    render(YearlySpendingChart, {
+      spending: [point(2025, 40_000, 0, 0, 10_000, 30_000)],
+      currency: 'EUR'
+    });
+    expect(screen.getByTitle('2025, Spare parts: €100.00')).toBeInTheDocument();
+    expect(screen.getByTitle('2025, Publications: €300.00')).toBeInTheDocument();
+    expect(screen.queryByTitle(/^2025, Models/)).not.toBeInTheDocument();
   });
 
   it('shows nothing when nothing was spent', () => {

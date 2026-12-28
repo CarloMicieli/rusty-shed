@@ -99,6 +99,8 @@ fn map_budget_dashboard_summary_dto(
                 amount: point.amount,
                 accessories_amount: point.accessories_amount,
                 decoders_amount: point.decoders_amount,
+                spare_parts_amount: point.spare_parts_amount,
+                publications_amount: point.publications_amount,
                 currency: point.currency,
             })
             .collect(),

@@ -1,3 +1,6 @@
+use std::iter::Sum;
+use std::ops::Add;
+
 /// What was spent in a period, in minor currency units, split by what was bought.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Spending {
@@ -42,6 +45,26 @@ impl Spending {
     }
 }
 
+impl Add for Spending {
+    type Output = Self;
+
+    fn add(self, other: Self) -> Self {
+        Self {
+            models: self.models + other.models,
+            accessories: self.accessories + other.accessories,
+            decoders: self.decoders + other.decoders,
+            spare_parts: self.spare_parts + other.spare_parts,
+            publications: self.publications + other.publications,
+        }
+    }
+}
+
+impl Sum for Spending {
+    fn sum<I: Iterator<Item = Self>>(spending: I) -> Self {
+        spending.fold(Self::default(), Add::add)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -55,5 +78,24 @@ mod tests {
             1_296
         );
         assert_eq!(Spending::default().total(), 0);
+    }
+
+    #[test]
+    fn it_should_sum_every_kind_of_product() {
+        let january = Spending::new(1_000, 200, 30)
+            .with_spare_parts(4)
+            .with_publications(5);
+        let february = Spending::new(100, 20, 3)
+            .with_spare_parts(40)
+            .with_publications(50);
+
+        let sum: Spending = [january, february].into_iter().sum();
+
+        assert_eq!(
+            sum,
+            Spending::new(1_100, 220, 33)
+                .with_spare_parts(44)
+                .with_publications(55)
+        );
     }
 }

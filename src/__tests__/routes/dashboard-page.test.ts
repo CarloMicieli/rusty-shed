@@ -112,7 +112,15 @@ describe('routes/dashboard/+page.svelte', () => {
       totalAvailable: null,
       monthlySpending: [],
       yearlySpending: [
-        { year: 2025, amount: 1000, accessoriesAmount: 0, decodersAmount: 0, currency: 'EUR' }
+        {
+          year: 2025,
+          amount: 1000,
+          accessoriesAmount: 0,
+          decodersAmount: 0,
+          sparePartsAmount: 0,
+          publicationsAmount: 0,
+          currency: 'EUR'
+        }
       ]
     };
     render(DashboardPageHarness);
