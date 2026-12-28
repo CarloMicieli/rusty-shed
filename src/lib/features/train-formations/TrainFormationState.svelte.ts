@@ -6,6 +6,7 @@ import type {
   FormationCategoryView,
   FormationElementView,
   MatchRule,
+  MissingModelView,
   PrototypeArgs,
   PrototypeView,
   RailwayCompany,
@@ -44,6 +45,10 @@ export class TrainFormationState {
 
   #categories = $state.raw<FormationCategoryView[]>([]);
 
+  #missing = $state.raw<MissingModelView[] | null>(null);
+  #missingError = $state.raw<NormalizedError | null>(null);
+  #isMissingLoading = $state(false);
+  #missingRequest = 0;
   #prototypes = $state.raw<PrototypeView[] | null>(null);
   #prototypesError = $state.raw<NormalizedError | null>(null);
   #prototypesRequest = 0;
@@ -84,6 +89,19 @@ export class TrainFormationState {
   /** Whether the formation doesn't exist, such as after going back to a deleted one */
   get isDetailMissing(): boolean {
     return this.#detail === null && this.#detailError?.kind === 'not_found';
+  }
+
+  /** What the places without a model ask for, the most wanted first; null until it is read */
+  get missing(): MissingModelView[] | null {
+    return this.#missing;
+  }
+
+  get missingError(): NormalizedError | null {
+    return this.#missingError;
+  }
+
+  get isMissingLoading(): boolean {
+    return this.#isMissingLoading;
   }
 
   get categories(): FormationCategoryView[] {
@@ -292,6 +310,20 @@ export class TrainFormationState {
     // A newer move has the whole order, and loads it again itself
     if (move === this.#lastMove) await this.#reloadDetail();
     return result;
+  }
+
+  async loadMissing(): Promise<void> {
+    const request = ++this.#missingRequest;
+    this.#isMissingLoading = true;
+    const result = await logged(
+      '[Formations] Failed to load the missing models',
+      service.getMissingModels()
+    );
+    if (request !== this.#missingRequest) return;
+
+    this.#isMissingLoading = false;
+    this.#missingError = result.ok ? null : result.error;
+    if (result.ok) this.#missing = result.data;
   }
 
   /** The forms work without the categories, so a failure is only logged */

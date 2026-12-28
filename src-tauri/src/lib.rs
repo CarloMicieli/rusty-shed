@@ -369,6 +369,7 @@ fn create_specta_builder() -> Builder<tauri::Wry> {
             train_formations_command_handlers::create_formation_category,
             train_formations_command_handlers::rename_formation_category,
             train_formations_command_handlers::delete_formation_category,
+            train_formations_command_handlers::get_missing_models,
             train_formations_command_handlers::add_formation_source,
             train_formations_command_handlers::update_formation_source,
             train_formations_command_handlers::delete_formation_source,

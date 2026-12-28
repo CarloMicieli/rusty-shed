@@ -1,5 +1,6 @@
 pub mod formation;
 pub mod formation_category;
+pub mod missing_models;
 pub mod repository;
 pub mod views;
 

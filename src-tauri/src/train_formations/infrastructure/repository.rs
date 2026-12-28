@@ -11,9 +11,10 @@ use crate::train_formations::domain::formation::assignment::{
 };
 use crate::train_formations::domain::formation::formation_element::FormationElement;
 use crate::train_formations::domain::formation::formation_source::FormationSource;
-use crate::train_formations::domain::formation::matching::VehicleProfile;
+use crate::train_formations::domain::formation::matching::{MatchRule, VehicleProfile};
 use crate::train_formations::domain::formation::train_formation::{TrainFormation, is_same_name};
 use crate::train_formations::domain::formation::wagon_load::WagonLoad;
+use crate::train_formations::domain::missing_models::MissingPlace;
 use crate::train_formations::domain::views::{FormationCandidateView, FormationUsageView};
 use crate::train_formations::infrastructure::entities::{
     FormationCategoryRow, FormationElementDetailRow, FormationElementRow, OwnedVehicleRow,
@@ -963,6 +964,60 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
         self.get_element_view(element_id, lang).await
     }
 
+    /// Reads a prototype, or takes it from the ones read before.
+    async fn prototype_view(
+        &mut self,
+        id: &str,
+        lang: Language,
+        known: &mut HashMap<String, PrototypeView>,
+    ) -> Result<PrototypeView, DomainError> {
+        if let Some(prototype) = known.get(id) {
+            return Ok(prototype.clone());
+        }
+        let prototype_id = PrototypeId::from_string_unchecked(id.to_string());
+        let prototype = SqlitePrototypeRepository::new(self.conn)
+            .find_view_by_id(&prototype_id, lang)
+            .await?
+            .ok_or_else(|| DomainError::not_found("Prototype", id))?;
+        known.insert(id.to_string(), prototype.clone());
+        Ok(prototype)
+    }
+
+    /// Return the places without a model at home, in the order of the formations.
+    pub async fn list_missing_places(
+        &mut self,
+        lang: Language,
+    ) -> Result<Vec<MissingPlace>, DomainError> {
+        let query = format!(
+            "SELECT tf.id, tf.name, fe.prototype_id, fe.match_rule
+             FROM formation_elements fe
+             JOIN train_formations tf ON tf.id = fe.formation_id
+             LEFT JOIN {OWNED_VEHICLES} v
+                 ON v.id = fe.owned_rolling_stock_id AND v.language_code = 'en'
+             WHERE v.id IS NULL
+             ORDER BY tf.name COLLATE NOCASE, tf.id, fe.position_order"
+        );
+        let rows: Vec<(String, String, String, MatchRule)> =
+            sqlx::query_as(sqlx::AssertSqlSafe(query))
+                .fetch_all(&mut *self.conn)
+                .await
+                .map_err(|e| DomainError::infrastructure(e.to_string()))?;
+
+        let mut prototypes = HashMap::new();
+        let mut places = Vec::with_capacity(rows.len());
+        for (formation_id, formation_name, prototype_id, match_rule) in rows {
+            places.push(MissingPlace {
+                formation_id,
+                formation_name,
+                prototype: self
+                    .prototype_view(&prototype_id, lang, &mut prototypes)
+                    .await?,
+                match_rule,
+            });
+        }
+        Ok(places)
+    }
+
     /// Adds the prototypes to the elements, and compares their vehicles with them.
     async fn element_views(
         &mut self,
@@ -977,18 +1032,9 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
         let mut prototypes: HashMap<String, PrototypeView> = HashMap::new();
         let mut views = Vec::with_capacity(rows.len());
         for row in rows {
-            let prototype = match prototypes.get(&row.prototype_id) {
-                Some(prototype) => prototype.clone(),
-                None => {
-                    let id = PrototypeId::from_string_unchecked(row.prototype_id.clone());
-                    let prototype = SqlitePrototypeRepository::new(self.conn)
-                        .find_view_by_id(&id, lang)
-                        .await?
-                        .ok_or_else(|| DomainError::not_found("Prototype", id.to_string()))?;
-                    prototypes.insert(row.prototype_id.clone(), prototype.clone());
-                    prototype
-                }
-            };
+            let prototype = self
+                .prototype_view(&row.prototype_id, lang, &mut prototypes)
+                .await?;
             let mut vehicle = None;
             if row.assigned_collection_item_id.is_some()
                 && let Some(found) = self
@@ -1329,6 +1375,13 @@ impl TrainFormationsRepository for SqlxTrainFormationRepository<'_> {
             .await
             .map_err(|e| map_unique_violation(e, format!("Category '{name}' already exists")))?;
         Ok(())
+    }
+
+    async fn get_missing_places(
+        &mut self,
+        lang: Language,
+    ) -> Result<Vec<MissingPlace>, DomainError> {
+        self.list_missing_places(lang).await
     }
 
     async fn add_formation_source(

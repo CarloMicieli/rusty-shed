@@ -743,6 +743,8 @@ export const commands = {
 	renameFormationCategory: (id: string, args: RenameFormationCategoryArgs, options?: InvokeOptions) => __TAURI_INVOKE<FormationCategoryView>("rename_formation_category", { id, args }, options),
 	/** Delete a category of the user that no formation has. */
 	deleteFormationCategory: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_formation_category", { id }, options),
+	/** Lists the vehicles that the formations still need a model of. */
+	getMissingModels: (lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<MissingModelView_Serialize[]>("get_missing_models", { lang }, options),
 	/** Adds a source to a formation. */
 	addFormationSource: (formationId: string, args: SourceContent_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<FormationSource_Serialize>("add_formation_source", { formationId, args }, options),
 	/** Changes a source of a formation. */
@@ -4346,6 +4348,13 @@ export type Metadata = {
 	updated_at: string,
 };
 
+/**  A formation with places that a missing vehicle could take. */
+export type MissingInFormation = {
+	formation_id: string,
+	formation_name: string,
+	count: number,
+};
+
 /**  Consecutive numbers without an issue; both ends are included. */
 export type MissingIssues = MissingIssues_Serialize | MissingIssues_Deserialize;
 
@@ -4363,6 +4372,29 @@ export type MissingIssues_Serialize = {
 	to: number,
 	/**  Only for magazines that number their issues from 1 again every year. */
 	year: number | null,
+};
+
+/**  The places that ask for the same vehicle, over all the formations. */
+export type MissingModelView = MissingModelView_Serialize | MissingModelView_Deserialize;
+
+/**  The places that ask for the same vehicle, over all the formations. */
+export type MissingModelView_Deserialize = {
+	/**  The prototypes of the places: more than one only when any of the family is right. */
+	prototypes: PrototypeView_Deserialize[],
+	match_rule: MatchRule,
+	/**  How many places there are. Two trains that need the same vehicle count as two. */
+	count: number,
+	formations: MissingInFormation[],
+};
+
+/**  The places that ask for the same vehicle, over all the formations. */
+export type MissingModelView_Serialize = {
+	/**  The prototypes of the places: more than one only when any of the family is right. */
+	prototypes: PrototypeView_Serialize[],
+	match_rule: MatchRule,
+	/**  How many places there are. Two trains that need the same vehicle count as two. */
+	count: number,
+	formations: MissingInFormation[],
 };
 
 /**  This represents the physical and mechanical state of the locomotive or rolling stock. */

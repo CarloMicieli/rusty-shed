@@ -8,6 +8,7 @@ const commands = vi.hoisted(() => ({
   createFormationCategory: vi.fn(),
   renameFormationCategory: vi.fn(),
   deleteFormationCategory: vi.fn(),
+  getMissingModels: vi.fn(),
   addFormationSource: vi.fn(),
   updateFormationSource: vi.fn(),
   deleteFormationSource: vi.fn(),
@@ -49,6 +50,7 @@ vi.mock('$app/state', () => ({
 }));
 
 import FormationPage from '../../routes/train-formations/[id]/+page.svelte';
+import MissingModelsPage from '../../routes/train-formations/missing/+page.svelte';
 import FormationsPage from '../../routes/train-formations/+page.svelte';
 import { makeLivery } from '../lib/features/prototypes/fixtures';
 import {
@@ -102,7 +104,9 @@ const elements = [
   })
 ];
 
-const renderPage = async (component: typeof FormationsPage | typeof FormationPage) => {
+const renderPage = async (
+  component: typeof FormationsPage | typeof FormationPage | typeof MissingModelsPage
+) => {
   render(TooltipHarness, { component });
   await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument());
 };
@@ -153,7 +157,7 @@ describe('routes/train-formations/+page.svelte', () => {
     expect(screen.queryByRole('link', { name: 'Local' })).not.toBeInTheDocument();
     await fireEvent.input(search, { target: { value: 'nothing' } });
     await click('Clear all filters');
-    expect(screen.getAllByRole('link')).toHaveLength(2);
+    expect(within(screen.getByRole('table')).getAllByRole('link')).toHaveLength(2);
   });
 
   it('shows a failed load and tries again', async () => {
@@ -274,6 +278,21 @@ describe('routes/train-formations/+page.svelte', () => {
       with_models: false
     });
     expect(goto).not.toHaveBeenCalled();
+  });
+
+  it('links to the missing models while there are some', async () => {
+    commands.getTrainFormations.mockResolvedValue([
+      makeSummary({ id: 'tee', planned_count: 2 }),
+      makeSummary({ id: 'local', planned_count: 3 })
+    ]);
+    const { unmount } = render(TooltipHarness, { component: FormationsPage });
+    const link = await screen.findByRole('link', { name: 'Missing models (5)' });
+    expect(link).toHaveAttribute('href', '/train-formations/missing');
+    unmount();
+
+    commands.getTrainFormations.mockResolvedValue([makeSummary({ planned_count: 0 })]);
+    await renderPage(FormationsPage);
+    expect(screen.queryByRole('link', { name: /Missing models/ })).not.toBeInTheDocument();
   });
 
   describe('the categories', () => {
@@ -1296,5 +1315,50 @@ describe('routes/train-formations/[id]/+page.svelte', () => {
       await waitFor(() => expect(commands.getTrainFormation).toHaveBeenCalledTimes(3));
       expect(commands.deleteFormationSource).toHaveBeenCalledExactlyOnceWith('book');
     });
+  });
+});
+
+describe('routes/train-formations/missing/+page.svelte', () => {
+  it('groups the missing models, and links to their trains', async () => {
+    const inFamily = { ...coach, familyCode: 'Gran Confort' };
+    commands.getMissingModels.mockResolvedValue([
+      {
+        prototypes: [inFamily, { ...inFamily, id: 'van', seriesCode: 'Vz' }],
+        match_rule: 'FAMILY',
+        count: 3,
+        formations: [
+          { formation_id: 'tee', formation_name: 'TEE', count: 2 },
+          { formation_id: 'ic', formation_name: 'IC', count: 1 }
+        ]
+      },
+      {
+        prototypes: [inFamily],
+        match_rule: 'PROTOTYPE',
+        count: 1,
+        formations: [{ formation_id: 'tee', formation_name: 'TEE', count: 1 }]
+      }
+    ]);
+    await renderPage(MissingModelsPage);
+    expect(screen.getByText('Any of the family Gran Confort')).toBeInTheDocument();
+    expect(screen.getByText(/^Gran Confort, Vz · Passenger car/)).toBeInTheDocument();
+    expect(screen.getAllByText('Gran Confort')).toHaveLength(1);
+    const [link] = screen.getAllByRole('link', { name: 'TEE' });
+    expect(link).toHaveAttribute('href', '/train-formations/tee');
+    expect(link?.closest('li')).toHaveTextContent('TEE × 2');
+  });
+
+  it('tells when nothing is missing', async () => {
+    commands.getMissingModels.mockResolvedValue([]);
+    await renderPage(MissingModelsPage);
+    expect(screen.getByText('No models are missing')).toBeInTheDocument();
+  });
+
+  it('can be loaded again after an error', async () => {
+    commands.getMissingModels.mockRejectedValueOnce(new Error('No database'));
+    await renderPage(MissingModelsPage);
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    commands.getMissingModels.mockResolvedValue([]);
+    await click('Retry');
+    expect(await screen.findByText('No models are missing')).toBeInTheDocument();
   });
 });

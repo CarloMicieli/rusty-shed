@@ -35,6 +35,11 @@
     formations.summaries.filter((formation) => formationMatches(formation, query))
   );
 
+  /** The places without a model, over all the trains */
+  const missingCount = $derived(
+    formations.summaries.reduce((sum, { planned_count }) => sum + planned_count, 0)
+  );
+
   onMount(() => {
     void formations.load();
     void formations.loadCategories();
@@ -166,13 +171,23 @@
         onCta={() => (drawer = { formation: null })}
       />
     {:else}
-      <Input
-        type="search"
-        class="h-11 w-full md:h-9 md:max-w-xl"
-        aria-label={m.formations_search()}
-        placeholder={m.formations_search()}
-        bind:value={query}
-      />
+      <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <Input
+          type="search"
+          class="h-11 w-full md:h-9 md:max-w-xl md:flex-1"
+          aria-label={m.formations_search()}
+          placeholder={m.formations_search()}
+          bind:value={query}
+        />
+        {#if missingCount > 0}
+          <a
+            href={resolve('/train-formations/missing')}
+            class="rounded-sm text-sm underline underline-offset-2 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {m.formations_missing_models_count({ count: missingCount })}
+          </a>
+        {/if}
+      </div>
       {#if matching.length > 0}
         <FormationTable
           formations={matching}

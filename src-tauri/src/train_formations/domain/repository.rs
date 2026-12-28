@@ -4,6 +4,7 @@ use crate::train_formations::domain::formation::assignment::{OwnedVehicle, SlotR
 use crate::train_formations::domain::formation::formation_element::FormationElement;
 use crate::train_formations::domain::formation::formation_source::FormationSource;
 use crate::train_formations::domain::formation::train_formation::TrainFormation;
+use crate::train_formations::domain::missing_models::MissingPlace;
 use crate::train_formations::domain::views::{
     FormationCandidateView, FormationCategoryView, FormationElementView, FormationUsageView,
     TrainFormationDetail, TrainFormationSummary, TrainFormationView,
@@ -84,6 +85,12 @@ pub trait TrainFormationsRepository: Send + Sync {
     /// Return which formations use which vehicles, by formation name. Vehicles that were sold or
     /// removed are included for as long as they keep their slots.
     async fn get_formation_usages(&mut self) -> Result<Vec<FormationUsageView>, DomainError>;
+
+    /// The places without a model at home, by formation and by position.
+    async fn get_missing_places(
+        &mut self,
+        lang: Language,
+    ) -> Result<Vec<MissingPlace>, DomainError>;
 
     /// Add a source after the ones that a formation has.
     async fn add_formation_source(

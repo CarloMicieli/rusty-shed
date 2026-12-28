@@ -13,6 +13,7 @@ const commands = vi.hoisted(() => ({
   createFormationCategory: vi.fn(),
   renameFormationCategory: vi.fn(),
   deleteFormationCategory: vi.fn(),
+  getMissingModels: vi.fn(),
   addFormationSource: vi.fn(),
   updateFormationSource: vi.fn(),
   deleteFormationSource: vi.fn(),
@@ -303,6 +304,24 @@ describe('TrainFormationState', () => {
     commands.deleteFormationCategory.mockRejectedValue(new Error('In use'));
     expect(await state.deleteCategory('custom')).toMatchObject(failure('In use'));
     expect(commands.getFormationCategories).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the newest missing models when the first answer arrives last', async () => {
+    const state = new TrainFormationState();
+    const answerFirst = delayed(commands.getMissingModels);
+    const first = state.loadMissing();
+    const newest = [{ prototypes: [makePrototype()], count: 2 }];
+    commands.getMissingModels.mockResolvedValueOnce(newest);
+    await state.loadMissing();
+    answerFirst([]);
+    await first;
+    expect(state.missing).toEqual(newest);
+    expect(state.isMissingLoading).toBe(false);
+
+    commands.getMissingModels.mockRejectedValueOnce(new Error('No database'));
+    await state.loadMissing();
+    expect(state.missingError).toMatchObject({ message: 'No database' });
+    expect(state.missing).toEqual(newest);
   });
 
   it('has no categories when they cannot be loaded', async () => {

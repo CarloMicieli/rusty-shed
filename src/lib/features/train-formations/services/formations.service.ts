@@ -17,6 +17,7 @@ import type {
   PrototypeView,
   FormationCategoryView,
   FormationSource,
+  MissingModelView,
   SourceContent,
   CreateTrainFormationArgs,
   UpdateTrainFormationArgs,
@@ -178,6 +179,10 @@ export async function renameFormationCategory(
   args: RenameFormationCategoryArgs
 ): Promise<SafeResult<FormationCategoryView>> {
   return safeCmd(() => commands.renameFormationCategory(id, args));
+}
+
+export async function getMissingModels(): Promise<SafeResult<MissingModelView[]>> {
+  return safeCmd(() => commands.getMissingModels(getLocale()));
 }
 
 export async function addFormationSource(

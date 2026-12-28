@@ -18,6 +18,7 @@ const { commandMocks } = vi.hoisted(() => ({
     createFormationCategory: vi.fn(),
     renameFormationCategory: vi.fn(),
     deleteFormationCategory: vi.fn(),
+    getMissingModels: vi.fn(),
     addFormationSource: vi.fn(),
     updateFormationSource: vi.fn(),
     deleteFormationSource: vi.fn(),
@@ -35,6 +36,7 @@ import {
   createPrototype,
   createFormationCategory,
   addFormationSource,
+  getMissingModels,
   deleteFormationCategory,
   deleteFormationSource,
   openFormationSource,
@@ -106,6 +108,10 @@ describe('formations.service', () => {
     expect(await createPrototype({} as never)).toEqual({ ok: true, data: { id: 'p-1' } });
     expect(await getFormationCategories()).toEqual({ ok: true, data: [{ id: 'cat-1' }] });
     expect(await createFormationCategory({} as never)).toEqual({ ok: true, data: { id: 'cat-2' } });
+
+    commandMocks.getMissingModels.mockResolvedValueOnce([]);
+    expect(await getMissingModels()).toEqual({ ok: true, data: [] });
+    expect(commandMocks.getMissingModels).toHaveBeenCalledWith('en');
 
     const source = { title: 'Book', link: null, note: null };
     commandMocks.addFormationSource.mockResolvedValueOnce({ id: 's-1', ...source });

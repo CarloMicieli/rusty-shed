@@ -6,6 +6,7 @@ use crate::train_formations::application::formation_sources::{
     AddFormationSourceUseCase, DeleteFormationSourceUseCase, GetSourceAddressUseCase,
     UpdateFormationSourceUseCase,
 };
+use crate::train_formations::application::get_missing_models::GetMissingModelsUseCase;
 use crate::train_formations::application::{
     add_formation_element::{AddFormationElementUseCase, NewPlaces},
     assign_rolling_stock_to_element::AssignRollingStockToElementUseCase,
@@ -34,6 +35,7 @@ use crate::train_formations::domain::formation::formation_element::RemovedElemen
 use crate::train_formations::domain::formation::formation_source::{
     FormationSource, SourceContent,
 };
+use crate::train_formations::domain::missing_models::MissingModelView;
 use crate::train_formations::domain::{
     FormationCandidateView, FormationCategoryView, FormationElementView, FormationUsageView,
     TrainFormationDetail, TrainFormationSummary, TrainFormationView,
@@ -724,6 +726,24 @@ pub async fn open_formation_source(
     tauri_plugin_opener::open_url(address, None::<&str>)
         .map_err(|e| DomainError::infrastructure(e.to_string()))?;
     Ok(())
+}
+
+pub async fn get_missing_models_inner(
+    state: &AppState,
+    lang: Language,
+) -> Result<Vec<MissingModelView>, CommandError> {
+    let mut uow = state.unit_of_work().await?;
+    Ok(GetMissingModelsUseCase::execute(&mut uow, lang).await?)
+}
+
+/// Lists the vehicles that the formations still need a model of.
+#[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
+pub async fn get_missing_models(
+    state: tauri::State<'_, AppState>,
+    lang: Language,
+) -> Result<Vec<MissingModelView>, CommandError> {
+    get_missing_models_inner(&state, lang).await
 }
 
 #[cfg(test)]
@@ -1743,6 +1763,92 @@ mod tests {
         assert!(
             matches!(added, Err(CommandError::NotFound { .. })),
             "{added:?}"
+        );
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_group_the_places_without_a_model(pool: SqlitePool) {
+        let state = app_state(pool.clone());
+        let loco = insert_vehicle(&pool).await;
+        sqlx::raw_sql(
+            "UPDATE prototypes SET family_code = 'UIC-X' WHERE id = 'coach';
+             INSERT INTO prototypes
+               (id, railway_company_id, series_code, specification_type, is_motorized, family_code)
+             VALUES ('van', 'trn:railway-company:test-co', 'VAN', 'PASSENGER_CAR', 0, 'UIC-X');",
+        )
+        .execute(&pool)
+        .await
+        .expect("a family of coaches");
+        let of_family = |id: &str| AddFormationElementArgs {
+            match_rule: Some(MatchRule::Family),
+            ..places_of(id)
+        };
+        let owned = AddFormationElementArgs {
+            owned_rolling_stock_id: Some("ors".into()),
+            ..places_of(&loco)
+        };
+        let trains = [
+            ("B", vec![owned, of_family("coach"), of_family("van")]),
+            (
+                "A",
+                vec![places_of(&loco), of_family("coach"), places_of("coach")],
+            ),
+        ];
+        for (name, places) in trains {
+            let id = create_train_formation_inner(&state, args_named(name))
+                .await
+                .expect("create")
+                .id;
+            for place in places {
+                add_places(&state, &id, place).await.expect("add a place");
+            }
+        }
+        let missing = async || {
+            get_missing_models_inner(&state, Language::English)
+                .await
+                .expect("missing models")
+                .into_iter()
+                .map(|group| {
+                    let series: Vec<_> = group
+                        .prototypes
+                        .into_iter()
+                        .map(|p| p.series_code)
+                        .collect();
+                    let trains: Vec<_> = group
+                        .formations
+                        .into_iter()
+                        .map(|train| format!("{} {}", train.formation_name, train.count))
+                        .collect();
+                    (
+                        series.join("+"),
+                        group.match_rule,
+                        group.count,
+                        trains.join(", "),
+                    )
+                })
+                .collect::<Vec<_>>()
+        };
+        let row = |series: &str, rule, count, trains: &str| {
+            (series.to_string(), rule, count, trains.to_string())
+        };
+
+        assert_eq!(
+            missing().await,
+            [
+                row("COACH+VAN", MatchRule::Family, 3, "A 1, B 2"),
+                row("TEST-LOC", MatchRule::Prototype, 1, "A 1"),
+                row("COACH", MatchRule::Prototype, 1, "A 1"),
+            ]
+        );
+
+        // A sold model leaves its place empty
+        sqlx::raw_sql("UPDATE collection_items SET removed_date = '2024-02-01'")
+            .execute(&pool)
+            .await
+            .expect("sell the locomotive");
+        assert_eq!(
+            missing().await[1],
+            row("TEST-LOC", MatchRule::Prototype, 2, "A 1, B 1")
         );
     }
 }

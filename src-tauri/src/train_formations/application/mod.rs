@@ -9,6 +9,7 @@ pub mod formation_sources;
 pub mod get_formation_candidates;
 pub mod get_formation_categories;
 pub mod get_formation_usages;
+pub mod get_missing_models;
 pub mod get_train_formation;
 pub mod get_train_formations;
 pub mod move_rolling_stock_to_element;
