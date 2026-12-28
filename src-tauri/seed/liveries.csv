@@ -91,3 +91,11 @@ trn:livery:sbb-cff-ffs-eurofima,trn:railway-company:sbb-cff-ffs,eurofima,Eurofim
 trn:livery:sbb-cff-ffs-grigio-chiaro-scuro-righe-bianche,trn:railway-company:sbb-cff-ffs,grigio-chiaro-scuro-righe-bianche,Grigio chiaro / scuro con righe bianche,Light / dark grey with white stripes,Hell- / Dunkelgrau mit weißen Streifen,Gris clair / foncé à lignes blanches
 trn:livery:sncf-gris-fret,trn:railway-company:sncf,gris-fret,Grigio Fret,Fret grey,Fret-Grau,Gris Fret
 trn:livery:trenord-trenord,trn:railway-company:trenord,trenord,Trenord,Trenord,Trenord,Trenord
+trn:livery:rhb-red-standard,trn:railway-company:rhb,rosso-standard,Rosso RhB standard,Red standard,Standard-Rot,Rouge standard RhB
+trn:livery:rhb-green-historic,trn:railway-company:rhb,verde-storico,Verde storico,Historic green,Historisches Grün,Vert historique
+trn:livery:rhb-bernina-express,trn:railway-company:rhb,bernina-express,Bernina Express,Bernina Express,Bernina Express,Bernina Express
+trn:livery:rhb-glacier-express,trn:railway-company:rhb,glacier-express,Glacier Express,Glacier Express,Glacier Express,Glacier Express
+trn:livery:rhb-arosa-blue,trn:railway-company:rhb,arosa-blu,Blu Arosa,Arosa blue,Arosa-Blau,Bleu Arosa
+trn:livery:rhb-pullman-blue-cream,trn:railway-company:rhb,pullman-blu-crema,Blu / Crema Pullman,Pullman blue / cream,Pullman Blau / Creme,Bleu / Crème Pullman
+trn:livery:rhb-freight-brown,trn:railway-company:rhb,merci-marrone,Marrone merci,Freight brown,Güterwagenbraun,Brun marchandises
+trn:livery:rhb-champagne-special,trn:railway-company:rhb,champagne,Livrea speciale champagne,Champagne special livery,Sonderlackierung Champagner,Livrée spéciale champagne
