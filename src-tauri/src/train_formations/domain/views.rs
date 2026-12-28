@@ -20,6 +20,8 @@ pub struct TrainFormationSummary {
     pub id: String,
     pub name: String,
     pub category: Option<FormationCategoryView>,
+    pub start_year: Option<i32>,
+    pub end_year: Option<i32>,
     pub epoch: Option<String>,
     pub element_count: i64,
     /// Whether the formation has at least one effective traction slot.

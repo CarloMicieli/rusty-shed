@@ -16,6 +16,7 @@
   import { createDrawerForm } from '#lib/components/drawer/createDrawerForm.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { getErrorMessage, type SafeResult } from '#lib/shared/domain/index.ts';
+  import { categoryName } from '../utils/category-name';
 
   interface Props {
     categories: FormationCategoryView[];
@@ -69,7 +70,9 @@
   });
 
   const categoryOptions = $derived(
-    categories.map((category) => ({ value: category.id, label: category.name }))
+    categories
+      .map((category) => ({ value: category.id, label: categoryName(category) }))
+      .sort((a, b) => a.label.localeCompare(b.label))
   );
 
   function readYear(event: Event & { currentTarget: HTMLInputElement }): number | null {

@@ -52,7 +52,6 @@
   let showDiscardDialog = $state(false);
   let panelElement: HTMLDivElement | null = $state(null);
   let discardElement: HTMLDivElement | null = $state(null);
-  let previousActiveElement: HTMLElement | null = null;
   /** Goes on to the page that was requested while the drawer had changes */
   let leavePage: (() => void) | null = null;
   const drawer = Symbol('drawer');
@@ -70,26 +69,24 @@
   });
 
   $effect(() => {
+    let opener: Element | null = null;
     if (open) {
-      if (!previousActiveElement) {
-        previousActiveElement =
-          document.activeElement instanceof HTMLElement ? document.activeElement : null;
-      }
       const mainElement = document.querySelector('main');
       document.body.style.overflow = 'hidden';
       if (mainElement) mainElement.style.overflow = 'hidden';
       void tick().then(() => {
         if (!panelElement) return;
+        // By now a menu that opened the drawer has closed, and its button has the focus again
+        opener = document.activeElement;
         const focusTarget = panelElement.querySelector<HTMLElement>(
           'input:not([disabled]), button:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
         );
         (focusTarget ?? panelElement).focus();
       });
-    } else if (previousActiveElement) {
-      previousActiveElement.focus();
-      previousActiveElement = null;
     }
     return () => {
+      // Also when the drawer is removed instead of closed
+      if (opener instanceof HTMLElement) opener.focus();
       // The drawer below, if any, still needs the page behind it to stay put
       if (openDrawers.length > 0) return;
       const mainElement = document.querySelector('main');
@@ -186,9 +183,9 @@
 <svelte:window onkeydown={handleKeydown} />
 
 {#if open}
-  <!-- Overlay -->
+  <!-- Overlay. The space between the parts of a page would keep it from reaching the bottom. -->
   <div
-    class="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm"
+    class="fixed inset-0 z-40 m-0 bg-black/60 backdrop-blur-sm"
     onclick={handleCloseRequest}
     role="presentation"
   ></div>

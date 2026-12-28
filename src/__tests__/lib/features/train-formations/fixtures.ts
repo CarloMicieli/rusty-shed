@@ -58,6 +58,8 @@ export function makeSummary(overrides: Partial<TrainFormationSummary> = {}): Tra
     id: 'trn:formation:1',
     name: 'Gottardo 1974',
     category: makeCategory(),
+    start_year: null,
+    end_year: null,
     epoch: 'IV',
     element_count: 3,
     has_traction: true,

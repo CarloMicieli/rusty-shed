@@ -1,4 +1,4 @@
-use crate::core::domain::domain_error::DomainError;
+use crate::core::domain::domain_error::{DomainError, RefusalReason};
 use crate::train_formations::domain::formation::train_formation::TrainFormation;
 use crate::train_formations::domain::{TrainFormationView, TrainFormationsUowExt};
 
@@ -21,6 +21,16 @@ impl CreateTrainFormationUseCase {
         formation.update_metadata(category_id, start_year, end_year, epoch, notes)?;
 
         let mut repo = uow.train_formations_repo();
+        if repo
+            .find_formation_with_name(&formation.name, &id)
+            .await?
+            .is_some()
+        {
+            return Err(DomainError::business_rule(
+                RefusalReason::DuplicateName,
+                "A formation with this name already exists",
+            ));
+        }
         repo.save_formation(&formation).await?;
         repo.get_formation_view(&id).await
     }
@@ -61,6 +71,8 @@ mod tests {
     #[tokio::test]
     async fn it_should_return_the_view() {
         let mut repo = MockTrainFormationsRepository::new();
+        repo.expect_find_formation_with_name()
+            .returning(|_, _| Ok(None));
         repo.expect_save_formation().times(1).returning(|_| Ok(()));
         repo.expect_get_formation_view()
             .times(1)
@@ -85,6 +97,8 @@ mod tests {
     #[tokio::test]
     async fn it_should_propagate_a_repository_error() {
         let mut repo = MockTrainFormationsRepository::new();
+        repo.expect_find_formation_with_name()
+            .returning(|_, _| Ok(None));
         repo.expect_save_formation().times(1).returning(|_| {
             Err(crate::core::domain::domain_error::DomainError::infrastructure("db down"))
         });

@@ -1,5 +1,6 @@
 <script lang="ts">
   import * as AlertDialog from '#lib/components/ui/alert-dialog/index.ts';
+  import { buttonVariants } from '#lib/components/ui/button/index.ts';
   import * as m from '#lib/paraglide/messages.js';
 
   interface Props {
@@ -24,7 +25,9 @@
     </AlertDialog.Header>
     <AlertDialog.Footer>
       <AlertDialog.Cancel>{m.common_cancel()}</AlertDialog.Cancel>
-      <AlertDialog.Action onclick={onKeepBoth}>{m.formations_keep_both()}</AlertDialog.Action>
+      <AlertDialog.Action class={buttonVariants({ variant: 'outline' })} onclick={onKeepBoth}>
+        {m.formations_keep_both()}
+      </AlertDialog.Action>
       <AlertDialog.Action onclick={onMove}>{m.formations_move_here()}</AlertDialog.Action>
     </AlertDialog.Footer>
   </AlertDialog.Content>

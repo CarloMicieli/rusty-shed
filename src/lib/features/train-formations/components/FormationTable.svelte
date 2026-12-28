@@ -5,6 +5,8 @@
   import type { TrainFormationSummary } from '#lib/bindings.ts';
   import ActionMenu from '#lib/components/ActionMenu.svelte';
   import * as m from '#lib/paraglide/messages.js';
+  import { categoryName } from '../utils/category-name';
+  import { yearRange } from '../utils/formation-vehicles';
 
   interface Props {
     formations: TrainFormationSummary[];
@@ -39,9 +41,11 @@
     </thead>
     <tbody>
       {#each formations as formation (formation.id)}
-        {const details = $derived(
-          [formation.category?.name, formation.epoch].filter(Boolean).join(' · ')
+        {const category = $derived(formation.category && categoryName(formation.category))}
+        {const period = $derived(
+          [formation.epoch, yearRange(formation)].filter(Boolean).join(' · ')
         )}
+        {const details = $derived([category, period].filter(Boolean).join(' · '))}
         <tr class="hover:bg-muted/50">
           <!-- Long words may break, or they would push the table past a phone screen -->
           <th scope="row" class="{cellClass} text-left font-normal wrap-anywhere">
@@ -62,8 +66,8 @@
               </span>
             {/if}
           </th>
-          <td class="{cellClass} hidden @2xl:table-cell">{formation.category?.name ?? '—'}</td>
-          <td class="{cellClass} hidden @2xl:table-cell">{formation.epoch ?? '—'}</td>
+          <td class="{cellClass} hidden @2xl:table-cell">{category ?? '—'}</td>
+          <td class="{cellClass} hidden @2xl:table-cell">{period || '—'}</td>
           <td class="{cellClass} font-mono text-lg font-semibold tabular-nums">
             {formation.owned_count}<span class="font-normal text-muted-foreground">
               /{formation.element_count}

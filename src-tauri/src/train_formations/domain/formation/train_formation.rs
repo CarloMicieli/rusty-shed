@@ -1,3 +1,4 @@
+use crate::catalog::domain::railway_model::epoch::EpochKind;
 use crate::core::domain::domain_error::{DomainError, RefusalReason};
 use crate::core::domain::metadata::Metadata;
 use crate::train_formations::domain::formation::assignment::{OwnedVehicle, SlotRequirement};
@@ -41,6 +42,20 @@ pub struct TrainFormation {
 
     /// Audit timestamps and optimistic-concurrency version.
     pub metadata: Metadata,
+}
+
+/// Whether two names of formations differ at most in the case of the letters, as `T1` and `t1` do.
+pub fn is_same_name(a: &str, b: &str) -> bool {
+    a.trim().to_lowercase() == b.trim().to_lowercase()
+}
+
+/// Whether every part of an epoch, such as `III` and `IV` in `III/IV`, is one that exists.
+///
+/// A formation can run through more epochs than the two that a model can have.
+fn is_valid_epoch(epoch: &str) -> bool {
+    epoch
+        .split('/')
+        .all(|part| EpochKind::try_from(part).is_ok())
 }
 
 impl TrainFormation {
@@ -87,6 +102,9 @@ impl TrainFormation {
     /// Update optional metadata fields (epoch, year range, notes, category).
     ///
     /// # Errors
+    /// Returns [`DomainError::Validation`] when the epoch changes to one that doesn't exist. One
+    /// that was stored before this check stays, so that the rest can still be edited.
+    ///
     /// Returns [`DomainError::BusinessRule`] when `start_year > end_year`.
     pub fn update_metadata(
         &mut self,
@@ -103,6 +121,9 @@ impl TrainFormation {
                 RefusalReason::InvalidYears,
                 "start_year cannot exceed end_year",
             ));
+        }
+        if epoch != self.epoch && !epoch.as_deref().is_none_or(is_valid_epoch) {
+            return Err(DomainError::validation("epoch does not exist"));
         }
         let ev = TrainFormationEvent::MetadataUpdated {
             category_id,
@@ -428,6 +449,54 @@ mod tests {
         formation
             .assign_rolling_stock("el-1", &slot(Locomotive), &loco)
             .expect("another slot, once the first is free");
+    }
+
+    fn set_epoch(formation: &mut TrainFormation, epoch: &str) -> Result<(), DomainError> {
+        formation.update_metadata(None, None, None, Some(epoch.into()), None)
+    }
+
+    #[test]
+    fn it_should_accept_the_epochs_that_exist() {
+        for epoch in ["I", "IIIb", "Vm", "III/IV", "III/IV/V", "III/V"] {
+            let mut formation = make_formation();
+            set_epoch(&mut formation, epoch).unwrap_or_else(|e| panic!("{epoch}: {e}"));
+            assert_eq!(formation.epoch.as_deref(), Some(epoch));
+        }
+    }
+
+    #[test]
+    fn it_should_refuse_an_epoch_that_does_not_exist() {
+        for epoch in ["banana", "", "VII", "III/", "III/banana"] {
+            let mut formation = make_formation();
+            assert!(
+                matches!(
+                    set_epoch(&mut formation, epoch),
+                    Err(DomainError::Validation { .. })
+                ),
+                "{epoch}"
+            );
+            assert_eq!(formation.epoch, None);
+        }
+    }
+
+    #[test]
+    fn it_should_keep_a_stored_epoch_that_does_not_exist() {
+        let mut formation = make_formation();
+        formation.epoch = Some("banana".into());
+
+        formation
+            .update_metadata(
+                None,
+                None,
+                None,
+                Some("banana".into()),
+                Some("Notes".into()),
+            )
+            .expect("the rest can be edited");
+        assert_eq!(formation.notes.as_deref(), Some("Notes"));
+
+        assert!(set_epoch(&mut formation, "apple").is_err());
+        set_epoch(&mut formation, "IV").expect("it can be corrected");
     }
 
     #[test]

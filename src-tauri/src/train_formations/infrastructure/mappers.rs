@@ -97,6 +97,8 @@ pub fn summary_row_to_view(
         id: row.id,
         name: row.name,
         category,
+        start_year: row.start_year,
+        end_year: row.end_year,
         epoch: row.epoch,
         element_count: row.element_count,
         has_traction,

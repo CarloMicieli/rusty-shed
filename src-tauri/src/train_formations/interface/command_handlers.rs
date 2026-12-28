@@ -417,6 +417,7 @@ pub async fn create_formation_category(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::core::domain::domain_error::RefusalReason;
     use pretty_assertions::assert_eq;
     use sqlx::SqlitePool;
 
@@ -776,5 +777,100 @@ mod tests {
 
         move_to(new_loco).await.expect("move");
         assert_eq!(users().await, ["New"]);
+    }
+
+    fn args_named(name: &str) -> CreateTrainFormationArgs {
+        CreateTrainFormationArgs {
+            name: name.into(),
+            category_id: None,
+            start_year: None,
+            end_year: None,
+            epoch: None,
+            notes: None,
+        }
+    }
+
+    fn renamed(name: Option<&str>) -> UpdateTrainFormationArgs {
+        UpdateTrainFormationArgs {
+            name: name.map(Into::into),
+            category_id: None,
+            start_year: None,
+            end_year: None,
+            epoch: None,
+            notes: Some("Edited".into()),
+        }
+    }
+
+    fn is_name_taken(result: &Result<TrainFormationView, CommandError>) -> bool {
+        matches!(
+            result,
+            Err(CommandError::BusinessRule {
+                reason: RefusalReason::DuplicateName,
+                ..
+            })
+        )
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_refuse_a_name_that_differs_only_in_case(pool: SqlitePool) {
+        let state = app_state(pool);
+        let first = create_train_formation_inner(&state, args_named("Città T1"))
+            .await
+            .expect("create");
+        let other = create_train_formation_inner(&state, args_named("Other"))
+            .await
+            .expect("create another");
+
+        let result = create_train_formation_inner(&state, args_named("CITTÀ t1 ")).await;
+        assert!(is_name_taken(&result), "{result:?}");
+        let result =
+            update_train_formation_inner(&state, other.id, renamed(Some("città t1"))).await;
+        assert!(is_name_taken(&result), "{result:?}");
+
+        // Only its own case changes
+        let result = update_train_formation_inner(&state, first.id, renamed(Some("CITTÀ T1")))
+            .await
+            .expect("rename");
+        assert_eq!(result.name, "CITTÀ T1");
+    }
+
+    /// Nothing renames or deletes them; each can be edited, and renamed to a free name.
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_keep_stored_formations_whose_names_differ_only_in_case(pool: SqlitePool) {
+        sqlx::raw_sql("INSERT INTO train_formations (id, name) VALUES ('a', 'T1'), ('b', 't1')")
+            .execute(&pool)
+            .await
+            .expect("insert");
+        let state = app_state(pool);
+
+        for (id, name) in [("a", "T1"), ("b", "t1")] {
+            // The drawer sends the name also when it didn't change
+            let result = update_train_formation_inner(&state, id.into(), renamed(Some(name)))
+                .await
+                .expect("edit");
+            assert_eq!(result.name, name);
+        }
+        let result = update_train_formation_inner(&state, "a".into(), renamed(Some("t1"))).await;
+        assert!(is_name_taken(&result), "{result:?}");
+        update_train_formation_inner(&state, "b".into(), renamed(Some("T2")))
+            .await
+            .expect("rename to a free name");
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_refuse_an_epoch_that_does_not_exist(pool: SqlitePool) {
+        let state = app_state(pool);
+        let result = create_train_formation_inner(
+            &state,
+            CreateTrainFormationArgs {
+                epoch: Some("banana".into()),
+                ..args_named("IC 700")
+            },
+        )
+        .await;
+        assert!(
+            matches!(result, Err(CommandError::ValidationError { .. })),
+            "{result:?}"
+        );
     }
 }

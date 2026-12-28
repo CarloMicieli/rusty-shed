@@ -21,6 +21,7 @@
   import VehicleList from '#lib/features/train-formations/components/VehicleList.svelte';
   import { toggledTractionOverride } from '#lib/features/train-formations/domain/traction.ts';
   import { TrainFormationState } from '#lib/features/train-formations/TrainFormationState.svelte.ts';
+  import { categoryName } from '#lib/features/train-formations/utils/category-name.ts';
   import { yearRange } from '#lib/features/train-formations/utils/formation-vehicles.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { getErrorMessage, type SafeResult } from '#lib/shared/domain/index.ts';
@@ -37,7 +38,11 @@
   const formation = $derived(formations.detail);
   const details = $derived(
     formation
-      ? [formation.category?.name, formation.epoch, yearRange(formation)]
+      ? [
+          formation.category && categoryName(formation.category),
+          formation.epoch,
+          yearRange(formation)
+        ]
           .filter(Boolean)
           .join(' · ')
       : ''
