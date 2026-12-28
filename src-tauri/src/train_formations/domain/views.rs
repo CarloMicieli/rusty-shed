@@ -1,10 +1,13 @@
+use crate::core::domain::domain_error::{DomainError, RefusalReason};
 use crate::prototypes::domain::classification::{
     RollingStockCategory, RollingStockType, ServiceLevel,
 };
 use crate::prototypes::domain::livery::LiveryId;
 use crate::prototypes::domain::prototype::PrototypeView;
+use crate::train_formations::domain::formation::formation_source::FormationSource;
 use crate::train_formations::domain::formation::matching::{MatchRule, VehicleMatch};
 use crate::train_formations::domain::formation::place_details::Evidence;
+use crate::train_formations::domain::formation::train_route::TrainRoute;
 use crate::train_formations::domain::formation::wagon_load::{LoadsTooLong, WagonLoad};
 
 /// Post-write response for `create_train_formation` and `update_train_formation`.
@@ -17,6 +20,7 @@ pub struct TrainFormationView {
     pub end_year: Option<i32>,
     pub epoch: Option<String>,
     pub notes: Option<String>,
+    pub route: TrainRoute,
     pub element_count: i64,
     pub has_traction: bool,
 }
@@ -30,6 +34,7 @@ pub struct TrainFormationSummary {
     pub start_year: Option<i32>,
     pub end_year: Option<i32>,
     pub epoch: Option<String>,
+    pub route: TrainRoute,
     pub element_count: i64,
     /// Whether the formation has at least one effective traction slot.
     pub has_traction: bool,
@@ -49,6 +54,9 @@ pub struct TrainFormationDetail {
     pub end_year: Option<i32>,
     pub epoch: Option<String>,
     pub notes: Option<String>,
+    pub route: TrainRoute,
+    /// Where the user knows the train from.
+    pub sources: Vec<FormationSource>,
     /// Ordered composition slots.
     pub elements: Vec<FormationElementView>,
     /// Whether the formation has at least one effective traction slot.
@@ -157,4 +165,17 @@ pub struct FormationCategoryView {
     pub id: String,
     pub name: String,
     pub is_custom: bool,
+}
+
+impl FormationCategoryView {
+    /// Refuses to change a category that comes with the application.
+    pub fn ensure_custom(&self) -> Result<(), DomainError> {
+        if self.is_custom {
+            return Ok(());
+        }
+        Err(DomainError::business_rule(
+            RefusalReason::Protected,
+            "The category comes with the application",
+        ))
+    }
 }

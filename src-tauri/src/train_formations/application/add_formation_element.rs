@@ -83,6 +83,7 @@ mod tests {
     use crate::prototypes::domain::prototype::{Prototype, PrototypeView};
     use crate::train_formations::domain::formation::assignment::SlotRequirement;
     use crate::train_formations::domain::formation::train_formation::TrainFormation;
+    use crate::train_formations::domain::formation::train_route::TrainRoute;
     use crate::train_formations::domain::repository::MockTrainFormationsRepository;
     use crate::train_formations::domain::views::{FormationElementView, PlaceDetailsView};
 
@@ -95,6 +96,7 @@ mod tests {
             end_year: None,
             epoch: None,
             notes: None,
+            route: TrainRoute::default(),
             elements: vec![],
             pending_events: vec![],
             metadata: Metadata::default(),

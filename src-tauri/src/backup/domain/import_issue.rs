@@ -39,6 +39,7 @@ pub enum ImportRecordType {
     MaintenanceEvents,
     UsedSpareParts,
     FormationElements,
+    FormationSources,
     WishlistItems,
     WishlistPrices,
 }

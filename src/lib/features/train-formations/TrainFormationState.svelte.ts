@@ -6,6 +6,7 @@ import type {
   FormationCategoryView,
   FormationElementView,
   MatchRule,
+  MissingModelView,
   PrototypeArgs,
   PrototypeView,
   RailwayCompany,
@@ -14,6 +15,7 @@ import type {
   TrainFormationSummary,
   TrainFormationView,
   SetPlaceDetailsArgs,
+  SourceContent,
   SetWagonLoadsArgs,
   UpdateTrainFormationArgs
 } from '#lib/bindings.ts';
@@ -43,6 +45,10 @@ export class TrainFormationState {
 
   #categories = $state.raw<FormationCategoryView[]>([]);
 
+  #missing = $state.raw<MissingModelView[] | null>(null);
+  #missingError = $state.raw<NormalizedError | null>(null);
+  #isMissingLoading = $state(false);
+  #missingRequest = 0;
   #prototypes = $state.raw<PrototypeView[] | null>(null);
   #prototypesError = $state.raw<NormalizedError | null>(null);
   #prototypesRequest = 0;
@@ -83,6 +89,19 @@ export class TrainFormationState {
   /** Whether the formation doesn't exist, such as after going back to a deleted one */
   get isDetailMissing(): boolean {
     return this.#detail === null && this.#detailError?.kind === 'not_found';
+  }
+
+  /** What the places without a model ask for, the most wanted first; null until it is read */
+  get missing(): MissingModelView[] | null {
+    return this.#missing;
+  }
+
+  get missingError(): NormalizedError | null {
+    return this.#missingError;
+  }
+
+  get isMissingLoading(): boolean {
+    return this.#isMissingLoading;
   }
 
   get categories(): FormationCategoryView[] {
@@ -256,6 +275,23 @@ export class TrainFormationState {
     );
   }
 
+  addSource(formationId: string, args: SourceContent): Promise<SafeResult<unknown>> {
+    return this.#thenLoadDetail('add the source', service.addFormationSource(formationId, args));
+  }
+
+  updateSource(id: string, args: SourceContent): Promise<SafeResult<unknown>> {
+    return this.#thenLoadDetail('change the source', service.updateFormationSource(id, args));
+  }
+
+  deleteSource(id: string): Promise<SafeResult<unknown>> {
+    return this.#thenLoadDetail('delete the source', service.deleteFormationSource(id));
+  }
+
+  /** Shows the page that a source links to in the browser */
+  openSource(id: string): Promise<SafeResult<null>> {
+    return logged('[Formations] Failed to open the source', service.openFormationSource(id));
+  }
+
   /** Shows the new order at once, and the saved one again when it is refused */
   async reorderElements(
     formationId: string,
@@ -276,6 +312,20 @@ export class TrainFormationState {
     return result;
   }
 
+  async loadMissing(): Promise<void> {
+    const request = ++this.#missingRequest;
+    this.#isMissingLoading = true;
+    const result = await logged(
+      '[Formations] Failed to load the missing models',
+      service.getMissingModels()
+    );
+    if (request !== this.#missingRequest) return;
+
+    this.#isMissingLoading = false;
+    this.#missingError = result.ok ? null : result.error;
+    if (result.ok) this.#missing = result.data;
+  }
+
   /** The forms work without the categories, so a failure is only logged */
   async loadCategories(): Promise<void> {
     const result = await logged(
@@ -289,6 +339,28 @@ export class TrainFormationState {
     const result = await logged(
       '[Formations] Failed to create the category',
       service.createFormationCategory({ name })
+    );
+    if (result.ok) await this.loadCategories();
+    return result;
+  }
+
+  /** The formations that have the category show its new name */
+  async renameCategory(id: string, name: string): Promise<SafeResult<unknown>> {
+    const result = await logged(
+      '[Formations] Failed to rename the category',
+      service.renameFormationCategory(id, { name })
+    );
+    if (result.ok) {
+      await Promise.all([this.loadCategories(), this.#reloadList(), this.#reloadDetail()]);
+    }
+    return result;
+  }
+
+  /** Refused while a formation has the category */
+  async deleteCategory(id: string): Promise<SafeResult<unknown>> {
+    const result = await logged(
+      '[Formations] Failed to delete the category',
+      service.deleteFormationCategory(id)
     );
     if (result.ok) await this.loadCategories();
     return result;

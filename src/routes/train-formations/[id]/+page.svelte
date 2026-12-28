@@ -9,18 +9,25 @@
   import Plus from '@lucide/svelte/icons/plus';
   import TrainFront from '@lucide/svelte/icons/train-front';
   import Trash2 from '@lucide/svelte/icons/trash-2';
-  import type { FormationElementView, MatchOutcome, RemovedElement } from '#lib/bindings.ts';
+  import type {
+    FormationElementView,
+    FormationSource,
+    MatchOutcome,
+    RemovedElement
+  } from '#lib/bindings.ts';
   import { Button, EmptyState, Skeleton } from '#lib/components/index.ts';
   import ActionMenu from '#lib/components/ActionMenu.svelte';
   import DetailBackLink from '#lib/components/DetailBackLink.svelte';
   import RichTextEditor from '#lib/components/RichTextEditor.svelte';
   import AddVehicleDrawer from '#lib/features/train-formations/components/AddVehicleDrawer.svelte';
   import AssignModelDrawer from '#lib/features/train-formations/components/AssignModelDrawer.svelte';
-  import DeleteFormationDialog from '#lib/features/train-formations/components/DeleteFormationDialog.svelte';
+  import ConfirmDeleteDialog from '#lib/features/train-formations/components/ConfirmDeleteDialog.svelte';
   import DuplicateFormationDialog from '#lib/features/train-formations/components/DuplicateFormationDialog.svelte';
   import FormationDrawer from '#lib/features/train-formations/components/FormationDrawer.svelte';
   import PeriodWarning from '#lib/features/train-formations/components/PeriodWarning.svelte';
   import PlaceDetailsDrawer from '#lib/features/train-formations/components/PlaceDetailsDrawer.svelte';
+  import SourceDrawer from '#lib/features/train-formations/components/SourceDrawer.svelte';
+  import SourceList from '#lib/features/train-formations/components/SourceList.svelte';
   import TrainStrip from '#lib/features/train-formations/components/TrainStrip.svelte';
   import WagonLoadsDrawer from '#lib/features/train-formations/components/WagonLoadsDrawer.svelte';
   import VehicleList from '#lib/features/train-formations/components/VehicleList.svelte';
@@ -31,7 +38,10 @@
     epochWarning,
     yearsWarning
   } from '#lib/features/train-formations/utils/formation-period.ts';
-  import { yearRange } from '#lib/features/train-formations/utils/formation-vehicles.ts';
+  import {
+    yearRange,
+    routeLabel
+  } from '#lib/features/train-formations/utils/formation-vehicles.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { getErrorMessage, type SafeResult } from '#lib/shared/domain/index.ts';
   import { toaster } from '#lib/toaster.ts';
@@ -48,6 +58,9 @@
   let toDescribe = $state.raw<FormationElementView | null>(null);
   let toLoad = $state.raw<FormationElementView | null>(null);
   let toAssign = $state.raw<FormationElementView | null>(null);
+  /** The open drawer, with the source to edit; without one, it adds another */
+  let editedSource = $state.raw<{ source: FormationSource | null } | null>(null);
+  let sourceToDelete = $state.raw<FormationSource | null>(null);
   /** Stays as chosen the next time that a model is assigned here */
   let continuesAssigning = $state(false);
 
@@ -64,6 +77,7 @@
           .join(' · ')
       : ''
   );
+  const route = $derived(formation && routeLabel(formation.route));
   const ownedCount = $derived(
     formation?.elements.filter((element) => element.assigned_vehicle).length ?? 0
   );
@@ -150,11 +164,23 @@
         start_year: formation.start_year,
         end_year: formation.end_year,
         epoch: formation.epoch,
-        notes: notes.trim() || null
+        notes: notes.trim() || null,
+        route: formation.route
       })
     );
     // The editor stays open, with the text, when saving is rejected
     if (!saved) throw new Error('The notes were not saved');
+  }
+
+  async function openSource(source: FormationSource) {
+    const result = await formations.openSource(source.id);
+    if (!result.ok) toaster.error(getErrorMessage(result.error));
+  }
+
+  async function deleteSource() {
+    const source = sourceToDelete;
+    sourceToDelete = null;
+    if (source) await report(formations.deleteSource(source.id));
   }
 
   function askToDuplicate() {
@@ -198,6 +224,7 @@
         <div class="min-w-0 basis-full wrap-anywhere sm:flex-1 sm:basis-0">
           <h1 class="text-2xl font-bold text-foreground lg:text-3xl">{formation.name}</h1>
           {#if details}<p class="text-muted-foreground">{details}</p>{/if}
+          {#if route}<p class="text-muted-foreground">{route}</p>{/if}
           <PeriodWarning text={yearsWarning(formation)} />
         </div>
         <div class="flex items-center gap-2">
@@ -296,6 +323,14 @@
           onSave={saveNotes}
         />
       </section>
+
+      <SourceList
+        sources={formation.sources}
+        onAdd={() => (editedSource = { source: null })}
+        onOpen={(source) => void openSource(source)}
+        onEdit={(source) => (editedSource = { source })}
+        onDelete={(source) => (sourceToDelete = source)}
+      />
     </div>
   {:else if formations.isDetailMissing}
     <EmptyState
@@ -370,6 +405,26 @@
       onClose={() => (toDescribe = null)}
     />
   {/if}
+  {#if editedSource}
+    {const source = $derived(editedSource.source)}
+    <SourceDrawer
+      formationName={formation.name}
+      {source}
+      onSave={(args) =>
+        source
+          ? formations.updateSource(source.id, args)
+          : formations.addSource(formation.id, args)}
+      onClose={() => (editedSource = null)}
+    />
+  {/if}
+  {#if sourceToDelete}
+    <ConfirmDeleteDialog
+      title={m.formations_delete_source()}
+      description={m.settings_library_delete_confirm_message({ name: sourceToDelete.title })}
+      onConfirm={() => void deleteSource()}
+      onClose={() => (sourceToDelete = null)}
+    />
+  {/if}
   {#if isDuplicating}
     <DuplicateFormationDialog
       name={formation.name}
@@ -386,8 +441,9 @@
     />
   {/if}
   {#if isDeleting}
-    <DeleteFormationDialog
-      name={formation.name}
+    <ConfirmDeleteDialog
+      title={m.formations_delete_formation()}
+      description={m.formations_delete_description({ name: formation.name })}
       onConfirm={() => void handleDelete()}
       onClose={() => (isDeleting = false)}
     />

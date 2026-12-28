@@ -11,6 +11,13 @@ const commands = vi.hoisted(() => ({
   reorderFormationElements: vi.fn(),
   getFormationCategories: vi.fn(),
   createFormationCategory: vi.fn(),
+  renameFormationCategory: vi.fn(),
+  deleteFormationCategory: vi.fn(),
+  getMissingModels: vi.fn(),
+  addFormationSource: vi.fn(),
+  updateFormationSource: vi.fn(),
+  deleteFormationSource: vi.fn(),
+  openFormationSource: vi.fn(),
   getPrototypes: vi.fn(),
   createPrototype: vi.fn(),
   assignRollingStockToElement: vi.fn(),
@@ -28,7 +35,8 @@ const values = {
   epoch: 'IV',
   start_year: null,
   end_year: null,
-  notes: null
+  notes: null,
+  route: { origin: null, destination: null, train_number: null }
 } as const;
 
 const failure = (message: string) => ({ ok: false, error: { message } });
@@ -278,6 +286,42 @@ describe('TrainFormationState', () => {
     const state = new TrainFormationState();
     expect((await state.createCategory('Regional')).ok).toBe(true);
     expect(state.categories.map(({ id }) => id)).toEqual(['custom']);
+  });
+
+  it('shows a renamed category in the list, and drops a deleted one', async () => {
+    commands.getTrainFormations.mockResolvedValue([]);
+    commands.getFormationCategories.mockResolvedValue([]);
+    commands.renameFormationCategory.mockResolvedValue(makeCategory({ id: 'custom' }));
+    commands.deleteFormationCategory.mockResolvedValue(null);
+    const state = new TrainFormationState();
+    await state.load();
+
+    expect((await state.renameCategory('custom', 'Night')).ok).toBe(true);
+    expect(commands.getTrainFormations).toHaveBeenCalledTimes(2);
+    expect((await state.deleteCategory('custom')).ok).toBe(true);
+    expect(commands.getFormationCategories).toHaveBeenCalledTimes(2);
+
+    commands.deleteFormationCategory.mockRejectedValue(new Error('In use'));
+    expect(await state.deleteCategory('custom')).toMatchObject(failure('In use'));
+    expect(commands.getFormationCategories).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the newest missing models when the first answer arrives last', async () => {
+    const state = new TrainFormationState();
+    const answerFirst = delayed(commands.getMissingModels);
+    const first = state.loadMissing();
+    const newest = [{ prototypes: [makePrototype()], count: 2 }];
+    commands.getMissingModels.mockResolvedValueOnce(newest);
+    await state.loadMissing();
+    answerFirst([]);
+    await first;
+    expect(state.missing).toEqual(newest);
+    expect(state.isMissingLoading).toBe(false);
+
+    commands.getMissingModels.mockRejectedValueOnce(new Error('No database'));
+    await state.loadMissing();
+    expect(state.missingError).toMatchObject({ message: 'No database' });
+    expect(state.missing).toEqual(newest);
   });
 
   it('has no categories when they cannot be loaded', async () => {

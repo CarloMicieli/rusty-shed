@@ -259,8 +259,8 @@ mod roundtrip {
 
         sqlx::query(
             "INSERT INTO train_formations \
-             (id, name, category_id, epoch, notes) \
-             VALUES (?, ?, ?, ?, ?)",
+             (id, name, category_id, epoch, notes, origin, destination, train_number) \
+             VALUES (?, ?, ?, ?, ?, 'Milano', 'Zürich', 'TEE 57')",
         )
         .bind("tf-test-001")
         .bind("Test Formation")
@@ -603,6 +603,9 @@ mod roundtrip {
              FROM formation_elements ORDER BY position_order";
         seed_pool(&pool).await;
         for sql in [
+            "INSERT INTO formation_sources (id, formation_id, position, title, link, note) \
+             VALUES ('source-b', 'tf-test-001', 3, 'Page', 'https://example.org/', 'Seen'), \
+                    ('source-a', 'tf-test-001', 1, 'Book', NULL, NULL)",
             "UPDATE formation_elements \
              SET snapshot_series_code = 'BR 101', snapshot_company_name = 'Test Railway'",
             "INSERT INTO formation_elements \
@@ -635,6 +638,29 @@ mod roundtrip {
             .fetch_all(&import_pool)
             .await
             .expect("imported slots");
+        let sources: Vec<(String, String, Option<String>, Option<String>)> =
+            sqlx::query_as("SELECT id, title, link, note FROM formation_sources ORDER BY position")
+                .fetch_all(&import_pool)
+                .await
+                .expect("imported sources");
+        assert_eq!(
+            sources,
+            [
+                ("source-a".into(), "Book".into(), None, None),
+                (
+                    "source-b".into(),
+                    "Page".into(),
+                    Some("https://example.org/".into()),
+                    Some("Seen".into())
+                ),
+            ]
+        );
+        let route: (String, String, String) =
+            sqlx::query_as("SELECT origin, destination, train_number FROM train_formations")
+                .fetch_one(&import_pool)
+                .await
+                .expect("imported route");
+        assert_eq!(route, ("Milano".into(), "Zürich".into(), "TEE 57".into()));
         assert_eq!(exported.len(), 3);
         assert_eq!(imported, exported);
         let rules: Vec<&str> = imported.iter().map(|slot| slot.7.as_str()).collect();
@@ -644,6 +670,45 @@ mod roundtrip {
             Some("SECONDlivery-of-the-train101 001SeenASSUMED")
         );
         assert_eq!(imported[0].8, None);
+        tokio::fs::remove_file(&archive).await.ok();
+    }
+
+    /// A link of an archive could start a program, if it were not one of the web.
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_not_import_a_source_that_links_outside_the_web(pool: sqlx::SqlitePool) {
+        seed_pool(&pool).await;
+        let mut connection = pool.acquire().await.expect("connection");
+        sqlx::raw_sql(
+            "PRAGMA ignore_check_constraints = ON; \
+             INSERT INTO formation_sources (id, formation_id, position, title, link) \
+             VALUES ('scan', 'tf-test-001', 0, 'Scan', 'file:///home/scan.pdf'), \
+                    ('page', 'tf-test-001', 1, 'Page', 'https://example.org'); \
+             PRAGMA ignore_check_constraints = OFF;",
+        )
+        .execute(&mut *connection)
+        .await
+        .expect("seed sources");
+        drop(connection);
+        let media = tempfile::tempdir().expect("media");
+        let archive = build_archive(&pool, media.path()).await;
+        let import_pool = fresh_import_pool().await;
+
+        let result = run_import(&import_pool, &archive, media.path()).await;
+
+        let issues: Vec<_> = result
+            .issues
+            .iter()
+            .map(|issue| (issue.record_type, issue.record.as_str()))
+            .collect();
+        assert_eq!(
+            issues,
+            [(ImportRecordType::FormationSources, "Test Formation: Scan")]
+        );
+        let imported: Vec<String> = sqlx::query_scalar("SELECT id FROM formation_sources")
+            .fetch_all(&import_pool)
+            .await
+            .expect("imported sources");
+        assert_eq!(imported, ["page"]);
         tokio::fs::remove_file(&archive).await.ok();
     }
 
@@ -2682,7 +2747,10 @@ mod roundtrip {
             ),
             ("maintenance_cards", "last_maintenance_date"),
             ("maintenance_events", "notes"),
-            ("train_formations", "epoch, notes"),
+            (
+                "train_formations",
+                "epoch, notes, origin, destination, train_number",
+            ),
             ("wishlists", "notes"),
             (
                 "wishlist_items",

@@ -1,5 +1,8 @@
-use crate::core::domain::domain_error::DomainError;
-use crate::train_formations::domain::{FormationCategoryView, TrainFormationsUowExt};
+use crate::core::domain::domain_error::{DomainError, RefusalReason};
+use crate::train_formations::domain::formation_category::formation_category::category_name;
+use crate::train_formations::domain::{
+    FormationCategoryView, TrainFormationsRepository, TrainFormationsUowExt,
+};
 
 pub struct CreateFormationCategoryUseCase;
 
@@ -10,10 +13,26 @@ impl CreateFormationCategoryUseCase {
         name: String,
     ) -> Result<FormationCategoryView, DomainError> {
         let id = uuid::Uuid::new_v4().to_string();
-        uow.train_formations_repo()
-            .create_formation_category(&id, &name)
-            .await
+        let name = category_name(&name)?;
+        let mut repo = uow.train_formations_repo();
+        ensure_free_name(&mut *repo, &name, &id).await?;
+        repo.create_formation_category(&id, &name).await
     }
+}
+
+/// Refuses the name of another category, whatever the case of the letters.
+pub(super) async fn ensure_free_name(
+    repo: &mut dyn TrainFormationsRepository,
+    name: &str,
+    id: &str,
+) -> Result<(), DomainError> {
+    if repo.find_category_with_name(name, id).await?.is_some() {
+        return Err(DomainError::business_rule(
+            RefusalReason::DuplicateName,
+            "A category with this name already exists",
+        ));
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -36,6 +55,8 @@ mod tests {
     async fn it_should_return_the_category_view() {
         let cat = make_category("cat-new", "Freight Consists");
         let mut repo = MockTrainFormationsRepository::new();
+        repo.expect_find_category_with_name()
+            .returning(|_, _| Ok(None));
         repo.expect_create_formation_category()
             .times(1)
             .return_once(|_, _| Ok(cat));

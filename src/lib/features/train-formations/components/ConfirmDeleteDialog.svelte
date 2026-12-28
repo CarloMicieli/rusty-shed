@@ -3,21 +3,20 @@
   import * as m from '#lib/paraglide/messages.js';
 
   interface Props {
-    name: string;
+    title: string;
+    description: string;
     onConfirm: () => void;
     onClose: () => void;
   }
 
-  const { name, onConfirm, onClose }: Props = $props();
+  const { title, description, onConfirm, onClose }: Props = $props();
 </script>
 
 <AlertDialog.Root open onOpenChange={(open) => !open && onClose()}>
   <AlertDialog.Content>
     <AlertDialog.Header>
-      <AlertDialog.Title>{m.formations_delete_formation()}</AlertDialog.Title>
-      <AlertDialog.Description>
-        {m.formations_delete_description({ name })}
-      </AlertDialog.Description>
+      <AlertDialog.Title>{title}</AlertDialog.Title>
+      <AlertDialog.Description>{description}</AlertDialog.Description>
     </AlertDialog.Header>
     <AlertDialog.Footer>
       <AlertDialog.Cancel>{m.common_cancel()}</AlertDialog.Cancel>

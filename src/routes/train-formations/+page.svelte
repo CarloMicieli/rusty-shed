@@ -4,13 +4,15 @@
   import { resolve } from '$app/paths';
   import Combine from '@lucide/svelte/icons/combine';
   import Plus from '@lucide/svelte/icons/plus';
+  import Tags from '@lucide/svelte/icons/tags';
   import type {
     CreateTrainFormationArgs,
     TrainFormationDetail,
     TrainFormationSummary
   } from '#lib/bindings.ts';
   import { Button, EmptyState, Input, PageHeader, Skeleton } from '#lib/components/index.ts';
-  import DeleteFormationDialog from '#lib/features/train-formations/components/DeleteFormationDialog.svelte';
+  import CategoriesDrawer from '#lib/features/train-formations/components/CategoriesDrawer.svelte';
+  import ConfirmDeleteDialog from '#lib/features/train-formations/components/ConfirmDeleteDialog.svelte';
   import DuplicateFormationDialog from '#lib/features/train-formations/components/DuplicateFormationDialog.svelte';
   import FormationDrawer from '#lib/features/train-formations/components/FormationDrawer.svelte';
   import FormationTable from '#lib/features/train-formations/components/FormationTable.svelte';
@@ -25,11 +27,17 @@
   let query = $state('');
   /** The open drawer; without a formation, it creates one */
   let drawer = $state.raw<{ formation: TrainFormationDetail | null } | null>(null);
+  let isManagingCategories = $state(false);
   let toDuplicate = $state.raw<TrainFormationSummary | null>(null);
   let toDelete = $state.raw<TrainFormationSummary | null>(null);
 
   const matching = $derived(
     formations.summaries.filter((formation) => formationMatches(formation, query))
+  );
+
+  /** The places without a model, over all the trains */
+  const missingCount = $derived(
+    formations.summaries.reduce((sum, { planned_count }) => sum + planned_count, 0)
   );
 
   onMount(() => {
@@ -106,6 +114,15 @@
       description={m.formations_description()}
     >
       {#snippet actions()}
+        <Button
+          variant="outline"
+          class="h-11 md:h-9"
+          aria-label={m.formations_categories()}
+          onclick={() => (isManagingCategories = true)}
+        >
+          <Tags size={18} aria-hidden="true" />
+          <span class="hidden md:inline">{m.formations_categories()}</span>
+        </Button>
         {#if formations.summaries.length > 0}
           <Button
             variant="rusty"
@@ -154,13 +171,23 @@
         onCta={() => (drawer = { formation: null })}
       />
     {:else}
-      <Input
-        type="search"
-        class="h-11 w-full md:h-9 md:max-w-xl"
-        aria-label={m.formations_search()}
-        placeholder={m.formations_search()}
-        bind:value={query}
-      />
+      <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <Input
+          type="search"
+          class="h-11 w-full md:h-9 md:max-w-xl md:flex-1"
+          aria-label={m.formations_search()}
+          placeholder={m.formations_search()}
+          bind:value={query}
+        />
+        {#if missingCount > 0}
+          <a
+            href={resolve('/train-formations/missing')}
+            class="rounded-sm text-sm underline underline-offset-2 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {m.formations_missing_models_count({ count: missingCount })}
+          </a>
+        {/if}
+      </div>
       {#if matching.length > 0}
         <FormationTable
           formations={matching}
@@ -191,6 +218,16 @@
   />
 {/if}
 
+{#if isManagingCategories}
+  <CategoriesDrawer
+    categories={formations.categories}
+    onCreate={(name) => formations.createCategory(name)}
+    onRename={(id, name) => formations.renameCategory(id, name)}
+    onDelete={(id) => formations.deleteCategory(id)}
+    onClose={() => (isManagingCategories = false)}
+  />
+{/if}
+
 {#if toDuplicate}
   {const formation = $derived(toDuplicate)}
   <DuplicateFormationDialog
@@ -201,8 +238,9 @@
 {/if}
 
 {#if toDelete}
-  <DeleteFormationDialog
-    name={toDelete.name}
+  <ConfirmDeleteDialog
+    title={m.formations_delete_formation()}
+    description={m.formations_delete_description({ name: toDelete.name })}
     onConfirm={() => void handleDelete()}
     onClose={() => (toDelete = null)}
   />

@@ -15,6 +15,7 @@
     'aria-invalid'?: boolean | 'true' | 'false';
     'aria-describedby'?: string;
     oninput?: (e: Event & { currentTarget: HTMLInputElement }) => void;
+    onkeydown?: (e: KeyboardEvent & { currentTarget: HTMLInputElement }) => void;
   }
 
   let {

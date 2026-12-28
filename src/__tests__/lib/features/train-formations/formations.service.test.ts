@@ -15,7 +15,14 @@ const { commandMocks } = vi.hoisted(() => ({
     getPrototypes: vi.fn(),
     createPrototype: vi.fn(),
     getFormationCategories: vi.fn(),
-    createFormationCategory: vi.fn()
+    createFormationCategory: vi.fn(),
+    renameFormationCategory: vi.fn(),
+    deleteFormationCategory: vi.fn(),
+    getMissingModels: vi.fn(),
+    addFormationSource: vi.fn(),
+    updateFormationSource: vi.fn(),
+    deleteFormationSource: vi.fn(),
+    openFormationSource: vi.fn()
   }
 }));
 
@@ -28,6 +35,13 @@ import {
   assignRollingStockToElement,
   createPrototype,
   createFormationCategory,
+  addFormationSource,
+  getMissingModels,
+  deleteFormationCategory,
+  deleteFormationSource,
+  openFormationSource,
+  updateFormationSource,
+  renameFormationCategory,
   createTrainFormation,
   deleteTrainFormation,
   getFormationCategories,
@@ -94,6 +108,31 @@ describe('formations.service', () => {
     expect(await createPrototype({} as never)).toEqual({ ok: true, data: { id: 'p-1' } });
     expect(await getFormationCategories()).toEqual({ ok: true, data: [{ id: 'cat-1' }] });
     expect(await createFormationCategory({} as never)).toEqual({ ok: true, data: { id: 'cat-2' } });
+
+    commandMocks.getMissingModels.mockResolvedValueOnce([]);
+    expect(await getMissingModels()).toEqual({ ok: true, data: [] });
+    expect(commandMocks.getMissingModels).toHaveBeenCalledWith('en');
+
+    const source = { title: 'Book', link: null, note: null };
+    commandMocks.addFormationSource.mockResolvedValueOnce({ id: 's-1', ...source });
+    commandMocks.updateFormationSource.mockResolvedValueOnce({ id: 's-1', ...source });
+    commandMocks.deleteFormationSource.mockResolvedValueOnce(null);
+    commandMocks.openFormationSource.mockResolvedValueOnce(null);
+    expect((await addFormationSource('f-1', source)).ok).toBe(true);
+    expect(commandMocks.addFormationSource).toHaveBeenCalledWith('f-1', source);
+    expect((await updateFormationSource('s-1', source)).ok).toBe(true);
+    expect(commandMocks.updateFormationSource).toHaveBeenCalledWith('s-1', source);
+    expect(await deleteFormationSource('s-1')).toEqual({ ok: true, data: null });
+    expect(await openFormationSource('s-1')).toEqual({ ok: true, data: null });
+
+    commandMocks.renameFormationCategory.mockResolvedValueOnce({ id: 'cat-2' });
+    commandMocks.deleteFormationCategory.mockResolvedValueOnce(null);
+    expect(await renameFormationCategory('cat-2', { name: 'Night' })).toEqual({
+      ok: true,
+      data: { id: 'cat-2' }
+    });
+    expect(commandMocks.renameFormationCategory).toHaveBeenCalledWith('cat-2', { name: 'Night' });
+    expect(await deleteFormationCategory('cat-2')).toEqual({ ok: true, data: null });
   });
 
   it('maps all command error variants into normalized safe errors', async () => {

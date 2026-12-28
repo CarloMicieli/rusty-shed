@@ -739,6 +739,20 @@ export const commands = {
 	getFormationCategories: (options?: InvokeOptions) => __TAURI_INVOKE<FormationCategoryView[]>("get_formation_categories", undefined, options),
 	/** Create a new custom formation category. */
 	createFormationCategory: (args: CreateFormationCategoryArgs, options?: InvokeOptions) => __TAURI_INVOKE<FormationCategoryView>("create_formation_category", { args }, options),
+	/** Rename a category of the user. */
+	renameFormationCategory: (id: string, args: RenameFormationCategoryArgs, options?: InvokeOptions) => __TAURI_INVOKE<FormationCategoryView>("rename_formation_category", { id, args }, options),
+	/** Delete a category of the user that no formation has. */
+	deleteFormationCategory: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_formation_category", { id }, options),
+	/** Lists the vehicles that the formations still need a model of. */
+	getMissingModels: (lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<MissingModelView_Serialize[]>("get_missing_models", { lang }, options),
+	/** Adds a source to a formation. */
+	addFormationSource: (formationId: string, args: SourceContent_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<FormationSource_Serialize>("add_formation_source", { formationId, args }, options),
+	/** Changes a source of a formation. */
+	updateFormationSource: (id: string, args: SourceContent_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<FormationSource_Serialize>("update_formation_source", { id, args }, options),
+	/** Deletes a source of a formation. */
+	deleteFormationSource: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_formation_source", { id }, options),
+	/** Opens the page that a source links to in the browser of the system. */
+	openFormationSource: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("open_formation_source", { id }, options),
 };
 
 /** Built-in Tauri events */
@@ -2467,6 +2481,7 @@ export type CreateTrainFormationArgs_Deserialize = {
 	end_year?: Year | null,
 	epoch?: string | null,
 	notes?: string | null,
+	route: TrainRoute_Deserialize,
 };
 
 /**  Arguments for `create_train_formation`. */
@@ -2478,6 +2493,7 @@ export type CreateTrainFormationArgs_Serialize = {
 	end_year: Year | null,
 	epoch: string | null,
 	notes: string | null,
+	route: TrainRoute_Serialize,
 };
 
 /**  Arguments structure for creating a new wishlist. */
@@ -3349,6 +3365,19 @@ export type FormationElement_Serialize = {
 	loads: WagonLoad_Serialize[],
 };
 
+/**  A book, a page on the web or a timetable that tells about the train. */
+export type FormationSource = FormationSource_Serialize | FormationSource_Deserialize;
+
+/**  A book, a page on the web or a timetable that tells about the train. */
+export type FormationSource_Deserialize = {
+	id: string,
+} & SourceContent_Deserialize;
+
+/**  A book, a page on the web or a timetable that tells about the train. */
+export type FormationSource_Serialize = {
+	id: string,
+} & SourceContent_Serialize;
+
 /**  One use of an owned vehicle: a vehicle has a row for each formation it is in. */
 export type FormationUsageView = {
 	owned_rolling_stock_id: string,
@@ -3706,7 +3735,7 @@ export type ImportPreviewResponse_Serialize = {
  *  The first ones have the names of the [`RecordCounts`](super::RecordCounts) fields; the
  *  others are parts of those records.
  */
-export type ImportRecordType = "manufacturers" | "railwayCompanies" | "railwayModels" | "collectionItems" | "ownedRollingStocks" | "sellers" | "maintenanceCards" | "trackProducts" | "trackInventories" | "sceneryProducts" | "sceneryInventories" | "spareProducts" | "publications" | "prototypes" | "liveries" | "formationCategories" | "trainFormations" | "wishlists" | "decoders" | "decoderPurchases" | "digitalRollingStocks" | "budget" | "extraBudgets" | "descriptions" | "rollingStocks" | "purchases" | "inventoryItems" | "inventoryPurchases" | "maintenanceEvents" | "usedSpareParts" | "formationElements" | "wishlistItems" | "wishlistPrices";
+export type ImportRecordType = "manufacturers" | "railwayCompanies" | "railwayModels" | "collectionItems" | "ownedRollingStocks" | "sellers" | "maintenanceCards" | "trackProducts" | "trackInventories" | "sceneryProducts" | "sceneryInventories" | "spareProducts" | "publications" | "prototypes" | "liveries" | "formationCategories" | "trainFormations" | "wishlists" | "decoders" | "decoderPurchases" | "digitalRollingStocks" | "budget" | "extraBudgets" | "descriptions" | "rollingStocks" | "purchases" | "inventoryItems" | "inventoryPurchases" | "maintenanceEvents" | "usedSpareParts" | "formationElements" | "formationSources" | "wishlistItems" | "wishlistPrices";
 
 /**  Response for execute_import command */
 export type ImportResultResponse = ImportResultResponse_Serialize | ImportResultResponse_Deserialize;
@@ -4319,6 +4348,13 @@ export type Metadata = {
 	updated_at: string,
 };
 
+/**  A formation with places that a missing vehicle could take. */
+export type MissingInFormation = {
+	formation_id: string,
+	formation_name: string,
+	count: number,
+};
+
 /**  Consecutive numbers without an issue; both ends are included. */
 export type MissingIssues = MissingIssues_Serialize | MissingIssues_Deserialize;
 
@@ -4336,6 +4372,29 @@ export type MissingIssues_Serialize = {
 	to: number,
 	/**  Only for magazines that number their issues from 1 again every year. */
 	year: number | null,
+};
+
+/**  The places that ask for the same vehicle, over all the formations. */
+export type MissingModelView = MissingModelView_Serialize | MissingModelView_Deserialize;
+
+/**  The places that ask for the same vehicle, over all the formations. */
+export type MissingModelView_Deserialize = {
+	/**  The prototypes of the places: more than one only when any of the family is right. */
+	prototypes: PrototypeView_Deserialize[],
+	match_rule: MatchRule,
+	/**  How many places there are. Two trains that need the same vehicle count as two. */
+	count: number,
+	formations: MissingInFormation[],
+};
+
+/**  The places that ask for the same vehicle, over all the formations. */
+export type MissingModelView_Serialize = {
+	/**  The prototypes of the places: more than one only when any of the family is right. */
+	prototypes: PrototypeView_Serialize[],
+	match_rule: MatchRule,
+	/**  How many places there are. Two trains that need the same vehicle count as two. */
+	count: number,
+	formations: MissingInFormation[],
 };
 
 /**  This represents the physical and mechanical state of the locomotive or rolling stock. */
@@ -5872,6 +5931,11 @@ export type RemovedElement_Serialize = {
 	element: FormationElement_Serialize,
 };
 
+/**  Arguments for `rename_formation_category`. */
+export type RenameFormationCategoryArgs = {
+	name: string,
+};
+
 export type RenameMagazineSeriesArgs = {
 	id: MagazineSeriesId,
 	newName: string,
@@ -7029,6 +7093,23 @@ export type SoldInfo_Serialize = {
 	seller: SellerId | null,
 };
 
+/**  What the user writes about a source. */
+export type SourceContent = SourceContent_Serialize | SourceContent_Deserialize;
+
+/**  What the user writes about a source. */
+export type SourceContent_Deserialize = {
+	title: string,
+	link?: string | null,
+	note?: string | null,
+};
+
+/**  What the user writes about a source. */
+export type SourceContent_Serialize = {
+	title: string,
+	link: string | null,
+	note: string | null,
+};
+
 /**  Strongly-typed identifier for a stock movement of a spare product: `trn:spare-movement:{uuid}`. */
 export type SpareMovementId = string;
 
@@ -7540,6 +7621,9 @@ export type TrainFormationDetail_Deserialize = {
 	end_year?: number | null,
 	epoch?: string | null,
 	notes?: string | null,
+	route: TrainRoute_Deserialize,
+	/**  Where the user knows the train from. */
+	sources: FormationSource_Deserialize[],
 	/**  Ordered composition slots. */
 	elements: FormationElementView_Deserialize[],
 	/**  Whether the formation has at least one effective traction slot. */
@@ -7555,6 +7639,9 @@ export type TrainFormationDetail_Serialize = {
 	end_year: number | null,
 	epoch: string | null,
 	notes: string | null,
+	route: TrainRoute_Serialize,
+	/**  Where the user knows the train from. */
+	sources: FormationSource_Serialize[],
 	/**  Ordered composition slots. */
 	elements: FormationElementView_Serialize[],
 	/**  Whether the formation has at least one effective traction slot. */
@@ -7572,6 +7659,7 @@ export type TrainFormationSummary_Deserialize = {
 	start_year?: number | null,
 	end_year?: number | null,
 	epoch?: string | null,
+	route: TrainRoute_Deserialize,
 	element_count: number,
 	/**  Whether the formation has at least one effective traction slot. */
 	has_traction: boolean,
@@ -7589,6 +7677,7 @@ export type TrainFormationSummary_Serialize = {
 	start_year: number | null,
 	end_year: number | null,
 	epoch: string | null,
+	route: TrainRoute_Serialize,
 	element_count: number,
 	/**  Whether the formation has at least one effective traction slot. */
 	has_traction: boolean,
@@ -7610,6 +7699,7 @@ export type TrainFormationView_Deserialize = {
 	end_year?: number | null,
 	epoch?: string | null,
 	notes?: string | null,
+	route: TrainRoute_Deserialize,
 	element_count: number,
 	has_traction: boolean,
 };
@@ -7623,8 +7713,28 @@ export type TrainFormationView_Serialize = {
 	end_year: number | null,
 	epoch: string | null,
 	notes: string | null,
+	route: TrainRoute_Serialize,
 	element_count: number,
 	has_traction: boolean,
+};
+
+/**  The ends of the run of a real train, and its number. All of it is optional. */
+export type TrainRoute = TrainRoute_Serialize | TrainRoute_Deserialize;
+
+/**  The ends of the run of a real train, and its number. All of it is optional. */
+export type TrainRoute_Deserialize = {
+	origin?: string | null,
+	destination?: string | null,
+	/**  With its prefix, if it has one, as in `TEE 57`. */
+	train_number?: string | null,
+};
+
+/**  The ends of the run of a real train, and its number. All of it is optional. */
+export type TrainRoute_Serialize = {
+	origin: string | null,
+	destination: string | null,
+	/**  With its prefix, if it has one, as in `TEE 57`. */
+	train_number: string | null,
 };
 
 /**  Arguments structure for updating a single mutable field of a collection item. */
@@ -8129,6 +8239,7 @@ export type UpdateTrainFormationArgs_Deserialize = {
 	end_year?: Year | null,
 	epoch?: string | null,
 	notes?: string | null,
+	route: TrainRoute_Deserialize,
 };
 
 /**  Arguments for `update_train_formation`. */
@@ -8140,6 +8251,7 @@ export type UpdateTrainFormationArgs_Serialize = {
 	end_year: Year | null,
 	epoch: string | null,
 	notes: string | null,
+	route: TrainRoute_Serialize,
 };
 
 /**

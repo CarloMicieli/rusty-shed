@@ -90,6 +90,8 @@ export function makeDetail(overrides: Partial<TrainFormationDetail> = {}): Train
     end_year: 1982,
     epoch: 'IV',
     notes: 'Classic consist',
+    route: { origin: null, destination: null, train_number: null },
+    sources: [],
     elements: [makeElement()],
     has_traction: true,
     ...overrides
@@ -104,6 +106,7 @@ export function makeSummary(overrides: Partial<TrainFormationSummary> = {}): Tra
     start_year: null,
     end_year: null,
     epoch: 'IV',
+    route: { origin: null, destination: null, train_number: null },
     element_count: 3,
     has_traction: true,
     owned_count: 2,

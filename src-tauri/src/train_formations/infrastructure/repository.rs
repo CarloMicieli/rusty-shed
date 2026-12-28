@@ -3,16 +3,18 @@ use crate::core::domain::domain_error::{DomainError, RefusalReason};
 use crate::core::domain::identifiers::Identifier;
 use crate::core::domain::metadata::Metadata;
 use crate::core::infrastructure::timestamps::parse_db_timestamp;
-use crate::prototypes::domain::classification::RollingStockCategory;
+use crate::prototypes::domain::classification::{RollingStockCategory, RollingStockType};
 use crate::prototypes::domain::prototype::{PrototypeId, PrototypeRepository, PrototypeView};
 use crate::prototypes::infrastructure::prototype::SqlitePrototypeRepository;
 use crate::train_formations::domain::formation::assignment::{
     AssignmentSnapshot, OwnedVehicle, SlotRequirement,
 };
 use crate::train_formations::domain::formation::formation_element::FormationElement;
-use crate::train_formations::domain::formation::matching::VehicleProfile;
+use crate::train_formations::domain::formation::formation_source::FormationSource;
+use crate::train_formations::domain::formation::matching::{MatchRule, VehicleProfile};
 use crate::train_formations::domain::formation::train_formation::{TrainFormation, is_same_name};
 use crate::train_formations::domain::formation::wagon_load::WagonLoad;
+use crate::train_formations::domain::missing_models::MissingPlace;
 use crate::train_formations::domain::views::{FormationCandidateView, FormationUsageView};
 use crate::train_formations::infrastructure::entities::{
     FormationCategoryRow, FormationElementDetailRow, FormationElementRow, OwnedVehicleRow,
@@ -127,7 +129,8 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
         let updated_rows = sqlx::query(
             r#"UPDATE train_formations
                SET name = ?, category_id = ?, start_year = ?, end_year = ?,
-                   epoch = ?, notes = ?, updated_at = ?,
+                   epoch = ?, notes = ?, origin = ?, destination = ?, train_number = ?,
+                   updated_at = ?,
                    version = version + 1
                WHERE id = ? AND version = ?"#,
         )
@@ -137,6 +140,9 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
         .bind(formation.end_year)
         .bind(&formation.epoch)
         .bind(&formation.notes)
+        .bind(&formation.route.origin)
+        .bind(&formation.route.destination)
+        .bind(&formation.route.train_number)
         .bind(&now)
         .bind(&formation.id)
         .bind(expected_version)
@@ -171,8 +177,8 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
         sqlx::query(
             r#"INSERT INTO train_formations
                (id, name, category_id, start_year, end_year, epoch, notes,
-                created_at, updated_at, version)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)"#,
+                origin, destination, train_number, created_at, updated_at, version)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)"#,
         )
         .bind(&formation.id)
         .bind(&formation.name)
@@ -181,6 +187,9 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
         .bind(formation.end_year)
         .bind(&formation.epoch)
         .bind(&formation.notes)
+        .bind(&formation.route.origin)
+        .bind(&formation.route.destination)
+        .bind(&formation.route.train_number)
         .bind(&now)
         .bind(&now)
         .execute(&mut *self.conn)
@@ -198,7 +207,7 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
     pub async fn find_by_id_raw(&mut self, id: &str) -> Result<TrainFormation, DomainError> {
         let row: Option<TrainFormationRow> = sqlx::query_as(
             "SELECT id, name, category_id, start_year, end_year, epoch, notes,
-                    created_at, updated_at, version
+                    origin, destination, train_number, created_at, updated_at, version
              FROM train_formations WHERE id = ?",
         )
         .bind(id)
@@ -266,6 +275,7 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
             end_year: row.end_year,
             epoch: row.epoch,
             notes: row.notes,
+            route: row.route,
             elements: domain_elements,
             pending_events: Vec::new(),
             metadata: Metadata {
@@ -303,7 +313,7 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
     ) -> Result<TrainFormationDetail, DomainError> {
         let row: Option<TrainFormationRow> = sqlx::query_as(
             "SELECT id, name, category_id, start_year, end_year, epoch, notes,
-                    created_at, updated_at, version
+                    origin, destination, train_number, created_at, updated_at, version
              FROM train_formations WHERE id = ?",
         )
         .bind(id)
@@ -340,9 +350,26 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
             end_year: row.end_year,
             epoch: row.epoch,
             notes: row.notes,
+            route: row.route,
+            sources: self.list_sources(id).await?,
             elements,
             has_traction,
         })
+    }
+
+    /// Return the sources of a formation, in their order.
+    pub async fn list_sources(
+        &mut self,
+        formation_id: &str,
+    ) -> Result<Vec<FormationSource>, DomainError> {
+        sqlx::query_as(
+            "SELECT id, title, link, note FROM formation_sources
+             WHERE formation_id = ? ORDER BY position",
+        )
+        .bind(formation_id)
+        .fetch_all(&mut *self.conn)
+        .await
+        .map_err(|e| DomainError::infrastructure(e.to_string()))
     }
 
     /// Return a list of formation summaries.
@@ -353,9 +380,13 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
                    tf.name,
                    tf.category_id,
                    fc.name AS category_name,
+                   fc.is_custom AS category_is_custom,
                    tf.start_year,
                    tf.end_year,
                    tf.epoch,
+                   tf.origin,
+                   tf.destination,
+                   tf.train_number,
                    COUNT(fe.id) AS element_count,
                    COUNT(v.id) AS owned_count,
                    tf.version,
@@ -387,7 +418,7 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
                     .map(|name| FormationCategoryView {
                         id: cat_id.clone(),
                         name: name.clone(),
-                        is_custom: false,
+                        is_custom: row.category_is_custom.unwrap_or_default(),
                     })
             } else {
                 None
@@ -401,7 +432,7 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
     pub async fn get_view(&mut self, id: &str) -> Result<TrainFormationView, DomainError> {
         let row: TrainFormationRow = sqlx::query_as(
             "SELECT id, name, category_id, start_year, end_year, epoch, notes,
-                    created_at, updated_at, version
+                    origin, destination, train_number, created_at, updated_at, version
              FROM train_formations WHERE id = ?",
         )
         .bind(id)
@@ -797,13 +828,15 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
         self.owned_vehicle_rows(None, lang)
             .await?
             .into_iter()
-            .filter(|row| {
-                slot.accepts(&OwnedVehicle {
-                    id: row.id.clone(),
-                    category: row.category,
-                })
-            })
             .map(|row| mappers::owned_vehicle_row_to_candidate(row, &wanted, element.match_rule))
+            .filter(|candidate| match candidate {
+                Ok(candidate) => slot.accepts(&OwnedVehicle {
+                    id: candidate.owned_rolling_stock_id.clone(),
+                    category: candidate.facts.category,
+                    rolling_stock_type: candidate.facts.rolling_stock_type,
+                }),
+                Err(_) => true,
+            })
             .collect()
     }
 
@@ -865,16 +898,23 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
 
     /// Fetch a vehicle, as long as the user has it at home.
     pub async fn owned_vehicle(&mut self, id: &str) -> Result<OwnedVehicle, DomainError> {
-        let query = format!("SELECT category FROM {OWNED_VEHICLES} WHERE id = ? LIMIT 1");
-        let category: RollingStockCategory = sqlx::query_scalar(sqlx::AssertSqlSafe(query))
-            .bind(id)
-            .fetch_optional(&mut *self.conn)
-            .await
-            .map_err(|e| DomainError::infrastructure(e.to_string()))?
-            .ok_or_else(|| DomainError::not_found("OwnedRollingStock", id))?;
+        let query = format!(
+            "SELECT category, rolling_stock_type FROM {OWNED_VEHICLES} WHERE id = ? LIMIT 1"
+        );
+        let (category, rolling_stock_type): (RollingStockCategory, Option<String>) =
+            sqlx::query_as(sqlx::AssertSqlSafe(query))
+                .bind(id)
+                .fetch_optional(&mut *self.conn)
+                .await
+                .map_err(|e| DomainError::infrastructure(e.to_string()))?
+                .ok_or_else(|| DomainError::not_found("OwnedRollingStock", id))?;
         Ok(OwnedVehicle {
             id: id.to_string(),
             category,
+            rolling_stock_type: rolling_stock_type
+                .map(|value| RollingStockType::parse(category, &value))
+                .transpose()
+                .map_err(|error| DomainError::infrastructure(format!("{id}: {error}")))?,
         })
     }
 
@@ -933,6 +973,60 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
         self.get_element_view(element_id, lang).await
     }
 
+    /// Reads a prototype, or takes it from the ones read before.
+    async fn prototype_view(
+        &mut self,
+        id: &str,
+        lang: Language,
+        known: &mut HashMap<String, PrototypeView>,
+    ) -> Result<PrototypeView, DomainError> {
+        if let Some(prototype) = known.get(id) {
+            return Ok(prototype.clone());
+        }
+        let prototype_id = PrototypeId::from_string_unchecked(id.to_string());
+        let prototype = SqlitePrototypeRepository::new(self.conn)
+            .find_view_by_id(&prototype_id, lang)
+            .await?
+            .ok_or_else(|| DomainError::not_found("Prototype", id))?;
+        known.insert(id.to_string(), prototype.clone());
+        Ok(prototype)
+    }
+
+    /// Return the places without a model at home, in the order of the formations.
+    pub async fn list_missing_places(
+        &mut self,
+        lang: Language,
+    ) -> Result<Vec<MissingPlace>, DomainError> {
+        let query = format!(
+            "SELECT tf.id, tf.name, fe.prototype_id, fe.match_rule
+             FROM formation_elements fe
+             JOIN train_formations tf ON tf.id = fe.formation_id
+             LEFT JOIN {OWNED_VEHICLES} v
+                 ON v.id = fe.owned_rolling_stock_id AND v.language_code = 'en'
+             WHERE v.id IS NULL
+             ORDER BY tf.name COLLATE NOCASE, tf.id, fe.position_order"
+        );
+        let rows: Vec<(String, String, String, MatchRule)> =
+            sqlx::query_as(sqlx::AssertSqlSafe(query))
+                .fetch_all(&mut *self.conn)
+                .await
+                .map_err(|e| DomainError::infrastructure(e.to_string()))?;
+
+        let mut prototypes = HashMap::new();
+        let mut places = Vec::with_capacity(rows.len());
+        for (formation_id, formation_name, prototype_id, match_rule) in rows {
+            places.push(MissingPlace {
+                formation_id,
+                formation_name,
+                prototype: self
+                    .prototype_view(&prototype_id, lang, &mut prototypes)
+                    .await?,
+                match_rule,
+            });
+        }
+        Ok(places)
+    }
+
     /// Adds the prototypes to the elements, and compares their vehicles with them.
     async fn element_views(
         &mut self,
@@ -947,18 +1041,9 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
         let mut prototypes: HashMap<String, PrototypeView> = HashMap::new();
         let mut views = Vec::with_capacity(rows.len());
         for row in rows {
-            let prototype = match prototypes.get(&row.prototype_id) {
-                Some(prototype) => prototype.clone(),
-                None => {
-                    let id = PrototypeId::from_string_unchecked(row.prototype_id.clone());
-                    let prototype = SqlitePrototypeRepository::new(self.conn)
-                        .find_view_by_id(&id, lang)
-                        .await?
-                        .ok_or_else(|| DomainError::not_found("Prototype", id.to_string()))?;
-                    prototypes.insert(row.prototype_id.clone(), prototype.clone());
-                    prototype
-                }
-            };
+            let prototype = self
+                .prototype_view(&row.prototype_id, lang, &mut prototypes)
+                .await?;
             let mut vehicle = None;
             if row.assigned_collection_item_id.is_some()
                 && let Some(found) = self
@@ -1048,6 +1133,20 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
     }
 
     // ── Private helpers ───────────────────────────────────────────────────────
+
+    /// The ID of a category whose name is the same, apart from the case of the letters.
+    pub async fn find_other_category(
+        &mut self,
+        name: &str,
+        except: &str,
+    ) -> Result<Option<String>, DomainError> {
+        Ok(self
+            .list_categories()
+            .await?
+            .into_iter()
+            .find(|other| other.id != except && is_same_name(&other.name, name))
+            .map(|other| other.id))
+    }
 
     async fn get_category_view(
         &mut self,
@@ -1249,6 +1348,119 @@ impl TrainFormationsRepository for SqlxTrainFormationRepository<'_> {
         name: &str,
     ) -> Result<FormationCategoryView, DomainError> {
         self.create_category(id, name).await
+    }
+
+    async fn find_category(&mut self, id: &str) -> Result<FormationCategoryView, DomainError> {
+        self.get_category_view(Some(id))
+            .await?
+            .ok_or_else(|| DomainError::NotFound {
+                id: crate::core::domain::ErrorId::generate(),
+                resource: "FormationCategory".into(),
+                identifier: id.into(),
+            })
+    }
+
+    async fn find_category_with_name(
+        &mut self,
+        name: &str,
+        except: &str,
+    ) -> Result<Option<String>, DomainError> {
+        self.find_other_category(name, except).await
+    }
+
+    async fn is_category_in_use(&mut self, id: &str) -> Result<bool, DomainError> {
+        sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM train_formations WHERE category_id = ?)")
+            .bind(id)
+            .fetch_one(&mut *self.conn)
+            .await
+            .map_err(|e| DomainError::infrastructure(e.to_string()))
+    }
+
+    async fn rename_formation_category(&mut self, id: &str, name: &str) -> Result<(), DomainError> {
+        sqlx::query("UPDATE formation_categories SET name = ? WHERE id = ?")
+            .bind(name)
+            .bind(id)
+            .execute(&mut *self.conn)
+            .await
+            .map_err(|e| map_unique_violation(e, format!("Category '{name}' already exists")))?;
+        Ok(())
+    }
+
+    async fn get_missing_places(
+        &mut self,
+        lang: Language,
+    ) -> Result<Vec<MissingPlace>, DomainError> {
+        self.list_missing_places(lang).await
+    }
+
+    async fn add_formation_source(
+        &mut self,
+        formation_id: &str,
+        source: &FormationSource,
+    ) -> Result<(), DomainError> {
+        sqlx::query(
+            "INSERT INTO formation_sources (id, formation_id, position, title, link, note)
+             VALUES (?1, ?2, (SELECT COALESCE(MAX(position) + 1, 0) FROM formation_sources
+                              WHERE formation_id = ?2), ?3, ?4, ?5)",
+        )
+        .bind(&source.id)
+        .bind(formation_id)
+        .bind(&source.content.title)
+        .bind(&source.content.link)
+        .bind(&source.content.note)
+        .execute(&mut *self.conn)
+        .await
+        .map_err(|e| DomainError::infrastructure(e.to_string()))?;
+        Ok(())
+    }
+
+    async fn get_formation_sources(
+        &mut self,
+        formation_id: &str,
+    ) -> Result<Vec<FormationSource>, DomainError> {
+        self.list_sources(formation_id).await
+    }
+
+    async fn find_formation_source(&mut self, id: &str) -> Result<FormationSource, DomainError> {
+        sqlx::query_as("SELECT id, title, link, note FROM formation_sources WHERE id = ?")
+            .bind(id)
+            .fetch_optional(&mut *self.conn)
+            .await
+            .map_err(|e| DomainError::infrastructure(e.to_string()))?
+            .ok_or_else(|| DomainError::not_found("FormationSource", id))
+    }
+
+    async fn update_formation_source(
+        &mut self,
+        source: &FormationSource,
+    ) -> Result<(), DomainError> {
+        sqlx::query("UPDATE formation_sources SET title = ?, link = ?, note = ? WHERE id = ?")
+            .bind(&source.content.title)
+            .bind(&source.content.link)
+            .bind(&source.content.note)
+            .bind(&source.id)
+            .execute(&mut *self.conn)
+            .await
+            .map_err(|e| DomainError::infrastructure(e.to_string()))?;
+        Ok(())
+    }
+
+    async fn delete_formation_source(&mut self, id: &str) -> Result<(), DomainError> {
+        sqlx::query("DELETE FROM formation_sources WHERE id = ?")
+            .bind(id)
+            .execute(&mut *self.conn)
+            .await
+            .map_err(|e| DomainError::infrastructure(e.to_string()))?;
+        Ok(())
+    }
+
+    async fn delete_formation_category(&mut self, id: &str) -> Result<(), DomainError> {
+        sqlx::query("DELETE FROM formation_categories WHERE id = ?")
+            .bind(id)
+            .execute(&mut *self.conn)
+            .await
+            .map_err(|e| DomainError::infrastructure(e.to_string()))?;
+        Ok(())
     }
 }
 

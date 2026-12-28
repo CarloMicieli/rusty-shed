@@ -1,11 +1,18 @@
 use crate::core::domain::Language;
+use crate::core::domain::domain_error::DomainError;
 use crate::core::infrastructure::error::CommandError;
 use crate::state::AppState;
+use crate::train_formations::application::formation_sources::{
+    AddFormationSourceUseCase, DeleteFormationSourceUseCase, GetSourceAddressUseCase,
+    UpdateFormationSourceUseCase,
+};
+use crate::train_formations::application::get_missing_models::GetMissingModelsUseCase;
 use crate::train_formations::application::{
     add_formation_element::{AddFormationElementUseCase, NewPlaces},
     assign_rolling_stock_to_element::AssignRollingStockToElementUseCase,
     create_formation_category::CreateFormationCategoryUseCase,
     create_train_formation::CreateTrainFormationUseCase,
+    delete_formation_category::DeleteFormationCategoryUseCase,
     delete_train_formation::DeleteTrainFormationUseCase,
     duplicate_train_formation::DuplicateTrainFormationUseCase,
     get_formation_candidates::GetFormationCandidatesUseCase,
@@ -15,6 +22,7 @@ use crate::train_formations::application::{
     get_train_formations::GetTrainFormationsUseCase,
     move_rolling_stock_to_element::MoveRollingStockToElementUseCase,
     remove_formation_element::RemoveFormationElementUseCase,
+    rename_formation_category::RenameFormationCategoryUseCase,
     reorder_formation_elements::ReorderFormationElementsUseCase,
     restore_formation_element::RestoreFormationElementUseCase,
     set_match_rule::SetMatchRuleUseCase,
@@ -24,6 +32,10 @@ use crate::train_formations::application::{
     update_train_formation::UpdateTrainFormationUseCase,
 };
 use crate::train_formations::domain::formation::formation_element::RemovedElement;
+use crate::train_formations::domain::formation::formation_source::{
+    FormationSource, SourceContent,
+};
+use crate::train_formations::domain::missing_models::MissingModelView;
 use crate::train_formations::domain::{
     FormationCandidateView, FormationCategoryView, FormationElementView, FormationUsageView,
     TrainFormationDetail, TrainFormationSummary, TrainFormationView,
@@ -31,8 +43,8 @@ use crate::train_formations::domain::{
 use crate::train_formations::interface::command_args::{
     AddFormationElementArgs, AssignRollingStockToElementArgs, CreateFormationCategoryArgs,
     CreateTrainFormationArgs, DuplicateTrainFormationArgs, MoveRollingStockToElementArgs,
-    ReorderFormationElementsArgs, SetMatchRuleArgs, SetPlaceDetailsArgs, SetTractionOverrideArgs,
-    SetWagonLoadsArgs, UpdateTrainFormationArgs,
+    RenameFormationCategoryArgs, ReorderFormationElementsArgs, SetMatchRuleArgs,
+    SetPlaceDetailsArgs, SetTractionOverrideArgs, SetWagonLoadsArgs, UpdateTrainFormationArgs,
 };
 use garde::Validate;
 use tracing::info;
@@ -54,6 +66,7 @@ pub async fn create_train_formation_inner(
         args.end_year.map(|y| y.value()),
         args.epoch,
         args.notes,
+        args.route,
     )
     .await?;
     uow.commit().await?;
@@ -79,6 +92,7 @@ pub async fn update_train_formation_inner(
         args.end_year.map(|y| y.value()),
         args.epoch,
         args.notes,
+        args.route,
     )
     .await?;
     uow.commit().await?;
@@ -365,6 +379,33 @@ pub async fn create_formation_category_inner(
     Ok(result)
 }
 
+pub async fn rename_formation_category_inner(
+    state: &AppState,
+    id: String,
+    args: RenameFormationCategoryArgs,
+) -> Result<FormationCategoryView, CommandError> {
+    info!("Renaming formation category {}: {:?}", id, args);
+
+    args.validate().map_err(CommandError::from)?;
+
+    let mut uow = state.unit_of_work().await?;
+    let result = RenameFormationCategoryUseCase::execute(&mut uow, id, args.name).await?;
+    uow.commit().await?;
+    Ok(result)
+}
+
+pub async fn delete_formation_category_inner(
+    state: &AppState,
+    id: String,
+) -> Result<(), CommandError> {
+    info!("Deleting formation category {}", id);
+
+    let mut uow = state.unit_of_work().await?;
+    DeleteFormationCategoryUseCase::execute(&mut uow, id).await?;
+    uow.commit().await?;
+    Ok(())
+}
+
 /// Create a new train formation.
 #[tauri::command]
 #[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
@@ -583,13 +624,136 @@ pub async fn create_formation_category(
     create_formation_category_inner(&state, args).await
 }
 
+/// Rename a category of the user.
+#[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
+pub async fn rename_formation_category(
+    state: tauri::State<'_, AppState>,
+    id: String,
+    args: RenameFormationCategoryArgs,
+) -> Result<FormationCategoryView, CommandError> {
+    rename_formation_category_inner(&state, id, args).await
+}
+
+/// Delete a category of the user that no formation has.
+#[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
+pub async fn delete_formation_category(
+    state: tauri::State<'_, AppState>,
+    id: String,
+) -> Result<(), CommandError> {
+    delete_formation_category_inner(&state, id).await
+}
+
+pub async fn add_formation_source_inner(
+    state: &AppState,
+    formation_id: String,
+    args: SourceContent,
+) -> Result<FormationSource, CommandError> {
+    info!("Adding a source to formation {}", formation_id);
+    args.validate().map_err(CommandError::from)?;
+    let mut uow = state.unit_of_work().await?;
+    let source = AddFormationSourceUseCase::execute(&mut uow, formation_id, args).await?;
+    uow.commit().await?;
+    Ok(source)
+}
+
+pub async fn update_formation_source_inner(
+    state: &AppState,
+    id: String,
+    args: SourceContent,
+) -> Result<FormationSource, CommandError> {
+    info!("Updating formation source {}", id);
+    args.validate().map_err(CommandError::from)?;
+    let mut uow = state.unit_of_work().await?;
+    let source = UpdateFormationSourceUseCase::execute(&mut uow, id, args).await?;
+    uow.commit().await?;
+    Ok(source)
+}
+
+pub async fn delete_formation_source_inner(
+    state: &AppState,
+    id: String,
+) -> Result<(), CommandError> {
+    info!("Deleting formation source {}", id);
+    let mut uow = state.unit_of_work().await?;
+    DeleteFormationSourceUseCase::execute(&mut uow, id).await?;
+    uow.commit().await?;
+    Ok(())
+}
+
+/// Adds a source to a formation.
+#[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
+pub async fn add_formation_source(
+    state: tauri::State<'_, AppState>,
+    formation_id: String,
+    args: SourceContent,
+) -> Result<FormationSource, CommandError> {
+    add_formation_source_inner(&state, formation_id, args).await
+}
+
+/// Changes a source of a formation.
+#[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
+pub async fn update_formation_source(
+    state: tauri::State<'_, AppState>,
+    id: String,
+    args: SourceContent,
+) -> Result<FormationSource, CommandError> {
+    update_formation_source_inner(&state, id, args).await
+}
+
+/// Deletes a source of a formation.
+#[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
+pub async fn delete_formation_source(
+    state: tauri::State<'_, AppState>,
+    id: String,
+) -> Result<(), CommandError> {
+    delete_formation_source_inner(&state, id).await
+}
+
+/// Opens the page that a source links to in the browser of the system.
+#[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
+pub async fn open_formation_source(
+    state: tauri::State<'_, AppState>,
+    id: String,
+) -> Result<(), CommandError> {
+    let mut uow = state.unit_of_work().await?;
+    let address = GetSourceAddressUseCase::execute(&mut uow, id).await?;
+    tauri_plugin_opener::open_url(address, None::<&str>)
+        .map_err(|e| DomainError::infrastructure(e.to_string()))?;
+    Ok(())
+}
+
+pub async fn get_missing_models_inner(
+    state: &AppState,
+    lang: Language,
+) -> Result<Vec<MissingModelView>, CommandError> {
+    let mut uow = state.unit_of_work().await?;
+    Ok(GetMissingModelsUseCase::execute(&mut uow, lang).await?)
+}
+
+/// Lists the vehicles that the formations still need a model of.
+#[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
+pub async fn get_missing_models(
+    state: tauri::State<'_, AppState>,
+    lang: Language,
+) -> Result<Vec<MissingModelView>, CommandError> {
+    get_missing_models_inner(&state, lang).await
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::core::domain::calendar::Year;
     use crate::core::domain::domain_error::RefusalReason;
-    use crate::train_formations::domain::formation::matching::MatchRule;
+    use crate::train_formations::domain::formation::matching::{MatchOutcome, MatchRule};
     use crate::train_formations::domain::formation::place_details::Evidence;
+    use crate::train_formations::domain::formation::train_route::TrainRoute;
     use crate::train_formations::domain::formation::wagon_load::{ContainerSize, WagonLoad};
     use crate::train_formations::interface::command_args::WagonLoadArgs;
     use pretty_assertions::{assert_eq, assert_ne};
@@ -650,6 +814,7 @@ mod tests {
             end_year: None,
             epoch: None,
             notes: None,
+            route: TrainRoute::default(),
         };
         let result = create_train_formation_inner(&state, args).await;
         assert!(
@@ -669,6 +834,7 @@ mod tests {
             end_year: None,
             epoch: None,
             notes: None,
+            route: TrainRoute::default(),
         };
         let result = create_train_formation_inner(&state, args).await;
         assert!(
@@ -691,6 +857,7 @@ mod tests {
                 end_year: None,
                 epoch: None,
                 notes: None,
+                route: TrainRoute::default(),
             },
         )
         .await
@@ -706,6 +873,7 @@ mod tests {
                 end_year: None,
                 epoch: None,
                 notes: Some("Updated in test".to_string()),
+                route: TrainRoute::default(),
             },
         )
         .await
@@ -729,6 +897,7 @@ mod tests {
                 end_year: None,
                 epoch: None,
                 notes: None,
+                route: TrainRoute::default(),
             },
         )
         .await
@@ -776,6 +945,7 @@ mod tests {
                 end_year: None,
                 epoch: None,
                 notes: None,
+                route: TrainRoute::default(),
             },
         )
         .await
@@ -900,6 +1070,116 @@ mod tests {
         );
     }
 
+    async fn category(state: &AppState, name: &str) -> Result<FormationCategoryView, CommandError> {
+        create_formation_category_inner(state, CreateFormationCategoryArgs { name: name.into() })
+            .await
+    }
+
+    async fn rename(state: &AppState, id: &str, name: &str) -> Result<String, CommandError> {
+        let args = RenameFormationCategoryArgs { name: name.into() };
+        rename_formation_category_inner(state, id.into(), args)
+            .await
+            .map(|category| category.name)
+    }
+
+    fn refusal<T: std::fmt::Debug>(result: Result<T, CommandError>) -> RefusalReason {
+        match result {
+            Err(CommandError::BusinessRule { reason, .. }) => reason,
+            other => panic!("expected a refusal, got {other:?}"),
+        }
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_rename_and_delete_a_category_of_the_user(pool: SqlitePool) {
+        let state = app_state(pool);
+        let night = category(&state, "  Night ").await.expect("create");
+        assert_eq!((night.name.as_str(), night.is_custom), ("Night", true));
+
+        // The case of its own name can change
+        assert_eq!(rename(&state, &night.id, "NIGHT").await.unwrap(), "NIGHT");
+        delete_formation_category_inner(&state, night.id.clone())
+            .await
+            .expect("delete");
+
+        let left = get_formation_categories_inner(&state).await.expect("list");
+        assert!(left.is_empty(), "{left:?}");
+        assert!(matches!(
+            rename(&state, &night.id, "Night").await,
+            Err(CommandError::NotFound { .. })
+        ));
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_refuse_the_name_of_another_category(pool: SqlitePool) {
+        let state = app_state(pool);
+        let night = category(&state, "Notte È").await.expect("create");
+        let day = category(&state, "Day").await.expect("create");
+
+        assert_eq!(
+            refusal(category(&state, "notte è").await),
+            RefusalReason::DuplicateName
+        );
+        assert_eq!(
+            refusal(rename(&state, &day.id, &night.name).await),
+            RefusalReason::DuplicateName
+        );
+        assert!(matches!(
+            category(&state, "   ").await,
+            Err(CommandError::ValidationError { .. })
+        ));
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_not_change_a_category_that_comes_with_the_app(pool: SqlitePool) {
+        sqlx::raw_sql("INSERT INTO formation_categories (id, name) VALUES ('built-in', 'Express')")
+            .execute(&pool)
+            .await
+            .expect("insert");
+        let state = app_state(pool);
+
+        assert_eq!(
+            refusal(rename(&state, "built-in", "Fast").await),
+            RefusalReason::Protected
+        );
+        assert_eq!(
+            refusal(delete_formation_category_inner(&state, "built-in".into()).await),
+            RefusalReason::Protected
+        );
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_not_delete_a_category_that_a_formation_has(pool: SqlitePool) {
+        let state = app_state(pool);
+        let night = category(&state, "Night").await.expect("create");
+        let args = CreateTrainFormationArgs {
+            name: "T1".to_string(),
+            category_id: Some(night.id.clone()),
+            start_year: None,
+            end_year: None,
+            epoch: None,
+            notes: None,
+            route: TrainRoute::default(),
+        };
+        create_train_formation_inner(&state, args)
+            .await
+            .expect("create");
+
+        assert_eq!(
+            refusal(delete_formation_category_inner(&state, night.id.clone()).await),
+            RefusalReason::InUse
+        );
+        rename(&state, &night.id, "Overnight")
+            .await
+            .expect("rename");
+
+        let formations = get_train_formations_inner(&state).await.expect("list");
+        let listed = formations[0].category.as_ref().expect("category");
+        assert_eq!(
+            (listed.name.as_str(), listed.is_custom),
+            ("Overnight", true)
+        );
+    }
+
     /// A place that can't take the model must not cost the model the place it has.
     #[sqlx::test(migrations = "./migrations")]
     async fn it_should_keep_the_old_slot_when_a_move_is_refused(pool: SqlitePool) {
@@ -917,6 +1197,7 @@ mod tests {
                     end_year: None,
                     epoch: None,
                     notes: None,
+                    route: TrainRoute::default(),
                 },
             )
             .await
@@ -979,6 +1260,7 @@ mod tests {
             end_year: None,
             epoch: None,
             notes: None,
+            route: TrainRoute::default(),
         }
     }
 
@@ -990,6 +1272,7 @@ mod tests {
             end_year: None,
             epoch: None,
             notes: Some("Edited".into()),
+            route: TrainRoute::default(),
         }
     }
 
@@ -1158,6 +1441,11 @@ mod tests {
             start_year: Year::try_from(1974).ok(),
             epoch: Some("IV".into()),
             notes: Some("Classic".into()),
+            route: TrainRoute {
+                origin: Some(" Milano ".into()),
+                destination: Some("  ".into()),
+                train_number: Some("TEE 57".into()),
+            },
             ..args_named("Gottardo")
         };
         let id = create_train_formation_inner(&state, args)
@@ -1204,6 +1492,14 @@ mod tests {
             assert_eq!(copy.start_year, Some(1974));
             assert_eq!(copy.epoch.as_deref(), Some("IV"));
             assert_eq!(copy.notes.as_deref(), Some("Classic"));
+            assert_eq!(
+                copy.route,
+                TrainRoute {
+                    origin: Some("Milano".into()),
+                    destination: None,
+                    train_number: Some("TEE 57".into()),
+                }
+            );
             assert_eq!(copy.elements.len(), 2);
             let place = &copy.elements[0];
             assert_ne!(place.id, engine);
@@ -1282,7 +1578,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn it_should_keep_the_loads_in_a_copy_and_after_an_undo(pool: SqlitePool) {
+    async fn it_should_keep_the_route_and_the_loads_in_a_copy(pool: SqlitePool) {
         let state = app_state(pool.clone());
         insert_vehicle(&pool).await;
         sqlx::query(
@@ -1291,7 +1587,16 @@ mod tests {
             .execute(&pool)
             .await
             .expect("make it a wagon");
-        let id = create_train_formation_inner(&state, args_named("Containers"))
+        let route = TrainRoute {
+            origin: Some("Genova".into()),
+            destination: Some("Basel".into()),
+            train_number: Some("43012".into()),
+        };
+        let args = CreateTrainFormationArgs {
+            route: route.clone(),
+            ..args_named("Containers")
+        };
+        let id = create_train_formation_inner(&state, args)
             .await
             .expect("create")
             .id;
@@ -1357,7 +1662,9 @@ mod tests {
         )
         .await
         .expect("duplicate");
-        let copied = detail_of(&state, &copy.id).await.elements.remove(0);
+        let mut copy = detail_of(&state, &copy.id).await;
+        assert_eq!(copy.route, route);
+        let copied = copy.elements.remove(0);
         assert_eq!(copied.loads, loads);
         assert_eq!(copied.match_rule, MatchRule::Family);
         assert_eq!(copied.details.road_number.as_deref(), Some("4505 123"));
@@ -1374,5 +1681,279 @@ mod tests {
             .expect("restore");
         let restored = detail_of(&state, &id).await.elements.remove(0);
         assert_eq!(format!("{restored:?}"), format!("{original:?}"));
+    }
+
+    fn source(title: &str, link: Option<&str>) -> SourceContent {
+        SourceContent {
+            title: title.into(),
+            link: link.map(Into::into),
+            note: None,
+        }
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_keep_the_sources_of_a_formation(pool: SqlitePool) {
+        let state = app_state(pool);
+        let id = create_train_formation_inner(&state, args_named("Gottardo"))
+            .await
+            .expect("create")
+            .id;
+        let page = source("Page", Some("https://example.org/tee"));
+        for args in [source("Book", None), page.clone(), source("Photo", None)] {
+            add_formation_source_inner(&state, id.clone(), args)
+                .await
+                .expect("add a source");
+        }
+        let sources = detail_of(&state, &id).await.sources;
+
+        delete_formation_source_inner(&state, sources[0].id.clone())
+            .await
+            .expect("delete the first");
+        update_formation_source_inner(&state, sources[2].id.clone(), source(" Slide ", None))
+            .await
+            .expect("change the last");
+        let copy = duplicate_train_formation_inner(
+            &state,
+            id.clone(),
+            DuplicateTrainFormationArgs { with_models: false },
+        )
+        .await
+        .expect("duplicate");
+
+        for id in [&id, &copy.id] {
+            let sources = detail_of(&state, id).await.sources;
+            let contents: Vec<_> = sources.into_iter().map(|source| source.content).collect();
+            assert_eq!(contents, [page.clone(), source("Slide", None)]);
+        }
+        let mut uow = state.unit_of_work().await.expect("unit of work");
+        let address = GetSourceAddressUseCase::execute(&mut uow, sources[1].id.clone()).await;
+        assert_eq!(
+            address.expect("an address").as_str(),
+            "https://example.org/tee"
+        );
+        let without_link = GetSourceAddressUseCase::execute(&mut uow, sources[2].id.clone()).await;
+        assert!(without_link.is_err());
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_refuse_a_source_with_a_link_to_a_file(pool: SqlitePool) {
+        let state = app_state(pool);
+        let id = create_train_formation_inner(&state, args_named("Gottardo"))
+            .await
+            .expect("create")
+            .id;
+        let args = source("Scan", Some("file:///home/scan.pdf"));
+        assert!(
+            add_formation_source_inner(&state, id.clone(), args)
+                .await
+                .is_err()
+        );
+        assert_eq!(detail_of(&state, &id).await.sources, []);
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_not_find_a_source_that_does_not_exist(pool: SqlitePool) {
+        let state = app_state(pool);
+        let deleted = delete_formation_source_inner(&state, "gone".into()).await;
+        assert!(
+            matches!(deleted, Err(CommandError::NotFound { .. })),
+            "{deleted:?}"
+        );
+        let added = add_formation_source_inner(&state, "gone".into(), source("Book", None)).await;
+        assert!(
+            matches!(added, Err(CommandError::NotFound { .. })),
+            "{added:?}"
+        );
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_group_the_places_without_a_model(pool: SqlitePool) {
+        let state = app_state(pool.clone());
+        let loco = insert_vehicle(&pool).await;
+        sqlx::raw_sql(
+            "UPDATE prototypes SET family_code = 'UIC-X' WHERE id = 'coach';
+             INSERT INTO prototypes
+               (id, railway_company_id, series_code, specification_type, is_motorized, family_code)
+             VALUES ('van', 'trn:railway-company:test-co', 'VAN', 'PASSENGER_CAR', 0, 'UIC-X');",
+        )
+        .execute(&pool)
+        .await
+        .expect("a family of coaches");
+        let of_family = |id: &str| AddFormationElementArgs {
+            match_rule: Some(MatchRule::Family),
+            ..places_of(id)
+        };
+        let owned = AddFormationElementArgs {
+            owned_rolling_stock_id: Some("ors".into()),
+            ..places_of(&loco)
+        };
+        let trains = [
+            ("B", vec![owned, of_family("coach"), of_family("van")]),
+            (
+                "A",
+                vec![places_of(&loco), of_family("coach"), places_of("coach")],
+            ),
+        ];
+        for (name, places) in trains {
+            let id = create_train_formation_inner(&state, args_named(name))
+                .await
+                .expect("create")
+                .id;
+            for place in places {
+                add_places(&state, &id, place).await.expect("add a place");
+            }
+        }
+        let missing = async || {
+            get_missing_models_inner(&state, Language::English)
+                .await
+                .expect("missing models")
+                .into_iter()
+                .map(|group| {
+                    let series: Vec<_> = group
+                        .prototypes
+                        .into_iter()
+                        .map(|p| p.series_code)
+                        .collect();
+                    let trains: Vec<_> = group
+                        .formations
+                        .into_iter()
+                        .map(|train| format!("{} {}", train.formation_name, train.count))
+                        .collect();
+                    (
+                        series.join("+"),
+                        group.match_rule,
+                        group.count,
+                        trains.join(", "),
+                    )
+                })
+                .collect::<Vec<_>>()
+        };
+        let row = |series: &str, rule, count, trains: &str| {
+            (series.to_string(), rule, count, trains.to_string())
+        };
+
+        assert_eq!(
+            missing().await,
+            [
+                row("COACH+VAN", MatchRule::Family, 3, "A 1, B 2"),
+                row("TEST-LOC", MatchRule::Prototype, 1, "A 1"),
+                row("COACH", MatchRule::Prototype, 1, "A 1"),
+            ]
+        );
+
+        // A sold model leaves its place empty
+        sqlx::raw_sql("UPDATE collection_items SET removed_date = '2024-02-01'")
+            .execute(&pool)
+            .await
+            .expect("sell the locomotive");
+        assert_eq!(
+            missing().await[1],
+            row("TEST-LOC", MatchRule::Prototype, 2, "A 1, B 1")
+        );
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_offer_a_van_for_a_freight_place_as_a_substitute(pool: SqlitePool) {
+        let state = app_state(pool.clone());
+        insert_vehicle(&pool).await;
+        sqlx::raw_sql(
+            "INSERT INTO prototypes
+               (id, railway_company_id, series_code, specification_type, freight_car_type,
+                is_motorized)
+             VALUES ('wagon', 'trn:railway-company:test-co', 'WAGON', 'FREIGHT_CAR',
+                     'GONDOLA', 0);
+             UPDATE prototypes SET passenger_car_type = 'BAGGAGE_CAR' WHERE id = 'coach';
+             UPDATE rolling_stocks SET prototype_id = 'coach' WHERE id = 'rs';",
+        )
+        .execute(&pool)
+        .await
+        .expect("a wagon and a van");
+        let id = create_train_formation_inner(&state, args_named("Freight"))
+            .await
+            .expect("create")
+            .id;
+        let place = add_places(&state, &id, places_of("wagon"))
+            .await
+            .expect("add the wagon")
+            .remove(0);
+
+        let candidates = get_formation_candidates_inner(&state, place.clone(), Language::English)
+            .await
+            .expect("candidates");
+        let outcomes: Vec<_> = candidates
+            .iter()
+            .map(|candidate| {
+                let comparison = &candidate.comparison;
+                (
+                    candidate.owned_rolling_stock_id.as_str(),
+                    comparison.outcome,
+                )
+            })
+            .collect();
+        assert_eq!(outcomes, [("ors", MatchOutcome::Substitute)]);
+
+        let args = AssignRollingStockToElementArgs {
+            owned_rolling_stock_id: Some("ors".into()),
+        };
+        let assigned =
+            assign_rolling_stock_to_element_inner(&state, place, args, Language::English)
+                .await
+                .expect("assign the van");
+        let vehicle = assigned.assigned_vehicle.expect("the van");
+        assert_eq!(vehicle.comparison.outcome, MatchOutcome::Substitute);
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_count_a_place_with_a_wagon_for_a_coach_as_filled(pool: SqlitePool) {
+        let state = app_state(pool.clone());
+        insert_vehicle(&pool).await;
+        // Of the same series, and without a type: only the kind tells that it is another vehicle
+        sqlx::raw_sql(
+            "INSERT INTO prototypes
+               (id, railway_company_id, series_code, specification_type, is_motorized)
+             VALUES ('wagon', 'trn:railway-company:test-co', 'COACH', 'FREIGHT_CAR', 0);
+             UPDATE rolling_stocks SET prototype_id = 'wagon' WHERE id = 'rs';",
+        )
+        .execute(&pool)
+        .await
+        .expect("a wagon");
+        let id = create_train_formation_inner(&state, args_named("Express"))
+            .await
+            .expect("create")
+            .id;
+        let place = add_places(&state, &id, places_of("coach"))
+            .await
+            .expect("add the coach")
+            .remove(0);
+        let missing = get_missing_models_inner(&state, Language::English)
+            .await
+            .expect("missing models");
+        assert_eq!(missing.len(), 1);
+
+        let candidates = get_formation_candidates_inner(&state, place.clone(), Language::English)
+            .await
+            .expect("candidates");
+        assert_eq!(candidates.len(), 1);
+        assert_eq!(candidates[0].comparison.outcome, MatchOutcome::Substitute);
+
+        let args = AssignRollingStockToElementArgs {
+            owned_rolling_stock_id: Some("ors".into()),
+        };
+        let assigned =
+            assign_rolling_stock_to_element_inner(&state, place, args, Language::English)
+                .await
+                .expect("assign the wagon");
+        let vehicle = assigned.assigned_vehicle.expect("the wagon");
+        assert_eq!(vehicle.comparison.outcome, MatchOutcome::Substitute);
+
+        let missing = get_missing_models_inner(&state, Language::English)
+            .await
+            .expect("missing models");
+        assert_eq!(missing.len(), 0);
+        let summaries = get_train_formations_inner(&state).await.expect("the list");
+        assert_eq!(
+            (summaries[0].element_count, summaries[0].owned_count),
+            (1, 1)
+        );
     }
 }

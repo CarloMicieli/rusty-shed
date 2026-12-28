@@ -5,6 +5,14 @@ const commands = vi.hoisted(() => ({
   getTrainFormations: vi.fn(),
   getTrainFormation: vi.fn(),
   getFormationCategories: vi.fn(),
+  createFormationCategory: vi.fn(),
+  renameFormationCategory: vi.fn(),
+  deleteFormationCategory: vi.fn(),
+  getMissingModels: vi.fn(),
+  addFormationSource: vi.fn(),
+  updateFormationSource: vi.fn(),
+  deleteFormationSource: vi.fn(),
+  openFormationSource: vi.fn(),
   createTrainFormation: vi.fn(),
   updateTrainFormation: vi.fn(),
   duplicateTrainFormation: vi.fn(),
@@ -42,6 +50,7 @@ vi.mock('$app/state', () => ({
 }));
 
 import FormationPage from '../../routes/train-formations/[id]/+page.svelte';
+import MissingModelsPage from '../../routes/train-formations/missing/+page.svelte';
 import FormationsPage from '../../routes/train-formations/+page.svelte';
 import { makeLivery } from '../lib/features/prototypes/fixtures';
 import {
@@ -95,7 +104,9 @@ const elements = [
   })
 ];
 
-const renderPage = async (component: typeof FormationsPage | typeof FormationPage) => {
+const renderPage = async (
+  component: typeof FormationsPage | typeof FormationPage | typeof MissingModelsPage
+) => {
   render(TooltipHarness, { component });
   await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument());
 };
@@ -146,7 +157,7 @@ describe('routes/train-formations/+page.svelte', () => {
     expect(screen.queryByRole('link', { name: 'Local' })).not.toBeInTheDocument();
     await fireEvent.input(search, { target: { value: 'nothing' } });
     await click('Clear all filters');
-    expect(screen.getAllByRole('link')).toHaveLength(2);
+    expect(within(screen.getByRole('table')).getAllByRole('link')).toHaveLength(2);
   });
 
   it('shows a failed load and tries again', async () => {
@@ -164,6 +175,8 @@ describe('routes/train-formations/+page.svelte', () => {
     await click('New Formation');
     await fireEvent.input(screen.getByLabelText(/Name/), { target: { value: '  Rapido  ' } });
     await fireEvent.input(screen.getByLabelText('Start Year'), { target: { value: '1975' } });
+    await fireEvent.input(screen.getByLabelText('Origin'), { target: { value: ' Milano ' } });
+    await fireEvent.input(screen.getByLabelText('Train number'), { target: { value: 'TEE 57' } });
     await click('Save');
     await waitFor(() => expect(goto).toHaveBeenCalledWith('/train-formations/new'));
     expect(commands.createTrainFormation).toHaveBeenCalledExactlyOnceWith({
@@ -172,7 +185,8 @@ describe('routes/train-formations/+page.svelte', () => {
       start_year: 1975,
       end_year: null,
       epoch: null,
-      notes: null
+      notes: null,
+      route: { origin: 'Milano', destination: null, train_number: 'TEE 57' }
     });
   });
 
@@ -264,6 +278,86 @@ describe('routes/train-formations/+page.svelte', () => {
       with_models: false
     });
     expect(goto).not.toHaveBeenCalled();
+  });
+
+  it('links to the missing models while there are some', async () => {
+    commands.getTrainFormations.mockResolvedValue([
+      makeSummary({ id: 'tee', planned_count: 2 }),
+      makeSummary({ id: 'local', planned_count: 3 })
+    ]);
+    const { unmount } = render(TooltipHarness, { component: FormationsPage });
+    const link = await screen.findByRole('link', { name: 'Missing models (5)' });
+    expect(link).toHaveAttribute('href', '/train-formations/missing');
+    unmount();
+
+    commands.getTrainFormations.mockResolvedValue([makeSummary({ planned_count: 0 })]);
+    await renderPage(FormationsPage);
+    expect(screen.queryByRole('link', { name: /Missing models/ })).not.toBeInTheDocument();
+  });
+
+  describe('the categories', () => {
+    const night = makeCategory({ id: 'night', name: 'Night', is_custom: true });
+    const openCategories = async () => {
+      await renderPage(FormationsPage);
+      await click('Categories');
+      return within(screen.getByRole('dialog', { name: 'Categories' }));
+    };
+
+    it('creates one, and leaves the built-in ones alone', async () => {
+      commands.createFormationCategory.mockResolvedValue(night);
+      const drawer = await openCategories();
+      expect(drawer.getByRole('listitem')).toHaveTextContent('EuroCity Built-in');
+      expect(within(drawer.getByRole('listitem')).queryByRole('button')).not.toBeInTheDocument();
+      expect(drawer.getByRole('button', { name: 'Add' })).toBeDisabled();
+
+      const input = drawer.getByLabelText('New category');
+      await fireEvent.input(input, { target: { value: ' Night ' } });
+      commands.getFormationCategories.mockResolvedValue([makeCategory(), night]);
+      await click('Add');
+      expect(await drawer.findByRole('button', { name: 'Rename Night' })).toBeInTheDocument();
+      expect(commands.createFormationCategory).toHaveBeenCalledExactlyOnceWith({ name: 'Night' });
+      await waitFor(() => expect(input).toHaveValue(''));
+    });
+
+    it('renames one, or keeps its name', async () => {
+      commands.getFormationCategories.mockResolvedValue([night]);
+      commands.renameFormationCategory.mockResolvedValue(night);
+      const drawer = await openCategories();
+      await click('Rename Night');
+      const input = await drawer.findByRole('textbox', { name: 'Rename Night' });
+      await fireEvent.keyDown(input, { key: 'Escape' });
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: 'Rename Night' })).toHaveFocus()
+      );
+      expect(drawer.getByLabelText('New category')).toBeInTheDocument();
+
+      await click('Rename Night');
+      await fireEvent.input(drawer.getByRole('textbox', { name: 'Rename Night' }), {
+        target: { value: 'Overnight' }
+      });
+      commands.getFormationCategories.mockResolvedValue([{ ...night, name: 'Overnight' }]);
+      await click('Save');
+      expect(await drawer.findByText('Overnight')).toBeInTheDocument();
+      expect(commands.renameFormationCategory).toHaveBeenCalledExactlyOnceWith('night', {
+        name: 'Overnight'
+      });
+    });
+
+    it('asks before deleting one, and tells when it is in use', async () => {
+      commands.getFormationCategories.mockResolvedValue([night]);
+      commands.deleteFormationCategory.mockRejectedValue({
+        BusinessRule: { message: 'in use', reason: { code: 'IN_USE' } }
+      });
+      const drawer = await openCategories();
+      await click('Delete Night');
+      expect(commands.deleteFormationCategory).not.toHaveBeenCalled();
+      await fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+      expect(await drawer.findByRole('alert')).toHaveTextContent(
+        "This entry is in use, so it can't be deleted."
+      );
+      expect(commands.deleteFormationCategory).toHaveBeenCalledExactlyOnceWith('night');
+      expect(drawer.getByText('Night')).toBeInTheDocument();
+    });
   });
 
   it('asks before deleting a formation', async () => {
@@ -472,6 +566,39 @@ describe('routes/train-formations/[id]/+page.svelte', () => {
       commands.getFormationCandidates.mockResolvedValue([other]);
       await click(/^Assign a model/);
       expect(await screen.findByText(/None of these/)).toBeInTheDocument();
+    });
+
+    it('marks a wagon in the place of a coach, also when only its prototype is different', async () => {
+      show(place('empty'));
+      getDepot.mockResolvedValue({
+        ok: true,
+        data: {
+          rollingStocks: [
+            {
+              id: 'van',
+              collectionItemId: 'trn:collection-item:van',
+              railwayModelId: 'model',
+              description: 'Luggage van',
+              category: 'FREIGHT_CAR',
+              seriesCode: 'DUI',
+              manufacturerName: 'ACME',
+              productCode: '50001'
+            }
+          ]
+        }
+      });
+      commands.getFormationCandidates.mockResolvedValue([
+        makeCandidate(
+          'van',
+          { outcome: 'SUBSTITUTE', closeness: 'OTHER', different: ['PROTOTYPE'] },
+          { category: 'FREIGHT_CAR', series_code: 'DUI', rolling_stock_type: null }
+        )
+      ]);
+      await renderPage(FormationPage);
+      await click(/^Assign a model/);
+      expect(await screen.findByRole('button', { name: /DUI/ })).toHaveTextContent(
+        'Vehicle: expected UIC-X, this is DUI'
+      );
     });
 
     it('goes on from the menu of the place once it has a model', async () => {
@@ -1145,5 +1272,126 @@ describe('routes/train-formations/[id]/+page.svelte', () => {
     commands.deleteTrainFormation.mockResolvedValueOnce(null);
     await confirm();
     await waitFor(() => expect(goto).toHaveBeenCalledWith('/train-formations'));
+  });
+
+  describe('the sources', () => {
+    const page = {
+      id: 'page',
+      title: 'Seat61',
+      link: 'https://example.org/tee',
+      note: 'With photos'
+    };
+    const book = { id: 'book', title: 'TEE book', link: null, note: null };
+    beforeEach(() => {
+      commands.getTrainFormation.mockResolvedValue(
+        makeDetail({ id: 'tee', sources: [page, book] })
+      );
+    });
+
+    it('opens the page of the one with a link', async () => {
+      await renderPage(FormationPage);
+      const list = within(screen.getByRole('region', { name: 'Sources' }));
+      expect(list.getByText('With photos')).toBeInTheDocument();
+      expect(list.queryByRole('button', { name: /^TEE book/ })).not.toBeInTheDocument();
+      commands.openFormationSource.mockResolvedValueOnce(null);
+      await click(/^Seat61/);
+      expect(commands.openFormationSource).toHaveBeenCalledExactlyOnceWith('page');
+      expect(toaster.error).not.toHaveBeenCalled();
+
+      commands.openFormationSource.mockRejectedValueOnce(new Error('No browser'));
+      await click(/^Seat61/);
+      await waitFor(() => expect(toaster.error).toHaveBeenCalledOnce());
+    });
+
+    it('adds one, only with a title and a link to the web', async () => {
+      commands.addFormationSource.mockResolvedValue(book);
+      await renderPage(FormationPage);
+      await click('Add source');
+      const type = (label: RegExp | string, value: string) =>
+        fireEvent.input(screen.getByLabelText(label), { target: { value } });
+      await type('Link', 'file:///etc/passwd');
+      await click('Save');
+      expect(screen.getByText('Enter a title')).toBeInTheDocument();
+      expect(
+        screen.getByText('Enter a link that starts with http:// or https://')
+      ).toBeInTheDocument();
+      expect(commands.addFormationSource).not.toHaveBeenCalled();
+
+      await type(/Title/, ' Timetable ');
+      await type('Link', ' https://example.org ');
+      await click('Save');
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(commands.addFormationSource).toHaveBeenCalledExactlyOnceWith('tee', {
+        title: 'Timetable',
+        link: 'https://example.org',
+        note: null
+      });
+    });
+
+    it('changes and deletes one', async () => {
+      commands.updateFormationSource.mockResolvedValue(page);
+      commands.deleteFormationSource.mockResolvedValue(null);
+      await renderPage(FormationPage);
+      await click('Edit Seat61');
+      await fireEvent.input(screen.getByLabelText('Link'), { target: { value: '' } });
+      await click('Save');
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(commands.updateFormationSource).toHaveBeenCalledExactlyOnceWith('page', {
+        title: 'Seat61',
+        link: null,
+        note: 'With photos'
+      });
+
+      await click('Delete TEE book');
+      expect(commands.deleteFormationSource).not.toHaveBeenCalled();
+      await fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+      await waitFor(() => expect(commands.getTrainFormation).toHaveBeenCalledTimes(3));
+      expect(commands.deleteFormationSource).toHaveBeenCalledExactlyOnceWith('book');
+    });
+  });
+});
+
+describe('routes/train-formations/missing/+page.svelte', () => {
+  it('groups the missing models, and links to their trains', async () => {
+    const inFamily = { ...coach, familyCode: 'Gran Confort' };
+    commands.getMissingModels.mockResolvedValue([
+      {
+        prototypes: [inFamily, { ...inFamily, id: 'van', seriesCode: 'Vz' }],
+        match_rule: 'FAMILY',
+        count: 3,
+        formations: [
+          { formation_id: 'tee', formation_name: 'TEE', count: 2 },
+          { formation_id: 'ic', formation_name: 'IC', count: 1 }
+        ]
+      },
+      {
+        prototypes: [inFamily],
+        match_rule: 'PROTOTYPE',
+        count: 1,
+        formations: [{ formation_id: 'tee', formation_name: 'TEE', count: 1 }]
+      }
+    ]);
+    await renderPage(MissingModelsPage);
+    expect(screen.getByText('Any of the family Gran Confort')).toBeInTheDocument();
+    expect(screen.getByText(/^Gran Confort, Vz · Passenger car/)).toBeInTheDocument();
+    expect(screen.getAllByText('Gran Confort')).toHaveLength(1);
+    const [link] = screen.getAllByRole('link', { name: 'TEE' });
+    expect(link).toHaveAttribute('href', '/train-formations/tee');
+    expect(link?.closest('li')).toHaveTextContent('TEE × 2');
+  });
+
+  it('tells when nothing is missing', async () => {
+    commands.getMissingModels.mockResolvedValue([]);
+    await renderPage(MissingModelsPage);
+    expect(screen.getByText('No models are missing')).toBeInTheDocument();
+  });
+
+  it('can be loaded again after an error', async () => {
+    commands.getMissingModels.mockRejectedValueOnce(new Error('No database'));
+    await renderPage(MissingModelsPage);
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    commands.getMissingModels.mockResolvedValue([]);
+    await click('Retry');
+    expect(await screen.findByText('No models are missing')).toBeInTheDocument();
   });
 });

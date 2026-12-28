@@ -1823,8 +1823,9 @@ impl SqliteImportRepository {
             let label = formation.name.clone();
             let result = sqlx::query(
                 "INSERT INTO train_formations \
-                 (id, name, category_id, start_year, end_year, epoch, notes) \
-                 VALUES (?, ?, ?, ?, ?, ?, ?)",
+                 (id, name, category_id, start_year, end_year, epoch, notes, \
+                  origin, destination, train_number) \
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             )
             .bind(&formation.id)
             .bind(&formation.name)
@@ -1833,12 +1834,32 @@ impl SqliteImportRepository {
             .bind(formation.end_year)
             .bind(&formation.epoch)
             .bind(&formation.notes)
+            .bind(&formation.origin)
+            .bind(&formation.destination)
+            .bind(&formation.train_number)
             .execute(&mut **tx)
             .await;
             if !log.saved(ImportRecordType::TrainFormations, &label, result)? {
                 continue;
             }
             added += 1;
+
+            for (position, source) in (0_i64..).zip(&formation.sources) {
+                let source_label = format!("{label}: {}", source.title);
+                let result = sqlx::query(
+                    "INSERT INTO formation_sources (id, formation_id, position, title, link, note) \
+                     VALUES (?, ?, ?, ?, ?, ?)",
+                )
+                .bind(&source.id)
+                .bind(&formation.id)
+                .bind(position)
+                .bind(&source.title)
+                .bind(&source.link)
+                .bind(&source.note)
+                .execute(&mut **tx)
+                .await;
+                log.saved(ImportRecordType::FormationSources, &source_label, result)?;
+            }
 
             // A vehicle has one place at most in a formation. In an archive from before that rule
             // it keeps the first, and the others are imported without it. So is a place whose
@@ -3559,6 +3580,10 @@ mod tests {
                 end_year: None,
                 epoch: Some("V".to_string()),
                 notes: None,
+                origin: None,
+                destination: None,
+                train_number: None,
+                sources: vec![],
                 elements: vec![crate::backup::domain::FormationElementRecord {
                     id: "trn:formation-element:e2e:001".to_string(),
                     prototype_id: "trn:prototype:e2e:001".to_string(),

@@ -366,7 +366,14 @@ fn create_specta_builder() -> Builder<tauri::Wry> {
             train_formations_command_handlers::set_wagon_loads,
             train_formations_command_handlers::set_traction_override,
             train_formations_command_handlers::get_formation_categories,
-            train_formations_command_handlers::create_formation_category
+            train_formations_command_handlers::create_formation_category,
+            train_formations_command_handlers::rename_formation_category,
+            train_formations_command_handlers::delete_formation_category,
+            train_formations_command_handlers::get_missing_models,
+            train_formations_command_handlers::add_formation_source,
+            train_formations_command_handlers::update_formation_source,
+            train_formations_command_handlers::delete_formation_source,
+            train_formations_command_handlers::open_formation_source
         ])
 }
 

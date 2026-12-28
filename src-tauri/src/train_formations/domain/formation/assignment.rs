@@ -1,4 +1,6 @@
-use crate::prototypes::domain::classification::RollingStockCategory;
+use crate::prototypes::domain::classification::{
+    PassengerCarType, RollingStockCategory, RollingStockType,
+};
 use serde::{Deserialize, Serialize};
 
 /// What a slot asks for, from its prototype.
@@ -13,6 +15,10 @@ pub struct SlotRequirement {
 impl SlotRequirement {
     /// Any vehicle of the same kind fits. Railcars and multiple units count as one kind: which
     /// of the two a vehicle is depends on who catalogued it.
+    ///
+    /// The place of a coach also takes any wagon, because mail and luggage vans are often
+    /// catalogued as wagons and no type of wagon tells them. The place of a wagon takes only the
+    /// coaches that carry mail or luggage. The comparison marks them all as substitutes.
     pub fn accepts(&self, vehicle: &OwnedVehicle) -> bool {
         fn kind(category: RollingStockCategory) -> RollingStockCategory {
             match category {
@@ -20,7 +26,13 @@ impl SlotRequirement {
                 other => other,
             }
         }
-        kind(self.category) == kind(vehicle.category)
+        match (self.category, vehicle.category) {
+            (RollingStockCategory::PassengerCar, RollingStockCategory::FreightCar) => true,
+            (RollingStockCategory::FreightCar, RollingStockCategory::PassengerCar) => {
+                vehicle.is_van()
+            }
+            (wanted, actual) => kind(wanted) == kind(actual),
+        }
     }
 }
 
@@ -29,6 +41,21 @@ impl SlotRequirement {
 pub struct OwnedVehicle {
     pub id: String,
     pub category: RollingStockCategory,
+    pub rolling_stock_type: Option<RollingStockType>,
+}
+
+impl OwnedVehicle {
+    /// Whether it carries mail or luggage. Only coaches have types that tell it.
+    fn is_van(&self) -> bool {
+        matches!(
+            self.rolling_stock_type,
+            Some(RollingStockType::PassengerCar(
+                PassengerCarType::BaggageCar
+                    | PassengerCarType::CombineCar
+                    | PassengerCarType::RailwayPostOffice
+            ))
+        )
+    }
 }
 
 /// What the slot asked for when a vehicle was assigned to it.

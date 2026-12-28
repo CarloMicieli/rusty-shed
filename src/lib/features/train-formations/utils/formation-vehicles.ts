@@ -3,7 +3,8 @@ import type {
   FormationCandidateView,
   FormationElementView,
   PrototypeView,
-  TrainFormationSummary
+  TrainFormationSummary,
+  TrainRoute
 } from '#lib/bindings.ts';
 import type { DepotVehicle } from '#lib/features/depot/index.ts';
 import * as m from '#lib/paraglide/messages.js';
@@ -64,11 +65,27 @@ export function yearRange(formation: Years): string | null {
   return start === end ? String(start) : `${start}–${end}`;
 }
 
+/** "TEE 57 · Milano → Zürich", as far as it is known */
+export function routeLabel({ origin, destination, train_number }: TrainRoute): string {
+  const run = origin || destination ? [origin, '→', destination].filter(Boolean).join(' ') : null;
+  return [train_number, run].filter(Boolean).join(' · ');
+}
+
 export function formationMatches(formation: TrainFormationSummary, query: string): boolean {
-  const { name, category, epoch } = formation;
+  const { name, category, epoch, route } = formation;
   return (
-    includesText([name, category && categoryName(category), epoch, yearRange(formation)], query) ||
-    ranInYear(formation, query)
+    includesText(
+      [
+        name,
+        category && categoryName(category),
+        epoch,
+        yearRange(formation),
+        route.train_number,
+        route.origin,
+        route.destination
+      ],
+      query
+    ) || ranInYear(formation, query)
   );
 }
 
@@ -88,8 +105,20 @@ export interface CandidateGroup {
   items: { vehicle: DepotVehicle; candidate: FormationCandidateView }[];
 }
 
-/** The models that can take a place, without the ones that are in the train already */
+/** Whether a wagon would take the place of a coach, as a van that was catalogued as a wagon */
+export function isWagonForCoach(
+  { prototype }: Pick<FormationElementView, 'prototype'>,
+  { facts }: Pick<FormationCandidateView, 'facts'>
+): boolean {
+  return prototype.category === 'PASSENGER_CAR' && facts.category === 'FREIGHT_CAR';
+}
+
+/**
+ * The models that can take a place, without the ones that are in the train already. Wagons come
+ * after all the coaches.
+ */
 export function candidateGroups(
+  place: Pick<FormationElementView, 'prototype'>,
   candidates: FormationCandidateView[],
   vehicles: DepotVehicle[],
   elements: FormationElementView[]
@@ -101,7 +130,11 @@ export function candidateGroups(
       const vehicle = byId.get(candidate.owned_rolling_stock_id);
       return vehicle && !taken.has(vehicle.id) ? [{ vehicle, candidate }] : [];
     })
-    .sort((a, b) => a.vehicle.title.localeCompare(b.vehicle.title, undefined, { numeric: true }));
+    .sort(
+      (a, b) =>
+        Number(isWagonForCoach(place, a.candidate)) - Number(isWagonForCoach(place, b.candidate)) ||
+        a.vehicle.title.localeCompare(b.vehicle.title, undefined, { numeric: true })
+    );
   return CLOSENESS.map((id) => ({
     id,
     items: items.filter(({ candidate }) => candidate.comparison.closeness === id)

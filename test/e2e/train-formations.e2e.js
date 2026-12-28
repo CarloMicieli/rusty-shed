@@ -95,7 +95,9 @@ describe('Train formations', () => {
       description: 'E2E second series',
       prototype: { kind: 'existing', id: owned.id }
     });
-    const formation = await invoke('create_train_formation', { args: { name: 'E2E Substitute' } });
+    const formation = await invoke('create_train_formation', {
+      args: { name: 'E2E Substitute', route: {} }
+    });
     await invoke('add_formation_element', {
       formationId: formation.id,
       args: { prototype_id: wanted.id },

@@ -2,7 +2,9 @@ use crate::core::domain::Language;
 use crate::core::domain::domain_error::DomainError;
 use crate::train_formations::domain::formation::assignment::{OwnedVehicle, SlotRequirement};
 use crate::train_formations::domain::formation::formation_element::FormationElement;
+use crate::train_formations::domain::formation::formation_source::FormationSource;
 use crate::train_formations::domain::formation::train_formation::TrainFormation;
+use crate::train_formations::domain::missing_models::MissingPlace;
 use crate::train_formations::domain::views::{
     FormationCandidateView, FormationCategoryView, FormationElementView, FormationUsageView,
     TrainFormationDetail, TrainFormationSummary, TrainFormationView,
@@ -84,6 +86,38 @@ pub trait TrainFormationsRepository: Send + Sync {
     /// removed are included for as long as they keep their slots.
     async fn get_formation_usages(&mut self) -> Result<Vec<FormationUsageView>, DomainError>;
 
+    /// The places without a model at home, by formation and by position.
+    async fn get_missing_places(
+        &mut self,
+        lang: Language,
+    ) -> Result<Vec<MissingPlace>, DomainError>;
+
+    /// Add a source after the ones that a formation has.
+    async fn add_formation_source(
+        &mut self,
+        formation_id: &str,
+        source: &FormationSource,
+    ) -> Result<(), DomainError>;
+
+    /// The sources of a formation, in their order.
+    async fn get_formation_sources(
+        &mut self,
+        formation_id: &str,
+    ) -> Result<Vec<FormationSource>, DomainError>;
+
+    /// Find a source.
+    ///
+    /// # Errors
+    /// Returns [`DomainError::NotFound`] when there is no source with this ID.
+    async fn find_formation_source(&mut self, id: &str) -> Result<FormationSource, DomainError>;
+
+    async fn update_formation_source(
+        &mut self,
+        source: &FormationSource,
+    ) -> Result<(), DomainError>;
+
+    async fn delete_formation_source(&mut self, id: &str) -> Result<(), DomainError>;
+
     /// Append a new element slot to a formation.
     ///
     /// Takes ownership of `element` so that mockall can generate a mock
@@ -160,6 +194,27 @@ pub trait TrainFormationsRepository: Send + Sync {
         id: &str,
         name: &str,
     ) -> Result<FormationCategoryView, DomainError>;
+
+    /// Return a formation category.
+    ///
+    /// Returns [`DomainError::NotFound`] when it doesn't exist.
+    async fn find_category(&mut self, id: &str) -> Result<FormationCategoryView, DomainError>;
+
+    /// The ID of a category with the given name, whatever the case of the letters.
+    ///
+    /// `except` is left out, as a category doesn't take its own name.
+    async fn find_category_with_name(
+        &mut self,
+        name: &str,
+        except: &str,
+    ) -> Result<Option<String>, DomainError>;
+
+    /// Whether a formation has the category.
+    async fn is_category_in_use(&mut self, id: &str) -> Result<bool, DomainError>;
+
+    async fn rename_formation_category(&mut self, id: &str, name: &str) -> Result<(), DomainError>;
+
+    async fn delete_formation_category(&mut self, id: &str) -> Result<(), DomainError>;
 }
 
 /// Extension trait that exposes a [`TrainFormationsRepository`] through the Unit of Work.

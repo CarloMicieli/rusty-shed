@@ -35,6 +35,8 @@
   const MIN_YEAR = 1900;
   const MAX_YEAR = 2100;
   const MAX_NAME_LENGTH = 100;
+  const MAX_STATION_LENGTH = 100;
+  const MAX_NUMBER_LENGTH = 50;
 
   let isSubmitting = $state(false);
   let error = $state<string | null>(null);
@@ -52,7 +54,10 @@
       categoryId: formation?.category?.id ?? '',
       startYear: formation?.start_year ?? null,
       endYear: formation?.end_year ?? null,
-      epoch: formation?.epoch ?? null
+      epoch: formation?.epoch ?? null,
+      origin: formation?.route.origin ?? '',
+      destination: formation?.route.destination ?? '',
+      trainNumber: formation?.route.train_number ?? ''
     }),
     validate: ({ name, startYear, endYear }) => {
       const length = name.trim().length;
@@ -97,7 +102,8 @@
     if (isSubmitting) return;
     form.touch();
     if (!form.isValid) return;
-    const { name, categoryId, startYear, endYear, epoch } = form.values;
+    const { name, categoryId, startYear, endYear, epoch, origin, destination, trainNumber } =
+      form.values;
     isSubmitting = true;
     error = null;
     const result = await onSave({
@@ -106,7 +112,12 @@
       start_year: startYear,
       end_year: endYear,
       epoch,
-      notes: formation?.notes ?? null
+      notes: formation?.notes ?? null,
+      route: {
+        origin: origin.trim() || null,
+        destination: destination.trim() || null,
+        train_number: trainNumber.trim() || null
+      }
     });
     isSubmitting = false;
     if (result.ok) onClose();
@@ -183,6 +194,27 @@
     </div>
     <EpochPicker label={m.formations_form_epoch_label()} bind:value={form.values.epoch} />
     <div aria-live="polite"><PeriodWarning text={warning} /></div>
+    <FormInput
+      id="formation-train-number"
+      label={m.formations_form_train_number_label()}
+      placeholder={m.formations_form_train_number_placeholder()}
+      maxLength={MAX_NUMBER_LENGTH}
+      bind:value={form.values.trainNumber}
+    />
+    <div class="grid grid-cols-2 gap-4">
+      <FormInput
+        id="formation-origin"
+        label={m.formations_form_origin_label()}
+        maxLength={MAX_STATION_LENGTH}
+        bind:value={form.values.origin}
+      />
+      <FormInput
+        id="formation-destination"
+        label={m.formations_form_destination_label()}
+        maxLength={MAX_STATION_LENGTH}
+        bind:value={form.values.destination}
+      />
+    </div>
   </form>
 
   {#snippet footer({ requestClose })}

@@ -1283,7 +1283,8 @@ async fn export_train_formations_if_needed(
     }
 
     let tf_rows = sqlx::query(
-        "SELECT id, name, category_id, start_year, end_year, epoch, notes \
+        "SELECT id, name, category_id, start_year, end_year, epoch, notes, \
+                origin, destination, train_number \
          FROM train_formations ORDER BY name",
     )
     .fetch_all(pool)
@@ -1352,6 +1353,31 @@ async fn export_train_formations_if_needed(
             })));
         }
 
+        let source_rows: Vec<(String, String, Option<String>, Option<String>)> = sqlx::query_as(
+            "SELECT id, title, link, note FROM formation_sources \
+             WHERE formation_id = ? ORDER BY position",
+        )
+        .bind(&tf_id)
+        .fetch_all(pool)
+        .await
+        .map_err(|e| ExportError::DatabaseError(e.to_string()))?;
+        // Left out when empty, so that older versions can still read the archive
+        let sources = (!source_rows.is_empty()).then(|| {
+            source_rows
+                .into_iter()
+                .map(|(id, title, link, note)| {
+                    strip_null_fields(
+                        json!({ "id": id, "title": title, "link": link, "note": note }),
+                    )
+                })
+                .collect::<Vec<_>>()
+        });
+
+        let optional_text = |column: &str| {
+            tf_row
+                .try_get::<Option<String>, _>(column)
+                .map_err(|e| ExportError::DatabaseError(e.to_string()))
+        };
         train_formations.push(strip_null_fields(json!({
             "id": tf_id,
             "name": tf_row.try_get::<String, _>("name").ok(),
@@ -1360,6 +1386,10 @@ async fn export_train_formations_if_needed(
             "endYear": tf_row.try_get::<Option<i64>, _>("end_year").ok().flatten(),
             "epoch": tf_row.try_get::<Option<String>, _>("epoch").ok().flatten(),
             "notes": tf_row.try_get::<Option<String>, _>("notes").ok().flatten(),
+            "origin": optional_text("origin")?,
+            "destination": optional_text("destination")?,
+            "trainNumber": optional_text("train_number")?,
+            "sources": sources,
             "elements": elements,
         })));
     }

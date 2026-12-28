@@ -3,6 +3,7 @@ use crate::prototypes::domain::classification::ServiceLevel;
 use crate::prototypes::domain::livery::LiveryId;
 use crate::train_formations::domain::formation::matching::MatchRule;
 use crate::train_formations::domain::formation::place_details::{Evidence, PlaceDetails};
+use crate::train_formations::domain::formation::train_route::TrainRoute;
 use crate::train_formations::domain::formation::wagon_load::{ContainerSize, WagonLoad};
 use garde::Validate;
 
@@ -27,6 +28,9 @@ pub struct CreateTrainFormationArgs {
 
     #[garde(skip)]
     pub notes: Option<String>,
+
+    #[garde(dive)]
+    pub route: TrainRoute,
 }
 
 /// Arguments for `update_train_formation`.
@@ -50,6 +54,9 @@ pub struct UpdateTrainFormationArgs {
 
     #[garde(skip)]
     pub notes: Option<String>,
+
+    #[garde(dive)]
+    pub route: TrainRoute,
 }
 
 /// Arguments for `add_formation_element`.
@@ -184,6 +191,13 @@ impl From<WagonLoadArgs> for WagonLoad {
 /// Arguments for `create_formation_category`.
 #[derive(Debug, Clone, serde::Deserialize, specta::Type, Validate)]
 pub struct CreateFormationCategoryArgs {
-    #[garde(length(min = 1, max = 80))]
+    #[garde(length(chars, min = 1, max = 80))]
+    pub name: String,
+}
+
+/// Arguments for `rename_formation_category`.
+#[derive(Debug, Clone, serde::Deserialize, specta::Type, Validate)]
+pub struct RenameFormationCategoryArgs {
+    #[garde(length(chars, min = 1, max = 80))]
     pub name: String,
 }

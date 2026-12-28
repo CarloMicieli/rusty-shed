@@ -530,7 +530,9 @@ async fn seed_train_categories(pool: &SqlitePool, content: &str) -> anyhow::Resu
                 .push_bind(0i64);
         });
 
-        query_builder.push(" ON CONFLICT(id) DO UPDATE SET name = EXCLUDED.name");
+        // The user may have given the same name to a category of their own
+        query_builder
+            .push(" ON CONFLICT(id) DO UPDATE SET name = EXCLUDED.name ON CONFLICT DO NOTHING");
 
         query_builder
             .build()
@@ -1165,6 +1167,28 @@ mod tests {
             )
             .await,
             ["trn:manufacturer:mine"]
+        );
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_start_when_a_category_of_the_user_has_the_name_of_a_built_in_one(
+        pool: SqlitePool,
+    ) {
+        execute(
+            &pool,
+            "INSERT INTO formation_categories (id, name, is_custom) VALUES ('mine', 'Night', 1)",
+        )
+        .await;
+
+        start(&pool).await;
+
+        assert_eq!(
+            texts(
+                &pool,
+                "SELECT id FROM formation_categories WHERE name = 'Night'"
+            )
+            .await,
+            ["mine"]
         );
     }
 }

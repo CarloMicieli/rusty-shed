@@ -7,6 +7,7 @@ use crate::train_formations::domain::formation::formation_element::FormationElem
 use crate::train_formations::domain::formation::matching::MatchRule;
 use crate::train_formations::domain::formation::place_details::PlaceDetails;
 use crate::train_formations::domain::formation::train_formation_event::TrainFormationEvent;
+use crate::train_formations::domain::formation::train_route::TrainRoute;
 use crate::train_formations::domain::formation::wagon_load::WagonLoad;
 use serde::{Deserialize, Serialize};
 
@@ -36,6 +37,9 @@ pub struct TrainFormation {
 
     /// Optional Markdown notes.
     pub notes: Option<String>,
+
+    /// Where the train ran.
+    pub route: TrainRoute,
 
     /// Ordered composition slots.
     pub elements: Vec<FormationElement>,
@@ -103,6 +107,7 @@ impl TrainFormation {
             end_year: None,
             epoch: None,
             notes: None,
+            route: TrainRoute::default(),
             elements: Vec::new(),
             pending_events: Vec::new(),
             metadata: Metadata::default(),
@@ -137,6 +142,7 @@ impl TrainFormation {
         };
         copy.pending_events.push(ev.clone());
         copy.apply_event(&ev);
+        copy.set_route(self.route.clone());
         for (position, element) in (0..).zip(&self.elements) {
             copy.add_element(element.copy(new_id(), position, with_models));
         }
@@ -193,6 +199,15 @@ impl TrainFormation {
         self.pending_events.push(ev.clone());
         self.apply_event(&ev);
         Ok(())
+    }
+
+    /// Tell where the train ran, and under which number.
+    pub fn set_route(&mut self, route: TrainRoute) {
+        let ev = TrainFormationEvent::RouteSet {
+            route: route.trimmed(),
+        };
+        self.pending_events.push(ev.clone());
+        self.apply_event(&ev);
     }
 
     /// The slot with the given ID.
@@ -530,6 +545,9 @@ impl TrainFormation {
                 self.epoch = epoch.clone();
                 self.notes = notes.clone();
             }
+            TrainFormationEvent::RouteSet { route } => {
+                self.route = route.clone();
+            }
             TrainFormationEvent::ElementAdded { element } => {
                 self.elements.push(element.clone());
             }
@@ -602,7 +620,9 @@ impl TrainFormation {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::prototypes::domain::classification::ServiceLevel;
+    use crate::prototypes::domain::classification::{
+        PassengerCarType, RollingStockType, ServiceLevel,
+    };
     use pretty_assertions::assert_eq;
 
     fn slot(category: RollingStockCategory) -> SlotRequirement {
@@ -618,6 +638,7 @@ mod tests {
         OwnedVehicle {
             id: id.into(),
             category,
+            rolling_stock_type: None,
         }
     }
 
@@ -937,6 +958,39 @@ mod tests {
             formation.release_rolling_stock("ors-1"),
             Err(DomainError::NotFound { .. })
         ));
+    }
+
+    #[test]
+    fn it_should_accept_mail_and_luggage_vans_in_passenger_and_freight_trains() {
+        use RollingStockCategory::{FreightCar, Locomotive, PassengerCar, Railcar};
+        let coach = |kind| OwnedVehicle {
+            rolling_stock_type: Some(RollingStockType::PassengerCar(kind)),
+            ..vehicle("ors-1", PassengerCar)
+        };
+        for van in [
+            PassengerCarType::BaggageCar,
+            PassengerCarType::CombineCar,
+            PassengerCarType::RailwayPostOffice,
+        ] {
+            assert!(slot(PassengerCar).accepts(&coach(van)));
+            assert!(slot(FreightCar).accepts(&coach(van)));
+            assert!(!slot(Locomotive).accepts(&coach(van)));
+            assert!(!slot(Railcar).accepts(&coach(van)));
+        }
+        assert!(!slot(FreightCar).accepts(&coach(PassengerCarType::OpenCoach)));
+    }
+
+    #[test]
+    fn it_should_accept_any_wagon_in_the_place_of_a_coach_only() {
+        use RollingStockCategory::{
+            ElectricMultipleUnit, FreightCar, Locomotive, PassengerCar, Railcar,
+        };
+        let wagon = vehicle("ors-1", FreightCar);
+        assert!(slot(PassengerCar).accepts(&wagon));
+        for other in [Locomotive, Railcar, ElectricMultipleUnit] {
+            assert!(!slot(other).accepts(&wagon));
+            assert!(!slot(PassengerCar).accepts(&vehicle("ors-1", other)));
+        }
     }
 
     #[test]

@@ -2,6 +2,7 @@ use crate::train_formations::domain::formation::assignment::AssignmentSnapshot;
 use crate::train_formations::domain::formation::formation_element::FormationElement;
 use crate::train_formations::domain::formation::matching::MatchRule;
 use crate::train_formations::domain::formation::place_details::PlaceDetails;
+use crate::train_formations::domain::formation::train_route::TrainRoute;
 use crate::train_formations::domain::formation::wagon_load::WagonLoad;
 use serde::{Deserialize, Serialize};
 
@@ -27,6 +28,9 @@ pub enum TrainFormationEvent {
         epoch: Option<String>,
         notes: Option<String>,
     },
+
+    /// Where the train ran, or its number, was changed.
+    RouteSet { route: TrainRoute },
 
     /// A new element was appended to the formation.
     ElementAdded { element: FormationElement },

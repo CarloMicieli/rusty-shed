@@ -52,6 +52,7 @@ mod tests {
     use crate::train_formations::domain::formation::matching::MatchRule;
     use crate::train_formations::domain::formation::place_details::PlaceDetails;
     use crate::train_formations::domain::formation::train_formation::TrainFormation;
+    use crate::train_formations::domain::formation::train_route::TrainRoute;
     use crate::train_formations::domain::repository::MockTrainFormationsRepository;
     use crate::train_formations::domain::views::TrainFormationDetail;
 
@@ -79,6 +80,7 @@ mod tests {
             end_year: None,
             epoch: None,
             notes: None,
+            route: TrainRoute::default(),
             elements,
             pending_events: vec![],
             metadata: Metadata::default(),
@@ -94,6 +96,8 @@ mod tests {
             end_year: None,
             epoch: None,
             notes: None,
+            route: TrainRoute::default(),
+            sources: vec![],
             elements: vec![],
             has_traction: false,
         }
