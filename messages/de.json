@@ -308,6 +308,7 @@
   "enum_track_type_straight": "Gerade",
   "enum_track_type_curve": "Bogen",
   "enum_track_type_turnout": "Weiche",
+  "enum_track_type_crossing": "Kreuzung",
   "enum_track_type_flex_track": "Flexgleis",
   "enum_track_code_70": "Code 70",
   "enum_track_code_75": "Code 75",

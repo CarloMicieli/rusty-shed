@@ -23,7 +23,7 @@
     manufacturers?: Array<{ id: ManufacturerId; name: string }>;
   }
 
-  const trackTypes: TrackType[] = ['STRAIGHT', 'CURVE', 'TURNOUT', 'FLEX_TRACK'];
+  const trackTypes: TrackType[] = ['STRAIGHT', 'CURVE', 'TURNOUT', 'CROSSING', 'FLEX_TRACK'];
   const trackCodes: TrackCode[] = ['CODE_70', 'CODE_75', 'CODE_83', 'CODE_100'];
 
   let {

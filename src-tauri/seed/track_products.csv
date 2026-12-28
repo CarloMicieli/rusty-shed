@@ -70,22 +70,20 @@ trn:track:roco:42493,42493,roco,42493,0,230,,83,crossing,Roco Line Crossing K15
 trn:track:roco:42496,42496,roco,42496,0,230,,83,crossing,Roco Line Crossing K30
 trn:track:peco:sl-100f,sl-100f,peco,sl-100f,0,914,,75,flex,Peco Streamline Code 75 Flex Track Wood
 trn:track:peco:sl-102f,sl-102f,peco,sl-102f,0,914,,75,flex,Peco Streamline Code 75 Flex Track Concrete
-trn:track:peco:sl-104,sl-104,peco,sl-104,0,914,,75,flex,Peco Streamline Code 75 Flex Track Steel
+trn:track:peco:sl-104f,sl-104f,peco,sl-104f,0,914,,75,flex,Peco Streamline Code 75 Flex Track Steel
 trn:track:peco:sl-e191,sl-e191,peco,sl-e191,0,185,610,75,turnout,Peco Code 75 Small Radius RH Electrofrog
 trn:track:peco:sl-e192,sl-e192,peco,sl-e192,0,185,610,75,turnout,Peco Code 75 Small Radius LH Electrofrog
 trn:track:peco:sl-e195,sl-e195,peco,sl-e195,0,219,914,75,turnout,Peco Code 75 Medium Radius RH Electrofrog
 trn:track:peco:sl-e196,sl-e196,peco,sl-e196,0,219,914,75,turnout,Peco Code 75 Medium Radius LH Electrofrog
 trn:track:peco:sl-e188,sl-e188,peco,sl-e188,0,258,1524,75,turnout,Peco Code 75 Large Radius RH Electrofrog
 trn:track:peco:sl-e189,sl-e189,peco,sl-e189,0,258,1524,75,turnout,Peco Code 75 Large Radius LH Electrofrog
-trn:track:peco:sl-e186,sl-e186,peco,sl-e186,0,249,,75,turnout,Peco Code 75 Curved RH Turnout (1524mm/762mm)
-trn:track:peco:sl-e187,sl-e187,peco,sl-e187,0,249,,75,turnout,Peco Code 75 Curved LH Turnout (1524mm/762mm)
+trn:track:peco:sl-e186,sl-e186,peco,sl-e186,0,258,,75,turnout,Peco Code 75 Curved RH Turnout (1524mm/762mm)
+trn:track:peco:sl-e187,sl-e187,peco,sl-e187,0,258,,75,turnout,Peco Code 75 Curved LH Turnout (1524mm/762mm)
 trn:track:peco:sl-e190,sl-e190,peco,sl-e190,0,249,,75,turnout,Peco Code 75 Double Slip Electrofrog
-trn:track:peco:sl-e194,sl-e194,peco,sl-e194,0,249,,75,turnout,Peco Code 75 Long Crossing
-trn:track:peco:sl-e193,sl-e193,peco,sl-e193,0,127,,75,turnout,Peco Code 75 Short Crossing
+trn:track:peco:sl-e194,sl-e194,peco,sl-e194,0,249,,75,crossing,Peco Code 75 Long Crossing
+trn:track:peco:sl-e193,sl-e193,peco,sl-e193,0,127,,75,crossing,Peco Code 75 Short Crossing
 trn:track:peco:sl-e199,sl-e199,peco,sl-e199,0,273,762,75,turnout,Peco Code 75 Three Way Turnout
 trn:track:peco:sl-108f,sl-108f,peco,sl-108f,0,914,,75,flex,Peco Streamline Code 75 Bullhead Flex (914mm)
-trn:track:peco:sl-e1491,sl-e1491,peco,sl-e1491,0,188,762,75,turnout,Peco Code 75 Bullhead RH Turnout
-trn:track:peco:sl-e1492,sl-e1492,peco,sl-e1492,0,188,762,75,turnout,Peco Code 75 Bullhead LH Turnout
 trn:track:peco:sl-100,sl-100,peco,sl-100,0,914,,100,flex,Peco Streamline Code 100 Flex Wood Sleeper
 trn:track:peco:sl-102,sl-102,peco,sl-102,0,914,,100,flex,Peco Streamline Code 100 Flex Concrete Sleeper
 trn:track:peco:sl-103,sl-103,peco,sl-103,0,914,,100,flex,Peco Streamline Code 100 Flex Concrete Sleeper with Pandrol Clips
