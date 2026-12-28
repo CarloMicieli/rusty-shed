@@ -94,6 +94,13 @@
       : m.settings_library_merge_error_generic({ message: getErrorMessage(error) });
   }
 
+  async function toggleFavourite({ id, isFavourite }: LibraryEntityRow): Promise<void> {
+    const result = await library.setFavourite(id, !isFavourite);
+    if (!result.ok) {
+      showFailure(m.settings_library_favourite_error({ message: getErrorMessage(result.error) }));
+    }
+  }
+
   async function handleDelete(): Promise<void> {
     if (!pendingDelete || deleting) return;
 
@@ -171,6 +178,7 @@
         pendingMerge = row;
         mergeTargetId = null;
       }}
+      onToggleFavourite={(row) => void toggleFavourite(row)}
       rows={pageRows}
       {totalItems}
       {totalPages}

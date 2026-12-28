@@ -17,6 +17,11 @@ vi.mock('#lib/paraglide/messages.js', () => ({
   purchase_dialog_date_label: () => 'Purchase Date',
   purchase_dialog_seller_label: () => 'Seller',
   purchase_dialog_seller_placeholder: () => 'Select a seller…',
+  searchable_select_search_placeholder: () => 'Search…',
+  app_search_no_results: () => 'No results',
+  seller_options_favourites: () => 'Favourite sellers',
+  seller_options_others: () => 'All other sellers',
+  seller_option_favourite: () => 'favourite',
   placeholder_date: () => 'Select date',
   purchase_dialog_purchase_condition_label: () => 'Purchase Condition',
   purchase_dialog_purchase_condition_placeholder: () => 'Select condition…',
@@ -144,14 +149,29 @@ describe('PurchaseDialog.svelte', () => {
     });
   });
 
-  it('renders seller options when sellers are loaded', async () => {
+  it('offers the favourite sellers first, and saves the chosen one', async () => {
+    mockPurchaseWishlistItem.mockResolvedValue(null);
     mockGetSellers.mockResolvedValue([
-      { id: 'trn:seller:s1', name: 'Model Shop A', sellerType: 'SHOP', email: null, phone: null }
+      { id: 'trn:seller:s1', name: 'Model Shop A', isFavourite: false },
+      { id: 'trn:seller:s2', name: 'Model Shop B', isFavourite: true }
     ]);
-    render(PurchaseDialog, { props: baseProps });
-    await waitFor(() => {
-      expect(screen.getByText('Model Shop A')).toBeInTheDocument();
-    });
+    render(PurchaseDialog, { props: { ...baseProps, initialPriceAmount: 1000 } });
+
+    await fireEvent.click(await screen.findByLabelText('Seller'));
+    const shops = await screen.findAllByRole('button', { name: /Model Shop/ });
+    expect(shops.map(({ textContent }) => textContent?.trim())).toEqual([
+      expect.stringContaining('Model Shop B'),
+      'Model Shop A'
+    ]);
+
+    await fireEvent.click(shops[0]);
+    expect(screen.getByLabelText('Seller')).toHaveTextContent('Model Shop B');
+    await fireEvent.submit(document.querySelector('form') as HTMLFormElement);
+    await waitFor(() =>
+      expect(mockPurchaseWishlistItem).toHaveBeenCalledWith(
+        expect.objectContaining({ sellerId: 'trn:seller:s2' })
+      )
+    );
   });
 
   it('shows validation error when price is empty on submit', async () => {

@@ -7,6 +7,7 @@
   import * as m from '#lib/paraglide/messages.js';
   import type { SelectOption } from '#lib/types/select-option.ts';
   import { cn } from '#lib/utils.ts';
+  import SelectOptionLabel from './SelectOptionLabel.svelte';
 
   interface Props {
     /** All selectable options */
@@ -83,7 +84,6 @@
   );
 
   const selectedOption = $derived(allOptions.find((o) => o.value === value));
-  const selectedLabel = $derived(selectedOption?.label ?? '');
 
   function select(opt: SelectOption) {
     value = opt.value;
@@ -111,8 +111,8 @@
       <span class="truncate {value ? 'text-foreground' : 'text-muted-foreground'}">
         {#if trigger}
           {@render trigger(selectedOption)}
-        {:else if selectedLabel}
-          {selectedLabel}
+        {:else if selectedOption?.label}
+          <SelectOptionLabel option={selectedOption} />
         {:else}
           {placeholder}
         {/if}
@@ -152,7 +152,12 @@
       {#if filtered.length === 0}
         <p class="py-3 text-center text-xs text-zinc-600">{m.app_search_no_results()}</p>
       {:else}
-        {#each filtered as opt (opt.value)}
+        {#each filtered as opt, index (opt.value)}
+          {#if opt.group && opt.group !== filtered[index - 1]?.group}
+            <p class="px-3 pt-2 pb-1 text-[10px] font-bold text-muted-foreground uppercase">
+              {opt.group}
+            </p>
+          {/if}
           <button
             type="button"
             class="flex w-full items-center gap-2 rounded-sm px-3 py-2 text-left text-sm transition-colors hover:bg-primary/10 hover:text-primary {value ===
@@ -170,7 +175,7 @@
               {#if item}
                 {@render item(opt)}
               {:else}
-                {opt.label}
+                <SelectOptionLabel option={opt} />
               {/if}
             </span>
           </button>

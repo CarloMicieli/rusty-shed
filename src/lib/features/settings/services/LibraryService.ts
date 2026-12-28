@@ -34,6 +34,7 @@ const sellerRow = (row: SellerView): LibraryEntityRow => ({
   websiteUrl: row.websiteUrl ?? null,
   usageCount: row.usageCount,
   isSystemSeeded: row.isSystemSeeded,
+  isFavourite: row.isFavourite,
   seller: mapSellerToForm(row)
 });
 
@@ -64,6 +65,10 @@ export function updateSeller(
     ...cleaned(values)
   });
   return safeCmd(() => commands.updateSeller(payload));
+}
+
+export function setSellerFavourite(id: string, isFavourite: boolean): Promise<SafeResult<null>> {
+  return safeCmd(() => commands.setSellerFavourite(id, isFavourite));
 }
 
 export function deleteManufacturer(id: string): Promise<SafeResult<null>> {

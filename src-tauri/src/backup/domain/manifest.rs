@@ -374,6 +374,9 @@ pub struct SellerRecord {
     pub website_url: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub address: Option<AddressRecord>,
+    /// False when the user removed it from the favourites, missing when nobody decided yet.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub is_favourite: Option<bool>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]

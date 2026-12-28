@@ -1,4 +1,5 @@
 use crate::core::domain::domain_error::DomainError;
+use crate::sellers::domain::favourite::SellerPurchaseCounts;
 use crate::sellers::domain::seller::Seller;
 use crate::sellers::domain::seller_id::SellerId;
 use crate::sellers::domain::views::SellerView;
@@ -38,6 +39,10 @@ pub trait SellersRepository: Send + Sync {
     /// Used to populate the `usage_count` field in `SellerView` and to guard
     /// against deleting a seller that is still referenced.
     async fn find_usage_count(&mut self, id: &SellerId) -> Result<i64, DomainError>;
+
+    /// Counts the purchases of every kind, and those from the given seller.
+    async fn purchase_counts(&mut self, id: &SellerId)
+    -> Result<SellerPurchaseCounts, DomainError>;
 }
 
 /// An extension trait that provides access to the `SellersRepository`.

@@ -23,6 +23,7 @@
   } from '#lib/bindings.ts';
   import { getCollectionContext } from '../CollectionState.svelte';
   import { SellerOptions } from './CollectionFormStates.svelte';
+  import { sellerOptions } from '#lib/utils/seller-options.ts';
 
   const collectionState = getCollectionContext();
 
@@ -166,9 +167,9 @@
     priceDraftCents = null;
   }
 
-  const sellerOptions = $derived([
+  const sellerChoices = $derived([
     { value: '', label: m.collection_item_not_recorded() },
-    ...sellerChoice.sellers.map((s) => ({ value: s.id, label: s.name }))
+    ...sellerOptions(sellerChoice.sellers)
   ]);
 
   async function handleReceivePreorder() {
@@ -408,7 +409,7 @@
         <InPlaceSelectEdit
           value={seller?.id ?? ''}
           displayLabel={seller?.name ?? m.collection_item_not_recorded()}
-          options={sellerOptions}
+          options={sellerChoices}
           placeholder={m.collection_item_not_recorded()}
           onSave={(id) => saveOrThrow({ kind: 'seller', data: { seller_id: id || null } })}
         />

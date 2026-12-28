@@ -10,6 +10,8 @@ export interface LibraryEntityRow {
   websiteUrl?: string | null;
   usageCount: number;
   isSystemSeeded: boolean;
+  /** Only sellers can be favourites. */
+  isFavourite?: boolean;
   /** All stored values of a seller, so an edit can keep the ones its form doesn't show. */
   seller?: FormSeller;
 }

@@ -64,7 +64,7 @@
   }
 
   function handleSellerCreated(seller: Seller) {
-    sellers.add({ ...seller, isSystemSeeded: false, usageCount: 0 });
+    sellers.add({ ...seller, isSystemSeeded: false, isFavourite: false, usageCount: 0 });
   }
 
   onMount(async () => {

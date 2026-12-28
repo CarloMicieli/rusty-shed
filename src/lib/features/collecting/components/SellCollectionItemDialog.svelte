@@ -10,6 +10,7 @@
   import * as m from '#lib/paraglide/messages.js';
   import { regionalManager } from '#lib/state/regional.svelte.ts';
   import { todayIsoDate } from '#lib/utils/local-date.ts';
+  import { sellerOptions } from '#lib/utils/seller-options.ts';
 
   const collectionState = getCollectionContext();
 
@@ -166,7 +167,7 @@
           </p>
           <SearchableSelect
             bind:value={buyerId}
-            options={buyers.map(({ id, name }) => ({ value: id, label: name }))}
+            options={sellerOptions(buyers)}
             emptyOption={{ value: '', label: m.collection_item_not_recorded() }}
             disabled={isSubmitting}
             placeholder={m.collection_item_sale_buyer_placeholder()}

@@ -12,6 +12,7 @@ use crate::maintenance::domain::spare_parts_views::{SpareProductHistoryView, Spa
 use crate::maintenance::domain::{SpareProductId, SparePurchaseId};
 use crate::purchases::application::ValuePurchase;
 use crate::purchases::domain::{PurchaseKind, PurchaseValuesUowExt};
+use crate::sellers::application::favourite_frequent_seller::FavouriteFrequentSeller;
 use crate::state::AppState;
 use garde::Validate;
 
@@ -91,6 +92,7 @@ pub async fn add_spare_purchase_inner(
             input.purchase.purchase_date,
         )
         .await?;
+    let seller_id = Some(input.purchase.seller_id.clone());
     let mut unit_of_work = state.unit_of_work().await?;
     let result = AddSparePurchase::execute(
         &mut unit_of_work,
@@ -106,6 +108,7 @@ pub async fn add_spare_purchase_inner(
         &quote,
     )
     .await?;
+    FavouriteFrequentSeller::execute(&mut unit_of_work, seller_id.as_ref()).await?;
     unit_of_work.commit().await?;
     Ok(result)
 }
@@ -139,6 +142,7 @@ pub async fn update_spare_purchase_inner(
             input.purchase.purchase_date,
         )
         .await?;
+    let seller_id = Some(input.purchase.seller_id.clone());
     let mut unit_of_work = state.unit_of_work().await?;
     UpdateSparePurchase::execute(
         &mut unit_of_work,
@@ -154,6 +158,7 @@ pub async fn update_spare_purchase_inner(
         &quote,
     )
     .await?;
+    FavouriteFrequentSeller::execute(&mut unit_of_work, seller_id.as_ref()).await?;
     unit_of_work.commit().await?;
     Ok(())
 }

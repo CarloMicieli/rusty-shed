@@ -28,6 +28,7 @@ use crate::media::domain::ImageKind;
 use crate::media::interface::command_handlers::get_image_inner;
 use crate::purchases::application::{PurchaseQuote, ValuePurchase};
 use crate::purchases::domain::{PurchaseKind, PurchaseValuesUowExt};
+use crate::sellers::application::favourite_frequent_seller::FavouriteFrequentSeller;
 use crate::sellers::domain::seller_id::SellerId;
 use crate::state::AppState;
 use chrono::NaiveDate;
@@ -271,6 +272,11 @@ pub async fn update_collection_item_inner(
         _ => None,
     };
 
+    let new_seller_id = match &update {
+        CollectionItemUpdate::Seller(seller_id) => seller_id.clone(),
+        _ => None,
+    };
+
     let mut unit_of_work = state.unit_of_work().await?;
     let input = UpdateCollectionItemInput {
         collection_item_id: collection_item_id.clone(),
@@ -281,6 +287,7 @@ pub async fn update_collection_item_inner(
     if let Some(quote) = quote {
         value_item(&mut unit_of_work, &collection_item_id, &quote).await?;
     }
+    FavouriteFrequentSeller::execute(&mut unit_of_work, new_seller_id.as_ref()).await?;
     unit_of_work.commit().await?;
 
     Ok(())
@@ -359,6 +366,7 @@ pub async fn add_collection_item_inner(
             domain_cmd.purchase_date,
         )
         .await?;
+    let seller_id = domain_cmd.seller_id.clone();
     let mut unit_of_work = state.unit_of_work().await?;
 
     let id_provider = RuntimeIdProvider::new();
@@ -372,6 +380,7 @@ pub async fn add_collection_item_inner(
     )
     .await?;
     value_item(&mut unit_of_work, &item_id, &quote).await?;
+    FavouriteFrequentSeller::execute(&mut unit_of_work, seller_id.as_ref()).await?;
 
     unit_of_work.commit().await?;
 
@@ -435,7 +444,7 @@ pub async fn add_railway_model_to_collection_inner(
     let add_input = DomainAddCollectionItemInput {
         railway_model_id: railway_model.id.clone(),
         price,
-        seller_id,
+        seller_id: seller_id.clone(),
         added_date: args.added_date,
         purchase_date: args.purchase_date,
         purchase_condition,
@@ -470,6 +479,7 @@ pub async fn add_railway_model_to_collection_inner(
             .await?;
     }
     value_item(&mut unit_of_work, &item_id, &quote).await?;
+    FavouriteFrequentSeller::execute(&mut unit_of_work, seller_id.as_ref()).await?;
 
     unit_of_work.commit().await?;
 

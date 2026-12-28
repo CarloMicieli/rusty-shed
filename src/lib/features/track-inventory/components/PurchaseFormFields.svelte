@@ -11,6 +11,7 @@
   import { FormCurrency, FormPrice } from '#lib/components/drawer/index.ts';
   import { regionalManager } from '#lib/state/regional.svelte.ts';
   import SearchableSelect from '#lib/components/SearchableSelect.svelte';
+  import { sellerOptions } from '#lib/utils/seller-options.ts';
 
   interface Props {
     products?: TrackProductView[];
@@ -56,8 +57,6 @@
       label: `${p.manufacturer_name} • ${p.description || p.product_code}`
     }))
   );
-
-  const sellerOptions = $derived(sellers.map((s) => ({ value: s.id, label: s.name })));
 
   // Auto-focus the quantity input when a product is selected
   $effect(() => {
@@ -176,7 +175,7 @@
     </label>
     <SearchableSelect
       id="purchase-seller"
-      options={sellerOptions}
+      options={sellerOptions(sellers)}
       bind:value={selectedSellerId}
       emptyOption={{ value: '', label: m.track_purchase_field_no_seller() }}
       icon={Store as unknown as Component<{

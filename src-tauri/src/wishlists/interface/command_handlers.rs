@@ -6,6 +6,7 @@ use crate::core::infrastructure::error::CommandError;
 use crate::core::infrastructure::runtime_id_provider::RuntimeIdProvider;
 use crate::purchases::application::ValuePurchase;
 use crate::purchases::domain::PurchaseKind;
+use crate::sellers::application::favourite_frequent_seller::FavouriteFrequentSeller;
 use crate::state::AppState;
 use crate::wishlists::application::CreateWishlistUseCase;
 use crate::wishlists::application::DeleteWishlistUseCase;
@@ -182,6 +183,7 @@ pub async fn purchase_wishlist_item_inner(
         .pricing()
         .quote([cmd.purchase_price.currency], cmd.purchase_date)
         .await?;
+    let seller_id = cmd.seller_id.clone();
     let mut unit_of_work = state.unit_of_work().await?;
     let item_id = execute_purchase_wishlist_command(&mut unit_of_work, cmd).await?;
     ValuePurchase::execute(
@@ -191,6 +193,7 @@ pub async fn purchase_wishlist_item_inner(
         &quote,
     )
     .await?;
+    FavouriteFrequentSeller::execute(&mut unit_of_work, seller_id.as_ref()).await?;
     unit_of_work.commit().await?;
     Ok(())
 }

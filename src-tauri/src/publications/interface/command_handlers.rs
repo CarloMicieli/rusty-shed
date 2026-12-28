@@ -12,6 +12,7 @@ use crate::publications::interface::command_args::{
 };
 use crate::purchases::application::ValuePurchase;
 use crate::purchases::domain::{PurchaseKind, PurchaseValuesUowExt};
+use crate::sellers::application::favourite_frequent_seller::FavouriteFrequentSeller;
 use crate::state::AppState;
 use garde::Validate;
 use tracing::info;
@@ -134,6 +135,7 @@ pub async fn set_publication_purchase_inner(
             purchase.purchase_date,
         )
         .await?;
+    let seller_id = purchase.seller_id.clone();
     let mut unit_of_work = state.unit_of_work().await?;
     SetPublicationPurchaseUseCase::execute(&mut unit_of_work, &input.id, Some(purchase)).await?;
     ValuePurchase::execute(
@@ -143,6 +145,7 @@ pub async fn set_publication_purchase_inner(
         &quote,
     )
     .await?;
+    FavouriteFrequentSeller::execute(&mut unit_of_work, seller_id.as_ref()).await?;
     unit_of_work.commit().await?;
     Ok(())
 }

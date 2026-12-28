@@ -13,6 +13,7 @@ describe('LibraryView', () => {
         onEdit: vi.fn(),
         onDelete: vi.fn(),
         onMerge: vi.fn(),
+        onToggleFavourite: vi.fn(),
         rows: [{ id: 'm1', name: 'Acme', countryCode: 'IT', usageCount: 0, isSystemSeeded: false }],
         totalItems: 1,
         totalPages: 1,

@@ -14,6 +14,7 @@
     onEdit: (row: LibraryEntityRow) => void;
     onDelete: (row: LibraryEntityRow) => void;
     onMerge: (row: LibraryEntityRow) => void;
+    onToggleFavourite: (row: LibraryEntityRow) => void;
     /** Null when they could not be loaded */
     rows: LibraryEntityRow[] | null;
     totalItems: number;
@@ -30,6 +31,7 @@
     onEdit,
     onDelete,
     onMerge,
+    onToggleFavourite,
     rows,
     totalItems,
     totalPages,
@@ -66,10 +68,10 @@
       </p>
     {:else if rows}
       <div class="hidden md:block" data-layout="desktop">
-        <EntityTable {rows} {onEdit} {onDelete} {onMerge} />
+        <EntityTable {rows} {onEdit} {onDelete} {onMerge} {onToggleFavourite} />
       </div>
       <div class="md:hidden" data-layout="mobile">
-        <EntityCards {rows} {onEdit} {onDelete} {onMerge} />
+        <EntityCards {rows} {onEdit} {onDelete} {onMerge} {onToggleFavourite} />
       </div>
 
       <nav

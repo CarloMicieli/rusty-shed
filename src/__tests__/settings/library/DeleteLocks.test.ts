@@ -25,7 +25,8 @@ describe('DeleteLocks', () => {
         ],
         onEdit: vi.fn(),
         onDelete: vi.fn(),
-        onMerge: vi.fn()
+        onMerge: vi.fn(),
+        onToggleFavourite: vi.fn()
       }
     });
 
@@ -69,7 +70,8 @@ describe('DeleteLocks', () => {
         onDelete: () => {
           clicks += 1;
         },
-        onMerge: vi.fn()
+        onMerge: vi.fn(),
+        onToggleFavourite: vi.fn()
       }
     });
 

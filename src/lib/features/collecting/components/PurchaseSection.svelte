@@ -10,6 +10,7 @@
   import { isDepositAboveTotal } from '../schemas/collection-form';
   import type { SellerView } from '#lib/bindings.ts';
   import type { PurchaseFormState } from '#lib/features/collecting/types/AddModelFormTypes.ts';
+  import { sellerOptions } from '#lib/utils/seller-options.ts';
 
   interface Props {
     /** Purchase state bound two-way */
@@ -42,7 +43,6 @@
     'border-border bg-background text-foreground placeholder:text-muted-foreground focus:border-primary/60 focus:ring-primary/30';
 
   // Map sellers to FormSelect option shape
-  const sellerOptions = $derived(sellers.map((s) => ({ value: s.id, label: s.name })));
 
   // Purchase conditions
   const purchaseConditionOptions = [
@@ -115,7 +115,7 @@
         <FormSelect
           id="seller"
           label="{m.add_model_seller()} {m.add_model_optional()}"
-          options={sellerOptions}
+          options={sellerOptions(sellers)}
           bind:value={purchase.sellerId}
           placeholder="-- {m.add_model_seller()} --"
           onQuickAdd={onQuickAddSeller}

@@ -22,7 +22,8 @@ pub async fn list_sellers(
             created_at,
             updated_at,
             version,
-            is_system_seeded
+            is_system_seeded,
+            is_favourite
         FROM sellers
         ORDER BY name
     "#;
@@ -56,7 +57,8 @@ pub async fn find_seller_by_id(
             created_at,
             updated_at,
             version,
-            is_system_seeded
+            is_system_seeded,
+            is_favourite
         FROM sellers
         WHERE id = ?
     "#;
@@ -191,6 +193,21 @@ pub async fn upsert_seller(
         .bind(country_code)
         .bind(created_at)
         .bind(updated_at)
+        .execute(executor)
+        .await?;
+
+    Ok(())
+}
+
+/// Store whether a seller is a favourite: nothing when it is undecided.
+pub async fn set_seller_favourite(
+    executor: &mut sqlx::SqliteConnection,
+    id: &str,
+    is_favourite: Option<bool>,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("UPDATE sellers SET is_favourite = ?2 WHERE id = ?1")
+        .bind(id)
+        .bind(is_favourite)
         .execute(executor)
         .await?;
 

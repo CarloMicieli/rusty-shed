@@ -6,6 +6,7 @@
   import * as m from '#lib/paraglide/messages.js';
   import type { PurchaseErrors, PurchaseForm } from '#lib/schemas/purchase-form.ts';
   import { powerMethodOptions, scaleOptions } from '#lib/utils/enum-options.ts';
+  import { sellerOptions } from '#lib/utils/seller-options.ts';
 
   interface Props {
     values: PurchaseForm;
@@ -24,7 +25,7 @@
   <FormSelect
     id="purchase-seller"
     label={m.purchase_seller_label()}
-    options={sellers.map(({ id: value, name: label }) => ({ value, label }))}
+    options={sellerOptions(sellers)}
     bind:value={values.sellerId}
     emptyOption={{ value: '', label: m.track_purchase_field_no_seller() }}
     error={errors.sellerId}

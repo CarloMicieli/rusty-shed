@@ -12,6 +12,7 @@ use crate::core::infrastructure::error::CommandError;
 use crate::core::infrastructure::runtime_id_provider::RuntimeIdProvider;
 use crate::purchases::application::ValuePurchase;
 use crate::purchases::domain::{PurchaseKind, PurchaseValuesUowExt};
+use crate::sellers::application::favourite_frequent_seller::FavouriteFrequentSeller;
 use crate::state::AppState;
 use garde::Validate;
 use tracing::info;
@@ -121,6 +122,7 @@ pub async fn add_scenery_kit_purchase_inner(
         .pricing()
         .quote([input.price.currency], input.purchase_date)
         .await?;
+    let seller_id = input.seller_id.clone();
     let mut unit_of_work = state.unit_of_work().await?;
     let result = AddSceneryPurchaseUseCase::execute(
         &mut unit_of_work,
@@ -136,6 +138,7 @@ pub async fn add_scenery_kit_purchase_inner(
         &quote,
     )
     .await?;
+    FavouriteFrequentSeller::execute(&mut unit_of_work, seller_id.as_ref()).await?;
     unit_of_work.commit().await?;
     Ok(result)
 }
@@ -167,6 +170,7 @@ pub async fn update_scenery_kit_purchase_inner(
         .pricing()
         .quote_change(current.as_ref(), input.price.currency, input.purchase_date)
         .await?;
+    let seller_id = input.seller_id.clone();
     let mut unit_of_work = state.unit_of_work().await?;
     UpdateSceneryPurchaseUseCase::execute(
         &mut unit_of_work,
@@ -182,6 +186,7 @@ pub async fn update_scenery_kit_purchase_inner(
         &quote,
     )
     .await?;
+    FavouriteFrequentSeller::execute(&mut unit_of_work, seller_id.as_ref()).await?;
     unit_of_work.commit().await?;
     Ok(())
 }

@@ -47,6 +47,12 @@ impl UpdateSellerUseCase {
             ));
         }
 
+        let favourite = sellers
+            .iter()
+            .find(|s| s.id == input.id)
+            .map(|s| s.favourite)
+            .unwrap_or_default();
+
         let now = Utc::now();
         let created_at = input.created_at.unwrap_or(now);
         let address_fields = AddressFields {
@@ -75,6 +81,7 @@ impl UpdateSellerUseCase {
             address,
             metadata,
             is_system_seeded: false,
+            favourite,
             pending_events: Vec::new(),
         };
 
@@ -120,7 +127,7 @@ mod tests {
     use crate::core::domain::domain_error::DomainError;
     use crate::core::domain::identifiers::Identifier;
     use crate::sellers::application::testing::FakeUow;
-    use crate::sellers::domain::MockSellersRepository;
+    use crate::sellers::domain::{FavouriteStatus, MockSellersRepository};
     use pretty_assertions::assert_eq;
 
     fn base_input() -> UpdateSellerInput {
@@ -152,6 +159,7 @@ mod tests {
             address: None,
             metadata: Metadata::default(),
             is_system_seeded: false,
+            favourite: FavouriteStatus::default(),
             pending_events: Vec::new(),
         }
     }

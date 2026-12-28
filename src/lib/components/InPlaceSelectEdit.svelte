@@ -20,11 +20,8 @@
    * ```
    */
   import * as m from '#lib/paraglide/messages.js';
-
-  interface SelectOption {
-    value: string;
-    label: string;
-  }
+  import type { SelectOption } from '#lib/types/select-option.ts';
+  import SelectOptionLabel from './SelectOptionLabel.svelte';
 
   interface InPlaceSelectEditProps {
     /** Current selected value. */
@@ -188,6 +185,14 @@
       onkeydown={handleListKeydown}
     >
       {#each options as option, i (option.value)}
+        {#if option.group && option.group !== options[i - 1]?.group}
+          <li
+            role="presentation"
+            class="px-3 pt-2 pb-1 text-left text-[10px] font-bold text-muted-foreground uppercase"
+          >
+            {option.group}
+          </li>
+        {/if}
         <li
           role="option"
           aria-selected={option.value === value}
@@ -203,7 +208,7 @@
             }
           }}
         >
-          {option.label}
+          <SelectOptionLabel {option} />
         </li>
       {/each}
     </ul>

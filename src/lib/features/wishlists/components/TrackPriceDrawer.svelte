@@ -21,6 +21,7 @@
   import { getErrorMessage } from '#lib/shared/domain/index.ts';
   import { focusFirstError } from '#lib/utils/first-error.ts';
   import { getWishlistContext } from '../WishlistState.svelte';
+  import { sellerOptions } from '#lib/utils/seller-options.ts';
 
   interface Props {
     open?: boolean;
@@ -60,8 +61,6 @@
     defaults(initialValues(), validators),
     { id: formId, SPA: true, dataType: 'json', validators }
   );
-
-  const sellerOptions = $derived(sellers.map(({ id, name }) => ({ value: id, label: name })));
 
   function initialValues(): TrackedPriceForm {
     return {
@@ -146,7 +145,7 @@
     <FormSelect
       id="track-price-seller"
       label={m.track_purchase_field_seller()}
-      options={sellerOptions}
+      options={sellerOptions(sellers)}
       bind:value={$form.sellerId}
       placeholder={m.wishlist_price_seller_placeholder()}
       error={$errors.sellerId?.[0]}
