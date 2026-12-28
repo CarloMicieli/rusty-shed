@@ -2,6 +2,7 @@ use crate::core::domain::Language;
 use crate::core::domain::domain_error::DomainError;
 use crate::train_formations::domain::formation::formation_element::FormationElement;
 use crate::train_formations::domain::formation::matching::MatchRule;
+use crate::train_formations::domain::formation::place_details::PlaceDetails;
 use crate::train_formations::domain::{FormationElementView, TrainFormationsUowExt};
 use uuid::Uuid;
 
@@ -32,6 +33,7 @@ impl AddFormationElementUseCase {
             position_order: formation.elements.len() as i32,
             traction_override: 0,
             match_rule: MatchRule::default(),
+            details: PlaceDetails::default(),
         });
         formation.set_match_rule(&element_id, match_rule, &slot)?;
         if let Some(vehicle_id) = owned_rolling_stock_id {
@@ -55,7 +57,7 @@ mod tests {
     use crate::train_formations::domain::formation::assignment::SlotRequirement;
     use crate::train_formations::domain::formation::train_formation::TrainFormation;
     use crate::train_formations::domain::repository::MockTrainFormationsRepository;
-    use crate::train_formations::domain::views::FormationElementView;
+    use crate::train_formations::domain::views::{FormationElementView, PlaceDetailsView};
 
     fn empty_formation(id: &str) -> TrainFormation {
         TrainFormation {
@@ -90,6 +92,7 @@ mod tests {
             stock_not_found: false,
             traction_override: 0,
             match_rule: MatchRule::default(),
+            details: PlaceDetailsView::default(),
             is_traction_slot: true,
         }
     }

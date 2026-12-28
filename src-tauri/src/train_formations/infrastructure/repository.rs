@@ -10,6 +10,7 @@ use crate::train_formations::domain::formation::assignment::{
     AssignmentSnapshot, OwnedVehicle, SlotRequirement,
 };
 use crate::train_formations::domain::formation::formation_element::FormationElement;
+use crate::train_formations::domain::formation::matching::VehicleProfile;
 use crate::train_formations::domain::formation::train_formation::{TrainFormation, is_same_name};
 use crate::train_formations::domain::views::{FormationCandidateView, FormationUsageView};
 use crate::train_formations::infrastructure::entities::{
@@ -32,7 +33,7 @@ const OWNED_VEHICLES: &str = r#"(SELECT ors.id, ci.id AS collection_item_id, ci.
                           rs.language_code, rs.category, rs.series_code, rs.road_number, rs.livery,
                           rs.prototype_id, rs.railway_company_id, rs.railway_company_name,
                           rs.variant_code, rs.series_label, rs.rolling_stock_type,
-                          rs.service_level, p.family_code, p.is_custom
+                          rs.service_level, rs.livery_id, p.family_code, p.is_custom
                    FROM owned_rolling_stocks ors
                    JOIN collection_items ci ON ci.id = ors.collection_item_id
                    JOIN rolling_stock_details rs ON rs.rolling_stock_id = ors.rolling_stock_id
@@ -54,6 +55,14 @@ const ELEMENT_DETAIL_COLUMNS: &str = r#"SELECT
                    fe.position_order,
                    fe.traction_override,
                    fe.match_rule,
+                   fe.service_level,
+                   fe.livery_id,
+                   fe.road_number,
+                   fe.note,
+                   fe.evidence,
+                   (SELECT t.name FROM livery_translations t WHERE t.livery_id = fe.livery_id
+                    ORDER BY t.language_code = ?1 DESC, t.language_code = 'en' DESC, t.language_code
+                    LIMIT 1) AS livery,
                    m.name AS model_manufacturer,
                    rm.product_code AS model_product_code,
                    v.collection_item_id AS assigned_collection_item_id,
@@ -200,7 +209,8 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
         let elements: Vec<FormationElementRow> = sqlx::query_as(
             r#"SELECT id, formation_id, prototype_id, owned_rolling_stock_id,
                       snapshot_series_code, snapshot_company_name,
-                      position_order, traction_override, match_rule, created_at, updated_at
+                      position_order, traction_override, match_rule, service_level, livery_id,
+                      road_number, note, evidence, created_at, updated_at
                FROM formation_elements
                WHERE formation_id = ?
                ORDER BY position_order ASC"#,
@@ -225,6 +235,7 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
                 position_order: e.position_order,
                 traction_override: e.traction_override,
                 match_rule: e.match_rule,
+                details: e.details,
             })
             .collect();
 
@@ -440,8 +451,9 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
             r#"INSERT INTO formation_elements
                (id, formation_id, prototype_id, owned_rolling_stock_id,
                 snapshot_series_code, snapshot_company_name,
-                position_order, traction_override, match_rule, created_at, updated_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"#,
+                position_order, traction_override, match_rule, service_level, livery_id,
+                road_number, note, evidence, created_at, updated_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"#,
         )
         .bind(&element.id)
         .bind(formation_id)
@@ -452,6 +464,11 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
         .bind(position)
         .bind(element.traction_override)
         .bind(element.match_rule)
+        .bind(element.details.service_level)
+        .bind(&element.details.livery_id)
+        .bind(&element.details.road_number)
+        .bind(&element.details.note)
+        .bind(element.details.evidence)
         .bind(&now)
         .bind(&now)
         .execute(&mut *self.conn)
@@ -705,6 +722,9 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
     ) -> Result<Vec<FormationCandidateView>, DomainError> {
         let element = self.get_element_view(element_id, lang).await?;
         let slot = self.slot_requirement(element.prototype.id.as_ref()).await?;
+        let formation = self.find_by_element_id(element_id).await?;
+        let wanted =
+            VehicleProfile::of_place(&element.prototype, &formation.element(element_id)?.details);
         self.owned_vehicle_rows(None, lang)
             .await?
             .into_iter()
@@ -714,9 +734,7 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
                     category: row.category,
                 })
             })
-            .map(|row| {
-                mappers::owned_vehicle_row_to_candidate(row, &element.prototype, element.match_rule)
-            })
+            .map(|row| mappers::owned_vehicle_row_to_candidate(row, &wanted, element.match_rule))
             .collect()
     }
 
@@ -731,6 +749,44 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
         .execute(&mut *self.conn)
         .await
         .map_err(|e| DomainError::infrastructure(e.to_string()))?
+        .rows_affected();
+        if rows == 0 {
+            return Err(DomainError::not_found("FormationElement", &element.id));
+        }
+        Ok(())
+    }
+
+    /// Save what is known of the vehicle of an element.
+    pub async fn save_details(&mut self, element: &FormationElement) -> Result<(), DomainError> {
+        let details = &element.details;
+        let rows = sqlx::query(
+            "UPDATE formation_elements
+             SET service_level = ?, livery_id = ?, road_number = ?, note = ?, evidence = ?,
+                 updated_at = ?
+             WHERE id = ?",
+        )
+        .bind(details.service_level)
+        .bind(&details.livery_id)
+        .bind(&details.road_number)
+        .bind(&details.note)
+        .bind(details.evidence)
+        .bind(Utc::now().to_rfc3339())
+        .bind(&element.id)
+        .execute(&mut *self.conn)
+        .await
+        .map_err(|e| match &e {
+            sqlx::Error::Database(error) if error.is_foreign_key_violation() => {
+                DomainError::not_found(
+                    "Livery",
+                    details
+                        .livery_id
+                        .as_ref()
+                        .map(ToString::to_string)
+                        .unwrap_or_default(),
+                )
+            }
+            _ => DomainError::infrastructure(e.to_string()),
+        })?
         .rows_affected();
         if rows == 0 {
             return Err(DomainError::not_found("FormationElement", &element.id));
@@ -838,7 +894,7 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
             {
                 vehicle = Some(mappers::owned_vehicle_row_to_candidate(
                     found,
-                    &prototype,
+                    &VehicleProfile::of_place(&prototype, &row.details),
                     row.match_rule,
                 )?);
             }
@@ -1070,6 +1126,13 @@ impl TrainFormationsRepository for SqlxTrainFormationRepository<'_> {
         self.save_match_rule(element).await
     }
 
+    async fn save_element_details(
+        &mut self,
+        element: &FormationElement,
+    ) -> Result<(), DomainError> {
+        self.save_details(element).await
+    }
+
     async fn get_element_candidates(
         &mut self,
         element_id: &str,
@@ -1128,15 +1191,22 @@ mod tests {
     use super::{SqlxTrainFormationRepository, TrainFormationsRepository, TrainFormationsUowExt};
     use crate::core::domain::Language;
     use crate::core::domain::domain_error::{DomainError, RefusalReason};
+    use crate::core::domain::identifiers::Identifier;
     use crate::core::infrastructure::unit_of_work::SqliteUnitOfWork;
+    use crate::prototypes::domain::classification::ServiceLevel;
+    use crate::prototypes::domain::livery::{LiveryId, LiveryRepository};
+    use crate::prototypes::infrastructure::livery::SqliteLiveryRepository;
     use crate::train_formations::application::add_formation_element::AddFormationElementUseCase;
     use crate::train_formations::application::assign_rolling_stock_to_element::AssignRollingStockToElementUseCase;
     use crate::train_formations::application::move_rolling_stock_to_element::MoveRollingStockToElementUseCase;
     use crate::train_formations::application::set_match_rule::SetMatchRuleUseCase;
+    use crate::train_formations::application::set_place_details::SetPlaceDetailsUseCase;
+    use crate::train_formations::domain::PlaceDetailsView;
     use crate::train_formations::domain::formation::formation_element::FormationElement;
     use crate::train_formations::domain::formation::matching::{
         MatchAspect, MatchOutcome, MatchRule,
     };
+    use crate::train_formations::domain::formation::place_details::{Evidence, PlaceDetails};
     use crate::train_formations::domain::formation::train_formation::TrainFormation;
     use crate::train_formations::domain::{AssignedModelView, FormationElementView};
     use chrono::Utc;
@@ -1217,6 +1287,7 @@ mod tests {
             position_order: 0,
             traction_override: 0,
             match_rule: MatchRule::default(),
+            details: PlaceDetails::default(),
         };
         repo.add_element(id, &slot).await.expect("add slot");
     }
@@ -1312,6 +1383,7 @@ mod tests {
                 position_order: position as i32,
                 traction_override: 0,
                 match_rule: MatchRule::default(),
+                details: PlaceDetails::default(),
             };
             repo.add_element("tf", &element).await.expect("add element");
         }
@@ -1549,6 +1621,7 @@ mod tests {
                     position_order: pos,
                     traction_override: 0,
                     match_rule: MatchRule::default(),
+                    details: PlaceDetails::default(),
                 };
                 repo.add_element("tf-del-1", &el)
                     .await
@@ -1592,6 +1665,7 @@ mod tests {
             position_order: 0,
             traction_override: 0,
             match_rule: MatchRule::default(),
+            details: PlaceDetails::default(),
         };
         repo.add_element("tf-trac-1", &loco)
             .await
@@ -1636,6 +1710,7 @@ mod tests {
                     position_order: pos,
                     traction_override: 0,
                     match_rule: MatchRule::default(),
+                    details: PlaceDetails::default(),
                 };
                 repo.add_element("tf-shift-1", &element)
                     .await
@@ -1702,6 +1777,7 @@ mod tests {
                     position_order: pos,
                     traction_override: 0,
                     match_rule: MatchRule::default(),
+                    details: PlaceDetails::default(),
                 };
                 repo.add_element("tf-shift-first", &element)
                     .await
@@ -1755,6 +1831,7 @@ mod tests {
                 position_order: pos,
                 traction_override: 0,
                 match_rule: MatchRule::default(),
+                details: PlaceDetails::default(),
             };
             repo.add_element("tf-reorder-dup", &element)
                 .await
@@ -1798,6 +1875,7 @@ mod tests {
                 position_order: pos,
                 traction_override: 0,
                 match_rule: MatchRule::default(),
+                details: PlaceDetails::default(),
             };
             repo.add_element("tf-reorder-miss", &element)
                 .await
@@ -1840,6 +1918,7 @@ mod tests {
             position_order: 0,
             traction_override: 0,
             match_rule: MatchRule::default(),
+            details: PlaceDetails::default(),
         };
         let f2_el = FormationElement {
             id: "el-rf-2".into(),
@@ -1849,6 +1928,7 @@ mod tests {
             position_order: 0,
             traction_override: 0,
             match_rule: MatchRule::default(),
+            details: PlaceDetails::default(),
         };
         repo.add_element("tf-reorder-foreign-1", &f1_el)
             .await
@@ -1900,6 +1980,7 @@ mod tests {
             position_order: 0,
             traction_override: 0,
             match_rule: MatchRule::default(),
+            details: PlaceDetails::default(),
         };
         repo.add_element("tf-assign", &element)
             .await
@@ -2018,6 +2099,85 @@ mod tests {
             vehicle.map(|vehicle| &vehicle.comparison),
             Some(&candidates[0].comparison)
         );
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_save_what_the_real_train_had(pool: SqlitePool) {
+        insert_test_companies(&pool).await;
+        insert_prototype(&pool, "coach", "PASSENGER_CAR").await;
+        insert_owned_stock_for_prototype(&pool, "ors", "rs", "coach").await;
+        sqlx::raw_sql(
+            "INSERT INTO liveries (id, railway_company_id, code)
+             VALUES ('trn:livery:grey', 'trn:railway-company:fs', 'grey');
+             INSERT INTO livery_translations (livery_id, language_code, name)
+             VALUES ('trn:livery:grey', 'it', 'Grigio');
+             UPDATE rolling_stocks SET road_number = '61 83', service_level_override = 'FIRST';",
+        )
+        .execute(&pool)
+        .await
+        .expect("insert the livery");
+
+        let mut uow = SqliteUnitOfWork::new(&pool).await.expect("create uow");
+        let mut repo = SqlxTrainFormationRepository::new(&mut uow.tx);
+        save_formation_of(&mut repo, &["coach"]).await;
+        let view = assign(&mut repo, "el-0", Some("ors"))
+            .await
+            .expect("assign");
+        assert_eq!(view.details, PlaceDetailsView::default());
+        let vehicle = view.assigned_vehicle.expect("vehicle");
+        assert_eq!(vehicle.comparison.outcome, MatchOutcome::Meets);
+
+        let details = |livery: &str| PlaceDetails {
+            service_level: Some(ServiceLevel::Second),
+            livery_id: Some(LiveryId::new_from_parts(&[livery])),
+            road_number: Some("61-83".into()),
+            note: Some("From a photo".into()),
+            evidence: Some(Evidence::Documented),
+        };
+        let set = async |repo: &mut SqlxTrainFormationRepository<'_>, details: PlaceDetails| {
+            SetPlaceDetailsUseCase::execute(
+                &mut ConnectionUow(&mut *repo.conn),
+                "el-0".into(),
+                details,
+                Language::English,
+            )
+            .await
+        };
+        let missing = set(&mut repo, details("missing")).await;
+        assert!(matches!(missing, Err(DomainError::NotFound { .. })));
+
+        let view = set(&mut repo, details("grey")).await.expect("details");
+        assert_eq!(
+            view.details,
+            PlaceDetailsView {
+                service_level: Some(ServiceLevel::Second),
+                livery_id: Some(LiveryId::new_from_parts(&["grey"])),
+                livery: Some("Grigio".into()),
+                road_number: Some("61-83".into()),
+                note: Some("From a photo".into()),
+                evidence: Some(Evidence::Documented),
+            }
+        );
+        let vehicle = view.assigned_vehicle.expect("vehicle");
+        assert_eq!(vehicle.comparison.different, [MatchAspect::ServiceLevel]);
+        assert_eq!(vehicle.comparison.unknown, [MatchAspect::Livery]);
+        let candidates = repo
+            .list_candidates("el-0", Language::English)
+            .await
+            .expect("candidates");
+        assert_eq!(candidates[0].comparison, vehicle.comparison);
+
+        // The livery is in use now, though no model has it
+        let in_use = SqliteLiveryRepository::new(&mut *repo.conn)
+            .find_usage_count(&LiveryId::new_from_parts(&["grey"]))
+            .await
+            .expect("count");
+        assert_eq!(in_use, 1);
+
+        let view = set(&mut repo, PlaceDetails::default())
+            .await
+            .expect("clear");
+        assert_eq!(view.details, PlaceDetailsView::default());
     }
 
     #[sqlx::test(migrations = "./migrations")]
@@ -2308,6 +2468,7 @@ mod tests {
             position_order: 0,
             traction_override: 0,
             match_rule: MatchRule::default(),
+            details: PlaceDetails::default(),
         };
         repo.add_element("tf-assign-missing", &element)
             .await
@@ -2364,6 +2525,7 @@ mod tests {
                 position_order: 0,
                 traction_override: 0,
                 match_rule: MatchRule::default(),
+                details: PlaceDetails::default(),
             };
             repo.add_element("tf-restrict-1", &element)
                 .await

@@ -360,6 +360,7 @@ fn create_specta_builder() -> Builder<tauri::Wry> {
             train_formations_command_handlers::get_formation_usages,
             train_formations_command_handlers::get_formation_candidates,
             train_formations_command_handlers::set_match_rule,
+            train_formations_command_handlers::set_place_details,
             train_formations_command_handlers::set_traction_override,
             train_formations_command_handlers::get_formation_categories,
             train_formations_command_handlers::create_formation_category

@@ -1804,6 +1804,36 @@
           "type": "string",
           "enum": ["PROTOTYPE", "FAMILY"],
           "description": "Whether only the prototype is right for the element, or its whole family; the prototype when omitted"
+        },
+        "serviceLevel": {
+          "type": "string",
+          "enum": [
+            "FIRST",
+            "SECOND",
+            "THIRD",
+            "FIRST_SECOND",
+            "SECOND_THIRD",
+            "FIRST_SECOND_THIRD"
+          ],
+          "description": "Class of the real vehicle, when it is not the one of the prototype"
+        },
+        "liveryId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "References liveries[].id; the livery of the real vehicle"
+        },
+        "roadNumber": {
+          "type": "string",
+          "description": "Road number of the real vehicle"
+        },
+        "note": {
+          "type": "string",
+          "description": "Note about the real vehicle"
+        },
+        "evidence": {
+          "type": "string",
+          "enum": ["DOCUMENTED", "ASSUMED"],
+          "description": "Whether a source tells what the element was, or it is a guess; not stated when omitted"
         }
       },
       "additionalProperties": false

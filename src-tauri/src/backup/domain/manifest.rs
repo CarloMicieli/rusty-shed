@@ -819,6 +819,18 @@ pub struct FormationElementRecord {
     /// `FAMILY` when any vehicle of the family is right; only the prototype is when missing
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub match_rule: Option<String>,
+    /// The class of the real vehicle, when it isn't the one of the prototype
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub service_level: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub livery_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub road_number: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
+    /// `DOCUMENTED` or `ASSUMED`
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub evidence: Option<String>,
 }
 
 /// A user wishlist with its items.

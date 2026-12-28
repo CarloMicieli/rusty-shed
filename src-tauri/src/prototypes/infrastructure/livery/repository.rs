@@ -68,7 +68,9 @@ impl<'conn> SqliteLiveryRepository<'conn> {
     ) -> Result<Vec<LiveryRow>, DomainError> {
         Ok(sqlx::query_as(
             r#"SELECT l.id, l.railway_company_id, rc.name AS railway_company_name, l.code, l.is_custom,
-                      (SELECT COUNT(*) FROM rolling_stocks rs WHERE rs.livery_id = l.id) AS usage_count,
+                      (SELECT COUNT(*) FROM rolling_stocks rs WHERE rs.livery_id = l.id)
+                          + (SELECT COUNT(*) FROM formation_elements fe WHERE fe.livery_id = l.id)
+                          AS usage_count,
                       MAX(CASE WHEN t.language_code = 'en' THEN t.name END) AS en,
                       MAX(CASE WHEN t.language_code = 'it' THEN t.name END) AS it,
                       MAX(CASE WHEN t.language_code = 'de' THEN t.name END) AS de,
@@ -147,12 +149,13 @@ impl LiveryRepository for SqliteLiveryRepository<'_> {
     }
 
     async fn find_usage_count(&mut self, id: &LiveryId) -> Result<i64, DomainError> {
-        Ok(
-            sqlx::query_scalar("SELECT COUNT(*) FROM rolling_stocks WHERE livery_id = ?1")
-                .bind(id)
-                .fetch_one(&mut *self.executor)
-                .await?,
+        Ok(sqlx::query_scalar(
+            "SELECT (SELECT COUNT(*) FROM rolling_stocks WHERE livery_id = ?1)
+                      + (SELECT COUNT(*) FROM formation_elements WHERE livery_id = ?1)",
         )
+        .bind(id)
+        .fetch_one(&mut *self.executor)
+        .await?)
     }
 
     async fn insert(&mut self, livery: &Livery) -> Result<(), DomainError> {

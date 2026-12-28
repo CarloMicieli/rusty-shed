@@ -17,6 +17,8 @@ const commands = vi.hoisted(() => ({
   setTractionOverride: vi.fn(),
   getFormationCandidates: vi.fn(),
   setMatchRule: vi.fn(),
+  setPlaceDetails: vi.fn(),
+  getLiveries: vi.fn(),
   getPrototypes: vi.fn(),
   createPrototype: vi.fn(),
   getRailwayCompanies: vi.fn()
@@ -27,6 +29,9 @@ const goto = vi.hoisted(() => vi.fn());
 
 vi.mock('#lib/bindings.ts', () => ({ commands }));
 vi.mock('#lib/features/depot/services/DepotService.ts', () => ({ getDepot }));
+vi.mock('#lib/features/prototypes/PrototypeLibrary.svelte.ts', async (importOriginal) =>
+  (await import('../mocks/prototype-library')).withPrototypeLibrary(importOriginal)
+);
 vi.mock('#lib/toaster.ts', () => ({ toaster }));
 vi.mock('$app/navigation', () => ({ goto }));
 vi.mock('$app/state', () => ({
@@ -35,13 +40,15 @@ vi.mock('$app/state', () => ({
 
 import FormationPage from '../../routes/train-formations/[id]/+page.svelte';
 import FormationsPage from '../../routes/train-formations/+page.svelte';
+import { makeLivery } from '../lib/features/prototypes/fixtures';
 import {
   makeCandidate,
   makeCategory,
   makeDetail,
   makeElement,
   makePrototype,
-  makeSummary
+  makeSummary,
+  noDetails
 } from '../lib/features/train-formations/fixtures';
 import TooltipHarness from './TooltipHarness.svelte';
 
@@ -497,6 +504,73 @@ describe('routes/train-formations/[id]/+page.svelte', () => {
           'en'
         )
       );
+    });
+  });
+
+  describe('with details of the real vehicles', () => {
+    const livery = makeLivery({
+      id: 'grey',
+      railwayCompanyId: coach.railwayCompanyId,
+      name: 'Slate grey'
+    });
+
+    it('shows them, and whether they are a guess', async () => {
+      const details = {
+        ...noDetails,
+        service_level: 'SECOND',
+        livery_id: 'grey',
+        livery: 'Slate grey',
+        road_number: '61 83',
+        note: 'Seen in Milan',
+        evidence: 'ASSUMED'
+      } as const;
+      commands.getTrainFormation.mockResolvedValue(
+        makeDetail({
+          id: 'tee',
+          elements: [makeElement({ prototype: coach, details }), elements[1]]
+        })
+      );
+      await renderPage(FormationPage);
+      const [described, plain] = screen.getAllByRole('listitem');
+      expect(described).toHaveTextContent('2nd class · Slate grey · 61 83');
+      expect(described).toHaveTextContent('Assumed');
+      expect(described).toHaveTextContent('Seen in Milan');
+      expect(plain).not.toHaveTextContent(/Assumed|Documented/);
+    });
+
+    it('saves them, and keeps the drawer open when it fails', async () => {
+      commands.getLiveries.mockResolvedValue([livery]);
+      commands.setPlaceDetails.mockRejectedValueOnce(new Error('Locked'));
+      commands.setPlaceDetails.mockResolvedValue(elements[1]);
+      await renderPage(FormationPage);
+      await chooseAction(/More actions: 2,/, 'Details of the real vehicle');
+      const drawer = within(await screen.findByRole('dialog'));
+      await fireEvent.input(drawer.getByLabelText('Road Number'), { target: { value: ' 61 83 ' } });
+      await fireEvent.input(drawer.getByLabelText('Note'), { target: { value: 'From a photo' } });
+      await fireEvent.click(drawer.getByRole('button', { name: 'Save' }));
+      expect(await drawer.findByRole('alert')).toBeInTheDocument();
+      await fireEvent.click(drawer.getByRole('button', { name: 'Save' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(commands.setPlaceDetails).toHaveBeenLastCalledWith(
+        'coach-slot',
+        {
+          service_level: null,
+          livery_id: null,
+          road_number: '61 83',
+          evidence: null,
+          note: 'From a photo'
+        },
+        'en'
+      );
+    });
+
+    it('offers a class only for the vehicles that have one', async () => {
+      commands.getLiveries.mockResolvedValue([livery]);
+      await renderPage(FormationPage);
+      await chooseAction(/More actions: 1,/, 'Details of the real vehicle');
+      const drawer = within(await screen.findByRole('dialog'));
+      expect(drawer.getByLabelText('How sure are you?')).toBeInTheDocument();
+      expect(drawer.queryByLabelText('Service Level')).not.toBeInTheDocument();
     });
   });
 

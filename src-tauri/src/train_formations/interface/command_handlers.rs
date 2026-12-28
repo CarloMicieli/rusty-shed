@@ -14,7 +14,8 @@ use crate::train_formations::application::{
     move_rolling_stock_to_element::MoveRollingStockToElementUseCase,
     remove_formation_element::RemoveFormationElementUseCase,
     reorder_formation_elements::ReorderFormationElementsUseCase,
-    set_match_rule::SetMatchRuleUseCase, set_traction_override::SetTractionOverrideUseCase,
+    set_match_rule::SetMatchRuleUseCase, set_place_details::SetPlaceDetailsUseCase,
+    set_traction_override::SetTractionOverrideUseCase,
     update_train_formation::UpdateTrainFormationUseCase,
 };
 use crate::train_formations::domain::{
@@ -24,7 +25,7 @@ use crate::train_formations::domain::{
 use crate::train_formations::interface::command_args::{
     AddFormationElementArgs, AssignRollingStockToElementArgs, CreateFormationCategoryArgs,
     CreateTrainFormationArgs, MoveRollingStockToElementArgs, ReorderFormationElementsArgs,
-    SetMatchRuleArgs, SetTractionOverrideArgs, UpdateTrainFormationArgs,
+    SetMatchRuleArgs, SetPlaceDetailsArgs, SetTractionOverrideArgs, UpdateTrainFormationArgs,
 };
 use garde::Validate;
 use tracing::info;
@@ -247,6 +248,22 @@ pub async fn set_match_rule_inner(
     Ok(result)
 }
 
+pub async fn set_place_details_inner(
+    state: &AppState,
+    element_id: String,
+    args: SetPlaceDetailsArgs,
+    lang: Language,
+) -> Result<FormationElementView, CommandError> {
+    info!("Setting the details of element {element_id}");
+
+    args.validate().map_err(CommandError::from)?;
+
+    let mut uow = state.unit_of_work().await?;
+    let result = SetPlaceDetailsUseCase::execute(&mut uow, element_id, args.into(), lang).await?;
+    uow.commit().await?;
+    Ok(result)
+}
+
 pub async fn set_traction_override_inner(
     state: &AppState,
     element_id: String,
@@ -419,6 +436,18 @@ pub async fn get_formation_candidates(
     lang: Language,
 ) -> Result<Vec<FormationCandidateView>, CommandError> {
     get_formation_candidates_inner(&state, element_id, lang).await
+}
+
+/// Note what the real train had at a formation element.
+#[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
+pub async fn set_place_details(
+    state: tauri::State<'_, AppState>,
+    element_id: String,
+    args: SetPlaceDetailsArgs,
+    lang: Language,
+) -> Result<FormationElementView, CommandError> {
+    set_place_details_inner(&state, element_id, args, lang).await
 }
 
 /// Choose which vehicles are the right ones for a formation element.

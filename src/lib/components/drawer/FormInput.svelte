@@ -9,6 +9,7 @@
     max?: string | number;
     /** Decimals are refused in a number unless this is given, e.g. as `any`. */
     step?: string | number;
+    maxLength?: number;
     placeholder?: string;
     value?: string | number | null;
     disabled?: boolean;

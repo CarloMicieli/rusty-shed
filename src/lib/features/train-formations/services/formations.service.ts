@@ -22,6 +22,7 @@ import type {
   AssignRollingStockToElementArgs,
   MoveRollingStockToElementArgs,
   SetMatchRuleArgs,
+  SetPlaceDetailsArgs,
   SetTractionOverrideArgs,
   PrototypeArgs,
   CreateFormationCategoryArgs
@@ -104,6 +105,13 @@ export async function setMatchRule(
   args: SetMatchRuleArgs
 ): Promise<SafeResult<FormationElementView>> {
   return safeCmd(() => commands.setMatchRule(elementId, args, getLocale()));
+}
+
+export async function setPlaceDetails(
+  elementId: string,
+  args: SetPlaceDetailsArgs
+): Promise<SafeResult<FormationElementView>> {
+  return safeCmd(() => commands.setPlaceDetails(elementId, args, getLocale()));
 }
 
 export async function setTractionOverride(

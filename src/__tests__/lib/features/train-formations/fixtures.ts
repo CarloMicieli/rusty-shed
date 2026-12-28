@@ -9,6 +9,15 @@ import { makePrototype } from '../prototypes/fixtures';
 
 export { makePrototype };
 
+export const noDetails: FormationElementView['details'] = {
+  service_level: null,
+  livery_id: null,
+  livery: null,
+  road_number: null,
+  note: null,
+  evidence: null
+};
+
 export function makeCategory(
   overrides: Partial<FormationCategoryView> = {}
 ): FormationCategoryView {
@@ -35,6 +44,7 @@ export function makeElement(overrides: Partial<FormationElementView> = {}): Form
     assigned_vehicle: null,
     traction_override: 0,
     match_rule: 'PROTOTYPE',
+    details: noDetails,
     is_traction_slot: prototype.isMotorized && !prototype.defaultIsDummy,
     ...overrides
   };
@@ -55,6 +65,8 @@ export function makeCandidate(
       series_label: null,
       rolling_stock_type: 'COMPARTMENT_COACH',
       service_level: 'SECOND',
+      livery: null,
+      road_number: null,
       ...facts
     },
     comparison: {

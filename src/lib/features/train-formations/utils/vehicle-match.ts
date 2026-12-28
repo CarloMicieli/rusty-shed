@@ -8,14 +8,17 @@ import * as m from '#lib/paraglide/messages.js';
 import { prototypeName } from '#lib/utils/prototypes.ts';
 import { getServiceLevelOptions, getSubcategoryOptions } from '#lib/utils/vehicle-options.ts';
 
-/** What a place asks for: its prototype, or the family of it */
-type Place = Pick<FormationElementView, 'prototype' | 'match_rule'>;
+/** What a place asks for: its prototype, or the family of it, and its details */
+type Place = Pick<FormationElementView, 'prototype' | 'match_rule' | 'details'>;
 
 /** A vehicle compared with a place */
 type Compared = Pick<FormationCandidateView, 'facts' | 'comparison'>;
 
 /** The family that the place accepts as a whole, if it does */
-export function acceptedFamily({ prototype, match_rule }: Place): string | null {
+export function acceptedFamily({
+  prototype,
+  match_rule
+}: Pick<Place, 'prototype' | 'match_rule'>): string | null {
   return match_rule === 'FAMILY' ? (prototype.familyCode ?? null) : null;
 }
 
@@ -24,7 +27,7 @@ function typeLabel({ category, rolling_stock_type }: VehicleFactsView): string {
   return (rolling_stock_type && options.find(({ id }) => id === rolling_stock_type)?.label) || '';
 }
 
-function classLabel({ service_level }: VehicleFactsView): string {
+export function classLabel({ service_level }: Pick<VehicleFactsView, 'service_level'>): string {
   return (
     (service_level && getServiceLevelOptions().find(({ id }) => id === service_level)?.label) || ''
   );
@@ -35,14 +38,16 @@ export function typeAndClass(facts: VehicleFactsView): string {
   return [typeLabel(facts), classLabel(facts)].filter(Boolean).join(' · ');
 }
 
-function factsOf({ prototype }: Place): VehicleFactsView {
+function factsOf({ prototype, details }: Place): VehicleFactsView {
   return {
     category: prototype.category,
     railway_company_name: prototype.railwayCompanyName,
     series_code: prototype.seriesCode,
     series_label: prototype.seriesLabel,
     rolling_stock_type: prototype.rollingStockType,
-    service_level: prototype.serviceLevel
+    service_level: details.service_level ?? prototype.serviceLevel,
+    livery: details.livery ?? null,
+    road_number: details.road_number ?? null
   };
 }
 
@@ -74,7 +79,30 @@ function aspectTexts(place: Place, facts: VehicleFactsView, aspect: MatchAspect)
         expected: classLabel(wanted),
         actual: classLabel(facts)
       };
+    case 'LIVERY':
+      return {
+        aspect: m.rolling_stock_field_livery(),
+        expected: wanted.livery ?? '',
+        actual: facts.livery ?? ''
+      };
+    case 'ROAD_NUMBER':
+      return {
+        aspect: m.rolling_stock_field_road_number(),
+        expected: wanted.road_number ?? '',
+        actual: facts.road_number ?? ''
+      };
   }
+}
+
+/** What is known of the real vehicle, besides its prototype: "2nd class · Red · 61 83" */
+export function placeSummary({ details }: Pick<FormationElementView, 'details'>): string {
+  return [
+    classLabel({ service_level: details.service_level ?? null }),
+    details.livery,
+    details.road_number
+  ]
+    .filter(Boolean)
+    .join(' · ');
 }
 
 /** Why the vehicle is not surely the one of the place: what was expected, and what is there */

@@ -6,6 +6,6 @@ pub mod views;
 pub use repository::{TrainFormationsRepository, TrainFormationsUowExt};
 pub use views::{
     AssignedModelView, AssignedVehicleView, FormationCandidateView, FormationCategoryView,
-    FormationElementView, FormationUsageView, TrainFormationDetail, TrainFormationSummary,
-    TrainFormationView, VehicleFactsView,
+    FormationElementView, FormationUsageView, PlaceDetailsView, TrainFormationDetail,
+    TrainFormationSummary, TrainFormationView, VehicleFactsView,
 };

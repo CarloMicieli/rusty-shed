@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   acceptedFamily,
-  matchDetails
+  matchDetails,
+  placeSummary
 } from '#lib/features/train-formations/utils/vehicle-match.ts';
-import { makeCandidate, makeElement, makePrototype } from '../fixtures';
+import { makeCandidate, makeElement, makePrototype, noDetails } from '../fixtures';
 
 const place = makeElement({
   match_rule: 'FAMILY',
@@ -62,5 +63,29 @@ describe('matchDetails', () => {
     expect(matchDetails(place, vehicle)).toEqual([
       'Service Level: expected 2nd class, not known for this model'
     ]);
+  });
+
+  it('names what the details of the place ask for', () => {
+    const described = {
+      ...place,
+      details: {
+        ...noDetails,
+        service_level: 'FIRST',
+        livery: 'Red and grey',
+        road_number: '61 83'
+      }
+    } as const;
+    const different = makeCandidate(
+      'other',
+      { outcome: 'SUBSTITUTE', different: ['SERVICE_LEVEL', 'LIVERY', 'ROAD_NUMBER'] },
+      { livery: 'XMPR', road_number: '61 84' }
+    );
+    expect(matchDetails(described, different)).toEqual([
+      'Service Level: expected 1st class, this is 2nd class',
+      'Livery: expected Red and grey, this is XMPR',
+      'Road Number: expected 61 83, this is 61 84'
+    ]);
+    expect(placeSummary(described)).toBe('1st class · Red and grey · 61 83');
+    expect(placeSummary(place)).toBe('');
   });
 });

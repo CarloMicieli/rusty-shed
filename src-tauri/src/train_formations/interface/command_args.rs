@@ -1,5 +1,8 @@
 use crate::core::domain::calendar::Year;
+use crate::prototypes::domain::classification::ServiceLevel;
+use crate::prototypes::domain::livery::LiveryId;
 use crate::train_formations::domain::formation::matching::MatchRule;
+use crate::train_formations::domain::formation::place_details::{Evidence, PlaceDetails};
 use garde::Validate;
 
 /// Arguments for `create_train_formation`.
@@ -98,6 +101,37 @@ pub struct SetTractionOverrideArgs {
 pub struct SetMatchRuleArgs {
     #[garde(skip)]
     pub match_rule: MatchRule,
+}
+
+/// Arguments for `set_place_details`; what is missing is cleared.
+#[derive(Debug, Clone, serde::Deserialize, specta::Type, Validate)]
+pub struct SetPlaceDetailsArgs {
+    #[garde(skip)]
+    pub service_level: Option<ServiceLevel>,
+
+    #[garde(skip)]
+    pub livery_id: Option<LiveryId>,
+
+    #[garde(inner(length(chars, max = 50)))]
+    pub road_number: Option<String>,
+
+    #[garde(inner(length(chars, max = 500)))]
+    pub note: Option<String>,
+
+    #[garde(skip)]
+    pub evidence: Option<Evidence>,
+}
+
+impl From<SetPlaceDetailsArgs> for PlaceDetails {
+    fn from(args: SetPlaceDetailsArgs) -> Self {
+        Self {
+            service_level: args.service_level,
+            livery_id: args.livery_id,
+            road_number: args.road_number,
+            note: args.note,
+            evidence: args.evidence,
+        }
+    }
 }
 
 /// Arguments for `create_formation_category`.

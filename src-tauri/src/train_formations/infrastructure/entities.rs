@@ -1,7 +1,9 @@
 use crate::catalog::domain::railway_company::RailwayCompanyId;
 use crate::prototypes::domain::classification::{RollingStockCategory, ServiceLevel};
+use crate::prototypes::domain::livery::LiveryId;
 use crate::prototypes::domain::prototype::PrototypeId;
 use crate::train_formations::domain::formation::matching::MatchRule;
+use crate::train_formations::domain::formation::place_details::PlaceDetails;
 use sqlx::FromRow;
 
 /// Row representation for `train_formations`.
@@ -31,6 +33,8 @@ pub struct FormationElementRow {
     pub position_order: i32,
     pub traction_override: i32,
     pub match_rule: MatchRule,
+    #[sqlx(flatten)]
+    pub details: PlaceDetails,
     pub created_at: String,
     pub updated_at: String,
 }
@@ -56,6 +60,9 @@ pub struct FormationElementDetailRow {
     pub position_order: i32,
     pub traction_override: i32,
     pub match_rule: MatchRule,
+    #[sqlx(flatten)]
+    pub details: PlaceDetails,
+    pub livery: Option<String>,
 
     // the article of the assigned vehicle, whether the user still has it or not
     pub model_manufacturer: Option<String>,
@@ -84,6 +91,9 @@ pub struct OwnedVehicleRow {
     pub is_custom: bool,
     pub rolling_stock_type: Option<String>,
     pub service_level: Option<ServiceLevel>,
+    pub livery_id: Option<LiveryId>,
+    pub livery: Option<String>,
+    pub road_number: Option<String>,
 }
 
 /// Summary row for the formation list page.

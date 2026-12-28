@@ -41,9 +41,10 @@ mod tests {
     use crate::train_formations::domain::formation::assignment::{OwnedVehicle, SlotRequirement};
     use crate::train_formations::domain::formation::formation_element::FormationElement;
     use crate::train_formations::domain::formation::matching::MatchRule;
+    use crate::train_formations::domain::formation::place_details::PlaceDetails;
     use crate::train_formations::domain::formation::train_formation::TrainFormation;
     use crate::train_formations::domain::repository::MockTrainFormationsRepository;
-    use crate::train_formations::domain::views::FormationElementView;
+    use crate::train_formations::domain::views::{FormationElementView, PlaceDetailsView};
     use pretty_assertions::assert_eq;
 
     fn make_element_view(id: &str, owned_rolling_stock_id: Option<String>) -> FormationElementView {
@@ -64,6 +65,7 @@ mod tests {
             stock_not_found: false,
             traction_override: 0,
             match_rule: MatchRule::default(),
+            details: PlaceDetailsView::default(),
             is_traction_slot: true,
         }
     }
@@ -79,6 +81,7 @@ mod tests {
             position_order: 0,
             traction_override: 0,
             match_rule: MatchRule::default(),
+            details: PlaceDetails::default(),
         });
         formation
     }

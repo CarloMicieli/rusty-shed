@@ -1178,10 +1178,13 @@ async fn export_prototypes_and_liveries_if_needed(
 
     let livery_rows: Vec<(String, String, String, bool)> = sqlx::query_as(
         "SELECT l.id, l.railway_company_id, l.code, l.is_custom FROM liveries l \
-         WHERE l.is_custom = 1 OR (?1 AND l.id IN (SELECT livery_id FROM rolling_stocks)) \
+         WHERE l.is_custom = 1 \
+            OR (?1 AND l.id IN (SELECT livery_id FROM rolling_stocks)) \
+            OR (?2 AND l.id IN (SELECT livery_id FROM formation_elements)) \
          ORDER BY l.id",
     )
     .bind(include_railway_models)
+    .bind(include_train_formations)
     .fetch_all(pool)
     .await
     .map_err(|e| ExportError::DatabaseError(e.to_string()))?;
@@ -1296,7 +1299,8 @@ async fn export_train_formations_if_needed(
         let elem_rows = sqlx::query(
             "SELECT id, prototype_id, owned_rolling_stock_id, snapshot_series_code, \
                     snapshot_company_name, position_order, traction_override, \
-                    NULLIF(match_rule, 'PROTOTYPE') AS match_rule \
+                    NULLIF(match_rule, 'PROTOTYPE') AS match_rule, \
+                    service_level, livery_id, road_number, note, evidence \
              FROM formation_elements \
              WHERE formation_id = ? ORDER BY position_order",
         )
@@ -1324,6 +1328,11 @@ async fn export_train_formations_if_needed(
                 "positionOrder": row.try_get::<i64, _>("position_order").ok(),
                 "tractionOverride": row.try_get::<i64, _>("traction_override").ok().unwrap_or(0),
                 "matchRule": optional_text("match_rule")?,
+                "serviceLevel": optional_text("service_level")?,
+                "liveryId": optional_text("livery_id")?,
+                "roadNumber": optional_text("road_number")?,
+                "note": optional_text("note")?,
+                "evidence": optional_text("evidence")?,
             })));
         }
 

@@ -1,6 +1,7 @@
 use crate::train_formations::domain::formation::assignment::AssignmentSnapshot;
 use crate::train_formations::domain::formation::formation_element::FormationElement;
 use crate::train_formations::domain::formation::matching::MatchRule;
+use crate::train_formations::domain::formation::place_details::PlaceDetails;
 use serde::{Deserialize, Serialize};
 
 /// Discrete events emitted by the `TrainFormation` aggregate.
@@ -55,6 +56,12 @@ pub enum TrainFormationEvent {
     MatchRuleSet {
         element_id: String,
         match_rule: MatchRule,
+    },
+
+    /// What is known of the vehicle of a slot was changed.
+    DetailsSet {
+        element_id: String,
+        details: PlaceDetails,
     },
 
     /// The formation was deleted.
