@@ -20,6 +20,7 @@ use crate::backup::infrastructure::schema_mapper::{
 use crate::core::infrastructure::unit_of_work::begin_write;
 use crate::maintenance::domain::SpareMovementId;
 use crate::media::infrastructure::image_layout::{ImageFolder, file_name};
+use crate::purchases::domain::PurchaseKind;
 use crate::purchases::infrastructure::REFRESH_COLLECTION_TOTALS;
 use crate::search::infrastructure::sqlite_global_search_repository::rebuild_search_index;
 use crate::wishlists::domain::wishlist_name::TakenNames;
@@ -417,28 +418,6 @@ impl SqliteImportRepository {
         Ok(saved.then_some(id))
     }
 
-    /// The items of the archive that are here under another id.
-    async fn items_known_elsewhere(
-        tx: &mut Transaction<'_, Sqlite>,
-        data: &DataContainerDto,
-        new_ids: &NewIdSets,
-    ) -> Result<HashSet<String>, BackupError> {
-        let mut known = HashSet::new();
-        for item in &data.collection_items {
-            if !new_ids.item_ids.contains(&item.id)
-                && !Self::exists_by_id(
-                    tx,
-                    "SELECT COUNT(1) FROM collection_items WHERE id = ?",
-                    &item.id,
-                )
-                .await?
-            {
-                known.insert(item.id.clone());
-            }
-        }
-        Ok(known)
-    }
-
     async fn ensure_default_collection(
         tx: &mut Transaction<'_, Sqlite>,
     ) -> Result<(), BackupError> {
@@ -609,8 +588,7 @@ impl SqliteImportRepository {
                 &ors.id,
             )
             .await?;
-            // Those of an item that is here under another id are here with it
-            if exists || log.is_known_elsewhere(&ors.id) {
+            if exists {
                 continue;
             }
 
@@ -701,9 +679,7 @@ impl SqliteImportRepository {
 
             if !ors_exists {
                 let owned_id = &item.owned_rolling_stock_id;
-                if !log.is_known_elsewhere(owned_id) {
-                    log.missing(ImportRecordType::DigitalRollingStocks, &item.id, owned_id);
-                }
+                log.missing(ImportRecordType::DigitalRollingStocks, &item.id, owned_id);
                 continue;
             }
 
@@ -1612,9 +1588,7 @@ impl SqliteImportRepository {
 
             if !item_exists {
                 let item_id = &card.collection_item_id;
-                if !log.is_known_elsewhere(item_id) {
-                    log.missing(ImportRecordType::MaintenanceCards, &card.id, item_id);
-                }
+                log.missing(ImportRecordType::MaintenanceCards, &card.id, item_id);
                 continue;
             }
 
@@ -1867,14 +1841,37 @@ impl SqliteImportRepository {
             added += 1;
 
             // A vehicle has one place at most in a formation. In an archive from before that rule
-            // it keeps the first, and the others are imported without it, as if never assigned.
+            // it keeps the first, and the others are imported without it. So is a place whose
+            // vehicle is not here: without it the train would be shorter.
             let mut elements: Vec<_> = formation.elements.iter().collect();
             elements.sort_by_key(|element| element.position_order);
             let mut vehicles: HashSet<&str> = HashSet::new();
-            for element in elements {
-                let element_label = format!("{label}: {}", element.position_order);
-                let vehicle = element.owned_rolling_stock_id.as_deref();
-                let is_repeated = vehicle.is_some_and(|id| vehicles.contains(id));
+            for (index, element) in elements.into_iter().enumerate() {
+                // Counted from 1, as on the page of the train
+                let element_label = format!("{label}: {}", index + 1);
+                let mut vehicle = element.owned_rolling_stock_id.as_deref();
+                let mut place_issue = None;
+                if let Some(id) = vehicle {
+                    if vehicles.contains(id) {
+                        place_issue = Some((ImportIssueReason::RepeatedVehicle, None));
+                    } else if log.is_unmatched_vehicle(id) {
+                        place_issue = Some((ImportIssueReason::PlaceWithoutVehicle, None));
+                    } else if !Self::exists_by_id(
+                        tx,
+                        "SELECT COUNT(1) FROM owned_rolling_stocks WHERE id = ?",
+                        id,
+                    )
+                    .await?
+                    {
+                        let detail = Some(id.to_string());
+                        place_issue = Some((ImportIssueReason::LinkRemoved, detail));
+                    }
+                }
+                // The place is empty, as if it never had a model
+                let is_emptied = place_issue.is_some();
+                if is_emptied {
+                    vehicle = None;
+                }
                 let mut livery_id = element.livery_id.as_deref();
                 let mut missing_livery = None;
                 if let Some(id) = livery_id
@@ -1894,18 +1891,18 @@ impl SqliteImportRepository {
                 .bind(&element.id)
                 .bind(&formation.id)
                 .bind(&element.prototype_id)
-                .bind(vehicle.filter(|_| !is_repeated))
+                .bind(vehicle)
                 .bind(
                     element
                         .snapshot_series_code
                         .as_ref()
-                        .filter(|_| !is_repeated),
+                        .filter(|_| !is_emptied),
                 )
                 .bind(
                     element
                         .snapshot_company_name
                         .as_ref()
-                        .filter(|_| !is_repeated),
+                        .filter(|_| !is_emptied),
                 )
                 .bind(element.position_order)
                 .bind(element.traction_override)
@@ -1928,12 +1925,12 @@ impl SqliteImportRepository {
                         Some(id.to_string()),
                     );
                 }
-                if is_repeated {
+                if let Some((reason, detail)) = place_issue {
                     log.add(
                         ImportRecordType::FormationElements,
                         &element_label,
-                        ImportIssueReason::RepeatedVehicle,
-                        None,
+                        reason,
+                        detail,
                     );
                 }
                 vehicles.extend(vehicle);
@@ -2462,6 +2459,7 @@ impl ImportRepository for SqliteImportRepository {
             data,
             repeated_model_ids,
             warnings: model_warnings,
+            vehicles,
             ..
         } = {
             let mut conn = self.pool.acquire().await.map_err(db_error)?;
@@ -2475,14 +2473,14 @@ impl ImportRepository for SqliteImportRepository {
             railway_company_dupes,
             mut railway_model_dupes,
             collection_item_dupes,
-            owned_rolling_stock_dupes,
+            mut owned_rolling_stock_dupes,
             seller_dupes,
             track_product_dupes,
             track_inventory_dupes,
             scenery_product_dupes,
             scenery_inventory_dupes,
             spare_product_dupes,
-            maintenance_card_dupes,
+            mut maintenance_card_dupes,
             formation_category_dupes,
             train_formation_dupes,
             prototype_dupes,
@@ -2490,7 +2488,7 @@ impl ImportRepository for SqliteImportRepository {
             wishlist_dupes,
             decoder_dupes,
             decoder_purchase_dupes,
-            digital_roster_dupes,
+            mut digital_roster_dupes,
             budget_dupes,
             extra_budget_dupes,
         ) = tokio::try_join!(
@@ -2519,6 +2517,14 @@ impl ImportRepository for SqliteImportRepository {
         )
         .map_err(|e| BackupError::DatabaseError(e.to_string()))?;
         railway_model_dupes.duplicate_ids.extend(repeated_model_ids);
+        for record in vehicles.skipped {
+            let dupes = match record.record_type {
+                ImportRecordType::OwnedRollingStocks => &mut owned_rolling_stock_dupes,
+                ImportRecordType::DigitalRollingStocks => &mut digital_roster_dupes,
+                _ => &mut maintenance_card_dupes,
+            };
+            dupes.duplicate_ids.push(record.id);
+        }
         let publication_dupes = checker.check_publications(&data).await?;
 
         Ok(AllDuplicates {
@@ -2562,7 +2568,7 @@ impl ImportRepository for SqliteImportRepository {
             .map_err(|e| BackupError::DatabaseError(e.to_string()))?;
 
         Self::ensure_default_collection(&mut tx).await?;
-        let known_purchases = known_purchases(&mut tx)
+        let mut known_purchases = known_purchases(&mut tx)
             .await
             .map_err(|e| BackupError::DatabaseError(e.to_string()))?;
 
@@ -2571,15 +2577,23 @@ impl ImportRepository for SqliteImportRepository {
             renamed_model_ids,
             repeated_model_ids,
             manufacturer_names,
+            vehicles,
             ..
         } = use_local_ids(&mut tx, data)
             .await
             .map_err(|e| BackupError::DatabaseError(e.to_string()))?;
         let data = &data;
-        let known_items = Self::items_known_elsewhere(&mut tx, data, &new_ids).await?;
+        // The purchase of an item that was here stays as it is, also when it has no price
+        known_purchases.extend(
+            data.collection_items
+                .iter()
+                .filter(|item| !new_ids.item_ids.contains(&item.id))
+                .map(|item| (PurchaseKind::RailwayModel, item.id.clone())),
+        );
+        let skipped_vehicles: Vec<_> = vehicles.skipped.iter().map(|r| r.record_type).collect();
         let mut acc = PersistAccumulator {
             renamed_model_ids,
-            log: IssueLog::new(data, manufacturer_names, &known_items),
+            log: IssueLog::new(data, manufacturer_names, vehicles),
             ..PersistAccumulator::default()
         };
 
@@ -2588,6 +2602,13 @@ impl ImportRepository for SqliteImportRepository {
         Self::persist_planning_sections(&mut tx, data, &new_ids, &mut acc).await?;
 
         acc.skipped.railway_models += repeated_model_ids.len() as u32;
+        for record_type in skipped_vehicles {
+            *match record_type {
+                ImportRecordType::OwnedRollingStocks => &mut acc.skipped.owned_rolling_stocks,
+                ImportRecordType::DigitalRollingStocks => &mut acc.skipped.digital_rolling_stocks,
+                _ => &mut acc.skipped.maintenance_cards,
+            } += 1;
+        }
 
         import_conversions(&mut tx, data, &known_purchases).await?;
         Self::refresh_collection_summary(&mut tx).await?;

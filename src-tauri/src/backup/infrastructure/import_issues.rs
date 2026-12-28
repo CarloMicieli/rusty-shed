@@ -3,6 +3,7 @@
 use crate::backup::domain::{
     BackupError, DataContainerDto, ImportIssue, ImportIssueReason, ImportRecordType,
 };
+use crate::backup::infrastructure::local_vehicles::LocalVehicles;
 use sqlx::error::ErrorKind;
 use std::collections::{HashMap, HashSet};
 
@@ -14,19 +15,19 @@ pub struct IssueLog {
     models: HashMap<String, String>,
     items: HashMap<String, String>,
     owned: HashMap<String, String>,
-    known_elsewhere: HashSet<String>,
+    unmatched_vehicles: HashSet<String>,
 }
 
 impl IssueLog {
-    /// `known_items` are the items of the archive that are here under another id.
+    /// Starts with what is left out because of the vehicles that are already here.
     pub fn new(
         data: &DataContainerDto,
         manufacturers: HashMap<String, String>,
-        known_items: &HashSet<String>,
+        vehicles: LocalVehicles,
     ) -> Self {
         let mut log = Self {
             manufacturers,
-            known_elsewhere: known_items.clone(),
+            unmatched_vehicles: vehicles.unmatched_ids,
             ..Self::default()
         };
         for model in &data.railway_models {
@@ -44,9 +45,10 @@ impl IssueLog {
         for owned in &data.owned_rolling_stocks {
             let name = log.item(&owned.collection_item_id);
             log.owned.insert(owned.id.clone(), name);
-            if known_items.contains(&owned.collection_item_id) {
-                log.known_elsewhere.insert(owned.id.clone());
-            }
+        }
+        for skipped in vehicles.skipped {
+            let label = log.item(&skipped.item_id);
+            log.add(skipped.record_type, &label, skipped.reason, skipped.detail);
         }
         log
     }
@@ -74,10 +76,9 @@ impl IssueLog {
         name(&self.owned, id)
     }
 
-    /// Whether an item, or one of its rolling stocks, is here under another id: what refers
-    /// to it was already here too, and leaving it out loses nothing.
-    pub fn is_known_elsewhere(&self, id: &str) -> bool {
-        self.known_elsewhere.contains(id)
+    /// Whether the item of a vehicle is already here, without a vehicle that matches it.
+    pub fn is_unmatched_vehicle(&self, id: &str) -> bool {
+        self.unmatched_vehicles.contains(id)
     }
 
     /// Reports a record that refers to one that is not here.
@@ -147,7 +148,7 @@ impl IssueLog {
         }
     }
 
-    /// How many records of a type were left out.
+    /// How many records of a type were left out, apart from those skipped as already here.
     pub fn left_out(&self, record_type: ImportRecordType) -> u32 {
         self.issues
             .iter()
@@ -155,7 +156,11 @@ impl IssueLog {
                 issue.record_type == record_type
                     && !matches!(
                         issue.reason,
-                        ImportIssueReason::LinkRemoved | ImportIssueReason::RepeatedVehicle
+                        ImportIssueReason::LinkRemoved
+                            | ImportIssueReason::RepeatedVehicle
+                            | ImportIssueReason::PlaceWithoutVehicle
+                            | ImportIssueReason::UnmatchedVehicle
+                            | ImportIssueReason::VehicleKept
                     )
             })
             .count() as u32

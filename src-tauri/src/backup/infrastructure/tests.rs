@@ -468,7 +468,7 @@ mod roundtrip {
             result.issues,
             [ImportIssue {
                 record_type: ImportRecordType::FormationElements,
-                record: "Test Formation: 1".into(),
+                record: "Test Formation: 2".into(),
                 reason: ImportIssueReason::RepeatedVehicle,
                 detail: None,
             }]
@@ -514,7 +514,7 @@ mod roundtrip {
             result.issues,
             [ImportIssue {
                 record_type: ImportRecordType::FormationElements,
-                record: "Test Formation: 0".into(),
+                record: "Test Formation: 1".into(),
                 reason: ImportIssueReason::LinkRemoved,
                 detail: Some("gone".into()),
             }]
@@ -3147,5 +3147,377 @@ mod roundtrip {
             .await
             .expect("query budget");
         assert_eq!(amount, 1, "the local budget stays");
+    }
+
+    // ── Items that are here under another id ──────────────────────────────────
+
+    const PLACE: &str = "SELECT position_order, owned_rolling_stock_id FROM formation_elements \
+         WHERE formation_id = ? ORDER BY position_order";
+
+    fn vehicle(id: &str, item: &str, stock: &str) -> serde_json::Value {
+        serde_json::json!({
+            "id": format!("trn:owned-rolling-stock:{id}"),
+            "collectionItemId": format!("trn:collection-item:{item}"),
+            "rollingStockId": format!("trn:rolling-stock:{stock}")
+        })
+    }
+
+    /// A train with one place for each vehicle.
+    fn train(id: &str, vehicles: &[&str]) -> serde_json::Value {
+        let elements: Vec<_> = vehicles
+            .iter()
+            .enumerate()
+            .map(|(position, vehicle)| {
+                serde_json::json!({
+                    "id": format!("{id}-{position}"), "prototypeId": "trn:prototype:E 656",
+                    "positionOrder": position, "tractionOverride": 0,
+                    "ownedRollingStockId": format!("trn:owned-rolling-stock:{vehicle}"),
+                    "snapshotSeriesCode": "E 656", "snapshotCompanyName": "FS"
+                })
+            })
+            .collect();
+        serde_json::json!({ "id": id, "name": id, "elements": elements })
+    }
+
+    fn roster(vehicle: &str, address: i64) -> serde_json::Value {
+        serde_json::json!({
+            "id": format!("trn:owned-rolling-stock:{vehicle}"),
+            "ownedRollingStockId": format!("trn:owned-rolling-stock:{vehicle}"),
+            "dccAddress": address
+        })
+    }
+
+    fn card(id: &str, item: &str, vehicle: Option<&str>) -> serde_json::Value {
+        let mut card = serde_json::json!({
+            "id": id, "collectionItemId": format!("trn:collection-item:{item}"),
+            "lastMaintenanceDate": "2026-02-01",
+            "events": [{ "id": format!("{id}-event"), "date": "2026-02-01", "type": "CLEANING" }]
+        });
+        if let Some(vehicle) = vehicle {
+            card["ownedRollingStockId"] = format!("trn:owned-rolling-stock:{vehicle}").into();
+        }
+        card
+    }
+
+    /// Imports the data, and checks that the preview had promised the same numbers.
+    async fn import_as_previewed(pool: &sqlx::SqlitePool, data: DataContainerDto) -> ImportResult {
+        let preview = SqliteImportRepository::new(pool.clone())
+            .check_duplicates(&data)
+            .await
+            .expect("preview");
+        let result = import_data(pool, data).await;
+        let numbers = |counts: &RecordCounts| {
+            [
+                counts.collection_items,
+                counts.owned_rolling_stocks,
+                counts.digital_rolling_stocks,
+                counts.maintenance_cards,
+                counts.train_formations,
+            ]
+        };
+        let promised = [
+            &preview.collection_item_dupes,
+            &preview.owned_rolling_stock_dupes,
+            &preview.digital_roster_dupes,
+            &preview.maintenance_card_dupes,
+            &preview.train_formation_dupes,
+        ];
+        assert_eq!(
+            promised.map(|dupes| dupes.new_count() as u32),
+            numbers(&result.added)
+        );
+        assert_eq!(
+            promised.map(|dupes| dupes.duplicate_count() as u32),
+            numbers(&result.skipped)
+        );
+        result
+    }
+
+    async fn places(pool: &sqlx::SqlitePool, train: &str) -> Vec<(i64, Option<String>)> {
+        sqlx::query_as(PLACE)
+            .bind(train)
+            .fetch_all(pool)
+            .await
+            .expect("query places")
+    }
+
+    fn owned_id(id: &str) -> Option<String> {
+        Some(format!("trn:owned-rolling-stock:{id}"))
+    }
+
+    /// The same locomotive in the collection and in the backup, under other ids. The model has
+    /// its id from the product code, so only those of its rolling stock differ.
+    fn one_locomotive(id: &str) -> serde_json::Value {
+        let mut locomotive = model("a", "1", "LOCOMOTIVES", &["E 656"]);
+        locomotive["rollingStocks"][0]["id"] = format!("trn:rolling-stock:{id}").into();
+        serde_json::json!({
+            "railwayModels": [locomotive],
+            "collectionItems": [item(id, "a")],
+            "ownedRollingStocks": [vehicle(id, id, id)]
+        })
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_link_imported_records_to_the_local_vehicle(pool: sqlx::SqlitePool) {
+        import_data(&pool, archive_data(one_locomotive("local"))).await;
+        let mut backup = one_locomotive("x");
+        backup["trainFormations"] = serde_json::json!([train("train", &["x"])]);
+        backup["maintenanceCards"] = serde_json::json!([card("card", "x", Some("x"))]);
+
+        for (added, skipped) in [(1, 0), (0, 1)] {
+            let result = import_as_previewed(&pool, archive_data(backup.clone())).await;
+            assert_eq!(reasons(&result), []);
+            assert_eq!(result.added.train_formations, added);
+            assert_eq!(result.added.maintenance_cards, added);
+            assert_eq!(result.skipped.maintenance_cards, skipped);
+            assert_eq!(result.skipped.owned_rolling_stocks, 1);
+        }
+
+        assert_eq!(places(&pool, "train").await, [(0, owned_id("local"))]);
+        let card: String = sqlx::query_scalar(
+            "SELECT owned_rolling_stock_id FROM maintenance_cards WHERE id = 'card'",
+        )
+        .fetch_one(&pool)
+        .await
+        .expect("query card");
+        assert_eq!(Some(card), owned_id("local"));
+        for table in [
+            "rolling_stocks",
+            "owned_rolling_stocks",
+            "maintenance_events",
+        ] {
+            assert_eq!(count(&pool, table).await, 1, "{table}");
+        }
+    }
+
+    /// A purchase without a price here must not get the converted value of the one in the backup.
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_not_convert_the_purchase_of_a_local_item(pool: sqlx::SqlitePool) {
+        let mut local = one_locomotive("local");
+        let purchase = &mut local["collectionItems"][0]["purchase"];
+        purchase.as_object_mut().expect("purchase").remove("price");
+        import_data(&pool, archive_data(local)).await;
+        let mut backup = one_locomotive("x");
+        backup["collectionItems"][0]["purchase"]["conversion"] = serde_json::json!({
+            "value": { "amount": 900, "currency": "CHF" },
+            "rate": "0.9", "rateDate": "2026-01-10", "provider": "ECB"
+        });
+
+        import_as_previewed(&pool, archive_data(backup)).await;
+
+        let converted: Option<i64> =
+            sqlx::query_scalar("SELECT normalized_amount FROM purchase_infos")
+                .fetch_one(&pool)
+                .await
+                .expect("query purchase");
+        assert_eq!(converted, None);
+    }
+
+    /// Archives from before cards had a vehicle state only the item.
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_find_the_vehicle_of_an_old_maintenance_card(pool: sqlx::SqlitePool) {
+        import_data(&pool, archive_data(one_locomotive("local"))).await;
+        let mut backup = one_locomotive("x");
+        backup["maintenanceCards"] = serde_json::json!([card("card", "x", None)]);
+
+        let result = import_as_previewed(&pool, archive_data(backup)).await;
+
+        assert_eq!(reasons(&result), []);
+        assert_eq!(result.added.maintenance_cards, 1);
+        assert_eq!(count(&pool, "owned_rolling_stocks").await, 1);
+    }
+
+    /// The vehicle here keeps its address and its card, and the report names those left out.
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_never_overwrite_the_data_of_the_local_vehicle(pool: sqlx::SqlitePool) {
+        let mut local = one_locomotive("local");
+        local["ownedRollingStocks"][0]["dccAddress"] = 3.into();
+        local["maintenanceCards"] = serde_json::json!([card("mine", "local", Some("local"))]);
+        import_data(&pool, archive_data(local)).await;
+
+        let import = |address: i64| {
+            let mut backup = one_locomotive("x");
+            backup["digitalRollingStocks"] = serde_json::json!([roster("x", address)]);
+            backup["maintenanceCards"] = serde_json::json!([card("card", "x", Some("x"))]);
+            import_as_previewed(&pool, archive_data(backup))
+        };
+        let card_kept = (
+            ImportRecordType::MaintenanceCards,
+            ImportIssueReason::VehicleKept,
+        );
+        let address_kept = (
+            ImportRecordType::DigitalRollingStocks,
+            ImportIssueReason::VehicleKept,
+        );
+
+        // The same address says nothing new
+        assert_eq!(reasons(&import(3).await), [card_kept]);
+        let result = import(7).await;
+        assert_eq!(reasons(&result), [address_kept, card_kept]);
+        assert_eq!(result.issues[0].record, "ACME 1 (2026-01-10)");
+        assert_eq!(result.issues[0].detail.as_deref(), Some("DCC 7"));
+
+        let address: i64 = sqlx::query_scalar("SELECT dcc_address FROM owned_rolling_stocks")
+            .fetch_one(&pool)
+            .await
+            .expect("query address");
+        assert_eq!(address, 3);
+        assert_eq!(count(&pool, "maintenance_cards").await, 1);
+    }
+
+    /// The set here has two equal wagons, and the one in the backup has three.
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_keep_the_place_of_a_vehicle_that_is_not_here(pool: sqlx::SqlitePool) {
+        let set = || model("set", "5", "TRAIN_SETS", &["UIC-Y", "UIC-Y", "UIC-Y"]);
+        import_data(
+            &pool,
+            archive_data(serde_json::json!({
+                "railwayModels": [set()],
+                "collectionItems": [item("local", "set")],
+                "ownedRollingStocks": [
+                    vehicle("l0", "local", "set-0"),
+                    vehicle("l1", "local", "set-1")
+                ]
+            })),
+        )
+        .await;
+
+        let result = import_as_previewed(
+            &pool,
+            archive_data(serde_json::json!({
+                "railwayModels": [set()],
+                "collectionItems": [item("x", "set")],
+                "ownedRollingStocks": [
+                    vehicle("x2", "x", "set-2"),
+                    vehicle("x1", "x", "set-1"),
+                    vehicle("x0", "x", "set-0")
+                ],
+                "digitalRollingStocks": [roster("x2", 5)],
+                "maintenanceCards": [card("card", "x", Some("x2")), card("old", "x", None)],
+                "trainFormations": [train("train", &["x0", "x1", "x2", "x1"])]
+            })),
+        )
+        .await;
+
+        assert_eq!(
+            places(&pool, "train").await,
+            [
+                (0, owned_id("l0")),
+                (1, owned_id("l1")),
+                (2, None),
+                (3, None)
+            ]
+        );
+        let unmatched = ImportIssueReason::UnmatchedVehicle;
+        assert_eq!(
+            reasons(&result),
+            [
+                (ImportRecordType::OwnedRollingStocks, unmatched),
+                (ImportRecordType::DigitalRollingStocks, unmatched),
+                (ImportRecordType::MaintenanceCards, unmatched),
+                (ImportRecordType::MaintenanceCards, unmatched),
+                (
+                    ImportRecordType::FormationElements,
+                    ImportIssueReason::PlaceWithoutVehicle
+                ),
+                (
+                    ImportRecordType::FormationElements,
+                    ImportIssueReason::RepeatedVehicle
+                ),
+            ]
+        );
+        // The third place, as the page of the train counts them
+        assert_eq!(result.issues[4].record, "train: 3");
+        assert_eq!(count(&pool, "owned_rolling_stocks").await, 2);
+        let snapshots: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM formation_elements WHERE snapshot_series_code IS NOT NULL",
+        )
+        .fetch_one(&pool)
+        .await
+        .expect("count snapshots");
+        assert_eq!(snapshots, 2, "an empty place never had a model");
+    }
+
+    /// Equal wagons, whose rolling stocks have other ids too.
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_match_each_equal_vehicle_once(pool: sqlx::SqlitePool) {
+        let set = |id: &str| {
+            let mut set = model("set", "5", "TRAIN_SETS", &["UIC-Y", "UIC-Y"]);
+            for index in 0..2 {
+                set["rollingStocks"][index]["id"] = format!("trn:rolling-stock:{id}{index}").into();
+            }
+            serde_json::json!({
+                "railwayModels": [set],
+                "collectionItems": [item(id, "set")],
+                "ownedRollingStocks": [
+                    vehicle(&format!("{id}0"), id, &format!("{id}0")),
+                    vehicle(&format!("{id}1"), id, &format!("{id}1"))
+                ]
+            })
+        };
+        import_data(&pool, archive_data(set("local"))).await;
+        let mut backup = set("x");
+        backup["trainFormations"] = serde_json::json!([train("train", &["x0", "x1"])]);
+
+        let result = import_as_previewed(&pool, archive_data(backup)).await;
+
+        assert_eq!(reasons(&result), []);
+        assert_eq!(
+            places(&pool, "train").await,
+            [(0, owned_id("local0")), (1, owned_id("local1"))]
+        );
+        assert_eq!(count(&pool, "rolling_stocks").await, 2);
+    }
+
+    /// Of two copies added on the same day, the sold one stands for the sold one.
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_match_a_sold_copy_with_the_sold_one(pool: sqlx::SqlitePool) {
+        let copies = |sold: &str, kept: &str| {
+            let mut content = one_locomotive("stock");
+            let mut sold_item = item(sold, "a");
+            sold_item["purchase"]["type"] = "sold".into();
+            sold_item["purchase"]["saleDate"] = "2026-03-01".into();
+            content["collectionItems"] = serde_json::json!([sold_item, item(kept, "a")]);
+            content["ownedRollingStocks"] =
+                serde_json::json!([vehicle(sold, sold, "stock"), vehicle(kept, kept, "stock")]);
+            content
+        };
+        let mut local = copies("local-sold", "local-kept");
+        let items = local["collectionItems"].as_array_mut().expect("items");
+        items.reverse();
+        import_data(&pool, archive_data(local)).await;
+        let mut backup = copies("x-sold", "x-kept");
+        backup["trainFormations"] = serde_json::json!([train("train", &["x-sold", "x-kept"])]);
+
+        let result = import_as_previewed(&pool, archive_data(backup)).await;
+
+        assert_eq!(reasons(&result), []);
+        assert_eq!(result.skipped.collection_items, 2);
+        assert_eq!(
+            places(&pool, "train").await,
+            [(0, owned_id("local-sold")), (1, owned_id("local-kept"))]
+        );
+    }
+
+    /// Sold here after the backup: it is still the same item, not a new one.
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_match_an_item_removed_since_the_backup(pool: sqlx::SqlitePool) {
+        let mut local = one_locomotive("local");
+        local["collectionItems"][0]["removedDate"] = "2026-03-01".into();
+        import_data(&pool, archive_data(local)).await;
+        let mut backup = one_locomotive("x");
+        backup["trainFormations"] = serde_json::json!([train("train", &["x"])]);
+
+        let result = import_as_previewed(&pool, archive_data(backup)).await;
+
+        assert_eq!(reasons(&result), []);
+        assert_eq!(result.skipped.collection_items, 1);
+        assert_eq!(places(&pool, "train").await, [(0, owned_id("local"))]);
+        let removed: Option<String> =
+            sqlx::query_scalar("SELECT removed_date FROM collection_items")
+                .fetch_one(&pool)
+                .await
+                .expect("query item");
+        assert_eq!(removed.as_deref(), Some("2026-03-01"));
     }
 }

@@ -41,4 +41,26 @@ describe('describeIssue', () => {
       }).detail
     ).toBe('Imported without its model, which already has another place in the same formation');
   });
+
+  it.each([
+    [
+      'formationElements',
+      'placeWithoutVehicle',
+      "Imported without its model, which doesn't match any model in your collection"
+    ],
+    [
+      'maintenanceCards',
+      'unmatchedVehicle',
+      'Left out: the article is already in your collection, but without this model'
+    ],
+    [
+      'digitalRollingStocks',
+      'vehicleKept',
+      'Left out: this model is already in your collection and keeps the data it has there'
+    ]
+  ] as const)('explains what happened to %s: %s', (recordType, reason, detail) => {
+    expect(describeIssue({ recordType, record: 'ACME 1', reason, detail: null }).detail).toBe(
+      detail
+    );
+  });
 });

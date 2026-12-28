@@ -9,7 +9,7 @@ use crate::backup::domain::{
     TrackProductRecord, TrainFormationRecord, WishlistRecord,
 };
 use sqlx::SqlitePool;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
 /// Service for detecting duplicate records in the database before import.
 ///
@@ -140,39 +140,20 @@ impl DuplicateChecker {
         Ok(result)
     }
 
-    /// Check for collection items already present, by id or by railway model and added date.
+    /// Check for collection items already present, by id.
     ///
-    /// The id alone is enough: the added date may have been edited here since the export.
-    /// Several copies of a model can be added on the same day, so an item here stands for
-    /// one item of the archive only.
+    /// Those known here under another id must have been given the local one before.
     pub async fn check_collection_items(
         &self,
         items: &[CollectionItemRecord],
     ) -> Result<DuplicateCheckResult, sqlx::Error> {
         let mut result = DuplicateCheckResult::default();
-        let archive_ids: HashSet<&str> = items.iter().map(|item| item.id.as_str()).collect();
-        let local: Vec<(String, String, String)> =
-            sqlx::query_as("SELECT id, railway_model_id, added_date FROM collection_items")
-                .fetch_all(&self.pool)
-                .await?;
-        let local_ids: HashSet<&str> = local.iter().map(|(id, ..)| id.as_str()).collect();
-        let mut copies: HashMap<(&str, &str), u32> = HashMap::new();
-        for (id, model, date) in &local {
-            if !archive_ids.contains(id.as_str()) {
-                *copies.entry((model, date)).or_default() += 1;
-            }
-        }
-
         for item in items {
-            let copy = copies.get_mut(&(item.railway_model_id.as_str(), item.added_date.as_str()));
-            let exists = local_ids.contains(item.id.as_str())
-                || copy.is_some_and(|count| match count {
-                    0 => false,
-                    _ => {
-                        *count -= 1;
-                        true
-                    }
-                });
+            let exists: bool =
+                sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM collection_items WHERE id = ?)")
+                    .bind(&item.id)
+                    .fetch_one(&self.pool)
+                    .await?;
             let ids = match exists {
                 true => &mut result.duplicate_ids,
                 false => &mut result.new_ids,

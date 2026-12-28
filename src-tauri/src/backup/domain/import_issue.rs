@@ -54,6 +54,13 @@ pub enum ImportIssueReason {
     /// The place in a formation was imported, but without its vehicle, which has another place in
     /// the same formation
     RepeatedVehicle,
+    /// The place in a formation was imported, but without its vehicle, which has no counterpart
+    /// in the item that is already here
+    PlaceWithoutVehicle,
+    /// It belongs to an item that is already here, without a vehicle that matches this one
+    UnmatchedVehicle,
+    /// The vehicle is already here, and keeps the data it has
+    VehicleKept,
     /// Another record here has the same identifier
     AlreadyExists,
     /// One of its values is not allowed

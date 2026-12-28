@@ -4,9 +4,11 @@
 //! liveries by company and code, and railway
 //! models are recognised by manufacturer, product code and content: a record already present
 //! may have another id here. Such a record is not inserted, so whatever refers to it must
-//! refer to the local one instead. The same goes for a model repeated within the archive.
+//! refer to the local one instead. The same goes for a model repeated within the archive, and for
+//! the collection items and their vehicles, which have their own module.
 
 use crate::backup::domain::{DataContainerDto, ImportWarning, RailwayModelRecord};
+use crate::backup::infrastructure::local_vehicles::{LocalVehicles, use_local_vehicles};
 use sqlx::SqliteConnection;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
@@ -25,6 +27,8 @@ pub struct LocalizedData {
     pub warnings: Vec<ImportWarning>,
     /// Names of the manufacturers of the archive, by the id in use here
     pub manufacturer_names: HashMap<String, String>,
+    /// What is left out because of the vehicles that are already here
+    pub vehicles: LocalVehicles,
 }
 
 /// The manufacturer and product code of a model.
@@ -273,9 +277,8 @@ pub async fn use_local_ids(
         match find_local_model(conn, &model).await? {
             LocalModel::Present(local_id) => {
                 note_renamed(&mut models, &archive_id, Some(local_id));
-                if rename(&mut model.id, &models) {
-                    match_rolling_stocks(conn, &mut model, &mut rolling_stocks).await?;
-                }
+                rename(&mut model.id, &models);
+                match_rolling_stocks(conn, &mut model, &mut rolling_stocks).await?;
             }
             LocalModel::OtherProduct(description) => {
                 warnings.shared(&code, &model, description);
@@ -384,17 +387,23 @@ pub async fn use_local_ids(
         rename_optional(&mut element.livery_id, &liveries);
     }
 
+    let vehicles = use_local_vehicles(conn, &mut data).await?;
+
     Ok(LocalizedData {
         data,
         renamed_model_ids: models.into_values().collect(),
         repeated_model_ids,
         warnings: warnings.into_warnings(&names),
         manufacturer_names: names,
+        vehicles,
     })
 }
 
 /// Pairs the rolling stocks of a model already present with the local ones, each used once,
 /// so that they are not inserted a second time.
+///
+/// The model may have the same id here, as it comes from the product code, and still have
+/// rolling stocks with other ids.
 async fn match_rolling_stocks(
     conn: &mut SqliteConnection,
     model: &mut RailwayModelRecord,
@@ -408,7 +417,17 @@ async fn match_rolling_stocks(
     .fetch_all(conn)
     .await?;
 
+    let local_ids: HashSet<String> = local.iter().map(|(id, ..)| id.clone()).collect();
+    let is_known = |id: &Option<String>| id.as_ref().is_some_and(|id| local_ids.contains(id));
+    local.retain(|(id, ..)| {
+        let mut archived = model.rolling_stocks.iter();
+        !archived.any(|stock| stock.id.as_ref() == Some(id))
+    });
+
     for rolling_stock in &mut model.rolling_stocks {
+        if is_known(&rolling_stock.id) {
+            continue;
+        }
         let position = local.iter().position(|(_, prototype, road)| {
             *prototype == rolling_stock.prototype_id && *road == rolling_stock.road_number
         });
