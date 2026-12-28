@@ -1859,8 +1859,15 @@ impl SqliteImportRepository {
             }
             added += 1;
 
-            for element in &formation.elements {
+            // A vehicle has one place at most in a formation. In an archive from before that rule
+            // it keeps the first, and the others are imported without it, as if never assigned.
+            let mut elements: Vec<_> = formation.elements.iter().collect();
+            elements.sort_by_key(|element| element.position_order);
+            let mut vehicles: HashSet<&str> = HashSet::new();
+            for element in elements {
                 let element_label = format!("{label}: {}", element.position_order);
+                let vehicle = element.owned_rolling_stock_id.as_deref();
+                let is_repeated = vehicle.is_some_and(|id| vehicles.contains(id));
                 let result = sqlx::query(
                     "INSERT INTO formation_elements \
                      (id, formation_id, prototype_id, owned_rolling_stock_id, \
@@ -1871,14 +1878,35 @@ impl SqliteImportRepository {
                 .bind(&element.id)
                 .bind(&formation.id)
                 .bind(&element.prototype_id)
-                .bind(&element.owned_rolling_stock_id)
-                .bind(&element.snapshot_series_code)
-                .bind(&element.snapshot_company_name)
+                .bind(vehicle.filter(|_| !is_repeated))
+                .bind(
+                    element
+                        .snapshot_series_code
+                        .as_ref()
+                        .filter(|_| !is_repeated),
+                )
+                .bind(
+                    element
+                        .snapshot_company_name
+                        .as_ref()
+                        .filter(|_| !is_repeated),
+                )
                 .bind(element.position_order)
                 .bind(element.traction_override)
                 .execute(&mut **tx)
                 .await;
-                log.saved(ImportRecordType::FormationElements, &element_label, result)?;
+                if !log.saved(ImportRecordType::FormationElements, &element_label, result)? {
+                    continue;
+                }
+                if is_repeated {
+                    log.add(
+                        ImportRecordType::FormationElements,
+                        &element_label,
+                        ImportIssueReason::RepeatedVehicle,
+                        None,
+                    );
+                }
+                vehicles.extend(vehicle);
             }
         }
 

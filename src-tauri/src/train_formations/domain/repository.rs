@@ -1,5 +1,6 @@
 use crate::core::domain::Language;
 use crate::core::domain::domain_error::DomainError;
+use crate::train_formations::domain::formation::assignment::{OwnedVehicle, SlotRequirement};
 use crate::train_formations::domain::formation::formation_element::FormationElement;
 use crate::train_formations::domain::formation::train_formation::TrainFormation;
 use crate::train_formations::domain::views::{
@@ -20,6 +21,28 @@ pub trait TrainFormationsRepository: Send + Sync {
     ///
     /// Returns [`DomainError::NotFound`] when no matching record exists.
     async fn find_formation_by_id(&mut self, id: &str) -> Result<TrainFormation, DomainError>;
+
+    /// Load the formation that an element belongs to.
+    ///
+    /// Returns [`DomainError::NotFound`] when no element has the ID.
+    async fn find_formation_by_element_id(
+        &mut self,
+        element_id: &str,
+    ) -> Result<TrainFormation, DomainError>;
+
+    /// What a slot with the given prototype asks for.
+    ///
+    /// Returns [`DomainError::NotFound`] when the prototype doesn't exist.
+    async fn find_slot_requirement(
+        &mut self,
+        prototype_id: &str,
+    ) -> Result<SlotRequirement, DomainError>;
+
+    /// Find a vehicle that the user has at home.
+    ///
+    /// Returns [`DomainError::NotFound`] when it doesn't exist, was sold or removed, or is a
+    /// preorder that has yet to arrive.
+    async fn find_owned_vehicle(&mut self, id: &str) -> Result<OwnedVehicle, DomainError>;
 
     /// Persist (upsert) a formation aggregate.
     async fn save_formation(&mut self, formation: &TrainFormation) -> Result<(), DomainError>;
@@ -71,15 +94,11 @@ pub trait TrainFormationsRepository: Send + Sync {
         lang: Language,
     ) -> Result<FormationElementView, DomainError>;
 
-    /// Assign or unassign an owned rolling-stock model to an element.
-    ///
-    /// Pass `None` to unassign.
-    async fn assign_rolling_stock_to_element(
+    /// Persist the model assigned to an element, with its snapshot, or that it has none.
+    async fn save_element_assignment(
         &mut self,
-        element_id: &str,
-        owned_rolling_stock_id: Option<String>,
-        lang: Language,
-    ) -> Result<FormationElementView, DomainError>;
+        element: &FormationElement,
+    ) -> Result<(), DomainError>;
 
     /// Override the traction status of an element.
     ///

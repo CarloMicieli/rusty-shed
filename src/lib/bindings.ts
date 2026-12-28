@@ -3380,6 +3380,11 @@ export type ImportIssueReason =
 "missingReference" |
 /**  The record was imported, but without a link to something that is not here */
 "linkRemoved" |
+/**
+ *  The place in a formation was imported, but without its vehicle, which has another place in
+ *  the same formation
+ */
+"repeatedVehicle" |
 /**  Another record here has the same identifier */
 "alreadyExists" |
 /**  One of its values is not allowed */
@@ -5492,7 +5497,9 @@ export type RefusalReason =
 /**  The first year comes after the last one. */
 { code: "INVALID_YEARS" } |
 /**  The vehicle is of another kind than its place in the formation. */
-{ code: "INCOMPATIBLE_VEHICLE" } | { code: "INVALID_IMAGE" } |
+{ code: "INCOMPATIBLE_VEHICLE" } |
+/**  The vehicle already has another place in the same formation. */
+{ code: "VEHICLE_IN_FORMATION" } | { code: "INVALID_IMAGE" } |
 /**  The backup comes from an unsupported version of the app. */
 { code: "UNSUPPORTED_VERSION" } | { code: "INVALID_PACKAGE"; detail: string } |
 /**  The message starts with a code of its own. */

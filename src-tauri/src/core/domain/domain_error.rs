@@ -66,6 +66,8 @@ pub enum RefusalReason {
     InvalidYears,
     /// The vehicle is of another kind than its place in the formation.
     IncompatibleVehicle,
+    /// The vehicle already has another place in the same formation.
+    VehicleInFormation,
     InvalidImage,
     /// The backup comes from an unsupported version of the app.
     UnsupportedVersion,
