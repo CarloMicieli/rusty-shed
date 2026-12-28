@@ -6,7 +6,7 @@
   import { Skeleton } from '#lib/components/ui/skeleton/index.ts';
   import { QuickAddEntityForm, type QuickAddEntity } from '#lib/features/quick-add/index.ts';
   import * as m from '#lib/paraglide/messages.js';
-  import { getToastMessage, type NormalizedError } from '#lib/shared/domain/index.ts';
+  import { getErrorMessage, type NormalizedError } from '#lib/shared/domain/index.ts';
   import { toaster } from '#lib/toaster.ts';
   import type { LibraryEntityRow } from '../../library-types';
   import { getLibraryContext } from '../../LibraryState.svelte';
@@ -85,13 +85,13 @@
   function deleteErrorMessage(error: NormalizedError): string {
     if (error.reason?.code === 'PROTECTED') return m.settings_library_delete_error_protected();
     if (error.reason?.code === 'IN_USE') return m.settings_library_delete_error_in_use();
-    return m.settings_library_delete_error_generic({ message: getToastMessage(error) });
+    return m.settings_library_delete_error_generic({ message: getErrorMessage(error) });
   }
 
   function mergeErrorMessage(error: NormalizedError): string {
     return error.reason?.code === 'PROTECTED'
       ? m.settings_library_merge_error_protected()
-      : m.settings_library_merge_error_generic({ message: getToastMessage(error) });
+      : m.settings_library_merge_error_generic({ message: getErrorMessage(error) });
   }
 
   async function handleDelete(): Promise<void> {
@@ -145,7 +145,7 @@
       class="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-destructive/50 bg-destructive/10 p-4 text-sm"
       role="alert"
     >
-      <p>{getToastMessage(library.error)}</p>
+      <p>{getErrorMessage(library.error)}</p>
       <Button variant="outline" disabled={library.isLoading} onclick={() => void library.load()}>
         {m.errors_retry_page()}
       </Button>

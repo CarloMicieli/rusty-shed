@@ -12,7 +12,7 @@ vi.mock('#lib/services/debug.ts', () => ({
 
 vi.mock('#lib/shared/domain/index.ts', async (original) => ({
   ...(await original<object>()),
-  getToastMessage: vi.fn((error: unknown) => String(error))
+  getErrorMessage: vi.fn((error: unknown) => String(error))
 }));
 
 import { DebugState } from '#lib/features/debug/DebugState.svelte.ts';

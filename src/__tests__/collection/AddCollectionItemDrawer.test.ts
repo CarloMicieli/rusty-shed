@@ -336,7 +336,9 @@ describe('AddCollectionItemDrawer', () => {
 
     await waitFor(() => {
       expect(mockCollectionState.addRailwayModel).toHaveBeenCalledOnce();
-      expect(mockToaster.error).toHaveBeenCalledWith('save failed', { duration: 5000 });
+      expect(mockToaster.error).toHaveBeenCalledWith('error_toast_database', {
+        duration: 5000
+      });
     });
     expect(onSuccess).not.toHaveBeenCalled();
   });

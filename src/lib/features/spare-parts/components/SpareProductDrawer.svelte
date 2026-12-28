@@ -77,7 +77,6 @@
     if (!args) return;
     const result = await editor.save(product?.id ?? null, args);
     if (!result.ok) {
-      console.error('[SpareParts] Failed to save the product:', result.error);
       saveError =
         result.error.kind === 'conflict'
           ? m.spare_parts_error_duplicate_name()

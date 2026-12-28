@@ -5,7 +5,7 @@
   import { Input } from '#lib/components/ui/input/index.ts';
   import Loader2 from '@lucide/svelte/icons/loader-2';
   import * as m from '#lib/paraglide/messages.js';
-  import { getToastMessage } from '#lib/shared/domain/index.ts';
+  import { getErrorMessage } from '#lib/shared/domain/index.ts';
   import { getCloudBackupContext } from '../CloudBackupState.svelte';
 
   interface Props {
@@ -41,7 +41,7 @@
     const result = await cloud.restore(backupId);
     isRestoring = false;
     if (!result.ok) {
-      errorMessage = getToastMessage(result.error);
+      errorMessage = getErrorMessage(result.error);
       return;
     }
 

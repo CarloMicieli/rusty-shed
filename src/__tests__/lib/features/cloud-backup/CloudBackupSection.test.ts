@@ -81,7 +81,9 @@ describe('CloudBackupSection', () => {
   it('tries again to load the account', async () => {
     commands.cloudBackupGetConnectionStatus.mockRejectedValueOnce(failure);
     show();
-    expect(await screen.findByRole('alert')).toHaveTextContent('Database error occurred');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      "The database can't be read or changed."
+    );
     await fireEvent.click(screen.getByRole('alert').querySelector('button')!);
     expect(await screen.findByText('Connected as person@example.com')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
@@ -105,7 +107,7 @@ describe('CloudBackupSection', () => {
     commands.cloudBackupRestore.mockRejectedValue(failure);
     show();
     await fireEvent.click(await confirmRestore());
-    expect(await screen.findByText('Database error occurred')).toBeInTheDocument();
+    expect(await screen.findByText("The database can't be read or changed.")).toBeInTheDocument();
     expect(screen.getByRole('alertdialog')).toBeInTheDocument();
     expect(toaster.success).not.toHaveBeenCalled();
   });

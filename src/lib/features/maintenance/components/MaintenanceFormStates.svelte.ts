@@ -6,6 +6,7 @@ import type {
   SpareProductView
 } from '#lib/bindings.ts';
 import { getErrorMessage, type SafeResult } from '#lib/shared/domain/index.ts';
+import { logged } from '#lib/shared/services/index.ts';
 import * as service from '../services/MaintenanceService';
 import { serviceableVehicles } from '../utils/maintenance-entries';
 
@@ -32,13 +33,15 @@ export class ServiceableVehicles {
     const request = ++this.#request;
     this.#isLoading = true;
     this.#error = null;
-    const result = await service.getCollectionItems();
+    const result = await logged(
+      '[Maintenance] Failed to load the vehicles',
+      service.getCollectionItems()
+    );
     if (request !== this.#request) return;
     this.#isLoading = false;
     if (result.ok) {
       this.#vehicles = serviceableVehicles(result.data);
     } else {
-      console.error('[Maintenance] Failed to load the vehicles:', result.error);
       this.#error = getErrorMessage(result.error);
     }
   }
@@ -93,15 +96,15 @@ export class LogMaintenanceForm {
     this.#isLoading = true;
     this.#isLoaded = false;
     this.#hasFailed = false;
-    const result = await service.getServiceFormData();
+    const result = await logged(
+      '[Maintenance] Failed to load the vehicles and their cards',
+      service.getServiceFormData()
+    );
     if (request !== this.#vehiclesRequest) return;
     this.#isLoading = false;
     this.#isLoaded = result.ok;
     this.#hasFailed = !result.ok;
-    if (!result.ok) {
-      console.error('[Maintenance] Failed to load the vehicles and their cards:', result.error);
-      return;
-    }
+    if (!result.ok) return;
     this.#vehicles = serviceableVehicles(result.data.items, vehicleId);
     this.#cards = result.data.cards;
   }
@@ -109,14 +112,16 @@ export class LogMaintenanceForm {
   async loadSpareProducts(): Promise<void> {
     const request = ++this.#sparePartsRequest;
     this.#sparePartsFailed = false;
-    const result = await service.getSpareProducts();
+    const result = await logged(
+      '[Maintenance] Failed to load the spare parts',
+      service.getSpareProducts()
+    );
     if (request !== this.#sparePartsRequest) return;
     this.#sparePartsFailed = !result.ok;
     if (result.ok) this.#spareProducts = result.data;
-    else console.error('[Maintenance] Failed to load the spare parts:', result.error);
   }
 
   save(args: LogMaintenanceArgs): Promise<SafeResult<MaintenanceCardId>> {
-    return service.logMaintenance(args);
+    return logged('[Maintenance] Failed to save a service', service.logMaintenance(args));
   }
 }

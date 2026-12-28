@@ -1,7 +1,8 @@
 import { SvelteSet } from 'svelte/reactivity';
 import type { DatabaseTableStat } from '#lib/bindings.ts';
 import { fetchDbStats, fetchRecentLogs } from '#lib/services/debug.ts';
-import { getToastMessage } from '#lib/shared/domain/index.ts';
+import { getErrorMessage } from '#lib/shared/domain/index.ts';
+import { logged } from '#lib/shared/services/index.ts';
 import { sortDbStats, summarizeDbStats, type DbSort, type DbSortKey } from './utils/db-stats';
 import {
   LOG_LEVELS,
@@ -93,24 +94,24 @@ export class DebugState {
 
   async loadStats() {
     this.#statsLoading = true;
-    const result = await fetchDbStats();
+    const result = await logged('[Debug] Failed to read the size of the tables', fetchDbStats());
     if (result.ok) {
       this.#stats = result.data;
       this.#statsError = null;
     } else {
-      this.#statsError = getToastMessage(result.error);
+      this.#statsError = getErrorMessage(result.error);
     }
     this.#statsLoading = false;
   }
 
   async loadLogs() {
     this.#logsLoading = true;
-    const result = await fetchRecentLogs();
+    const result = await logged('[Debug] Failed to read the log', fetchRecentLogs());
     if (result.ok) {
       this.#logs = parseLogLines(result.data);
       this.#logsError = null;
     } else {
-      this.#logsError = getToastMessage(result.error);
+      this.#logsError = getErrorMessage(result.error);
     }
     this.#logsLoading = false;
   }

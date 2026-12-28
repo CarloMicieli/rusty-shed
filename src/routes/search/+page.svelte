@@ -9,7 +9,7 @@
   import SearchResultCard from '#lib/features/search/components/SearchResultCard.svelte';
   import SearchEmptyState from '#lib/features/search/components/SearchEmptyState.svelte';
   import { resultPath } from '#lib/features/search/utils/search-results.ts';
-  import { getToastMessage } from '#lib/shared/domain/index.ts';
+  import { getErrorMessage } from '#lib/shared/domain/index.ts';
 
   const search = new SearchState();
 
@@ -66,7 +66,7 @@
     <!-- Error state -->
   {:else if search.error}
     <div class="space-y-4 py-8 text-center" role="alert">
-      <p class="text-sm text-destructive">{getToastMessage(search.error)}</p>
+      <p class="text-sm text-destructive">{getErrorMessage(search.error)}</p>
       <Button variant="outline" onclick={() => void search.search(query)}>
         {m.maintenance_error_retry()}
       </Button>
@@ -87,7 +87,7 @@
           {m.search_results_shown({ shown: search.results.length, total: search.total })}
         </p>
         {#if search.moreError}
-          <p class="text-sm text-destructive" role="alert">{getToastMessage(search.moreError)}</p>
+          <p class="text-sm text-destructive" role="alert">{getErrorMessage(search.moreError)}</p>
         {/if}
         <Button variant="outline" onclick={showMore} disabled={search.isLoadingMore}>
           {search.isLoadingMore ? m.search_loading() : m.search_show_more()}

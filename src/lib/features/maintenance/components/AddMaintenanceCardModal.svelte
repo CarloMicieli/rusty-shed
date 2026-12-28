@@ -36,7 +36,6 @@
     isSubmitting = false;
 
     if (!result.ok) {
-      console.error('[AddMaintenanceCardModal] Submit error:', result.error);
       error =
         result.error.kind === 'conflict'
           ? m.maintenance_card_already_exists()

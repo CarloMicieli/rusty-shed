@@ -96,7 +96,6 @@
     }
     const result = await editor.save(productId, toSceneryProductArgs(data));
     if (!result.ok) {
-      console.error('[Scenery] Failed to save the product:', result.error);
       saveError = errorMessage(result.error);
       return;
     }

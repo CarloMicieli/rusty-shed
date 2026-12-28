@@ -5,6 +5,7 @@ import type {
   SellerView
 } from '#lib/bindings.ts';
 import type { NormalizedError } from '#lib/shared/domain/index.ts';
+import { logged } from '#lib/shared/services/index.ts';
 import type { CollectionState } from './CollectionState.svelte';
 import { getItemDetails, getItemMaintenance } from './services/CollectionService';
 
@@ -85,9 +86,9 @@ export class CollectionItemState {
     this.#isMissing = false;
     this.#item = item;
 
-    const result = await getItemDetails(
-      item.railwayModel.railwayModelId,
-      item.purchaseInfo?.data.seller ?? null
+    const result = await logged(
+      '[Collection] Failed to load a model',
+      getItemDetails(item.railwayModel.railwayModelId, item.purchaseInfo?.data.seller ?? null)
     );
     if (request !== this.#request) return;
     this.#isLoading = false;
@@ -100,7 +101,10 @@ export class CollectionItemState {
 
   async loadServices(): Promise<void> {
     const request = ++this.#servicesRequest;
-    const result = await getItemMaintenance(this.#id);
+    const result = await logged(
+      '[Collection] Failed to load the services',
+      getItemMaintenance(this.#id)
+    );
     if (request !== this.#servicesRequest) return;
     this.#servicesFailed = !result.ok;
     if (result.ok) this.#services = result.data;

@@ -5,7 +5,7 @@
   import { Skeleton } from '#lib/components/ui/skeleton/index.ts';
   import type { BackupListItem } from '#lib/bindings.ts';
   import * as m from '#lib/paraglide/messages.js';
-  import { getToastMessage } from '#lib/shared/domain/index.ts';
+  import { getErrorMessage } from '#lib/shared/domain/index.ts';
   import { regionalManager } from '#lib/state/regional.svelte.ts';
   import { getCloudBackupContext } from '../CloudBackupState.svelte';
   import RestoreConfirmModal from './RestoreConfirmModal.svelte';
@@ -54,7 +54,7 @@
   {:else}
     {#if cloud.backupsError}
       <div class="mt-2 flex flex-wrap items-center justify-between gap-4 text-sm" role="alert">
-        <p class="min-w-0 break-words">{getToastMessage(cloud.backupsError)}</p>
+        <p class="min-w-0 break-words">{getErrorMessage(cloud.backupsError)}</p>
         <Button variant="outline" size="sm" onclick={() => void cloud.loadBackups()}>
           {m.errors_retry_page()}
         </Button>

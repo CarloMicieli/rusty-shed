@@ -38,7 +38,7 @@ it('keeps the values when the purchase cannot be saved', async () => {
 
   await fireEvent.click(screen.getByRole('button', { name: m.common_save() }));
 
-  expect(await screen.findByText(/refused/)).toBeInTheDocument();
+  expect(await screen.findByText(/: An unexpected error occurred\.$/)).toBeInTheDocument();
   await vi.advanceTimersByTimeAsync(50);
   expect(quantity).toHaveValue(7);
 });

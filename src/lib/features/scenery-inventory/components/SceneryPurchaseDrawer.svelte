@@ -132,7 +132,6 @@
       open = false;
       return;
     }
-    console.error('[Scenery] Failed to save the purchase:', result.error);
     const reason = getErrorMessage(result.error);
     // A missing exchange rate can be worked around, and its message tells how
     saveError =

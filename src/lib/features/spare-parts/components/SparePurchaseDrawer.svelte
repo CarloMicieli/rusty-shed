@@ -110,7 +110,6 @@
     if (result.ok) {
       $form.spareProductId = id;
     } else {
-      console.error('[SpareParts] Failed to load the products:', result.error);
       saveError = m.scenery_error_load_form();
     }
   }
@@ -153,7 +152,6 @@
       onSaved();
       return;
     }
-    console.error('[SpareParts] Failed to save the purchase:', result.error);
     // A missing exchange rate can be worked around, and its message tells how
     saveError =
       result.error.kind === 'exchange_rate'

@@ -1,5 +1,6 @@
 import { setContext, getContext } from 'svelte';
 import { getErrorMessage, type SafeResult } from '#lib/shared/domain/index.ts';
+import { logged } from '#lib/shared/services/index.ts';
 import * as service from './services/MaintenanceService';
 import type {
   MaintenanceCardView,
@@ -59,7 +60,7 @@ export default class MaintenanceState {
       if (request === this.#request) this.#isLoading = true;
     }, 100);
 
-    const result = await service.getCards();
+    const result = await logged('[Maintenance] Failed to load the cards', service.getCards());
     clearTimeout(loadingTimeout);
     if (request !== this.#request) return;
 
@@ -67,7 +68,6 @@ export default class MaintenanceState {
     if (result.ok) {
       this.#cards = result.data;
     } else {
-      console.error('[MaintenanceState] Failed to load cards:', result.error);
       this.#error = getErrorMessage(result.error);
     }
   }
@@ -85,7 +85,7 @@ export default class MaintenanceState {
   }
 
   async #thenLoad<T>(change: Promise<SafeResult<T>>): Promise<SafeResult<T>> {
-    const result = await change;
+    const result = await logged('[Maintenance] Failed to save a change', change);
     if (result.ok) await this.loadCards();
     return result;
   }

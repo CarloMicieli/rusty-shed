@@ -60,7 +60,7 @@ describe('MaintenanceState', () => {
       await state.loadCards();
 
       expect(state.cards).toHaveLength(0);
-      expect(state.error).toBe('DB error');
+      expect(state.error).toBe("The database can't be read or changed.");
       expect(state.isLoading).toBe(false);
     });
 
@@ -71,7 +71,7 @@ describe('MaintenanceState', () => {
       await state.loadCards();
 
       expect(state.isLoading).toBe(false);
-      expect(state.error).toBe('Network timeout');
+      expect(state.error).toBe('An unexpected error occurred.');
     });
 
     it('clears previous error on successful reload', async () => {
@@ -83,7 +83,7 @@ describe('MaintenanceState', () => {
 
       const state = new MaintenanceState();
       await state.loadCards();
-      expect(state.error).toBe('Oops');
+      expect(state.error).toBe('An unexpected error occurred.');
 
       await state.retry();
       expect(state.error).toBeNull();

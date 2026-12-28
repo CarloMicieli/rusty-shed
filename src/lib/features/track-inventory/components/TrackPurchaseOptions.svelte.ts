@@ -5,6 +5,7 @@ import type {
   TrackProductView
 } from '#lib/bindings.ts';
 import type { SafeResult } from '#lib/shared/domain/index.ts';
+import { logged } from '#lib/shared/services/index.ts';
 import {
   createTrackProduct,
   getTrackProducts,
@@ -77,7 +78,7 @@ export class NewTrackProduct {
   /** Returns the id of the product */
   async save(args: CreateTrackProductArgs): Promise<SafeResult<string>> {
     this.#isSaving = true;
-    const result = await createTrackProduct(args);
+    const result = await logged('[Tracks] Failed to create the product', createTrackProduct(args));
     this.#isSaving = false;
     return result;
   }

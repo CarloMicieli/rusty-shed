@@ -23,7 +23,7 @@ vi.mock('#lib/services/debug.ts', () => ({
 
 vi.mock('#lib/shared/domain/index.ts', async (original) => ({
   ...(await original<object>()),
-  getToastMessage: vi.fn((error: unknown) => String(error))
+  getErrorMessage: vi.fn((error: unknown) => String(error))
 }));
 
 vi.mock('#lib/toaster.ts', () => ({

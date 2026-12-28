@@ -99,7 +99,6 @@
         close();
         return;
       }
-      console.error('[Tracks] Failed to save the purchase:', result.error);
       const failure = purchase ? m.track_purchase_update_failed() : m.track_purchase_toast_error();
       const reason = getErrorMessage(result.error);
       // A missing exchange rate can be worked around, and its message tells how

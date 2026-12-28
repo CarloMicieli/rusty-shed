@@ -85,7 +85,6 @@
   async function saveUpdate(update: CollectionItemUpdateArgs): Promise<SafeResult<null>> {
     const result = await collectionState.updateItem(item.id, update);
     if (result.ok) await onItemUpdated?.();
-    else console.error('[CollectionItemDetails] Failed to save:', result.error);
     return result;
   }
 

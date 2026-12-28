@@ -141,7 +141,7 @@ describe('routes/wishlists/[wishlistId]/items/[itemId]/+page.svelte', () => {
   it('shows error state when an unexpected error is thrown', async () => {
     mockCommands.getWishlistById.mockRejectedValue(new Error('Network failure'));
     render(WishlistItemPage);
-    await waitFor(() => expect(screen.getByText('Network failure')).toBeInTheDocument(), {
+    await waitFor(() => expect(screen.getByText('error_toast_unknown')).toBeInTheDocument(), {
       timeout: 2000
     });
   });

@@ -8,6 +8,8 @@ const commands = vi.hoisted(() => ({
   executeImport: vi.fn(),
   cancelImportSession: vi.fn()
 }));
+const log = vi.hoisted(() => ({ error: vi.fn() }));
+vi.mock('#lib/tauri-logger.ts', () => ({ log }));
 vi.mock('#lib/bindings.ts', () => ({ commands }));
 vi.mock('@tauri-apps/plugin-dialog', () => ({ open: native.open }));
 vi.mock('@tauri-apps/api/path', () => ({ homeDir: async () => '/home/user' }));
@@ -39,7 +41,7 @@ describe('ImportState', () => {
     native.open.mockReset().mockResolvedValue(path);
     native.stop.mockReset();
     native.onDragDropEvent.mockReset().mockResolvedValue(native.stop);
-    vi.spyOn(console, 'error').mockImplementation(() => {});
+    log.error.mockReset();
   });
 
   it('reads the archive that the user chooses', async () => {
@@ -136,6 +138,17 @@ describe('ImportState', () => {
     expect(state.preview).toBeNull();
     expect(state.result).toBeNull();
   });
+
+  it.each(['analyzeImportPackage', 'getImportPreview', 'executeImport'] as const)(
+    'logs the text and the id of the error when %s fails',
+    async (command) => {
+      commands[command].mockRejectedValue(failure);
+      const state = new ImportState();
+      await state.read(path);
+      await state.import();
+      expect(log.error).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/: locked \(e-1\)$/));
+    }
+  );
 
   it('ends the session when the preview is cancelled, also when that fails', async () => {
     commands.cancelImportSession.mockRejectedValue(failure);

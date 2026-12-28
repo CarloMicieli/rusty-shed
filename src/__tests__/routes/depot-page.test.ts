@@ -43,7 +43,7 @@ describe('routes/depot/+page.svelte', () => {
   it('shows a failed load and tries again', async () => {
     invoke.mockRejectedValue(new Error('Database error'));
     render(DepotPage);
-    expect(await screen.findByRole('alert')).toHaveTextContent('Database error');
+    expect(await screen.findByRole('alert')).toHaveTextContent('An unexpected error occurred.');
 
     invoke.mockResolvedValue({ rollingStocks: [makeVehicle('1')] });
     await fireEvent.click(screen.getByRole('button', { name: 'Retry' }));

@@ -254,7 +254,7 @@ describe('routes/spare-parts/+page.svelte', () => {
   it('shows a failure and tries again', async () => {
     commands.getSpareProducts.mockRejectedValueOnce(new Error('Database unavailable'));
     render(SparePartsPage);
-    expect(await screen.findByRole('alert')).toHaveTextContent('Database unavailable');
+    expect(await screen.findByRole('alert')).toHaveTextContent('An unexpected error occurred.');
     await fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findByRole('table')).toBeInTheDocument();
   });

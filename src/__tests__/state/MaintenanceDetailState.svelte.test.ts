@@ -59,7 +59,7 @@ describe('MaintenanceDetailState', () => {
       await state.loadCard('mc-1');
 
       expect(state.card).toBeNull();
-      expect(state.error).toBe('DB error');
+      expect(state.error).toBe("The database can't be read or changed.");
     });
   });
 

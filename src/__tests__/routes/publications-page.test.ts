@@ -119,7 +119,7 @@ describe('routes/publications/+page.svelte', () => {
   it('shows a failure and tries again', async () => {
     commands.getPublications.mockRejectedValueOnce(new Error('Database unavailable'));
     await renderPage();
-    expect(await screen.findByRole('alert')).toHaveTextContent('Database unavailable');
+    expect(await screen.findByRole('alert')).toHaveTextContent('An unexpected error occurred.');
     await click('Retry');
     await waitFor(() => expect(titles()).toHaveLength(4));
   });

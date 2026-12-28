@@ -10,7 +10,7 @@
   import { getCollectionContext } from '#lib/features/collecting/index.ts';
   import { settingsState } from '#lib/state/settings.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
-  import { getToastMessage } from '#lib/shared/domain/index.ts';
+  import { getErrorMessage } from '#lib/shared/domain/index.ts';
   import { getGlobalDrawers } from '#lib/state/global-drawers.svelte.ts';
   import { applyLanguage } from '#lib/state/locale.svelte.ts';
   import { themeState } from '#lib/state/theme.svelte.ts';
@@ -42,7 +42,7 @@
     if (purchaseCurrency.isConverting) return;
     const result = await purchaseCurrency.convert();
     if (!result.ok) {
-      toaster.signal(m.signal_toast_title(), { description: getToastMessage(result.error) });
+      toaster.signal(m.signal_toast_title(), { description: getErrorMessage(result.error) });
       return;
     }
 
@@ -65,7 +65,7 @@
       settings = result.data;
       error = null;
     } else {
-      error = getToastMessage(result.error);
+      error = getErrorMessage(result.error);
     }
     loading = false;
   }

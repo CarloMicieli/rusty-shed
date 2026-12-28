@@ -13,6 +13,7 @@ import type {
 } from '#lib/bindings.ts';
 import * as m from '#lib/paraglide/messages.js';
 import type { NormalizedError, SafeResult } from '#lib/shared/domain/index.ts';
+import { logged } from '#lib/shared/services/index.ts';
 import * as service from './services/WishlistService';
 
 /**
@@ -87,7 +88,7 @@ export class WishlistState {
     ...wishlistIds: string[]
   ): Promise<SafeResult<T>> {
     this.#changeCount++;
-    const request = save();
+    const request = logged('[Wishlist] Failed to save a change', save());
     this.#pendingChanges.push(request);
     const result = await request;
     this.#pendingChanges = this.#pendingChanges.filter((pending) => pending !== request);
@@ -103,7 +104,7 @@ export class WishlistState {
     for (;;) {
       while (this.#pendingChanges.length > 0) await Promise.all(this.#pendingChanges);
       const changesBefore = this.#changeCount;
-      const result = await service.getWishlists();
+      const result = await logged('[Wishlist] Failed to load', service.getWishlists());
       if (!result.ok || this.#changeCount === changesBefore) return result;
     }
   }
@@ -138,7 +139,7 @@ export class WishlistState {
   }
 
   async loadWishlistItems(wishlistId: string) {
-    const load = service.getWishlist(wishlistId);
+    const load = logged('[Wishlist] Failed to load the items', service.getWishlist(wishlistId));
     this.#pendingLoads[wishlistId] = load;
     const result = await load;
 

@@ -160,7 +160,7 @@ describe('routes/accessories/scenery/+page.svelte', () => {
   it('shows a failure and tries again', async () => {
     commands.getSceneryKitInventory.mockRejectedValueOnce(new Error('Database unavailable'));
     render(SceneryPage);
-    expect(await screen.findByRole('alert')).toHaveTextContent('Database unavailable');
+    expect(await screen.findByRole('alert')).toHaveTextContent('An unexpected error occurred.');
     await fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findByRole('table')).toBeInTheDocument();
   });
@@ -211,7 +211,7 @@ describe('routes/accessories/scenery/+page.svelte', () => {
     const drawer = within(await screen.findByRole('dialog', { name: 'Edit scenery purchase' }));
     await drawer.findByLabelText(/Quantity/);
     await fireEvent.click(drawer.getByRole('button', { name: 'Save' }));
-    expect(await drawer.findByText(/locked/)).toBeInTheDocument();
+    expect(await drawer.findByText(/: An unexpected error occurred\.$/)).toBeInTheDocument();
     expect(drawer.getByRole('button', { name: 'Save' })).toBeEnabled();
   });
 

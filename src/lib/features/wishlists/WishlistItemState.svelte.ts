@@ -1,5 +1,6 @@
 import type { RailwayModelView, WishlistItem } from '#lib/bindings.ts';
 import type { NormalizedError } from '#lib/shared/domain/index.ts';
+import { logged } from '#lib/shared/services/index.ts';
 import { getModelWithImage, getWishlist } from './services/WishlistService';
 
 /** One item of a wishlist, for its own page */
@@ -47,7 +48,10 @@ export class WishlistItemState {
 
   async load(): Promise<void> {
     const request = ++this.#request;
-    const wishlist = await getWishlist(this.#wishlistId);
+    const wishlist = await logged(
+      '[Wishlist] Failed to load the wishlist',
+      getWishlist(this.#wishlistId)
+    );
     if (request !== this.#request) return;
     if (!wishlist.ok) {
       this.#error = wishlist.error;
@@ -61,7 +65,10 @@ export class WishlistItemState {
       return;
     }
 
-    const details = await getModelWithImage(item.railwayModelId);
+    const details = await logged(
+      '[Wishlist] Failed to load a model',
+      getModelWithImage(item.railwayModelId)
+    );
     if (request !== this.#request) return;
     if (!details.ok) {
       this.#error = details.error;

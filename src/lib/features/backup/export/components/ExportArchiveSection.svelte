@@ -4,7 +4,7 @@
   import Upload from '@lucide/svelte/icons/upload';
   import { Button } from '#lib/components/ui/button/index.ts';
   import * as m from '#lib/paraglide/messages.js';
-  import { getToastMessage } from '#lib/shared/domain/index.ts';
+  import { getErrorMessage } from '#lib/shared/domain/index.ts';
   import { toaster } from '#lib/toaster.ts';
   import ImportDrawer from '../../import/components/ImportDrawer.svelte';
   import { getExportContext } from '../ExportState.svelte';
@@ -16,7 +16,7 @@
   async function handleExport() {
     const result = await exporter.export();
     if (!result.ok) {
-      toaster.error({ title: m.export_archive_error({ error: getToastMessage(result.error) }) });
+      toaster.error({ title: m.export_archive_error({ error: getErrorMessage(result.error) }) });
     } else if (result.data) {
       toaster.success({ title: m.export_archive_success({ path: result.data.archivePath }) });
     }

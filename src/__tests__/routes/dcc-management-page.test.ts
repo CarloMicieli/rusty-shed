@@ -102,7 +102,7 @@ describe('routes/dcc-management/+page.svelte', () => {
     const answer = invoke.getMockImplementation();
     fail('get_digital_summary', 'Database error');
     render(DigitalPage);
-    expect(await screen.findByRole('alert')).toHaveTextContent('Database error');
+    expect(await screen.findByRole('alert')).toHaveTextContent('An unexpected error occurred.');
 
     invoke.mockImplementation(answer!);
     await fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
@@ -257,12 +257,12 @@ describe('routes/dcc-management/+page.svelte', () => {
 
   it('keeps the drawer open when saving fails', async () => {
     await renderPage();
-    fail('update_digital_rolling_stock', 'DCC address 45 is already in use');
+    fail('update_digital_rolling_stock', 'locked');
     await fireEvent.click(screen.getByRole('button', { name: /^Edit address or decoder: 44/ }));
     await waitFor(() => expect(screen.getByLabelText('Decoder')).toBeEnabled());
     await typeAddress('45');
     await save();
-    expect(await screen.findByText('DCC address 45 is already in use')).toBeInTheDocument();
+    expect(await screen.findByText('An unexpected error occurred.')).toBeInTheDocument();
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(toaster.success).not.toHaveBeenCalled();
   });
@@ -389,7 +389,7 @@ describe('routes/dcc-management/+page.svelte', () => {
       await openDecoders();
       fail('get_sellers', 'Sellers unavailable');
       await fireEvent.click(screen.getByRole('button', { name: /^Edit purchase/ }));
-      expect(await screen.findByText('Sellers unavailable')).toBeInTheDocument();
+      expect(await screen.findByText('An unexpected error occurred.')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
     });
 

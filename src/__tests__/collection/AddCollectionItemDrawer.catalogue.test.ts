@@ -193,7 +193,9 @@ describe('AddCollectionItemDrawer catalogue lookup', () => {
 
     expect(descriptionInput().value).toBe(catalogueModel.description);
     expect(screen.getByText('ALe 601')).toBeInTheDocument();
-    expect(error).toHaveBeenCalledWith('locked', { duration: 5000 });
+    expect(error).toHaveBeenCalledWith("The database can't be read or changed.", {
+      duration: 5000
+    });
     expect(onSuccess).not.toHaveBeenCalled();
   });
 

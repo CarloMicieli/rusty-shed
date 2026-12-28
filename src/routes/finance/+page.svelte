@@ -24,7 +24,7 @@
   import { getGlobalDrawers } from '#lib/state/global-drawers.svelte.ts';
   import { regionalManager } from '#lib/state/regional.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
-  import { getErrorMessage, getToastMessage } from '#lib/shared/domain/index.ts';
+  import { getErrorMessage } from '#lib/shared/domain/index.ts';
   import { toaster } from '#lib/toaster.ts';
 
   const drawers = getGlobalDrawers();
@@ -62,7 +62,7 @@
     if (!extra) return;
     const result = await budget.removeExtra(extra.id);
     if (result.ok) toaster.success({ title: m.budget_extra_removed() });
-    else toaster.error({ title: getToastMessage(result.error) });
+    else toaster.error({ title: getErrorMessage(result.error) });
   }
 </script>
 

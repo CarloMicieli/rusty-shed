@@ -275,7 +275,9 @@ describe('routes/+layout.svelte', () => {
     mockSuccessfulStartup();
     render(Layout, { children: createChildrenSnippet() });
     await screen.findByTestId('layout-slot');
-    expect(toaster.error).toHaveBeenCalledExactlyOnceWith('locked', { duration: 5000 });
+    expect(toaster.error).toHaveBeenCalledExactlyOnceWith('error_toast_database', {
+      duration: 5000
+    });
     collectionState.error = null;
   });
 
