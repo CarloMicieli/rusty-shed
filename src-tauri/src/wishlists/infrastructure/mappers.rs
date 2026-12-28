@@ -33,7 +33,7 @@ impl TryFrom<WishlistRow> for Wishlist {
             notes: row.notes,
             is_default: row.is_default != 0,
             metadata: Metadata {
-                version: row.version as u8,
+                version: u32::try_from(row.version).context("invalid wishlist version")?,
                 created_at,
                 updated_at,
             },
@@ -114,6 +114,23 @@ mod tests {
     use crate::wishlists::infrastructure::entities::WishlistItemRow;
     use chrono::NaiveDate;
     use pretty_assertions::assert_eq;
+
+    #[test]
+    fn it_should_keep_a_version_above_255() {
+        let row = WishlistRow {
+            id: "trn:wishlist:f25e2ff1-0cfb-4fb6-a3b9-1e5c95e06840".to_string(),
+            name: "Wishlist".to_string(),
+            notes: None,
+            is_default: 0,
+            version: 256,
+            created_at: Default::default(),
+            updated_at: Default::default(),
+        };
+
+        let wishlist = Wishlist::try_from(row).expect("mapping should succeed");
+
+        assert_eq!(wishlist.metadata.version, 256);
+    }
 
     #[test]
     fn it_should_try_from_item_row_with_prices() {

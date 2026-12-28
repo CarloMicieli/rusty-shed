@@ -4,7 +4,8 @@ use serde::{Deserialize, Serialize};
 /// The metadata information for the current resource
 #[derive(Debug, Clone, Copy, Eq, PartialEq, Serialize, Deserialize, specta::Type)]
 pub struct Metadata {
-    pub version: u8,
+    /// How many times the resource was saved. A long-lived resource goes well over 255.
+    pub version: u32,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }

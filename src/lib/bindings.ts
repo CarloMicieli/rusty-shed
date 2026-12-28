@@ -4051,6 +4051,7 @@ export type MergeSellerArgs = {
 
 /**  The metadata information for the current resource */
 export type Metadata = {
+	/**  How many times the resource was saved. A long-lived resource goes well over 255. */
 	version: number,
 	created_at: string,
 	updated_at: string,

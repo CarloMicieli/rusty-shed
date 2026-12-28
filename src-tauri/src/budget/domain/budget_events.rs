@@ -18,7 +18,7 @@ pub enum BudgetEvent {
         base_amount: MonetaryAmount,
         last_reset_year: crate::core::domain::calendar::Year,
         created_at: DateTime<Utc>,
-        version: u8,
+        version: u32,
         timestamp: DateTime<Utc>,
     },
     /// An extra budget was added to a specific month.

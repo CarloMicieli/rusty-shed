@@ -211,9 +211,9 @@ impl<'conn> SqlxTrainFormationRepository<'conn> {
             })
             .collect();
 
-        let version = u8::try_from(row.version).map_err(|_| {
+        let version = u32::try_from(row.version).map_err(|_| {
             DomainError::infrastructure(format!(
-                "train formation version out of range for u8: {}",
+                "train formation version out of range: {}",
                 row.version
             ))
         })?;
@@ -935,6 +935,7 @@ mod tests {
     use crate::core::domain::Language;
     use crate::core::domain::domain_error::DomainError;
     use crate::core::infrastructure::unit_of_work::SqliteUnitOfWork;
+    use crate::train_formations::application::add_formation_element::AddFormationElementUseCase;
     use crate::train_formations::domain::formation::formation_element::FormationElement;
     use crate::train_formations::domain::formation::train_formation::TrainFormation;
     use chrono::Utc;
@@ -1190,6 +1191,43 @@ mod tests {
 
         let result = repo.save(&fetched).await;
         assert!(matches!(result, Err(DomainError::Conflict { .. })));
+    }
+
+    /// The version used to be read into a `u8`, which locked a formation after 256 saves.
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_save_and_extend_a_formation_saved_many_times(pool: SqlitePool) {
+        insert_test_companies(&pool).await;
+        insert_locomotive(&pool, "loco", "trn:railway-company:fs", "E.626").await;
+        let mut uow = SqliteUnitOfWork::new(&pool).await.expect("create uow");
+        let mut repo = SqlxTrainFormationRepository::new(&mut uow.tx);
+        save_formation_of(&mut repo, &["loco"]).await;
+
+        for stored in [255_u32, 256, 100_000] {
+            sqlx::query("UPDATE train_formations SET version = ?")
+                .bind(stored)
+                .execute(&mut *repo.conn)
+                .await
+                .expect("set the version");
+
+            let mut formation = repo.find_by_id_raw("tf").await.expect("find");
+            assert_eq!(formation.metadata.version, stored);
+            formation.rename(format!("Save {stored}")).expect("rename");
+            repo.save(&formation).await.expect("save");
+
+            let formation = repo.find_by_id_raw("tf").await.expect("find again");
+            assert_eq!(formation.name, format!("Save {stored}"));
+            assert_eq!(formation.metadata.version, stored + 1);
+        }
+
+        AddFormationElementUseCase::execute(
+            &mut uow,
+            "tf".into(),
+            "loco".into(),
+            None,
+            Language::English,
+        )
+        .await
+        .expect("add a vehicle");
     }
 
     /// Deleting a formation must cascade-delete all its elements.
