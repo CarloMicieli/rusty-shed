@@ -44,7 +44,13 @@
         {languageName(language)}
       </label>
       {#if multiline}
-        <Textarea id="{id}-{language}" rows={2} bind:value={value[language]} {disabled} />
+        <Textarea
+          id="{id}-{language}"
+          rows={2}
+          bind:value={value[language]}
+          aria-invalid={error ? 'true' : undefined}
+          {disabled}
+        />
       {:else}
         <DrawerInput
           id="{id}-{language}"
