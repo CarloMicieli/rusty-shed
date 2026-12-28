@@ -16,11 +16,13 @@ use crate::train_formations::application::{
     move_rolling_stock_to_element::MoveRollingStockToElementUseCase,
     remove_formation_element::RemoveFormationElementUseCase,
     reorder_formation_elements::ReorderFormationElementsUseCase,
+    restore_formation_element::RestoreFormationElementUseCase,
     set_match_rule::SetMatchRuleUseCase,
     set_place_details::SetPlaceDetailsUseCase,
     set_traction_override::SetTractionOverrideUseCase,
     update_train_formation::UpdateTrainFormationUseCase,
 };
+use crate::train_formations::domain::formation::formation_element::RemovedElement;
 use crate::train_formations::domain::{
     FormationCandidateView, FormationCategoryView, FormationElementView, FormationUsageView,
     TrainFormationDetail, TrainFormationSummary, TrainFormationView,
@@ -162,13 +164,26 @@ pub async fn add_formation_element_inner(
 pub async fn remove_formation_element_inner(
     state: &AppState,
     element_id: String,
-) -> Result<(), CommandError> {
+) -> Result<RemovedElement, CommandError> {
     info!("Removing formation element {}", element_id);
 
     let mut uow = state.unit_of_work().await?;
-    RemoveFormationElementUseCase::execute(&mut uow, element_id).await?;
+    let removed = RemoveFormationElementUseCase::execute(&mut uow, element_id).await?;
     uow.commit().await?;
-    Ok(())
+    Ok(removed)
+}
+
+pub async fn restore_formation_element_inner(
+    state: &AppState,
+    removed: RemovedElement,
+    lang: Language,
+) -> Result<FormationElementView, CommandError> {
+    info!("Restoring a formation element: {:?}", removed);
+
+    let mut uow = state.unit_of_work().await?;
+    let result = RestoreFormationElementUseCase::execute(&mut uow, removed, lang).await?;
+    uow.commit().await?;
+    Ok(result)
 }
 
 pub async fn reorder_formation_elements_inner(
@@ -412,8 +427,19 @@ pub async fn add_formation_element(
 pub async fn remove_formation_element(
     state: tauri::State<'_, AppState>,
     element_id: String,
-) -> Result<(), CommandError> {
+) -> Result<RemovedElement, CommandError> {
     remove_formation_element_inner(&state, element_id).await
+}
+
+/// Put back an element that was removed from a train formation.
+#[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
+pub async fn restore_formation_element(
+    state: tauri::State<'_, AppState>,
+    removed: RemovedElement,
+    lang: Language,
+) -> Result<FormationElementView, CommandError> {
+    restore_formation_element_inner(&state, removed, lang).await
 }
 
 /// Reorder the elements within a train formation.
@@ -532,6 +558,7 @@ mod tests {
     use super::*;
     use crate::core::domain::calendar::Year;
     use crate::core::domain::domain_error::RefusalReason;
+    use crate::train_formations::domain::formation::place_details::Evidence;
     use pretty_assertions::{assert_eq, assert_ne};
     use sqlx::SqlitePool;
 
@@ -1155,5 +1182,69 @@ mod tests {
         let original = detail_of(&state, &id).await;
         assert_eq!(original.elements.len(), 2);
         assert!(original.elements[0].assigned_vehicle.is_some());
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_undo_the_removal_of_a_place(pool: SqlitePool) {
+        let state = app_state(pool.clone());
+        let loco = insert_vehicle(&pool).await;
+        let id = create_train_formation_inner(&state, args_named("IC 700"))
+            .await
+            .expect("create")
+            .id;
+        add_places(&state, &id, places_of("coach"))
+            .await
+            .expect("add");
+        let args = AddFormationElementArgs {
+            owned_rolling_stock_id: Some("ors".into()),
+            ..places_of(&loco)
+        };
+        let engine = add_places(&state, &id, args).await.expect("add").remove(0);
+        add_places(&state, &id, places_of("coach"))
+            .await
+            .expect("add");
+        set_place_details_inner(
+            &state,
+            engine.clone(),
+            SetPlaceDetailsArgs {
+                service_level: None,
+                livery_id: None,
+                road_number: Some("E.444.005".into()),
+                note: Some("From a photo".into()),
+                evidence: Some(Evidence::Documented),
+            },
+            Language::English,
+        )
+        .await
+        .expect("describe the engine");
+        set_traction_override_inner(
+            &state,
+            engine.clone(),
+            SetTractionOverrideArgs {
+                traction_override: -1,
+            },
+            Language::English,
+        )
+        .await
+        .expect("change the traction");
+        let before = detail_of(&state, &id).await;
+
+        let removed = remove_formation_element_inner(&state, engine)
+            .await
+            .expect("remove");
+        assert_eq!(detail_of(&state, &id).await.elements.len(), 2);
+
+        // It travels through the interface and back
+        let json = serde_json::to_string(&removed).expect("serialize");
+        let removed = serde_json::from_str(&json).expect("deserialize");
+        let restored = restore_formation_element_inner(&state, removed, Language::English)
+            .await
+            .expect("restore");
+        assert_eq!(restored.position_order, 1);
+        let vehicle = restored.assigned_vehicle.expect("the model is back");
+        assert_eq!(vehicle.epoch.as_deref(), Some("IV"));
+
+        let after = detail_of(&state, &id).await;
+        assert_eq!(format!("{after:?}"), format!("{before:?}"));
     }
 }

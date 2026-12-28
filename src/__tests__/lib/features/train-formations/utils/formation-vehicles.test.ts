@@ -76,6 +76,7 @@ describe('nextEmptyPlace', () => {
             series_code: null,
             road_number: null,
             livery: null,
+            epoch: 'IV',
             ...makeCandidate(id)
           }
         : null

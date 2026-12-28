@@ -12,6 +12,7 @@ pub mod get_train_formations;
 pub mod move_rolling_stock_to_element;
 pub mod remove_formation_element;
 pub mod reorder_formation_elements;
+pub mod restore_formation_element;
 pub mod set_match_rule;
 pub mod set_place_details;
 pub mod set_traction_override;

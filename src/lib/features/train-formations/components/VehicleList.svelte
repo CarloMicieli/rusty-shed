@@ -20,12 +20,16 @@
   import * as m from '#lib/paraglide/messages.js';
   import { isTractionSlot } from '../domain/traction';
   import { assignedVehicleLabel, moveItem, prototypeDetails } from '../utils/formation-vehicles';
+  import { epochWarning, type FormationPeriod } from '../utils/formation-period';
   import { acceptedFamily, placeSummary } from '../utils/vehicle-match';
   import MatchMark from './MatchMark.svelte';
+  import PeriodWarning from './PeriodWarning.svelte';
   import VehicleShape from './VehicleShape.svelte';
 
   interface Props {
     elements: FormationElementView[];
+    /** When the train ran, to tell the models of another time */
+    period: FormationPeriod;
     onAddAfter: (element: FormationElementView) => void;
     onReorder: (elements: FormationElementView[]) => void;
     onAssign: (element: FormationElementView) => void;
@@ -38,6 +42,7 @@
 
   const {
     elements,
+    period,
     onAddAfter,
     onReorder,
     onAssign,
@@ -225,6 +230,7 @@
             </a>
             <MatchMark {element} />
           </div>
+          <PeriodWarning text={epochWarning(element.assigned_vehicle.epoch, period)} />
         {:else if element.stock_not_found}
           <p class="font-medium text-foreground">{m.formations_stock_not_found()}</p>
         {/if}

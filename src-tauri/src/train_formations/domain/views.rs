@@ -110,6 +110,8 @@ pub struct AssignedVehicleView {
     pub series_code: Option<String>,
     pub road_number: Option<String>,
     pub livery: Option<String>,
+    /// The epoch of the article.
+    pub epoch: Option<String>,
     pub facts: VehicleFactsView,
     /// How well it fits the slot.
     pub comparison: VehicleMatch,

@@ -109,6 +109,7 @@ pub fn element_detail_row_to_view(
                 series_code: row.assigned_series_code,
                 road_number: row.assigned_road_number,
                 livery: row.assigned_livery,
+                epoch: row.assigned_epoch,
                 facts: vehicle.facts,
                 comparison: vehicle.comparison,
             },

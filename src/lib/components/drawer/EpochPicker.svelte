@@ -1,19 +1,19 @@
 <script lang="ts">
   import * as Tooltip from '#lib/components/ui/tooltip/index.ts';
+  import { BASE_EPOCHS, EPOCH_YEARS, type BaseEpoch } from '#lib/utils/epochs.ts';
 
-  const BASE_EPOCHS = ['I', 'II', 'III', 'IV', 'V', 'Vm', 'VI'] as const;
   const HALF_EPOCHS = ['IIa', 'IIb', 'IIIa', 'IIIb', 'IVa', 'IVb', 'Va', 'Vb'] as const;
   const KNOWN_EPOCHS: readonly string[] = [...BASE_EPOCHS, ...HALF_EPOCHS];
 
-  const EPOCH_RANGES = {
-    I: { start: 1835, end: 1920, context: 'State Railways' },
-    II: { start: 1920, end: 1945, context: 'Large Network Era' },
-    III: { start: 1945, end: 1970, context: 'Post-War/Economic Miracle' },
-    IV: { start: 1970, end: 1990, context: 'International Standardization' },
-    V: { start: 1990, end: 2006, context: 'Privatization & High Speed' },
-    Vm: { start: 2000, end: 2006, context: 'Modern Transition' },
-    VI: { start: 2007, end: new Date().getFullYear(), context: 'Current Era' }
-  } as const;
+  const CONTEXTS: Record<BaseEpoch, string> = {
+    I: 'State Railways',
+    II: 'Large Network Era',
+    III: 'Post-War/Economic Miracle',
+    IV: 'International Standardization',
+    V: 'Privatization & High Speed',
+    Vm: 'Modern Transition',
+    VI: 'Current Era'
+  };
 
   interface Props {
     label: string;
@@ -72,14 +72,14 @@
     {label}{required ? ' *' : ''}
   </span>
 
-  {#snippet epochTooltip(epoch: (typeof BASE_EPOCHS)[number])}
+  {#snippet epochTooltip(epoch: BaseEpoch)}
     <div class="space-y-1.5">
       <div class="text-sm font-bold text-orange-500">Epoch {epoch}</div>
       <div class="font-mono text-xs text-zinc-300">
-        {EPOCH_RANGES[epoch].start}–{EPOCH_RANGES[epoch].end}
+        {EPOCH_YEARS[epoch].start}–{EPOCH_YEARS[epoch].end ?? new Date().getFullYear()}
       </div>
       <p class="text-xs leading-snug text-zinc-400">
-        {EPOCH_RANGES[epoch].context}
+        {CONTEXTS[epoch]}
       </p>
     </div>
   {/snippet}

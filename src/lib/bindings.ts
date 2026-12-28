@@ -714,7 +714,9 @@ export const commands = {
 	/** Add a prototype element to a train formation. */
 	addFormationElement: (formationId: string, args: AddFormationElementArgs_Deserialize, lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<FormationElementView_Serialize[]>("add_formation_element", { formationId, args, lang }, options),
 	/** Remove an element from a train formation. */
-	removeFormationElement: (elementId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("remove_formation_element", { elementId }, options),
+	removeFormationElement: (elementId: string, options?: InvokeOptions) => __TAURI_INVOKE<RemovedElement_Serialize>("remove_formation_element", { elementId }, options),
+	/** Put back an element that was removed from a train formation. */
+	restoreFormationElement: (removed: RemovedElement_Deserialize, lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<FormationElementView_Serialize>("restore_formation_element", { removed, lang }, options),
 	/** Reorder the elements within a train formation. */
 	reorderFormationElements: (formationId: string, args: ReorderFormationElementsArgs, lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<TrainFormationDetail_Serialize>("reorder_formation_elements", { formationId, args, lang }, options),
 	/** Assign or unassign an owned rolling stock to a formation element. */
@@ -1310,6 +1312,8 @@ export type AssignedVehicleView_Deserialize = {
 	series_code?: string | null,
 	road_number?: string | null,
 	livery?: string | null,
+	/**  The epoch of the article. */
+	epoch?: string | null,
 	facts: VehicleFactsView_Deserialize,
 	/**  How well it fits the slot. */
 	comparison: VehicleMatch,
@@ -1324,9 +1328,21 @@ export type AssignedVehicleView_Serialize = {
 	series_code: string | null,
 	road_number: string | null,
 	livery: string | null,
+	/**  The epoch of the article. */
+	epoch: string | null,
 	facts: VehicleFactsView_Serialize,
 	/**  How well it fits the slot. */
 	comparison: VehicleMatch,
+};
+
+/**
+ *  What the slot asked for when a vehicle was assigned to it.
+ *
+ *  It stays after the vehicle is deleted, to tell the slot from one never assigned.
+ */
+export type AssignmentSnapshot = {
+	series_code: string,
+	company_name: string,
 };
 
 /**
@@ -3186,6 +3202,15 @@ export type FormationCategoryView = {
 	is_custom: boolean,
 };
 
+/**
+ *  An ordered slot in a `TrainFormation`'s composition.
+ *
+ *  Each element anchors on a mandatory `Prototype` (the real-world rolling
+ *  stock class) and optionally assigns a specific owned physical model via
+ *  `owned_rolling_stock_id`.
+ */
+export type FormationElement = FormationElement_Serialize | FormationElement_Deserialize;
+
 /**  An individual element slot in a formation. */
 export type FormationElementView = FormationElementView_Serialize | FormationElementView_Deserialize;
 
@@ -3237,6 +3262,74 @@ export type FormationElementView_Serialize = {
 	details: PlaceDetailsView_Serialize,
 	/**  Derived: whether this slot counts as a traction source. */
 	is_traction_slot: boolean,
+};
+
+/**
+ *  An ordered slot in a `TrainFormation`'s composition.
+ *
+ *  Each element anchors on a mandatory `Prototype` (the real-world rolling
+ *  stock class) and optionally assigns a specific owned physical model via
+ *  `owned_rolling_stock_id`.
+ */
+export type FormationElement_Deserialize = {
+	/**
+	 *  Unique identifier for this element.
+	 *  Format: `trn:element:<uuid>`
+	 */
+	id: string,
+	/**  The `Prototype` this slot is based on. */
+	prototype_id: string,
+	/**  Optional reference to a specific owned physical model. */
+	owned_rolling_stock_id?: string | null,
+	/**  What was noted when a model was assigned. */
+	snapshot?: AssignmentSnapshot | null,
+	/**  0-based sequential position within the formation. */
+	position_order: number,
+	/**
+	 *  Per-slot traction override.
+	 *  - `0` = use `Prototype.is_motorized` / `default_is_dummy` defaults
+	 *  - `1` = count as traction regardless of prototype classification
+	 *  - `-1` = exclude from traction count regardless of prototype
+	 */
+	traction_override: number,
+	/**  Which vehicles are the right ones for this slot. */
+	match_rule: MatchRule,
+	/**  What else is known of the vehicle of the real train. */
+	details: PlaceDetails_Deserialize,
+};
+
+/**
+ *  An ordered slot in a `TrainFormation`'s composition.
+ *
+ *  Each element anchors on a mandatory `Prototype` (the real-world rolling
+ *  stock class) and optionally assigns a specific owned physical model via
+ *  `owned_rolling_stock_id`.
+ */
+export type FormationElement_Serialize = {
+	/**
+	 *  Unique identifier for this element.
+	 *  Format: `trn:element:<uuid>`
+	 */
+	id: string,
+	/**  The `Prototype` this slot is based on. */
+	prototype_id: string,
+	/**  Optional reference to a specific owned physical model. */
+	owned_rolling_stock_id: string | null,
+	/**  What was noted when a model was assigned. */
+	snapshot: AssignmentSnapshot | null,
+	/**  0-based sequential position within the formation. */
+	position_order: number,
+	/**
+	 *  Per-slot traction override.
+	 *  - `0` = use `Prototype.is_motorized` / `default_is_dummy` defaults
+	 *  - `1` = count as traction regardless of prototype classification
+	 *  - `-1` = exclude from traction count regardless of prototype
+	 */
+	traction_override: number,
+	/**  Which vehicles are the right ones for this slot. */
+	match_rule: MatchRule,
+	/**  What else is known of the vehicle of the real train. */
+	details: PlaceDetails_Serialize,
 };
 
 /**  One use of an owned vehicle: a vehicle has a row for each formation it is in. */
@@ -4634,6 +4727,9 @@ export type PeriodOfActivity_Serialize = {
 	status: RailwayStatus,
 };
 
+/**  What the real train had at a place, besides the prototype. All of it is optional. */
+export type PlaceDetails = PlaceDetails_Serialize | PlaceDetails_Deserialize;
+
 /**  What the real train had at a slot, besides the prototype. */
 export type PlaceDetailsView = PlaceDetailsView_Serialize | PlaceDetailsView_Deserialize;
 
@@ -4656,6 +4752,26 @@ export type PlaceDetailsView_Serialize = {
 	livery_id: LiveryId | null,
 	/**  The name of the livery. */
 	livery: string | null,
+	road_number: string | null,
+	note: string | null,
+	evidence: Evidence | null,
+};
+
+/**  What the real train had at a place, besides the prototype. All of it is optional. */
+export type PlaceDetails_Deserialize = {
+	/**  The class, when it isn't the one of the prototype. */
+	service_level?: ServiceLevel | null,
+	livery_id?: LiveryId | null,
+	road_number?: string | null,
+	note?: string | null,
+	evidence?: Evidence | null,
+};
+
+/**  What the real train had at a place, besides the prototype. All of it is optional. */
+export type PlaceDetails_Serialize = {
+	/**  The class, when it isn't the one of the prototype. */
+	service_level: ServiceLevel | null,
+	livery_id: LiveryId | null,
 	road_number: string | null,
 	note: string | null,
 	evidence: Evidence | null,
@@ -5716,6 +5832,21 @@ export type RemoveWishlistPriceArgs = {
 	itemId: string,
 	/**  TRN of the tracked price to delete. */
 	priceId: string,
+};
+
+/**  A place that was taken out of a formation, with all it takes to put it back. */
+export type RemovedElement = RemovedElement_Serialize | RemovedElement_Deserialize;
+
+/**  A place that was taken out of a formation, with all it takes to put it back. */
+export type RemovedElement_Deserialize = {
+	formation_id: string,
+	element: FormationElement_Deserialize,
+};
+
+/**  A place that was taken out of a formation, with all it takes to put it back. */
+export type RemovedElement_Serialize = {
+	formation_id: string,
+	element: FormationElement_Serialize,
 };
 
 export type RenameMagazineSeriesArgs = {

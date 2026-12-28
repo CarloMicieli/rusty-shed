@@ -8,6 +8,7 @@
 import { commands } from '#lib/bindings.ts';
 import type {
   RailwayCompany,
+  RemovedElement,
   TrainFormationSummary,
   TrainFormationDetail,
   TrainFormationView,
@@ -76,8 +77,17 @@ export async function addFormationElement(
   return safeCmd(() => commands.addFormationElement(formationId, args, getLocale()));
 }
 
-export async function removeFormationElement(elementId: string): Promise<SafeResult<null>> {
+/** Returns what `restoreFormationElement` needs to undo it */
+export async function removeFormationElement(
+  elementId: string
+): Promise<SafeResult<RemovedElement>> {
   return safeCmd(() => commands.removeFormationElement(elementId));
+}
+
+export async function restoreFormationElement(
+  removed: RemovedElement
+): Promise<SafeResult<FormationElementView>> {
+  return safeCmd(() => commands.restoreFormationElement(removed, getLocale()));
 }
 
 export async function reorderFormationElements(

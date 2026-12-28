@@ -69,7 +69,8 @@ const ELEMENT_DETAIL_COLUMNS: &str = r#"SELECT
                    v.railway_model_id AS assigned_railway_model_id,
                    v.series_code AS assigned_series_code,
                    v.road_number AS assigned_road_number,
-                   v.livery AS assigned_livery"#;
+                   v.livery AS assigned_livery,
+                   rm.epoch AS assigned_epoch"#;
 
 /// Query for [`FormationElementDetailRow`]s that match the condition on `formation_elements fe`,
 /// with the livery in the language `?1`.

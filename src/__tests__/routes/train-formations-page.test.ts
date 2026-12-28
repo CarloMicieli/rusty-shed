@@ -11,6 +11,7 @@ const commands = vi.hoisted(() => ({
   deleteTrainFormation: vi.fn(),
   addFormationElement: vi.fn(),
   removeFormationElement: vi.fn(),
+  restoreFormationElement: vi.fn(),
   reorderFormationElements: vi.fn(),
   assignRollingStockToElement: vi.fn(),
   moveRollingStockToElement: vi.fn(),
@@ -78,6 +79,7 @@ const elements = [
       series_code: 'E.444',
       road_number: 'E.444.005',
       livery: null,
+      epoch: 'IV',
       ...compared('owned-loco')
     }
   }),
@@ -171,6 +173,21 @@ describe('routes/train-formations/+page.svelte', () => {
       epoch: null,
       notes: null
     });
+  });
+
+  it('warns about years of another epoch, and saves them all the same', async () => {
+    commands.updateTrainFormation.mockResolvedValue({});
+    commands.getTrainFormation.mockResolvedValue(
+      makeDetail({ id: 'tee', epoch: 'VI', start_year: null, end_year: null })
+    );
+    await renderPage(FormationsPage);
+    await chooseAction(/More actions: TEE/, 'Edit Formation');
+    const year = await screen.findByLabelText('End Year');
+    expect(screen.queryByText(/doesn't fit/)).not.toBeInTheDocument();
+    await fireEvent.input(year, { target: { value: '1960' } });
+    expect(screen.getByText("–1960 doesn't fit epoch VI")).toBeInTheDocument();
+    await click('Save');
+    await waitFor(() => expect(commands.updateTrainFormation).toHaveBeenCalledOnce());
   });
 
   it('keeps the drawer open when the values are wrong or refused', async () => {
@@ -376,6 +393,7 @@ describe('routes/train-formations/[id]/+page.svelte', () => {
               series_code: 'UIC-X',
               road_number: null,
               livery: null,
+              epoch: 'IV',
               ...compared(...model)
             }
           : null
@@ -748,6 +766,21 @@ describe('routes/train-formations/[id]/+page.svelte', () => {
       expect(drawer.getByRole('button', { name: /61 84/ })).toBeInTheDocument();
     });
 
+    it('warns about the models of another epoch', async () => {
+      const { data } = await getDepot();
+      const epochs = ['III', 'IV/V'];
+      const rollingStocks = data.rollingStocks.map((vehicle: object, index: number) => ({
+        ...vehicle,
+        epoch: epochs[index]
+      }));
+      getDepot.mockResolvedValue({ ok: true, data: { rollingStocks } });
+      const drawer = await openDrawer();
+      expect(await drawer.findByRole('button', { name: /61 83/ })).toHaveTextContent(
+        "Epoch III doesn't fit this train (IV)"
+      );
+      expect(drawer.getByRole('button', { name: /61 84/ })).not.toHaveTextContent("doesn't fit");
+    });
+
     it('moves the model', async () => {
       const question = await chooseUsed();
       expect(question.getByText(/Rapido, Settebello/)).toBeInTheDocument();
@@ -855,6 +888,44 @@ describe('routes/train-formations/[id]/+page.svelte', () => {
     commands.removeFormationElement.mockResolvedValue(null);
     await chooseAction(/More actions: 2,/, 'Remove from formation');
     await waitFor(() => expect(toaster.success).toHaveBeenCalledOnce());
+  });
+
+  it('puts a removed vehicle back, and can try again', async () => {
+    const removed = { formation_id: 'tee', element: { id: 'coach-slot' } };
+    commands.removeFormationElement.mockResolvedValue(removed);
+    commands.restoreFormationElement.mockRejectedValueOnce(new Error('Locked'));
+    commands.restoreFormationElement.mockResolvedValue(elements[1]);
+    await renderPage(FormationPage);
+    await chooseAction(/More actions: 2,/, 'Remove from formation');
+    const undo = {
+      action: { label: 'Undo', onClick: expect.any(Function) },
+      duration: expect.any(Number)
+    };
+    await waitFor(() =>
+      expect(toaster.success).toHaveBeenCalledWith('Unit removed from formation', undo)
+    );
+
+    toaster.success.mock.lastCall?.[1].action.onClick();
+    await waitFor(() => expect(toaster.error).toHaveBeenCalledWith(expect.any(String), undo));
+    toaster.error.mock.lastCall?.[1].action.onClick();
+    await waitFor(() =>
+      expect(toaster.success).toHaveBeenLastCalledWith('Unit back in the formation')
+    );
+    expect(commands.restoreFormationElement.mock.calls).toEqual([
+      [removed, 'en'],
+      [removed, 'en']
+    ]);
+  });
+
+  it('warns about the models and the years of another time', async () => {
+    commands.getTrainFormation.mockResolvedValue(
+      makeDetail({ id: 'tee', elements, epoch: 'VI', start_year: 1960, end_year: 1960 })
+    );
+    await renderPage(FormationPage);
+    expect(screen.getByText("1960 doesn't fit epoch VI")).toBeInTheDocument();
+    const [loco] = screen.getAllByRole('listitem');
+    expect(loco).toHaveTextContent("Epoch IV doesn't fit this train (VI)");
+    expect(screen.getByText(/Of another epoch: 1/)).toBeInTheDocument();
   });
 
   it('says that the train is out of date when it cannot be loaded after a change', async () => {

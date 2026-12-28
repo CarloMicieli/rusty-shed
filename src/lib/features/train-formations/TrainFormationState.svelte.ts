@@ -9,6 +9,7 @@ import type {
   PrototypeArgs,
   PrototypeView,
   RailwayCompany,
+  RemovedElement,
   TrainFormationDetail,
   TrainFormationSummary,
   TrainFormationView,
@@ -189,8 +190,14 @@ export class TrainFormationState {
     return this.#thenLoadDetail('add the vehicles', service.addFormationElement(formationId, args));
   }
 
-  removeElement(elementId: string): Promise<SafeResult<unknown>> {
+  /** Returns what `restoreElement` needs to undo it */
+  removeElement(elementId: string): Promise<SafeResult<RemovedElement>> {
     return this.#thenLoadDetail('remove the vehicle', service.removeFormationElement(elementId));
+  }
+
+  /** Puts a vehicle back where it was, with its model and its details */
+  restoreElement(removed: RemovedElement): Promise<SafeResult<unknown>> {
+    return this.#thenLoadDetail('restore the vehicle', service.restoreFormationElement(removed));
   }
 
   /** A null vehicle leaves the place without a model */

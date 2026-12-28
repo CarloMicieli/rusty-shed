@@ -231,6 +231,42 @@ impl TrainFormation {
         Ok(())
     }
 
+    /// Put back an element that was removed, at the position it had, and return the IDs of all the
+    /// elements in their new order.
+    ///
+    /// Its model comes back as it was, even when the user no longer has it.
+    ///
+    /// # Errors
+    /// Returns [`DomainError::BusinessRule`] when the element is here already, or its model got
+    /// another slot of this formation in the meantime.
+    pub fn restore_element(
+        &mut self,
+        element: FormationElement,
+    ) -> Result<Vec<String>, DomainError> {
+        if self.elements.iter().any(|other| other.id == element.id) {
+            return Err(DomainError::business_rule(
+                RefusalReason::Other,
+                "The element is already in this formation",
+            ));
+        }
+        let model = element.owned_rolling_stock_id.as_ref();
+        if model.is_some()
+            && self
+                .elements
+                .iter()
+                .any(|other| other.owned_rolling_stock_id.as_ref() == model)
+        {
+            return Err(DomainError::business_rule(
+                RefusalReason::VehicleInFormation,
+                "Owned rolling stock already has another slot of this formation",
+            ));
+        }
+        let id = element.id.clone();
+        let position = usize::try_from(element.position_order).unwrap_or_default();
+        self.add_element(element);
+        self.move_elements(&[id], position)
+    }
+
     /// Validate and record a reorder intent.
     ///
     /// The actual `position_order` DB update is performed atomically by the repository.
@@ -647,6 +683,38 @@ mod tests {
         }
         let result = formation_with_slots(1).move_elements(&["other".into()], 0);
         assert!(result.is_err());
+    }
+
+    #[test]
+    fn it_should_put_a_removed_element_back() {
+        use RollingStockCategory::Locomotive;
+        let mut formation = formation_with_slots(3);
+        let loco = vehicle("ors-1", Locomotive);
+        formation
+            .assign_rolling_stock("el-1", &slot(Locomotive), &loco)
+            .expect("assign");
+        let removed = formation.elements[1].clone();
+        assert!(formation.restore_element(removed.clone()).is_err());
+
+        formation.remove_element("el-1").expect("remove");
+        formation
+            .assign_rolling_stock("el-0", &slot(Locomotive), &loco)
+            .expect("the model is free now");
+        let refused = formation.restore_element(removed.clone());
+        assert!(matches!(
+            refused,
+            Err(DomainError::BusinessRule {
+                reason: RefusalReason::VehicleInFormation,
+                ..
+            })
+        ));
+        assert_eq!(formation.elements.len(), 2);
+
+        formation.unassign_rolling_stock("el-0").expect("unassign");
+        let order = formation.restore_element(removed).expect("restore");
+        assert_eq!(order, ["el-0", "el-1", "el-2"]);
+        let model = formation.elements[1].owned_rolling_stock_id.as_deref();
+        assert_eq!(model, Some("ors-1"));
     }
 
     #[test]

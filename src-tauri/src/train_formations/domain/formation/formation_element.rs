@@ -54,3 +54,10 @@ impl FormationElement {
         copy
     }
 }
+
+/// A place that was taken out of a formation, with all it takes to put it back.
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+pub struct RemovedElement {
+    pub formation_id: String,
+    pub element: FormationElement,
+}

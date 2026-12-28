@@ -18,13 +18,17 @@
   import { FormationUsageState } from '#lib/state/formation-usage.svelte.ts';
   import { prototypeName } from '#lib/utils/prototypes.ts';
   import { candidateGroups, nextEmptyPlace } from '../utils/formation-vehicles';
+  import { epochWarning, type FormationPeriod } from '../utils/formation-period';
   import { acceptedFamily, matchDetails, typeAndClass } from '../utils/vehicle-match';
+  import PeriodWarning from './PeriodWarning.svelte';
   import VehicleInUseDialog from './VehicleInUseDialog.svelte';
 
   interface Props {
     /** The place in the train to fill */
     element: FormationElementView;
     elements: FormationElementView[];
+    /** When the train ran, to tell the models of another time */
+    period: FormationPeriod;
     /** Compares the models with the place */
     loadCandidates: () => Promise<SafeResult<FormationCandidateView[]>>;
     /** The drawer stays open, with the reason, when the model wasn't assigned */
@@ -41,6 +45,7 @@
   let {
     element,
     elements,
+    period,
     loadCandidates,
     onAssign,
     onMove,
@@ -257,6 +262,7 @@
                         {difference}
                       </span>
                     {/each}
+                    <PeriodWarning text={epochWarning(vehicle.epoch, period)} />
                     {#if !isFree(vehicle)}
                       <span class="line-clamp-2 font-medium text-foreground">
                         {m.formations_used_in({ names: formationNames(vehicle).join(', ') })}
