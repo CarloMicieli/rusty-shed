@@ -8,6 +8,7 @@ pub mod duplicate_checker;
 pub mod file_picker;
 mod import_issues;
 pub mod local_ids;
+mod local_vehicles;
 pub mod manifest_builder;
 pub mod media_collector;
 pub mod media_storage;
