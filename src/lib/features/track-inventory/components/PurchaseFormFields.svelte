@@ -16,13 +16,17 @@
     products?: TrackProductView[];
     sellers?: SellerView[];
     selectedProductId?: string;
-    quantity?: number;
+    /** Null when there is no number in the field */
+    quantity?: number | null;
     priceAmount?: number | null;
     priceCurrency?: Currency;
     selectedSellerId?: string;
     purchaseDate?: string;
     /** The price field is the total paid rather than the price of one piece */
     priceIsTotal?: boolean;
+    errors?: Partial<
+      Record<'selectedProductId' | 'quantity' | 'priceAmount' | 'purchaseDate', string[]>
+    >;
     submitting?: boolean;
     onCreateProduct?: () => void;
   }
@@ -31,17 +35,18 @@
     products = [],
     sellers = [],
     selectedProductId = $bindable(''),
-    quantity = $bindable(1),
+    quantity = $bindable<number | null>(1),
     priceAmount = $bindable(null),
     priceCurrency = $bindable('EUR' as Currency),
     selectedSellerId = $bindable(''),
     purchaseDate = $bindable(today(getLocalTimeZone()).toString()),
     priceIsTotal = false,
+    errors = {},
     submitting = false,
     onCreateProduct
   }: Props = $props();
 
-  const totalCents = $derived((priceAmount ?? 0) * quantity);
+  const totalCents = $derived((priceAmount ?? 0) * (quantity ?? 0));
   const totalDisplay = $derived((totalCents / 100).toFixed(2));
   const currencySymbol = $derived(regionalManager.getCurrencySymbol(priceCurrency));
 
@@ -65,6 +70,12 @@
   });
 </script>
 
+{#snippet FieldError(id: string, messages: string[] | undefined)}
+  {#if messages}
+    <p id={`${id}-error`} class="text-xs text-destructive">{messages[0]}</p>
+  {/if}
+{/snippet}
+
 <div class="space-y-5">
   <!-- ── Track Product (full width) ──────────────────────────────── -->
   <div class="space-y-2">
@@ -82,6 +93,8 @@
           bind:value={selectedProductId}
           placeholder={m.track_purchase_field_product_placeholder()}
           disabled={submitting}
+          aria-invalid={errors.selectedProductId ? 'true' : undefined}
+          aria-describedby={errors.selectedProductId ? 'track-product-select-error' : undefined}
         />
       </div>
       <Button
@@ -95,6 +108,7 @@
         <Plus size={20} />
       </Button>
     </div>
+    {@render FieldError('track-product-select', errors.selectedProductId)}
   </div>
 
   <!-- ── Row 1: Quantity + Unit Price ────────────────────────────── -->
@@ -111,15 +125,19 @@
         <Input
           id="purchase-quantity"
           type="number"
-          value={String(quantity)}
-          oninput={(e) => (quantity = parseInt(e.currentTarget.value) || 1)}
+          value={quantity}
+          oninput={({ currentTarget: { value } }) =>
+            (quantity = value === '' ? null : Number(value))}
           min="1"
           class="h-12 rounded-xl border-border bg-background pl-10 text-foreground focus:border-primary/50 focus:ring-0"
           disabled={submitting}
           required
+          aria-invalid={errors.quantity ? 'true' : undefined}
+          aria-describedby={errors.quantity ? 'purchase-quantity-error' : undefined}
         />
         <Tag size={16} class="absolute top-1/2 left-4 -translate-y-1/2 text-muted-foreground" />
       </div>
+      {@render FieldError('purchase-quantity', errors.quantity)}
     </div>
 
     <!-- Unit Price -->
@@ -132,11 +150,12 @@
         bind:value={priceAmount}
         symbol={currencySymbol}
         placeholder={m.placeholder_amount()}
+        error={errors.priceAmount?.[0]}
         disabled={submitting}
         required
         inputClass="h-12 rounded-xl border-border bg-background text-foreground focus:border-primary/50 focus:ring-0"
       />
-      {#if !priceIsTotal && quantity > 1 && priceAmount !== null && !Number.isNaN(priceAmount)}
+      {#if !priceIsTotal && (quantity ?? 0) > 1 && priceAmount !== null && !Number.isNaN(priceAmount)}
         <p class="ml-1 text-xs text-muted-foreground">
           {m.track_purchase_total()}:
           <span class="font-mono text-foreground">{totalDisplay} {priceCurrency}</span>
@@ -181,6 +200,9 @@
       bind:value={purchaseDate}
       maxValue={today(getLocalTimeZone())}
       disabled={submitting}
+      aria-invalid={errors.purchaseDate ? 'true' : undefined}
+      aria-describedby={errors.purchaseDate ? 'purchase-date-error' : undefined}
     />
+    {@render FieldError('purchase-date', errors.purchaseDate)}
   </div>
 </div>

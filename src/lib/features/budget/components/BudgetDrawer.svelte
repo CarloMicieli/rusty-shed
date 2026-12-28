@@ -12,6 +12,7 @@
   import * as m from '#lib/paraglide/messages.js';
   import { getErrorMessage, type SafeResult } from '#lib/shared/domain/index.ts';
   import { toaster } from '#lib/toaster.ts';
+  import { focusFirstError } from '#lib/utils/first-error.ts';
 
   interface Props {
     /** The budget to edit, or null for the first one */
@@ -25,6 +26,7 @@
 
   let isSubmitting = $state(false);
   let error = $state<string | null>(null);
+  let formElement = $state<HTMLFormElement>();
 
   const form = createDrawerForm<
     { mode: BudgetMode; amount: number | null },
@@ -56,7 +58,10 @@
     if (isSubmitting) return;
     form.touch();
     const { mode, amount } = form.values;
-    if (!form.isValid || amount === null) return;
+    if (!form.isValid || amount === null) {
+      void focusFirstError(formElement);
+      return;
+    }
     isSubmitting = true;
     error = null;
     const result = await onSave({ mode, baseAmount: amount });
@@ -89,6 +94,7 @@
   {/snippet}
 
   <form
+    bind:this={formElement}
     class="space-y-6"
     novalidate
     onsubmit={(event) => {

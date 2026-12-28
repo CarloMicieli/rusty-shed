@@ -83,6 +83,20 @@ describe('RollingStockCreateDrawer', () => {
     expect(commands.addRollingStockToModel).not.toHaveBeenCalled();
   });
 
+  it('says next to the field that the minimum radius must be greater than zero', async () => {
+    await renderFilledDrawer();
+    const radius = screen.getByLabelText(new RegExp(m.vehicle_minimum_radius()));
+    // A message of the web view would come before this one, in the language of the system
+    expect(radius.closest('form')).toHaveAttribute('novalidate');
+    await fireEvent.input(radius, { target: { value: '-3' } });
+
+    await save();
+
+    expect(await screen.findByText(m.input_invalid_length())).toBeInTheDocument();
+    expect(radius).toBeInvalid();
+    expect(commands.addRollingStockToModel).not.toHaveBeenCalled();
+  });
+
   it('keeps the values when the backend refuses them, so that they can be saved again', async () => {
     vi.mocked(commands.addRollingStockToModel).mockRejectedValueOnce(new Error('refused'));
     const { onCreated, onClose } = await renderFilledDrawer();

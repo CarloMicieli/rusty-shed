@@ -166,6 +166,11 @@ describe('PurchaseDialog.svelte', () => {
     await waitFor(() => {
       expect(screen.getByText('Price is required')).toBeInTheDocument();
     });
+    const price = screen.getByLabelText('Price Paid');
+    expect(price).toHaveAccessibleDescription('Price is required');
+    await waitFor(() => expect(price).toHaveFocus());
+    // Otherwise the web view shows its own message, in the language of the system
+    expect(form).toHaveAttribute('novalidate');
   });
 
   it('calls onClose when Cancel button is clicked', async () => {

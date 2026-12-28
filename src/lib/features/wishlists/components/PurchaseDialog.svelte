@@ -10,6 +10,7 @@
   import * as m from '#lib/paraglide/messages.js';
   import { todayIsoDate } from '#lib/utils/local-date.ts';
   import { toaster } from '#lib/toaster.ts';
+  import { focusFirstError } from '#lib/utils/first-error.ts';
   import { createSellerOptions } from '../FormOptions.svelte';
   import { getWishlistContext } from '../WishlistState.svelte';
   import PurchasePaymentFields from './PurchasePaymentFields.svelte';
@@ -48,10 +49,23 @@
   let selectedModelCondition = $state('');
   let selectedBoxCondition = $state('');
   let isSubmitting = $state(false);
+  let isSubmitted = $state(false);
   let error = $state<string | null>(null);
 
   // ── Computed today's date for max date validation ────────────────────────────
   const today = todayIsoDate();
+
+  // A text that can't be read is not a number: the field tells it by itself
+  const priceError = $derived(
+    isSubmitted && (priceAmount === null || priceAmount < 0)
+      ? m.purchase_dialog_error_price_required()
+      : undefined
+  );
+  const dateError = $derived(
+    isSubmitted && purchaseDate > today
+      ? m.purchase_dialog_error_future_date_forbidden()
+      : undefined
+  );
 
   // ── Reset form on close ───────────────────────────────────────────────────────
   function resetForm() {
@@ -62,6 +76,7 @@
     selectedModelCondition = '';
     selectedBoxCondition = '';
     error = null;
+    isSubmitted = false;
     isSubmitting = false;
   }
 
@@ -72,20 +87,13 @@
   }
 
   // ── Submit ────────────────────────────────────────────────────────────────────
-  async function handleSubmit(e: Event) {
+  async function handleSubmit(e: SubmitEvent & { currentTarget: HTMLFormElement }) {
     e.preventDefault();
     error = null;
+    isSubmitted = true;
 
-    if (priceAmount === null || priceAmount < 0) {
-      error = m.purchase_dialog_error_price_required();
-      return;
-    }
-
-    // The field tells that the text can't be read
-    if (Number.isNaN(priceAmount)) return;
-
-    if (purchaseDate > today) {
-      error = m.purchase_dialog_error_future_date_forbidden();
+    if (priceAmount === null || Number.isNaN(priceAmount) || priceError || dateError) {
+      void focusFirstError(e.currentTarget);
       return;
     }
 
@@ -124,7 +132,7 @@
       <Dialog.Description>{itemName}</Dialog.Description>
     </Dialog.Header>
 
-    <form onsubmit={handleSubmit} class="space-y-5">
+    <form novalidate onsubmit={handleSubmit} class="space-y-5">
       <PurchasePaymentFields
         bind:priceAmount
         bind:priceCurrency
@@ -135,6 +143,8 @@
         bind:selectedBoxCondition
         sellers={sellers.items}
         sellersError={sellers.hasFailed ? m.wishlist_price_error_load_sellers() : undefined}
+        {priceError}
+        {dateError}
         {isSubmitting}
         {today}
       />

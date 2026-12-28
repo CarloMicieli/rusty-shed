@@ -71,7 +71,7 @@
     validators: zod(trackPurchaseSchema),
     onUpdate: async ({ form: fd, cancel }) => {
       const { selectedProductId: trackId, quantity, priceAmount, purchaseDate } = $form;
-      if (!fd.valid || isSubmitting) return;
+      if (!fd.valid || quantity === null || isSubmitting) return;
       isSubmitting = true;
       asyncError = null;
       const values = {
@@ -110,14 +110,6 @@
   });
 
   const hasChanges = $derived(isTainted($tainted));
-  const formError = $derived(
-    asyncError ??
-      $errors.selectedProductId?.[0] ??
-      $errors.quantity?.[0] ??
-      $errors.priceAmount?.[0] ??
-      $errors.purchaseDate?.[0] ??
-      null
-  );
 
   $effect.pre(() => {
     if (open) {
@@ -165,7 +157,7 @@
   size="xl"
   {hasChanges}
   labelledby="add-purchase-title"
-  error={formError}
+  error={asyncError}
 >
   {#snippet header({ requestClose })}
     <DrawerHeader
@@ -182,7 +174,7 @@
   {:else if options.hasFailed}
     <DrawerLoadError onRetry={() => void options.load()} />
   {:else}
-    <form bind:this={formEl} {@attach fromAction(enhance)} class="contents">
+    <form bind:this={formEl} {@attach fromAction(enhance)} class="contents" novalidate>
       <!-- Hidden submit button to enable Enter-to-submit keyboard navigability -->
       <button type="submit" class="hidden" aria-hidden="true" tabindex="-1"></button>
       <PurchaseFormFields
@@ -195,6 +187,7 @@
         bind:priceCurrency={$form.priceCurrency}
         bind:selectedSellerId={$form.selectedSellerId}
         bind:purchaseDate={$form.purchaseDate}
+        errors={$errors}
         submitting={isSubmitting}
         onCreateProduct={() => (showCreateProduct = true)}
       />

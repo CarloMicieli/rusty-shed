@@ -563,6 +563,7 @@
   "maintenance_add_event_error": "Wartung konnte nicht erfasst werden",
   "maintenance_schedule_next_date_label": "Nächstes Wartungsdatum",
   "maintenance_schedule_next_date_hint": "Legen Sie fest, wann die nächste Wartung fällig ist. Bleibt das Feld leer, wird ein bereits erreichtes Datum gelöscht und ein späteres beibehalten.",
+  "maintenance_schedule_next_date_too_early": "Die nächste Wartung darf nicht vor dieser liegen",
   "maintenance_schedule_missing_due_hint": "Erfassen Sie die letzte Wartung und legen Sie das nächste Fälligkeitsdatum fest, damit diese Karte wieder richtig eingeordnet wird.",
   "maintenance_type_wheel_cleaning": "Radreinigung",
   "maintenance_type_track_cleaning": "Gleisreinigung",

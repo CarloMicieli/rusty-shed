@@ -2,6 +2,8 @@
   import { resolve } from '$app/paths';
   import { untrack } from 'svelte';
   import { slide } from 'svelte/transition';
+  import { getLocalTimeZone, parseDate, today } from '@internationalized/date';
+  import X from '@lucide/svelte/icons/x';
   import Wrench from '@lucide/svelte/icons/wrench';
   import type { MaintenanceType } from '#lib/bindings.ts';
   import { toaster } from '#lib/toaster.ts';
@@ -17,7 +19,9 @@
     FormInput,
     FormSelect
   } from '#lib/components/drawer/index.ts';
+  import { todayIsoDate } from '#lib/utils/local-date.ts';
   import { focusFirstError } from '#lib/utils/first-error.ts';
+  import { Button, DatePickerInput } from '#lib/components/index.ts';
   import SearchableSelect from '#lib/components/SearchableSelect.svelte';
   import {
     acceptedSparePart,
@@ -37,18 +41,10 @@
 
   let { open, initialLocoId = null, onClose, onSuccess }: Props = $props();
 
-  function getTodayLocal(): string {
-    const now = new Date();
-    const y = now.getFullYear();
-    const mo = String(now.getMonth() + 1).padStart(2, '0');
-    const d = String(now.getDate()).padStart(2, '0');
-    return `${y}-${mo}-${d}`;
-  }
-
   function createInitialFormState() {
     return {
       selectedLocoId: initialLocoId,
-      datePerformed: getTodayLocal(),
+      datePerformed: todayIsoDate(),
       maintenanceType: null as MaintenanceType | null,
       notes: '',
       initialCondition: '',
@@ -156,8 +152,6 @@
   async function handleSubmit(event?: SubmitEvent) {
     event?.preventDefault();
     if (isSubmitting || missingPieces > 0) return;
-    // The limits of the dates are on their inputs
-    if (!formEl?.reportValidity()) return;
     isSubmitting = true;
     error = null;
     try {
@@ -233,7 +227,7 @@
   {:else if serviceForm.hasFailed}
     <DrawerLoadError onRetry={() => void serviceForm.loadVehicles(initialLocoId)} />
   {:else}
-    <form bind:this={formEl} onsubmit={handleSubmit} class="space-y-5">
+    <form bind:this={formEl} onsubmit={handleSubmit} class="space-y-5" novalidate>
       <!-- Hidden submit button to enable Enter-to-submit keyboard navigability -->
       <button type="submit" class="hidden" aria-hidden="true" tabindex="-1"></button>
 
@@ -335,18 +329,18 @@
             >
               {m.maintenance_add_event_date_label()}
             </label>
-            <input
+            <DatePickerInput
               id="date-performed"
-              type="date"
-              max={getTodayLocal()}
-              class="flex h-10 w-full rounded-md border border-border bg-card px-3 py-2 font-mono text-sm text-foreground ring-offset-background transition-all focus:border-primary/50 focus:ring-2 focus:ring-ring focus:outline-none {$errors.datePerformed
-                ? 'border-destructive'
-                : ''}"
-              value={$form.datePerformed as string}
-              oninput={(e) => ($form.datePerformed = (e.target as HTMLInputElement).value)}
+              class="h-10"
+              bind:value={$form.datePerformed}
+              maxValue={today(getLocalTimeZone())}
+              aria-invalid={$errors.datePerformed ? 'true' : undefined}
+              aria-describedby={$errors.datePerformed ? 'date-performed-error' : undefined}
             />
             {#if $errors.datePerformed?.[0]}
-              <p class="text-xs text-destructive">{$errors.datePerformed[0]}</p>
+              <p id="date-performed-error" class="text-xs text-destructive">
+                {$errors.datePerformed[0]}
+              </p>
             {/if}
           </div>
 
@@ -357,17 +351,36 @@
             >
               {m.maintenance_schedule_next_date_label()}
             </label>
-            <input
-              id="next-maintenance-date"
-              type="date"
-              class="flex h-10 w-full rounded-md border border-border bg-card px-3 py-2 font-mono text-sm text-foreground ring-offset-background transition-all focus:border-primary/50 focus:ring-2 focus:ring-ring focus:outline-none"
-              min={$form.datePerformed as string}
-              value={$form.nextMaintenanceDate ?? ''}
-              oninput={(e) => {
-                const value = (e.target as HTMLInputElement).value;
-                $form.nextMaintenanceDate = value || null;
-              }}
-            />
+            <div class="flex items-center gap-2">
+              <DatePickerInput
+                id="next-maintenance-date"
+                class="h-10"
+                bind:value={$form.nextMaintenanceDate}
+                minValue={parseDate($form.datePerformed)}
+                aria-invalid={$errors.nextMaintenanceDate ? 'true' : undefined}
+                aria-describedby={$errors.nextMaintenanceDate
+                  ? 'next-maintenance-date-error'
+                  : undefined}
+              />
+              {#if $form.nextMaintenanceDate}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  class="size-11 shrink-0 md:size-9"
+                  aria-label={m.publications_acquired_clear()}
+                  title={m.publications_acquired_clear()}
+                  onclick={() => ($form.nextMaintenanceDate = null)}
+                >
+                  <X size={16} aria-hidden="true" />
+                </Button>
+              {/if}
+            </div>
+            {#if $errors.nextMaintenanceDate?.[0]}
+              <p id="next-maintenance-date-error" class="text-xs text-destructive">
+                {$errors.nextMaintenanceDate[0]}
+              </p>
+            {/if}
             <p class="text-xs leading-relaxed text-muted-foreground">
               {m.maintenance_schedule_next_date_hint()}
             </p>

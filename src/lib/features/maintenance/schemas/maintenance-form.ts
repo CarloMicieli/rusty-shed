@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { MaintenanceType } from '#lib/bindings.ts';
 import { acceptedSparePart } from '#lib/features/spare-parts/index.ts';
 import * as m from '#lib/paraglide/messages.js';
+import { isPastOrToday } from '#lib/schemas/common.ts';
 import { isSparePartCount } from '#lib/schemas/spare-parts-forms.ts';
 
 // ---------------------------------------------------------------------------
@@ -16,7 +17,10 @@ export const maintenanceSchema = z
       .string()
       .nullable()
       .refine((v) => v !== null && v.trim().length > 0, { error: () => m.error_required() }),
-    datePerformed: z.string().min(1, { error: () => m.error_required() }),
+    datePerformed: z
+      .string()
+      .min(1, { error: () => m.error_required() })
+      .refine(isPastOrToday, { error: () => m.purchase_validation_future_date() }),
     maintenanceType: z
       .custom<MaintenanceType>((type) => typeof type === 'string')
       .nullable()
@@ -28,6 +32,11 @@ export const maintenanceSchema = z
     spareProductId: z.string().default(''),
     sparePieces: z.number().nullable().default(null)
   })
+  .refine(
+    ({ datePerformed, nextMaintenanceDate }) =>
+      !nextMaintenanceDate || nextMaintenanceDate >= datePerformed,
+    { path: ['nextMaintenanceDate'], error: () => m.maintenance_schedule_next_date_too_early() }
+  )
   .superRefine(({ maintenanceType, spareProductId, sparePieces }, context) => {
     if (!acceptedSparePart(maintenanceType) || !spareProductId) return;
     if (!isSparePartCount(sparePieces)) {

@@ -37,7 +37,11 @@ export const rollingStockCreateSchema = z.object({
     .positive({ error: () => m.input_invalid_length() })
     .nullable()
     .default(null),
-  minimumRadius: z.number().nonnegative().nullable().default(null),
+  minimumRadius: z
+    .number()
+    .nonnegative({ error: () => m.input_invalid_length() })
+    .nullable()
+    .default(null),
   selectedCouplerTypeId: z.string().nullable().default(null),
   isDummy: featureFlagSchema.default('NOT_APPLICABLE')
 });

@@ -225,6 +225,34 @@ beforeEach(() => {
 
 // ── Tests ─────────────────────────────────────────────────────────────────────
 describe('RollingStockSpecsDrawer', () => {
+  it.each([
+    ['Minimum radius (mm)', '-3'],
+    ['Length (mm)', '0']
+  ])('says at the field that %s must be greater than zero', async (label, value) => {
+    render(RollingStockSpecsDrawer, {
+      props: {
+        open: true,
+        railwayModelId: RAILWAY_MODEL_ID,
+        rollingStockId: ROLLING_STOCK_ID,
+        ownedRollingStockId: 'owned-rs-1',
+        section: 'technical',
+        onClose: vi.fn()
+      }
+    });
+    await fireEvent.input(await screen.findByLabelText(label), { target: { value } });
+    // The message must be seen even when the section is folded
+    await fireEvent.click(screen.getByText('Technical'));
+    await waitFor(() => expect(screen.queryByLabelText(label)).toBeNull());
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    const field = await screen.findByLabelText(label);
+    expect(field).toHaveAccessibleDescription('Enter a number greater than zero.');
+    await waitFor(() => expect(field).toHaveFocus());
+    expect(screen.queryByText('Failed to save. Please try again.')).not.toBeInTheDocument();
+    expect(commands.updateRollingStock).not.toHaveBeenCalled();
+  });
+
   describe('Field population (FR-022–FR-026)', () => {
     it('populates all identification fields and all four sections from getRailwayModelById response', async () => {
       const { container } = render(RollingStockSpecsDrawer, {

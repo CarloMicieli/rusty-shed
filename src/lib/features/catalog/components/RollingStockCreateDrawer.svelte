@@ -252,7 +252,7 @@
     />
   {/snippet}
 
-  <form bind:this={formEl} {@attach fromAction(enhance)} class="contents">
+  <form bind:this={formEl} {@attach fromAction(enhance)} class="contents" novalidate>
     <!-- Hidden submit button to enable Enter-to-submit keyboard navigability -->
     <button type="submit" class="hidden" aria-hidden="true" tabindex="-1"></button>
     <div class="space-y-3">
@@ -285,6 +285,7 @@
         bind:lengthMm={$form.lengthMm}
         lengthErrors={$errors.lengthMm}
         bind:minimumRadius={$form.minimumRadius}
+        radiusErrors={$errors.minimumRadius}
         {bodyShellOptions}
         {chassisOptions}
         controlOptions={[...controlOptions]}

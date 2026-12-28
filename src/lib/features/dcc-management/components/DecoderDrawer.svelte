@@ -173,6 +173,7 @@
 
   <form
     class="space-y-6"
+    novalidate
     onsubmit={(event) => {
       event.preventDefault();
       void handleSubmit();

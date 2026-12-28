@@ -32,6 +32,7 @@
     lengthMm?: number | null;
     lengthErrors?: string[];
     minimumRadius?: number | null;
+    radiusErrors?: string[];
     bodyShellOptions: SelectOption[];
     chassisOptions: SelectOption[];
     controlOptions: SelectOption[];
@@ -63,6 +64,7 @@
     lengthMm = $bindable<number | null>(null),
     lengthErrors,
     minimumRadius = $bindable<number | null>(null),
+    radiusErrors,
     bodyShellOptions,
     chassisOptions,
     controlOptions,
@@ -110,7 +112,7 @@
 
   $effect(() => {
     // An error in a folded section would go unnoticed
-    if (lengthErrors || expandTechnical) technicalOpen = true;
+    if (lengthErrors || radiusErrors || expandTechnical) technicalOpen = true;
   });
 
   const isPoweredUnit = $derived(
@@ -200,6 +202,7 @@
           min={0}
           class="font-mono"
           bind:value={minimumRadius}
+          error={radiusErrors?.[0]}
         />
       </div>
     </div>

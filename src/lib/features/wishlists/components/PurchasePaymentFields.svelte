@@ -19,6 +19,8 @@
     sellers: SellerView[];
     /** Shown when the sellers could not be loaded */
     sellersError?: string;
+    priceError?: string;
+    dateError?: string;
     isSubmitting: boolean;
     today: string;
   }
@@ -33,6 +35,8 @@
     selectedBoxCondition = $bindable(),
     sellers,
     sellersError,
+    priceError,
+    dateError,
     isSubmitting,
     today
   }: Props = $props();
@@ -100,8 +104,13 @@
       required
       class="flex-1"
       label={m.purchase_dialog_price_label()}
+      aria-invalid={priceError ? 'true' : undefined}
+      aria-describedby={priceError ? 'purchase-price-error' : undefined}
     />
   </div>
+  {#if priceError}
+    <p id="purchase-price-error" class="text-xs text-destructive">{priceError}</p>
+  {/if}
 </div>
 
 <FormCurrency id="purchase-currency" bind:value={priceCurrency} disabled={isSubmitting} />
@@ -116,7 +125,12 @@
     bind:value={purchaseDate}
     maxValue={todayCalendar}
     disabled={isSubmitting}
+    aria-invalid={dateError ? 'true' : undefined}
+    aria-describedby={dateError ? 'purchase-date-error' : undefined}
   />
+  {#if dateError}
+    <p id="purchase-date-error" class="text-xs text-destructive">{dateError}</p>
+  {/if}
 </div>
 
 <!-- Seller (optional) -->

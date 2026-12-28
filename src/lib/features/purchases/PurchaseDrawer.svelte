@@ -39,6 +39,7 @@
   import { getErrorMessage } from '#lib/shared/domain/index.ts';
   import { localeState } from '#lib/state/locale.svelte.ts';
   import { toaster } from '#lib/toaster.ts';
+  import { focusFirstError } from '#lib/utils/first-error.ts';
   import PurchaseItemCard from './components/PurchaseItemCard.svelte';
   import PurchaseSharedFields from './components/PurchaseSharedFields.svelte';
   import { PurchaseState } from './PurchaseState.svelte';
@@ -72,6 +73,7 @@
   let loadFailed = $state(false);
   let isSaving = $state(false);
   let error = $state<string | null>(null);
+  let formElement = $state<HTMLFormElement>();
   /** What is being created on top of this drawer */
   let creating = $state<Creating | null>(null);
   /** The item it is for, still known once the other drawer has closed */
@@ -187,6 +189,8 @@
         const [field, index] = path.split('.');
         if (field === 'items' && index) expanded.add(form.values.items[Number(index)].uid);
       }
+      // The fields shared by the items are above the form
+      void focusFirstError(formElement?.closest<HTMLElement>('[role="dialog"]') ?? undefined);
       return;
     }
     isSaving = true;
@@ -244,7 +248,7 @@
   {:else if loadFailed}
     <DrawerLoadError onRetry={() => void load()} />
   {:else}
-    <form class="space-y-3" novalidate onsubmit={handleSubmit}>
+    <form bind:this={formElement} class="space-y-3" novalidate onsubmit={handleSubmit}>
       <!-- Lets Enter submit the form, as the footer is outside of it -->
       <button type="submit" class="hidden" aria-hidden="true" tabindex="-1"></button>
       <ol class="space-y-3">

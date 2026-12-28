@@ -219,6 +219,7 @@ describe('routes/finance/+page.svelte', () => {
     await click('Save');
     expect(screen.getByText('Enter an amount above zero')).toBeInTheDocument();
     expect(commands.setBudgetConfig).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.getByRole('textbox', { name: /Amount/ })).toHaveFocus());
 
     const before = commands.getBudgetBootstrap.mock.calls.length;
     await enterAmount('150');

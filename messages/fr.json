@@ -563,6 +563,7 @@
   "maintenance_add_event_error": "Impossible d'enregistrer l'entretien",
   "maintenance_schedule_next_date_label": "Date du prochain entretien",
   "maintenance_schedule_next_date_hint": "Indiquez la date du prochain entretien. Si le champ reste vide, une date déjà atteinte est effacée et une date ultérieure est conservée.",
+  "maintenance_schedule_next_date_too_early": "Le prochain entretien ne peut pas précéder celui-ci",
   "maintenance_schedule_missing_due_hint": "Enregistrez le dernier entretien et définissez la prochaine échéance pour que cette fiche soit de nouveau classée correctement.",
   "maintenance_type_wheel_cleaning": "Nettoyage des roues",
   "maintenance_type_track_cleaning": "Nettoyage des voies",

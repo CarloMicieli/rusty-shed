@@ -7,6 +7,7 @@
     type NormalizedError,
     type SafeResult
   } from '#lib/shared/domain/index.ts';
+  import { focusFirstError } from '#lib/utils/first-error.ts';
   import { Input, Button } from '#lib/components/index.ts';
 
   interface Props {
@@ -31,7 +32,9 @@
 
   let name = $state('');
   let submitting = $state(false);
+  let isSubmitted = $state(false);
   let error = $state<string | null>(null);
+  const isNameMissing = $derived(isSubmitted && !name.trim());
 
   $effect(() => {
     if (open) {
@@ -47,6 +50,7 @@
 
   function close() {
     open = false;
+    isSubmitted = false;
     error = null;
     onClose?.();
   }
@@ -57,11 +61,13 @@
     close();
   }
 
-  async function handleSubmit(e: Event) {
+  async function handleSubmit(e: SubmitEvent & { currentTarget: HTMLFormElement }) {
     e.preventDefault();
+    isSubmitted = true;
 
     if (!name.trim()) {
-      error = m.track_inventory_rename_validation_name();
+      error = null;
+      void focusFirstError(e.currentTarget);
       return;
     }
 
@@ -121,7 +127,7 @@
         </button>
       </div>
 
-      <form onsubmit={handleSubmit} class="space-y-6 p-6">
+      <form novalidate onsubmit={handleSubmit} class="space-y-6 p-6">
         <div class="space-y-2">
           <label
             for="rename-inventory-input"
@@ -136,7 +142,14 @@
             disabled={submitting}
             required
             autofocus
+            aria-invalid={isNameMissing ? 'true' : undefined}
+            aria-describedby={isNameMissing ? 'rename-inventory-error' : undefined}
           />
+          {#if isNameMissing}
+            <p id="rename-inventory-error" class="text-xs text-destructive">
+              {m.track_inventory_rename_validation_name()}
+            </p>
+          {/if}
         </div>
 
         {#if error}

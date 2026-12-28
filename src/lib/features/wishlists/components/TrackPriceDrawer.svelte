@@ -19,6 +19,7 @@
   import { trackedPriceSchema } from '#lib/schemas/tracked-price-form.ts';
   import type { TrackedPriceForm } from '#lib/schemas/tracked-price-form.ts';
   import { getErrorMessage } from '#lib/shared/domain/index.ts';
+  import { focusFirstError } from '#lib/utils/first-error.ts';
   import { getWishlistContext } from '../WishlistState.svelte';
 
   interface Props {
@@ -51,6 +52,7 @@
 
   let isSaving = $state(false);
   let error = $state<string | null>(null);
+  let formElement = $state<HTMLFormElement>();
   let quickAddOpen = $state(false);
   let quickAddDirty = $state(false);
 
@@ -95,7 +97,10 @@
     error = null;
     try {
       const { valid, data } = await validateForm({ update: true });
-      if (!valid || data.price === null) return;
+      if (!valid || data.price === null) {
+        void focusFirstError(formElement);
+        return;
+      }
       const result = await wishlistState.trackPrice({
         wishlistId,
         itemId,
@@ -136,7 +141,7 @@
     />
   {/snippet}
 
-  <form class="space-y-5" novalidate onsubmit={handleSubmit}>
+  <form bind:this={formElement} class="space-y-5" novalidate onsubmit={handleSubmit}>
     <!-- Lets Enter submit the form, as the footer is outside of it -->
     <button type="submit" class="hidden" aria-hidden="true" tabindex="-1"></button>
     <FormSelect
@@ -171,9 +176,11 @@
         bind:value={$form.observedOn}
         maxValue={latestDate}
         disabled={isSaving}
+        aria-invalid={$errors.observedOn ? 'true' : undefined}
+        aria-describedby={$errors.observedOn ? 'track-price-date-error' : undefined}
       />
       {#if $errors.observedOn}
-        <p class="text-xs text-destructive">{$errors.observedOn[0]}</p>
+        <p id="track-price-date-error" class="text-xs text-destructive">{$errors.observedOn[0]}</p>
       {/if}
     </div>
   </form>
