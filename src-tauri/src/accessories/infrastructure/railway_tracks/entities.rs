@@ -1,6 +1,7 @@
 use crate::accessories::domain::railway_tracks::{
     TrackCode, TrackId, TrackInventoryId, TrackPurchaseId,
 };
+use crate::catalog::domain::manufacturer::ManufacturerId;
 use crate::sellers::domain::seller_id::SellerId;
 use chrono::{DateTime, NaiveDate, Utc};
 use sqlx::FromRow;
@@ -134,6 +135,8 @@ pub struct TrackInventoryItemViewRow {
     pub length_mm: Option<f64>,
     /// Optional radius in millimetres.
     pub radius_mm: Option<f64>,
+    /// Manufacturer identifier.
+    pub manufacturer_id: ManufacturerId,
     /// Manufacturer name (denormalised from `manufacturers` table).
     pub manufacturer_name: String,
 }
@@ -171,6 +174,8 @@ pub struct TrackPurchaseViewRow {
     pub length_mm: Option<f64>,
     /// Optional radius in millimetres.
     pub radius_mm: Option<f64>,
+    /// Manufacturer identifier.
+    pub manufacturer_id: ManufacturerId,
     /// Manufacturer name (denormalised from `manufacturers` table).
     pub manufacturer_name: String,
 }
@@ -194,6 +199,8 @@ pub struct TrackProductViewRow {
     pub length_mm: Option<f64>,
     /// Optional radius in millimetres.
     pub radius_mm: Option<f64>,
+    /// Manufacturer identifier.
+    pub manufacturer_id: ManufacturerId,
     /// Manufacturer name (denormalised from `manufacturers` table).
     pub manufacturer_name: String,
 }
@@ -204,6 +211,8 @@ pub struct TrackProductViewRow {
 pub struct TrackProductFields {
     /// Canonical track identifier.
     pub track_id: TrackId,
+    /// Manufacturer identifier.
+    pub manufacturer_id: ManufacturerId,
     /// Human-readable manufacturer name (denormalised).
     pub manufacturer_name: String,
     /// Manufacturer product code.

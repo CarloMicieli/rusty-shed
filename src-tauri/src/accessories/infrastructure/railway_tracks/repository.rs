@@ -427,6 +427,51 @@ impl<'conn> TrackProductRepository for SqliteTrackProductRepository<'conn> {
 
         Ok(())
     }
+
+    /// Updates the master record of a [`TrackProduct`].
+    async fn update_track(&mut self, track: &TrackProduct) -> Result<(), DomainError> {
+        let length_mm = Self::sqlite_length(track.length)?;
+        let radius_mm = Self::sqlite_length(track.radius)?;
+
+        let updated = database::update_track_product(
+            &mut *self.executor,
+            &track.track_id,
+            track.manufacturer_id.as_ref(),
+            &track.product_code,
+            i64::from(track.with_roadbed),
+            length_mm,
+            radius_mm,
+            track.track_code.clone(),
+            track.track_type.clone(),
+        )
+        .await
+        .map_err(DomainError::from)?;
+
+        if updated == 0 {
+            return Err(DomainError::not_found(
+                "Track product",
+                track.track_id.to_string(),
+            ));
+        }
+        Ok(())
+    }
+
+    /// Sets the description in one language.
+    async fn update_description(
+        &mut self,
+        track_id: &TrackId,
+        lang: Language,
+        description: &str,
+    ) -> Result<(), DomainError> {
+        database::upsert_track_product_description(
+            &mut *self.executor,
+            track_id,
+            &lang.to_string(),
+            description,
+        )
+        .await
+        .map_err(DomainError::from)
+    }
 }
 
 impl TracksInventoryUowExt for SqliteUnitOfWork {

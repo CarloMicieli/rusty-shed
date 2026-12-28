@@ -1829,5 +1829,9 @@
   "refusal_invalid_image": "Dieses Bild kann nicht verwendet werden: Es ist zu groß, beschädigt oder kein JPEG, PNG, WebP oder AVIF.",
   "refusal_unsupported_version": "Die Datei stammt von einer nicht unterstützten Version der App.",
   "refusal_invalid_package": "Die Datei enthält unbrauchbare Daten: {detail}",
-  "refusal_other": "Diese Änderung ist nicht möglich."
+  "refusal_other": "Diese Änderung ist nicht möglich.",
+  "track_product_edit": "Produkt bearbeiten",
+  "track_product_edit_title": "Gleisprodukt bearbeiten",
+  "track_product_edit_hint": "Die Änderungen gelten für alle Bestände mit diesem Gleis.",
+  "track_product_update_failed": "Produkt konnte nicht gespeichert werden"
 }

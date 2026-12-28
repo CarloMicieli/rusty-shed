@@ -11,6 +11,7 @@ import {
   type TrackInventoryListItem,
   type TrackInventoryView,
   type TrackProductView,
+  type UpdateTrackProductArgs,
   type UpdateTrackPurchaseArgs
 } from '#lib/bindings.ts';
 import { getLocale } from '#lib/paraglide/runtime.js';
@@ -47,6 +48,15 @@ export function deleteTrackInventory(id: string): Promise<SafeResult<null>> {
 /** Returns the id of the new product */
 export function createTrackProduct(args: CreateTrackProductArgs): Promise<SafeResult<string>> {
   return safeCmd(() => commands.createRailwayTrackProduct(args));
+}
+
+/** Changes a product, in every inventory that has it */
+export function updateTrackProduct(args: UpdateTrackProductArgs): Promise<SafeResult<null>> {
+  return safeCmd(() => commands.updateRailwayTrackProduct(args));
+}
+
+export function getManufacturers(): Promise<SafeResult<Manufacturer[]>> {
+  return safeCmd(() => commands.getManufacturers());
 }
 
 /** Returns the id of the new purchase */

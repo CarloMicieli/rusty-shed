@@ -1,6 +1,7 @@
 use crate::accessories::domain::railway_tracks::{
     TrackCode, TrackId, TrackInventoryId, TrackPurchaseId, TrackType,
 };
+use crate::catalog::domain::manufacturer::ManufacturerId;
 use crate::core::domain::length::Length;
 use crate::core::domain::monetary_amount::MonetaryAmount;
 use crate::sellers::domain::seller_id::SellerId;
@@ -55,6 +56,8 @@ pub struct TrackInventoryItemView {
 pub struct TrackProductView {
     /// Track product identifier.
     pub track_id: TrackId,
+    /// Manufacturer identifier.
+    pub manufacturer_id: ManufacturerId,
     /// Manufacturer name (denormalised for display).
     pub manufacturer_name: String,
     /// Manufacturer's product code.

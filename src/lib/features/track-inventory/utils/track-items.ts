@@ -58,16 +58,20 @@ const MILLIMETERS = {
   Miles: 1_609_344
 } as const;
 
-/** The length in the unit the user prefers; null when it is not known */
-export function trackLength(length: Length | null | undefined): string | null {
+/** Null when the length is not known */
+export function toMillimeters(length: Length | null | undefined): number | null {
   if (!length) return null;
   for (const [unit, factor] of Object.entries(MILLIMETERS)) {
     const value = length[unit as keyof typeof MILLIMETERS];
-    if (value !== undefined) {
-      return regionalManager.formatLength(Number((Number(value) * factor).toFixed(2)));
-    }
+    if (value !== undefined) return Number(value) * factor;
   }
   return null;
+}
+
+/** The length in the unit the user prefers; null when it is not known */
+export function trackLength(length: Length | null | undefined): string | null {
+  const millimeters = toMillimeters(length);
+  return millimeters === null ? null : regionalManager.formatLength(Number(millimeters.toFixed(2)));
 }
 
 export function trackTitle(product: TrackProductView): string {

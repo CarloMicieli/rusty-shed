@@ -34,6 +34,7 @@ impl From<TrackProductFields> for TrackProductView {
     fn from(f: TrackProductFields) -> Self {
         TrackProductView {
             track_id: f.track_id,
+            manufacturer_id: f.manufacturer_id,
             manufacturer_name: f.manufacturer_name,
             product_code: f.product_code,
             description: f.description.unwrap_or_default(),
@@ -77,6 +78,7 @@ impl From<TrackProductViewRow> for TrackProductView {
     fn from(row: TrackProductViewRow) -> Self {
         TrackProductView::from(TrackProductFields {
             track_id: row.track_id,
+            manufacturer_id: row.manufacturer_id,
             manufacturer_name: row.manufacturer_name,
             product_code: row.product_code,
             description: row.description,
@@ -113,6 +115,7 @@ impl From<TrackPurchaseViewRow> for TrackPurchaseView {
         let currency = Currency::from_code(&row.price_currency).unwrap_or(Currency::USD);
         let track_product = TrackProductView::from(TrackProductFields {
             track_id: row.track_id.clone(), // Clone required: track_id is consumed by From<TrackProductFields> but must also be stored in TrackPurchaseView
+            manufacturer_id: row.manufacturer_id,
             manufacturer_name: row.manufacturer_name,
             product_code: row.product_code,
             description: row.description,
@@ -150,6 +153,7 @@ impl From<TrackInventoryItemViewRow> for TrackInventoryItemView {
     fn from(row: TrackInventoryItemViewRow) -> Self {
         let track_product = TrackProductView::from(TrackProductFields {
             track_id: row.track_id.clone(), // Clone required: track_id is consumed by From<TrackProductFields> but must also be stored in TrackInventoryItemView
+            manufacturer_id: row.manufacturer_id,
             manufacturer_name: row.manufacturer_name,
             product_code: row.product_code,
             description: row.description,
@@ -328,6 +332,7 @@ mod tests {
     fn it_should_map_track_product_view_defaults() {
         let fields = TrackProductFields {
             track_id: TrackId::try_from("trn:track:acme:60100").unwrap(),
+            manufacturer_id: ManufacturerId::try_from("trn:manufacturer:acme").unwrap(),
             manufacturer_name: "ACME".to_string(),
             product_code: "60100".to_string(),
             description: None,

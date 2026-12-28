@@ -43,6 +43,7 @@ const spareProduct = {
 };
 const track = {
   track_id: 'trn:track:roco:42410',
+  manufacturer_id: 'trn:manufacturer:roco',
   manufacturer_name: 'Roco',
   product_code: '42410',
   description: 'Straight',

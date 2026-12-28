@@ -1,5 +1,6 @@
 <script lang="ts">
   import TrainTrack from '@lucide/svelte/icons/train-track';
+  import { Button } from '#lib/components/index.ts';
   import type { TrackInventoryItemView, TrackProductView } from '#lib/bindings.ts';
   import { DrawerFooter, DrawerHeader, DrawerShell } from '#lib/components/drawer/index.ts';
   import {
@@ -18,6 +19,7 @@
     /** The purchases of this product only */
     purchases: PurchaseRow[];
     onClose: () => void;
+    onEditProduct: () => void;
     onEditQuantities: () => void;
     onEditPurchase: (id: string) => void;
     onDeletePurchase: (id: string) => void;
@@ -28,6 +30,7 @@
     item,
     purchases,
     onClose,
+    onEditProduct,
     onEditQuantities,
     onEditPurchase,
     onDeletePurchase
@@ -84,6 +87,12 @@
       onCancel={requestClose}
       onSubmit={onEditQuantities}
       disabled={!item}
-    />
+    >
+      {#snippet leading()}
+        <Button type="button" variant="outline" onclick={onEditProduct}>
+          {m.track_product_edit()}
+        </Button>
+      {/snippet}
+    </DrawerFooter>
   {/snippet}
 </DrawerShell>

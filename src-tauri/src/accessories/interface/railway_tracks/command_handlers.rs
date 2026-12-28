@@ -3,12 +3,13 @@ use crate::accessories::application::railway_tracks::{
     CreateTrackProductInput, CreateTrackProductUseCase, DeleteTrackInventoryUseCase,
     DeleteTrackPurchaseUseCase, NewTrackInventoryInput, RenameTrackInventoryInput,
     RenameTrackInventoryUseCase, SetTrackItemQuantitiesInput, SetTrackItemQuantitiesUseCase,
-    UpdateTrackPurchaseInput, UpdateTrackPurchaseUseCase,
+    UpdateTrackProductUseCase, UpdateTrackPurchaseInput, UpdateTrackPurchaseUseCase,
 };
 use crate::accessories::domain::railway_tracks::{TrackId, TrackInventoryId, TrackPurchaseId};
 use crate::accessories::interface::railway_tracks::command_args::{
     AddTrackPurchaseArgs, CreateTrackProductArgs, DeleteTrackPurchaseArgs, NewTrackInventoryArgs,
-    RenameTrackInventoryArgs, SetTrackItemQuantitiesArgs, UpdateTrackPurchaseArgs,
+    RenameTrackInventoryArgs, SetTrackItemQuantitiesArgs, UpdateTrackProductArgs,
+    UpdateTrackPurchaseArgs,
 };
 use crate::core::infrastructure::error::CommandError;
 use crate::core::infrastructure::runtime_id_provider::RuntimeIdProvider;
@@ -318,6 +319,38 @@ pub async fn create_railway_track_product(
     input: CreateTrackProductArgs,
 ) -> Result<TrackId, CommandError> {
     create_railway_track_product_inner(&state, input).await
+}
+
+pub async fn update_railway_track_product_inner(
+    state: &AppState,
+    input: UpdateTrackProductArgs,
+) -> Result<(), CommandError> {
+    info!("Updating track product: {:?}", input);
+
+    let mut unit_of_work = state.unit_of_work().await?;
+
+    UpdateTrackProductUseCase::execute(&mut unit_of_work, input.into()).await?;
+
+    unit_of_work.commit().await?;
+
+    Ok(())
+}
+
+/// Command handler to change a track product, in every inventory that has it.
+///
+/// # Arguments
+/// - `state`: The application state.
+/// - `input`: The new values of the track product.
+///
+/// # Returns
+/// nothing on success.
+#[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
+pub async fn update_railway_track_product(
+    state: tauri::State<'_, AppState>,
+    input: UpdateTrackProductArgs,
+) -> Result<(), CommandError> {
+    update_railway_track_product_inner(&state, input).await
 }
 
 #[cfg(test)]
@@ -973,5 +1006,106 @@ mod tests {
 
         assert!(result.is_err());
         assert_eq!(stock(&pool, "60100").await, Some(5));
+    }
+
+    const PRODUCT: &str = "trn:track:acme:60100";
+
+    fn update_args(product_code: &str, description: Option<&str>) -> UpdateTrackProductArgs {
+        UpdateTrackProductArgs {
+            track_id: TrackId(PRODUCT.to_string()),
+            lang: Language::Italian,
+            manufacturer_id: ManufacturerId::try_from("trn:manufacturer:acme")
+                .expect("valid manufacturer id"),
+            product_code: product_code.to_string(),
+            description: description.map(str::to_string),
+            track_type: crate::accessories::domain::railway_tracks::TrackType::Curve,
+            track_code: crate::accessories::domain::railway_tracks::TrackCode::Code100,
+            with_roadbed: true,
+            length: Some(Length::Millimeters(dec!(111.06))),
+            radius: Some(Length::Millimeters(dec!(437.5))),
+        }
+    }
+
+    /// Uses the product in two inventories, bought in the second one, and gives it details.
+    async fn use_product(pool: &SqlitePool) {
+        sqlx::raw_sql(
+            "UPDATE track_product_translations SET details = 'Mine';
+             INSERT INTO track_products (id, track_id, manufacturer_id, product_code)
+             VALUES ('b', 'trn:track:acme:60200', 'trn:manufacturer:acme', '60200');
+             INSERT INTO track_inventories (id, name)
+             VALUES ('trn:track-inventory:00000000-0000-0000-0000-000000000002', 'Yard');
+             INSERT INTO track_inventory_items (inventory_id, track_id, quantity, required)
+             VALUES ('trn:track-inventory:00000000-0000-0000-0000-000000000002', 'trn:track:acme:60100', 4, 9);
+             INSERT INTO track_purchases (id, inventory_id, track_id, quantity, price_amount, price_currency, purchase_date)
+             VALUES ('p', 'trn:track-inventory:00000000-0000-0000-0000-000000000002', 'trn:track:acme:60100', 4, 10, 'EUR', '2026-01-01');",
+        )
+        .execute(pool)
+        .await
+        .expect("the product should be used");
+    }
+
+    async fn rows(pool: &SqlitePool, sql: &'static str) -> Vec<String> {
+        sqlx::query_scalar(sql).fetch_all(pool).await.expect("rows")
+    }
+
+    const PRODUCTS: &str = "SELECT concat_ws('|', track_id, product_code, with_roadbed, length_mm, radius_mm, track_code, track_type) \
+         FROM track_products ORDER BY track_id";
+    const TEXTS: &str = "SELECT concat_ws('|', language_code, description, details) \
+         FROM track_product_translations ORDER BY 1";
+    const USES: &str = "SELECT concat_ws('|', inventory_id, track_id, quantity, required) FROM track_inventory_items \
+         UNION ALL SELECT concat_ws('|', id, track_id, quantity, price_amount) FROM track_purchases ORDER BY 1";
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../../fixtures/test_tracks_inventory.sql")
+    )]
+    async fn it_should_change_a_track_product_wherever_it_is_used(pool: SqlitePool) {
+        use_product(&pool).await;
+        let uses = rows(&pool, USES).await;
+        let state = app_state(pool.clone());
+
+        update_railway_track_product_inner(&state, update_args("60101", Some("Curva")))
+            .await
+            .expect("the update should succeed");
+
+        assert_eq!(
+            rows(&pool, PRODUCTS).await,
+            [
+                "trn:track:acme:60100|60101|1|111.06|437.5|CODE_100|CURVE",
+                "trn:track:acme:60200|60200|0",
+            ]
+        );
+        assert_eq!(
+            rows(&pool, TEXTS).await,
+            ["en|Straight track|Mine", "it|Curva"]
+        );
+        assert_eq!(rows(&pool, USES).await, uses);
+
+        // The details of a text stay when its description changes
+        let mut args = update_args("60101", Some("Curve"));
+        args.lang = Language::English;
+        update_railway_track_product_inner(&state, args)
+            .await
+            .expect("the update should succeed");
+        assert_eq!(rows(&pool, TEXTS).await, ["en|Curve|Mine", "it|Curva"]);
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../../fixtures/test_tracks_inventory.sql")
+    )]
+    async fn it_should_change_nothing_when_the_new_code_is_in_use(pool: SqlitePool) {
+        use_product(&pool).await;
+        let before = (rows(&pool, PRODUCTS).await, rows(&pool, TEXTS).await);
+        let state = app_state(pool.clone());
+
+        let result =
+            update_railway_track_product_inner(&state, update_args("60200", Some("Curva"))).await;
+
+        assert!(matches!(result, Err(CommandError::Conflict { .. })));
+        assert_eq!(
+            (rows(&pool, PRODUCTS).await, rows(&pool, TEXTS).await),
+            before
+        );
     }
 }

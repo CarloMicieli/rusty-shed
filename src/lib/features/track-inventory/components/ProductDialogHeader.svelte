@@ -5,11 +5,12 @@
   import Settings2 from '@lucide/svelte/icons/settings-2';
 
   interface Props {
+    title: string;
     onClose: () => void;
     disabled?: boolean;
   }
 
-  let { onClose, disabled = false }: Props = $props();
+  let { title, onClose, disabled = false }: Props = $props();
 </script>
 
 <div class="flex items-center justify-between border-b border-border bg-background p-6">
@@ -20,7 +21,7 @@
       <Settings2 size={20} />
     </div>
     <Dialog.Title class="text-xl font-bold tracking-tight text-foreground uppercase">
-      {m.track_product_dialog_title()}
+      {title}
     </Dialog.Title>
   </div>
   <button

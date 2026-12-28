@@ -11,10 +11,16 @@
     PurchaseHistory,
     RenameInventoryDialog
   } from '#lib/features/accessories/index.ts';
-  import type { TrackInventoryItemView, TrackPurchaseView } from '#lib/bindings.ts';
+  import type {
+    Manufacturer,
+    TrackInventoryItemView,
+    TrackProductView,
+    TrackPurchaseView
+  } from '#lib/bindings.ts';
   import AddTracksPurchaseDrawer from '#lib/features/track-inventory/components/AddTracksPurchaseDrawer.svelte';
   import QuantitiesDialog from '#lib/features/track-inventory/components/QuantitiesDialog.svelte';
   import TrackDetailsDrawer from '#lib/features/track-inventory/components/TrackDetailsDrawer.svelte';
+  import TrackProductDialog from '#lib/features/track-inventory/components/TrackProductDialog.svelte';
   import TrackTable from '#lib/features/track-inventory/components/TrackTable.svelte';
   import {
     setTrackInventoryContext,
@@ -47,6 +53,10 @@
   let purchaseOpen = $state(false);
   let editedPurchase = $state.raw<TrackPurchaseView | null>(null);
   let toEdit = $state.raw<TrackInventoryItemView | null>(null);
+  let editedProduct = $state.raw<{
+    product: TrackProductView;
+    manufacturers: Manufacturer[];
+  } | null>(null);
   let confirmation = $state.raw<Confirmation | null>(null);
 
   function toRow(purchase: TrackPurchaseView) {
@@ -64,6 +74,17 @@
   function openPurchase(purchase: TrackPurchaseView | null = null) {
     editedPurchase = purchase;
     purchaseOpen = true;
+  }
+
+  /** Opens the form of the track whose details are shown, once it can offer the manufacturers */
+  async function openProduct() {
+    const product = tracks.shownProduct;
+    if (!product) return;
+    const result = await tracks.readManufacturers();
+    // The details may show another track by now, or be closed
+    if (tracks.shownTrackId !== product.track_id) return;
+    if (result.ok) editedProduct = { product, manufacturers: result.data };
+    else toaster.error({ title: m.scenery_error_load_form() });
   }
 
   function confirmDeletePurchase(purchase: TrackPurchaseView | null) {
@@ -255,6 +276,7 @@
   item={tracks.shownItem}
   purchases={tracks.shownPurchases.map(toRow)}
   onClose={() => (tracks.shownTrackId = null)}
+  onEditProduct={() => void openProduct()}
   onEditQuantities={() => (toEdit = tracks.shownItem ?? null)}
   onEditPurchase={(id) => openPurchase(tracks.findPurchase(id))}
   onDeletePurchase={(id) => confirmDeletePurchase(tracks.findPurchase(id))}
@@ -264,6 +286,16 @@
   inventoryId={activeId ?? ''}
   purchase={editedPurchase}
 />
+
+{#if editedProduct}
+  <TrackProductDialog
+    open
+    manufacturers={editedProduct.manufacturers}
+    edit={{ product: editedProduct.product, onUpdate: (args) => tracks.updateProduct(args) }}
+    onClose={() => (editedProduct = null)}
+    onSaved={() => (editedProduct = null)}
+  />
+{/if}
 
 {#if toEdit && activeId}
   {const item = $derived(toEdit)}

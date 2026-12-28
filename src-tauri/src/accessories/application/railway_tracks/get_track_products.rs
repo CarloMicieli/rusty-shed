@@ -42,12 +42,15 @@ mod tests {
     };
     use crate::app_uow::testing::{MockAppUow, OneShotFactory};
     use crate::app_uow::{AppUnitOfWork, AppUowFactory};
+    use crate::catalog::domain::manufacturer::ManufacturerId;
     use crate::core::domain::Language;
+    use crate::core::domain::identifiers::Identifier;
     use pretty_assertions::assert_eq;
 
     fn make_product_view(id: TrackId) -> TrackProductView {
         TrackProductView {
             track_id: id,
+            manufacturer_id: ManufacturerId::new_from_parts(&["acme"]),
             manufacturer_name: "ACME".to_string(),
             product_code: "R1".to_string(),
             description: "Straight track".to_string(),
