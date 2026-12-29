@@ -2,6 +2,7 @@
   import { onDestroy } from 'svelte';
   import Search from '@lucide/svelte/icons/search';
   import X from '@lucide/svelte/icons/x';
+  import { Dialog } from 'bits-ui';
   import Loader2 from '@lucide/svelte/icons/loader-2';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
@@ -23,6 +24,7 @@
   let isExpanded = $state(false);
   let query = $state('');
   let showResults = $state(false);
+  let overlay = $state<HTMLElement | null>(null);
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   onDestroy(() => clearTimeout(timer));
@@ -35,9 +37,14 @@
     query = '';
   }
 
-  function toggleSearch() {
-    isExpanded = !isExpanded;
+  function setExpanded(open: boolean) {
+    isExpanded = open;
     clear();
+  }
+
+  /** The overlay is only for small windows, and must not hold the focus while it can't be seen */
+  function closeInLargeWindow() {
+    if (isExpanded && window.matchMedia('(width >= 64rem)').matches) setExpanded(false);
   }
 
   function handleInput(value: string) {
@@ -71,12 +78,16 @@
 
   function handleKeydown(e: KeyboardEvent) {
     if (e.key === 'Enter' && isSearchable(query)) {
+      // The overlay gives the focus back to its button, which must not get this key too
+      e.preventDefault();
       showAll();
     } else if (e.key === 'Escape') {
       clear();
     }
   }
 </script>
+
+<svelte:window onresize={closeInLargeWindow} />
 
 <!-- Desktop: Inline Input -->
 <div class="relative hidden w-64 items-center lg:flex xl:w-96">
@@ -140,17 +151,43 @@
 
 <!-- Mobile: Icon Trigger + Overlay -->
 <div class="lg:hidden">
-  <Button variant="ghost" size="icon" onclick={toggleSearch}>
-    <Search size={20} />
+  <Button
+    variant="ghost"
+    size="icon"
+    aria-label={m.app_search_label()}
+    aria-haspopup="dialog"
+    aria-expanded={isExpanded}
+    onclick={() => setExpanded(true)}
+  >
+    <Search size={20} aria-hidden="true" />
   </Button>
+</div>
 
-  {#if isExpanded}
-    <div
-      class="animate-fade-in fixed inset-0 z-50 flex flex-col bg-background/95 p-4 pt-20 backdrop-blur-sm"
+<Dialog.Root bind:open={() => isExpanded, setExpanded}>
+  <Dialog.Portal>
+    <Dialog.Content
+      bind:ref={overlay}
+      aria-label={m.app_search_label()}
+      class="fixed inset-0 z-50 flex flex-col bg-background/95 p-4 pt-20 backdrop-blur-sm lg:hidden"
+      onOpenAutoFocus={(e) => {
+        // In place of the close button, which comes first
+        e.preventDefault();
+        overlay?.querySelector('input')?.focus();
+      }}
     >
-      <Button variant="ghost" size="icon" class="absolute top-4 right-4" onclick={toggleSearch}>
-        <X size={24} />
-      </Button>
+      <Dialog.Close>
+        {#snippet child({ props })}
+          <Button
+            {...props}
+            variant="ghost"
+            size="icon"
+            class="absolute top-4 right-4"
+            aria-label={m.common_close()}
+          >
+            <X size={24} aria-hidden="true" />
+          </Button>
+        {/snippet}
+      </Dialog.Close>
       <div class="relative w-full">
         <Search class="absolute top-1/2 left-4 -translate-y-1/2 text-muted-foreground" size={20} />
         <Input
@@ -159,7 +196,6 @@
           placeholder={m.app_search_mobile_placeholder()}
           aria-label={m.app_search_label()}
           class="border-primary-500 rounded-xl py-4 pl-12 text-lg shadow-xl"
-          autofocus
           oninput={(e) => handleInput((e.currentTarget as HTMLInputElement).value)}
           onkeydown={handleKeydown}
         />
@@ -208,6 +244,6 @@
           {m.app_search_instruction()}
         </div>
       {/if}
-    </div>
-  {/if}
-</div>
+    </Dialog.Content>
+  </Dialog.Portal>
+</Dialog.Root>

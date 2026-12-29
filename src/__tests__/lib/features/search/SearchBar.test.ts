@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GlobalSearchResultView } from '#lib/bindings.ts';
 
@@ -31,6 +31,12 @@ async function searchFor(value: string) {
   await vi.advanceTimersByTimeAsync(300);
 }
 
+/** Opens the search of small windows */
+async function openOverlay() {
+  await fireEvent.click(screen.getByRole('button', { name: m.app_search_label() }));
+  return screen.findByRole('dialog', { name: m.app_search_label() });
+}
+
 const found = (results: GlobalSearchResultView[]) => ({ results, total: results.length });
 
 describe('SearchBar', () => {
@@ -49,9 +55,8 @@ describe('SearchBar', () => {
   });
 
   it('gives both search fields a name', async () => {
-    const { container } = render(SearchBar);
-    // The button that opens the field of small windows
-    await fireEvent.click(container.querySelector('button')!);
+    render(SearchBar);
+    await openOverlay();
 
     expect(screen.getAllByRole('textbox', { name: m.app_search_label() })).toHaveLength(2);
   });
@@ -118,21 +123,22 @@ describe('SearchBar', () => {
   it('tells on small windows how many results there are, and opens the page with all of them', async () => {
     const results = Array.from({ length: 12 }, (_, i) => makeResult({ itemId: `item-${i}` }));
     globalSearch.mockResolvedValue({ ...found(results), total: 25 });
-    const { container } = render(SearchBar);
-    await fireEvent.click(container.querySelector('button')!);
+    render(SearchBar);
+    await openOverlay();
     await searchFor('br 88');
 
     await fireEvent.click(
       await screen.findByRole('button', { name: m.search_show_all({ count: 25 }) })
     );
     expect(goto).toHaveBeenCalledExactlyOnceWith('/search?q=br%2088');
-    expect(screen.getAllByRole('textbox')).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('offers no other results when all of them are shown', async () => {
     globalSearch.mockResolvedValue(found([makeResult()]));
-    const { container } = render(SearchBar);
-    await fireEvent.click(container.querySelector('button')!);
+    render(SearchBar);
+    await openOverlay();
     await searchFor('br 88');
 
     expect(await screen.findAllByRole('button', { name: /^BR 88/ })).toHaveLength(2);
@@ -163,6 +169,36 @@ describe('SearchBar', () => {
     await fireEvent.keyDown(input(), { key: 'Escape' });
     expect(input()).toHaveValue('');
     expect(screen.queryByText('BR 88')).not.toBeInTheDocument();
+  });
+
+  it('closes the overlay of small windows on Escape, wherever the focus is', async () => {
+    globalSearch.mockResolvedValue(found([makeResult()]));
+    render(SearchBar);
+    const overlay = await openOverlay();
+    await searchFor('br 88');
+    const result = await within(overlay).findByRole('button', { name: /^BR 88/ });
+
+    result.focus();
+    await fireEvent.keyDown(result, { key: 'Escape' });
+
+    await vi.advanceTimersByTimeAsync(100);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(input()).toHaveValue('');
+  });
+
+  it('starts in the field of the overlay of small windows', async () => {
+    render(SearchBar);
+    const overlay = await openOverlay();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(within(overlay).getByRole('textbox')).toHaveFocus();
+  });
+
+  it('closes the overlay of small windows with its button', async () => {
+    render(SearchBar);
+    const overlay = await openOverlay();
+    await fireEvent.click(within(overlay).getByRole('button', { name: m.common_close() }));
+    await vi.advanceTimersByTimeAsync(100);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('does not search after it is removed', async () => {
