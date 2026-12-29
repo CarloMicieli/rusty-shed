@@ -11,11 +11,11 @@
 </script>
 
 <div class="flex flex-col items-center justify-center py-20 text-center">
-  <SearchX class="mb-4 text-zinc-600" size={48} strokeWidth={1.5} />
-  <h2 class="mb-2 text-lg font-semibold text-zinc-200">
+  <SearchX class="mb-4 text-muted-foreground" size={48} strokeWidth={1.5} />
+  <h2 class="mb-2 text-lg font-semibold text-foreground">
     {m.search_no_results_title()}
   </h2>
-  <p class="max-w-sm text-sm text-zinc-500">
+  <p class="max-w-sm text-sm text-muted-foreground">
     {m.search_no_results_body({ query })}
   </p>
 </div>
