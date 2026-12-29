@@ -45,7 +45,12 @@ describe('LogMaintenanceDrawer', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     commands.getCollection.mockResolvedValue({
-      items: [{ rollingStocks: [{ id: 'owned-1', series: 'E.444' }] }]
+      items: [
+        {
+          railwayModel: { manufacturer: 'ACME', productCode: '60100' },
+          rollingStocks: [{ id: 'owned-1', series: 'E.444' }]
+        }
+      ]
     });
     commands.getMaintenanceCards.mockResolvedValue([]);
     commands.getSpareProducts.mockResolvedValue([close]);

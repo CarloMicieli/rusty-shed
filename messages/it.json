@@ -1214,7 +1214,7 @@
   "formations_substitute_summary": "Sostituti: {count}",
   "formations_not_certain_summary": "Non certi: {count}",
   "formations_epoch_summary": "Di un’altra epoca: {count}",
-  "log_maintenance_select_loco_label": "Seleziona Locomotiva",
+  "log_maintenance_select_loco_label": "Seleziona Rotabile",
   "log_maintenance_select_loco_placeholder": "Cerca rotabile...",
   "log_maintenance_no_vehicles_hint": "Un intervento si registra per un rotabile. Apri un modello della collezione, o aggiungine uno, e inserisci i suoi rotabili.",
   "log_maintenance_status_active_card": "Scheda Attiva Collegata",

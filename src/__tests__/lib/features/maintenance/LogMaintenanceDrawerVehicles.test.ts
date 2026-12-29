@@ -5,6 +5,7 @@ import LogMaintenanceDrawer from '#lib/features/maintenance/components/LogMainte
 vi.mock('#lib/bindings.ts', () => {
   const item = (series: string, removedDate: string | null, kind: string) => ({
     removedDate,
+    railwayModel: { manufacturer: 'ACME', productCode: `${series}-1` },
     purchaseInfo: { kind },
     rollingStocks: [{ id: series, railwayCompanyName: 'FS', series, roadNumber: null }]
   });
@@ -31,13 +32,13 @@ async function offeredVehicles(initialLocoId?: string) {
     if (!element) throw new Error('The vehicle list is still loading');
     return element;
   });
-  const selected = trigger.textContent?.trim();
+  const selected = trigger.textContent?.trim().replace(/\s+/g, ' ');
   await fireEvent.click(trigger);
-  await screen.findByRole('button', { name: 'FS - OWNED' });
+  await screen.findByRole('button', { name: /^FS - OWNED/ });
   const offered = screen
     .getAllByRole('button', { name: /^FS - / })
     .filter((button) => button !== trigger)
-    .map((button) => button.textContent?.trim());
+    .map((button) => button.textContent?.trim().replace(/\s+/g, ' '));
   return { selected, offered };
 }
 
@@ -45,7 +46,7 @@ describe('LogMaintenanceDrawer vehicles', () => {
   it('offers only the vehicles that are still owned', async () => {
     const { offered } = await offeredVehicles();
 
-    expect(offered).toEqual(['FS - OWNED']);
+    expect(offered).toEqual(['FS - OWNED ACME OWNED-1']);
   });
 
   it.each(['SOLD', 'DELETED', 'PREORDERED'])(
@@ -53,8 +54,8 @@ describe('LogMaintenanceDrawer vehicles', () => {
     async (series) => {
       const { selected, offered } = await offeredVehicles(series);
 
-      expect(selected).toBe(`FS - ${series}`);
-      expect(offered).toEqual(['FS - OWNED', `FS - ${series}`]);
+      expect(selected).toBe(`FS - ${series} ACME ${series}-1`);
+      expect(offered).toEqual(['FS - OWNED ACME OWNED-1', `FS - ${series} ACME ${series}-1`]);
     }
   );
 });

@@ -2,9 +2,9 @@ import type {
   LogMaintenanceArgs,
   MaintenanceCardId,
   MaintenanceCardView,
-  OwnedRollingStockView,
   SpareProductView
 } from '#lib/bindings.ts';
+import type { SelectOption } from '#lib/types/select-option.ts';
 import { getErrorMessage, type SafeResult } from '#lib/shared/domain/index.ts';
 import { logged } from '#lib/shared/services/index.ts';
 import * as service from '../services/MaintenanceService';
@@ -12,12 +12,12 @@ import { serviceableVehicles } from '../utils/maintenance-entries';
 
 /** The vehicles that can get a maintenance card */
 export class ServiceableVehicles {
-  #vehicles = $state.raw<OwnedRollingStockView[]>([]);
+  #vehicles = $state.raw<SelectOption[]>([]);
   #isLoading = $state(false);
   #error = $state<string | null>(null);
   #request = 0;
 
-  get vehicles(): OwnedRollingStockView[] {
+  get vehicles(): SelectOption[] {
     return this.#vehicles;
   }
 
@@ -49,7 +49,7 @@ export class ServiceableVehicles {
 
 /** What the form of a service offers, and how it is saved */
 export class LogMaintenanceForm {
-  #vehicles = $state.raw<OwnedRollingStockView[]>([]);
+  #vehicles = $state.raw<SelectOption[]>([]);
   #cards = $state.raw<MaintenanceCardView[]>([]);
   #spareProducts = $state.raw<SpareProductView[]>([]);
   #isLoading = $state(false);
@@ -59,7 +59,7 @@ export class LogMaintenanceForm {
   #vehiclesRequest = 0;
   #sparePartsRequest = 0;
 
-  get vehicles(): OwnedRollingStockView[] {
+  get vehicles(): SelectOption[] {
     return this.#vehicles;
   }
 

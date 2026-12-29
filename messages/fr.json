@@ -1199,7 +1199,7 @@
   "formations_substitute_summary": "Substituts : {count}",
   "formations_not_certain_summary": "Pas certains : {count}",
   "formations_epoch_summary": "D’une autre époque : {count}",
-  "log_maintenance_select_loco_label": "Sélectionner une locomotive",
+  "log_maintenance_select_loco_label": "Sélectionner un véhicule",
   "log_maintenance_select_loco_placeholder": "Rechercher un véhicule...",
   "log_maintenance_no_vehicles_hint": "Un entretien concerne un véhicule. Ouvrez un modèle de votre collection, ou ajoutez-en un, et saisissez ses véhicules.",
   "log_maintenance_status_active_card": "Fiche active associée",

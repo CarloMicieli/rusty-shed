@@ -22,9 +22,19 @@ const collection = {
       id: 'item-1',
       removedDate: null,
       purchaseInfo: null,
+      railwayModel: { manufacturer: 'ACME', productCode: '60100' },
       rollingStocks: [
         { id: 'owned-1', railwayCompanyName: 'FS', series: 'E.444', roadNumber: '005' },
         { id: 'owned-2', railwayCompanyName: null, series: null, roadNumber: null }
+      ]
+    },
+    {
+      id: 'item-2',
+      removedDate: null,
+      purchaseInfo: null,
+      railwayModel: { manufacturer: 'Rivarossi', productCode: 'HR4001' },
+      rollingStocks: [
+        { id: 'owned-3', railwayCompanyName: 'FS', series: 'E.444', roadNumber: '005' }
       ]
     }
   ]
@@ -38,7 +48,8 @@ function renderModal() {
   return { onClose, user: userEvent.setup() };
 }
 
-const vehicles = () => screen.findByRole('combobox', { name: 'Select Rolling Stock' });
+const vehicles = () => screen.findByRole('button', { name: 'Select Rolling Stock' });
+const option = (name: string) => screen.findByRole('button', { name });
 const submit = () => screen.getByRole('button', { name: 'Create Card' });
 
 describe('AddMaintenanceCardModal', () => {
@@ -56,19 +67,28 @@ describe('AddMaintenanceCardModal', () => {
     });
   });
 
-  it('names each vehicle, and falls back to its id', async () => {
-    renderModal();
-    await vehicles();
-    expect(screen.getByRole('option', { name: 'FS - E.444 - 005' })).toBeInTheDocument();
-    expect(screen.getByRole('option', { name: 'owned-2' })).toBeInTheDocument();
+  it('names each vehicle with its product, and falls back to its id', async () => {
+    const { user } = renderModal();
+    await user.click(await vehicles());
+    expect(await option('FS - E.444 - 005 ACME 60100')).toBeInTheDocument();
+    expect(await option('FS - E.444 - 005 Rivarossi HR4001')).toBeInTheDocument();
+    expect(await option('owned-2 ACME 60100')).toBeInTheDocument();
+  });
+
+  it.each(['rivarossi', 'HR40', '005 riva'])('finds a vehicle by "%s"', async (text) => {
+    const { user } = renderModal();
+    await user.click(await vehicles());
+    await user.type(await screen.findByPlaceholderText('Search…'), text);
+    expect(await option('FS - E.444 - 005 Rivarossi HR4001')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /ACME/ })).not.toBeInTheDocument();
   });
 
   it('creates the card of the chosen vehicle, then closes', async () => {
     const { onClose, user } = renderModal();
-    const select = await vehicles();
     expect(submit()).toBeDisabled();
 
-    await user.selectOptions(select, 'owned-1');
+    await user.click(await vehicles());
+    await user.click(await option('FS - E.444 - 005 ACME 60100'));
     await user.click(submit());
 
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
@@ -89,7 +109,8 @@ describe('AddMaintenanceCardModal', () => {
       };
     };
     const { onClose, user } = renderModal();
-    await user.selectOptions(await vehicles(), 'owned-1');
+    await user.click(await vehicles());
+    await user.click(await option('FS - E.444 - 005 ACME 60100'));
     await user.click(submit());
 
     expect(
@@ -109,7 +130,7 @@ describe('AddMaintenanceCardModal', () => {
       'href',
       '/collection'
     );
-    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Select Rolling Stock' })).not.toBeInTheDocument();
     expect(screen.queryByText('Please select a rolling stock')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Create Card' })).not.toBeInTheDocument();
   });

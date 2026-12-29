@@ -17,6 +17,7 @@ const collection = {
     {
       removedDate: null,
       purchaseInfo: { kind: 'purchased' },
+      railwayModel: { manufacturer: 'ACME', productCode: '60100' },
       rollingStocks: [{ id: 'loco-1', railwayCompanyName: 'FS', series: 'E.656', roadNumber: null }]
     }
   ]
