@@ -1,12 +1,26 @@
 import { render, screen } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { overwriteGetLocale } from '#lib/paraglide/runtime.js';
 import Harness from './EpochPickerHarness.svelte';
 
 const button = (name: string) => screen.getByRole('button', { name });
 const isSelected = (name: string) => button(name).classList.contains('bg-primary');
 
 describe('EpochPicker', () => {
+  afterEach(() => overwriteGetLocale(() => 'en'));
+
+  it('describes an epoch in the language of the app', async () => {
+    overwriteGetLocale(() => 'it');
+    render(Harness, { value: null, onchange: vi.fn() });
+
+    await userEvent.setup().tab();
+
+    const tooltip = await screen.findByRole('tooltip');
+    expect(tooltip).toHaveTextContent('Epoca I');
+    expect(tooltip).toHaveTextContent('Ferrovie di Stato');
+  });
+
   it.each(['Va', 'Vb', 'IVb'])('shows %s as selected', (epoch) => {
     render(Harness, { value: epoch, onchange: vi.fn() });
 
