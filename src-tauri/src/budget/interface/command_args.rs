@@ -123,6 +123,8 @@ pub struct BudgetBootstrapDto {
     pub config: Option<BudgetConfigDto>,
     pub dashboard_summary: BudgetDashboardSummary,
     pub monthly_records: Option<Vec<MonthlyBudgetRecordDto>>,
+    /// The years with purchases in the currency of the budget, newest first.
+    pub spending_years: Vec<i32>,
 }
 
 /// Extra budget entry DTO.

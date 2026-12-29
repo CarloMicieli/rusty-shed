@@ -11,6 +11,7 @@ import type { BudgetYear } from './utils/budget-year';
  */
 export class BudgetYearState {
   #year = $state(0);
+  #spendingYears = $state.raw<number[]>([]);
   #data = $state.raw<BudgetYear | null>(null);
   #error = $state.raw<NormalizedError | null>(null);
   #isLoading = $state(false);
@@ -22,6 +23,11 @@ export class BudgetYearState {
 
   get year(): number {
     return this.#year;
+  }
+
+  /** The years with purchases, known since the first load */
+  get spendingYears(): number[] {
+    return this.#spendingYears;
   }
 
   /** Null until the selected year has loaded */
@@ -52,7 +58,9 @@ export class BudgetYearState {
 
     this.#isLoading = false;
     this.#error = result.ok ? null : result.error;
-    if (result.ok) this.#data = result.data;
+    if (!result.ok) return;
+    this.#data = result.data;
+    this.#spendingYears = result.data.spendingYears;
   }
 
   // The changes below load the year again once they are saved

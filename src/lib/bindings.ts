@@ -1521,6 +1521,8 @@ export type BudgetBootstrapDto_Deserialize = {
 	config?: BudgetConfigDto | null,
 	dashboardSummary: BudgetDashboardSummary_Deserialize,
 	monthlyRecords?: MonthlyBudgetRecordDto[] | null,
+	/**  The years with purchases in the currency of the budget, newest first. */
+	spendingYears: number[],
 };
 
 /**  Combined Finance page bootstrap payload. */
@@ -1528,6 +1530,8 @@ export type BudgetBootstrapDto_Serialize = {
 	config: BudgetConfigDto | null,
 	dashboardSummary: BudgetDashboardSummary_Serialize,
 	monthlyRecords: MonthlyBudgetRecordDto[] | null,
+	/**  The years with purchases in the currency of the budget, newest first. */
+	spendingYears: number[],
 };
 
 /**  Budget configuration DTO for transport layer. */

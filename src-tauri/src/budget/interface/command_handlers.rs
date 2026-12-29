@@ -187,6 +187,7 @@ pub async fn get_budget_bootstrap_inner(
         config: bootstrap.config.map(map_budget_config_dto),
         dashboard_summary: map_budget_dashboard_summary_dto(bootstrap.dashboard_summary),
         monthly_records,
+        spending_years: bootstrap.spending_years,
     })
 }
 

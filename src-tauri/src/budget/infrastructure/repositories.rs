@@ -268,6 +268,10 @@ impl<'conn> BudgetRepository for SqliteBudgetRepository<'conn> {
         database::get_multi_year_monthly_spending(self.executor, start_year, end_year, currency)
             .await
     }
+
+    async fn get_spending_years(&mut self, currency: &str) -> Result<Vec<i32>, DomainError> {
+        database::get_spending_years(self.executor, currency).await
+    }
 }
 
 impl BudgetUowExt for SqliteUnitOfWork {

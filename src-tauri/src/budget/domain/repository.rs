@@ -54,6 +54,9 @@ pub trait BudgetRepository: Send + Sync {
         end_year: i32,
         currency: &str,
     ) -> Result<Vec<(i32, i32, Spending)>, DomainError>;
+
+    /// Get the years with at least one purchase in `currency`, newest first.
+    async fn get_spending_years(&mut self, currency: &str) -> Result<Vec<i32>, DomainError>;
 }
 
 /// Extension trait for the Unit of Work to provide access to the budget repository.

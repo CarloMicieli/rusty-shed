@@ -214,6 +214,24 @@ pub async fn get_multi_year_monthly_spending(
         .collect())
 }
 
+/// Get the years with at least one purchase valued in the given `currency`, newest first.
+pub async fn get_spending_years(
+    executor: &mut SqliteConnection,
+    currency: &str,
+) -> Result<Vec<i32>, DomainError> {
+    let sql = r#"
+        SELECT DISTINCT CAST(strftime('%Y', purchase_date) AS INTEGER) AS year
+        FROM purchase_values
+        WHERE purchase_date IS NOT NULL AND collection_currency = ?1
+        ORDER BY year DESC
+    "#;
+
+    Ok(sqlx::query_scalar(sql)
+        .bind(currency)
+        .fetch_all(executor)
+        .await?)
+}
+
 /// Get monthly spending for a given year, with the rules of [`get_multi_year_monthly_spending`].
 /// Returns list of (month, spending) pairs.
 pub async fn get_monthly_spending(
@@ -489,6 +507,25 @@ mod tests {
                 .expect("query should succeed"),
             vec![(12, Spending::new(0, 15_000, 0))]
         );
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_list_the_years_with_purchases_newest_first(pool: sqlx::SqlitePool) {
+        let mut conn = pool.acquire().await.expect("acquire connection");
+        seed_accessories(
+            &mut conn,
+            &[
+                ("track", "2005-03-01", 1_000, "EUR"),
+                ("scenery", "2021-05-01", 1_000, "EUR"),
+                ("track", "2021-11-01", 1_000, "EUR"),
+                ("track", "2010-01-01", 1_000, "USD"),
+            ],
+        )
+        .await;
+
+        let years = get_spending_years(&mut conn, "EUR").await.expect("years");
+
+        assert_eq!(years, [2021, 2005]);
     }
 
     #[sqlx::test(migrations = "./migrations")]

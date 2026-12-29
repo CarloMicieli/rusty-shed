@@ -89,6 +89,7 @@ export function makeBootstrap(
       monthlyGoal: null,
       quarterlyActivity: []
     },
-    monthlyRecords: config ? records : null
+    monthlyRecords: config ? records : null,
+    spendingYears: []
   };
 }
