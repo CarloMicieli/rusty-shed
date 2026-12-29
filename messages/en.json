@@ -1214,7 +1214,7 @@
   "formations_substitute_summary": "Substitutes: {count}",
   "formations_not_certain_summary": "Not certain: {count}",
   "formations_epoch_summary": "Of another epoch: {count}",
-  "log_maintenance_select_loco_label": "Select Locomotive",
+  "log_maintenance_select_loco_label": "Select Rolling Stock",
   "log_maintenance_select_loco_placeholder": "Search rolling stock...",
   "log_maintenance_no_vehicles_hint": "A service is logged for a vehicle. Open a model of your collection, or add one, and give it its rolling stock.",
   "log_maintenance_status_active_card": "Active Card Linked",

@@ -8,6 +8,7 @@ vi.mock('#lib/bindings.ts', () => ({
     getCollection: vi.fn().mockResolvedValue({
       items: [
         {
+          railwayModel: { manufacturer: 'ACME', productCode: '60100' },
           rollingStocks: [
             { id: 'owned-1', railwayCompanyName: 'FS', series: 'E.444', roadNumber: 'E.444.005' }
           ]

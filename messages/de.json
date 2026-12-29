@@ -1199,7 +1199,7 @@
   "formations_substitute_summary": "Ersatz: {count}",
   "formations_not_certain_summary": "Nicht sicher: {count}",
   "formations_epoch_summary": "Aus einer anderen Epoche: {count}",
-  "log_maintenance_select_loco_label": "Lokomotive auswählen",
+  "log_maintenance_select_loco_label": "Fahrzeug auswählen",
   "log_maintenance_select_loco_placeholder": "Fahrzeuge suchen...",
   "log_maintenance_no_vehicles_hint": "Eine Wartung wird für ein Fahrzeug erfasst. Öffnen Sie ein Modell Ihrer Sammlung oder fügen Sie eines hinzu und erfassen Sie seine Fahrzeuge.",
   "log_maintenance_status_active_card": "Aktive Karte verknüpft",

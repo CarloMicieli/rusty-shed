@@ -4,6 +4,7 @@ import type {
   OwnedRollingStockView
 } from '#lib/bindings.ts';
 import { isOwnedItem, isSoldItem } from '#lib/utils/collection-item.ts';
+import type { SelectOption } from '#lib/types/select-option.ts';
 import { vehicleName } from '#lib/utils/vehicle-name.ts';
 import { toIsoDate } from '#lib/utils/local-date.ts';
 
@@ -65,10 +66,24 @@ export function findVehicleItem(
 export function serviceableVehicles(
   items: CollectionItemView[],
   selectedId: string | null = null
-): OwnedRollingStockView[] {
+): SelectOption[] {
   return items.flatMap((item) =>
-    isOwnedItem(item) ? item.rollingStocks : item.rollingStocks.filter((rs) => rs.id === selectedId)
+    item.rollingStocks
+      .filter((vehicle) => isOwnedItem(item) || vehicle.id === selectedId)
+      .map((vehicle) => toVehicleOption(vehicle, item))
   );
+}
+
+/** Many vehicles have no road number: the product tells those of the same class apart */
+function toVehicleOption(
+  { id, railwayCompanyName, series, roadNumber }: OwnedRollingStockView,
+  { railwayModel }: CollectionItemView
+): SelectOption {
+  return {
+    value: id,
+    label: [railwayCompanyName, series, roadNumber].filter(Boolean).join(' - ') || id,
+    detail: `${railwayModel.manufacturer} ${railwayModel.productCode}`
+  };
 }
 
 /** Splits the cards by what they ask of the user, earliest date first in each group. */

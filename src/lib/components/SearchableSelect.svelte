@@ -80,7 +80,9 @@
   const filtered: SelectOption[] = $derived(
     filter.trim() === ''
       ? allOptions
-      : allOptions.filter((o) => o.label.toLowerCase().includes(filter.toLowerCase()))
+      : allOptions.filter((o) =>
+          `${o.label} ${o.detail ?? ''}`.toLowerCase().includes(filter.trim().toLowerCase())
+        )
   );
 
   const selectedOption = $derived(allOptions.find((o) => o.value === value));
@@ -113,6 +115,9 @@
           {@render trigger(selectedOption)}
         {:else if selectedOption?.label}
           <SelectOptionLabel option={selectedOption} />
+          {#if selectedOption.detail}
+            <span class="text-xs text-muted-foreground">{selectedOption.detail}</span>
+          {/if}
         {:else}
           {placeholder}
         {/if}
@@ -176,6 +181,9 @@
                 {@render item(opt)}
               {:else}
                 <SelectOptionLabel option={opt} />
+                {#if opt.detail}
+                  <span class="block truncate text-xs text-muted-foreground">{opt.detail}</span>
+                {/if}
               {/if}
             </span>
           </button>

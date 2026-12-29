@@ -71,14 +71,6 @@
 
   const maintenanceTypes = getMaintenanceTypes();
 
-  // Searchable combobox options derived from loaded rolling stocks
-  const rsOptions = $derived(
-    serviceForm.vehicles.map((rs) => ({
-      value: rs.id,
-      label: [rs.railwayCompanyName, rs.series, rs.roadNumber].filter(Boolean).join(' - ') || rs.id
-    }))
-  );
-
   // The vehicle of a card can be selected although its model is gone
   const hasNoVehicles = $derived(
     serviceForm.isLoaded && serviceForm.vehicles.length === 0 && !$form.selectedLocoId
@@ -248,7 +240,7 @@
         {:else}
           <SearchableSelect
             id="loco-select"
-            options={rsOptions}
+            options={serviceForm.vehicles}
             value={$form.selectedLocoId ?? ''}
             placeholder={m.log_maintenance_select_loco_placeholder()}
             aria-invalid={$errors.selectedLocoId ? 'true' : undefined}
