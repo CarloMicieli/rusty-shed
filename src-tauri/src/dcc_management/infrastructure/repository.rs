@@ -54,7 +54,7 @@ impl<'conn> SqliteDigitalRollingStockRepository<'conn> {
                     id,
                     &owned_rolling_stock_id,
                     *dcc_address,
-                    Some(decoder_id),
+                    decoder_id,
                     from_stock,
                 )
                 .await
@@ -67,7 +67,7 @@ impl<'conn> SqliteDigitalRollingStockRepository<'conn> {
                 database::update_digital_rolling_stock_decoder(
                     &mut *self.executor,
                     id,
-                    Some(decoder_id),
+                    decoder_id,
                     from_stock,
                 )
                 .await
@@ -300,7 +300,7 @@ mod tests {
             id.clone(),
             owned_id.clone(),
             dcc_address,
-            decoder_id.clone(),
+            Some(decoder_id.clone()),
             false,
         );
         repo.save(drs)
@@ -319,7 +319,7 @@ mod tests {
         );
         assert_eq!(saved.owned_rolling_stock_id, owned_id);
         assert_eq!(saved.dcc_address, dcc_address);
-        assert_eq!(saved.decoder_id, decoder_id);
+        assert_eq!(saved.decoder_id, Some(decoder_id));
     }
 
     #[sqlx::test(
@@ -341,7 +341,7 @@ mod tests {
             .await
             .expect("query should run")
             .expect("aggregate should exist");
-        drs.change_decoder(decoder_id, false);
+        drs.change_decoder(Some(decoder_id), false);
 
         repo.save(drs)
             .await
@@ -686,10 +686,10 @@ mod tests {
             id.clone(),
             owned_id,
             DccAddress::new(777).expect("valid dcc address"),
-            valid_decoder,
+            Some(valid_decoder),
             false,
         );
-        aggregate.change_decoder(invalid_decoder, false);
+        aggregate.change_decoder(Some(invalid_decoder), false);
 
         let result = {
             let mut repo = uow.digital_rolling_stocks_repository();

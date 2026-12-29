@@ -157,27 +157,34 @@ impl CollectionMapper {
                                 .and_then(|id| CouplerTypeId::try_from(id).ok()),
                         };
 
-                        // If a decoder is installed (installed_decoder_id present), try to build DigitalSetup
-                        if let Some(installed_id) = &rs_row.installed_decoder_id {
-                            // Parse dcc_address if present
-                            if let Some(addr_i64) = rs_row.dcc_address {
-                                let addr_u16 = addr_i64 as u16;
-
-                                // decoder_interface must be present in the joined columns
-                                if let Some(interface) = &rs_row.decoder_interface {
-                                    ors.digital = Some(DigitalSetup {
-                                        // `DccInterface` implements `Copy` so avoid cloning
-                                        interface: *interface,
-                                        dcc_address: addr_u16,
-                                        installed_decoder_id: DecoderId::try_from(
-                                            installed_id.as_str(),
-                                        )
-                                        .unwrap_or_else(|_| {
-                                            DecoderId::from_string_unchecked(installed_id.clone())
-                                        }),
-                                    });
+                        if let Some(address) = rs_row.dcc_address {
+                            let dcc_address = address as u16;
+                            ors.digital = match &rs_row.installed_decoder_id {
+                                // The interface comes from the joined decoder
+                                Some(installed_id) => {
+                                    rs_row.decoder_interface.map(|interface| DigitalSetup {
+                                        interface: Some(interface),
+                                        dcc_address,
+                                        installed_decoder_id: Some(
+                                            DecoderId::try_from(installed_id.as_str())
+                                                .unwrap_or_else(|_| {
+                                                    DecoderId::from_string_unchecked(
+                                                        installed_id.clone(),
+                                                    )
+                                                }),
+                                        ),
+                                    })
                                 }
-                            }
+                                // The model came with a decoder that is not on record
+                                None => ors
+                                    .control
+                                    .is_some_and(|control| control.has_decoder())
+                                    .then_some(DigitalSetup {
+                                        interface: None,
+                                        dcc_address,
+                                        installed_decoder_id: None,
+                                    }),
+                            };
                         }
 
                         Ok(ors)
@@ -808,11 +815,15 @@ mod tests {
             .digital
             .as_ref()
             .expect("digital setup should be present");
-        assert_eq!(digital.interface, DccInterface::Mtc21);
+        assert_eq!(digital.interface, Some(DccInterface::Mtc21));
         assert_eq!(digital.dcc_address, 18);
         assert_eq!(
-            digital.installed_decoder_id.to_string(),
-            "invalid-decoder-id"
+            digital
+                .installed_decoder_id
+                .as_ref()
+                .map(ToString::to_string)
+                .as_deref(),
+            Some("invalid-decoder-id")
         );
     }
 

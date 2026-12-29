@@ -18,7 +18,8 @@ import {
 
 /** The decoder and address to give to a vehicle */
 export interface DecoderSettings {
-  decoderId: string;
+  /** Null for an unknown one that came with the vehicle */
+  decoderId: string | null;
   address: number;
 }
 

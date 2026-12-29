@@ -65,7 +65,7 @@ mod tests {
             id.clone(),
             OwnedRollingStockId::from(Uuid::new_v4()),
             DccAddress::new(10).expect("valid address"),
-            DecoderId::try_from("trn:decoder:acme:d-100").expect("valid decoder id"),
+            Some(DecoderId::try_from("trn:decoder:acme:d-100").expect("valid decoder id")),
         );
 
         let mut mock = MockDigitalRollingStockRepository::new();

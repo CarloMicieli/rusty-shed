@@ -14,8 +14,9 @@ pub struct DigitalRollingStock {
     /// Assigned DCC address.
     pub dcc_address: DccAddress,
 
-    /// Decoder reference (master record).
-    pub decoder_id: DecoderId,
+    /// Decoder reference (master record). `None` when the vehicle came with a decoder and nobody
+    /// knows which one.
+    pub decoder_id: Option<DecoderId>,
 
     /// Pending domain events for the aggregate.
     pub pending_events: Vec<DigitalRollingStockEvent>,
@@ -34,7 +35,7 @@ impl DigitalRollingStock {
         id: DigitalRollingStockId,
         owned_rolling_stock_id: OwnedRollingStockId,
         dcc_address: DccAddress,
-        decoder_id: DecoderId,
+        decoder_id: Option<DecoderId>,
         from_stock: bool,
     ) -> Self {
         let mut aggregate = Self {
@@ -64,7 +65,7 @@ impl DigitalRollingStock {
         id: DigitalRollingStockId,
         owned_rolling_stock_id: OwnedRollingStockId,
         dcc_address: DccAddress,
-        decoder_id: DecoderId,
+        decoder_id: Option<DecoderId>,
     ) -> Self {
         Self {
             id,
@@ -85,7 +86,7 @@ impl DigitalRollingStock {
     }
 
     /// Change the decoder and emit an event.
-    pub fn change_decoder(&mut self, decoder_id: DecoderId, from_stock: bool) {
+    pub fn change_decoder(&mut self, decoder_id: Option<DecoderId>, from_stock: bool) {
         self.decoder_id = decoder_id.clone();
         self.pending_events
             .push(DigitalRollingStockEvent::DecoderChanged {
@@ -129,7 +130,8 @@ mod tests {
 
         let decoder = DecoderId::try_from("trn:decoder:acme:d-100").expect("should parse");
 
-        let drs = DigitalRollingStock::new(id.clone(), owned.clone(), addr, decoder.clone(), true);
+        let drs =
+            DigitalRollingStock::new(id.clone(), owned.clone(), addr, Some(decoder.clone()), true);
 
         assert_eq!(drs.id, id);
         assert_eq!(drs.owned_rolling_stock_id, owned);
@@ -139,7 +141,7 @@ mod tests {
             drs.pending_events[0],
             crate::dcc_management::domain::DigitalRollingStockEvent::Created { .. }
         ));
-        assert_eq!(drs.decoder_id, decoder);
+        assert_eq!(drs.decoder_id, Some(decoder));
     }
 
     #[test]
@@ -152,8 +154,7 @@ mod tests {
         let addr = crate::dcc_management::domain::DccAddress::new(500).unwrap();
         let decoder = DecoderId::try_from("trn:decoder:acme:d-100").expect("should parse");
 
-        let drs =
-            DigitalRollingStock::reconstitute(id.clone(), owned.clone(), addr, decoder.clone());
+        let drs = DigitalRollingStock::reconstitute(id.clone(), owned.clone(), addr, Some(decoder));
 
         assert_eq!(drs.pending_events.len(), 0);
     }

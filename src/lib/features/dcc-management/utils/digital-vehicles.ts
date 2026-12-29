@@ -28,6 +28,7 @@ export interface DigitalVehicle {
   description: string | null;
   company: string | null;
   address: number | null;
+  /** Null as well when the vehicle came with a decoder and nobody knows which one */
   decoderId: string | null;
   /** The decoder, or what is known about the DCC support when there is none on record */
   equipment: string | null;
@@ -73,6 +74,11 @@ function isFactoryFitted(control: Control | null | undefined): boolean {
   return control === 'DCC_FITTED' || control === 'DCC_SOUND';
 }
 
+/** What is known about the DCC support of a model as it was sold */
+function factoryEquipment({ control, dcc_interface }: InstallableRollingStockView): string | null {
+  return [controlLabel(control), interfaceLabel(dcc_interface)].filter(Boolean).join(' · ') || null;
+}
+
 function groupOf(vehicle: InstallableRollingStockView): DigitalGroupId | null {
   switch (vehicle.control) {
     case 'DCC_FITTED':
@@ -98,12 +104,16 @@ export function toDigitalVehicles(
       ...describe(view),
       group: 'addressed',
       address: view.dcc_address,
-      decoderId: view.decoder.id,
-      equipment: decoderLabel(
-        view.decoder.manufacturer,
-        view.decoder.product_code,
-        view.decoder.decoder_type
-      ),
+      decoderId: view.decoder?.id ?? null,
+      equipment: view.decoder
+        ? decoderLabel(
+            view.decoder.manufacturer,
+            view.decoder.product_code,
+            view.decoder.decoder_type
+          )
+        : model
+          ? factoryEquipment(model)
+          : null,
       dccInterface: model?.dcc_interface ?? null,
       usesStock: !isFactoryFitted(model?.control),
       fromStock: view.decoder_from_stock
@@ -116,10 +126,7 @@ export function toDigitalVehicles(
       group: groupOf(view),
       address: null,
       decoderId: null,
-      equipment:
-        [controlLabel(view.control), interfaceLabel(view.dcc_interface)]
-          .filter(Boolean)
-          .join(' · ') || null,
+      equipment: factoryEquipment(view),
       dccInterface: view.dcc_interface ?? null,
       usesStock: !isFactoryFitted(view.control),
       fromStock: false

@@ -58,10 +58,10 @@ export function getSellers(): Promise<SafeResult<SellerView[]>> {
   return safeCmd(() => commands.getSellers());
 }
 
-/** Gives a decoder and an address to a vehicle that has none */
+/** Gives an address to a vehicle that has none, with its decoder if it is known */
 export function installDecoder(
   ownedRollingStockId: string,
-  decoderId: string,
+  decoderId: string | null,
   dccAddress: number
 ): Promise<SafeResult<void>> {
   return safeCmd(async () => {
@@ -72,7 +72,7 @@ export function installDecoder(
 /** Changes the decoder and the address, or none when one is refused */
 export function updateDecoder(
   id: string,
-  decoderId: string,
+  decoderId: string | null,
   dccAddress: number
 ): Promise<SafeResult<null>> {
   return safeCmd(() => commands.updateDigitalRollingStock({ id, decoderId, dccAddress }));

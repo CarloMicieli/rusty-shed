@@ -33,6 +33,16 @@ describe('toDigitalVehicles', () => {
     expect(toDigitalVehicles([], [makeInstallable('1', { control })])[0].group).toBe(group);
   });
 
+  it('describes a decoder that is not on record as the model was sold', () => {
+    const [vehicle] = toDigitalVehicles(
+      [makeDigital('001', { decoder: null })],
+      [makeInstallable('001', { has_decoder: true, control: 'DCC_SOUND' })]
+    );
+    expect(vehicle).toMatchObject({ group: 'addressed', address: 3, decoderId: null });
+    expect(vehicle.usesStock).toBe(false);
+    expect(vehicle.equipment).toMatch(/^DCC Sound/i);
+  });
+
   it('falls back to the description for a vehicle without series and number', () => {
     const [vehicle] = toDigitalVehicles(
       [makeDigital('1', { series_code: null, road_number: null })],

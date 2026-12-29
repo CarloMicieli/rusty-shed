@@ -17,15 +17,11 @@ impl TryFrom<DigitalRollingStockRow> for DigitalRollingStock {
         let dcc_address =
             DccAddress::new(row.dcc_address).map_err(|e| DomainError::validation(e.to_string()))?;
 
-        let decoder_id = row.installed_decoder_id.ok_or_else(|| {
-            DomainError::validation("missing decoder for digital rolling stock".to_string())
-        })?;
-
         Ok(DigitalRollingStock::reconstitute(
             row.id,
             row.owned_rolling_stock_id,
             dcc_address,
-            decoder_id,
+            row.installed_decoder_id,
         ))
     }
 }
@@ -50,15 +46,31 @@ impl TryFrom<EnrichedRow> for DigitalRollingStockView {
         let dcc_address =
             DccAddress::new(row.dcc_address).map_err(|e| DomainError::validation(e.to_string()))?;
 
-        let decoder = DecoderView {
-            id: row.decoder_id,
-            manufacturer: row
-                .manufacturer_name
-                .unwrap_or_else(|| "Unknown".to_string()),
-            product_code: row.decoder_product_code,
-            decoder_type: row.decoder_type,
-            protocol: row.decoder_protocol,
-            decoder_interface: row.decoder_interface,
+        // The columns come from the same joined row: all of them are there, or none
+        let decoder = match (
+            row.decoder_id,
+            row.decoder_product_code,
+            row.decoder_type,
+            row.decoder_protocol,
+            row.decoder_interface,
+        ) {
+            (
+                Some(id),
+                Some(product_code),
+                Some(decoder_type),
+                Some(protocol),
+                Some(decoder_interface),
+            ) => Some(DecoderView {
+                id,
+                manufacturer: row
+                    .manufacturer_name
+                    .unwrap_or_else(|| "Unknown".to_string()),
+                product_code,
+                decoder_type,
+                protocol,
+                decoder_interface,
+            }),
+            _ => None,
         };
 
         let category = row

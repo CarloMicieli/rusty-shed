@@ -55,14 +55,14 @@ mod tests {
             id: DigitalRollingStockId::from_uuid(Uuid::new_v4()),
             owned_rolling_stock_id: OwnedRollingStockId::from(Uuid::new_v4()),
             dcc_address: DccAddress::new(1).unwrap(),
-            decoder: crate::dcc_management::application::DecoderView {
+            decoder: Some(crate::dcc_management::application::DecoderView {
                 id: DecoderId::try_from("trn:decoder:acme:d-100").unwrap(),
                 manufacturer: "ACME".to_string(),
                 product_code: "d-100".to_string(),
                 decoder_type: crate::dcc_management::domain::DecoderType::Plain,
                 protocol: crate::dcc_management::domain::DigitalProtocol::Dcc,
                 decoder_interface: DccInterface::Nem651,
-            },
+            }),
             decoder_from_stock: false,
             category: RollingStockCategory::Locomotive,
             railway_company_name: Some("Test Railway".to_string()),

@@ -31,10 +31,10 @@ export class FittedParts {
     );
     if (request !== this.#decodersRequest || !result.ok) return;
     this.#decoders = Object.fromEntries(
-      result.data.map(({ owned_rolling_stock_id, decoder }) => [
-        owned_rolling_stock_id,
-        `${decoder.manufacturer} ${decoder.product_code}`
-      ])
+      result.data.flatMap(({ owned_rolling_stock_id, decoder }) =>
+        // Not every vehicle that came with a decoder has it on record
+        decoder ? [[owned_rolling_stock_id, `${decoder.manufacturer} ${decoder.product_code}`]] : []
+      )
     );
   }
 

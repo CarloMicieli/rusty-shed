@@ -399,7 +399,7 @@ mod tests {
         let args = NewDigitalRollingStockArgs {
             owned_rolling_stock_id: format!("trn:owned-rolling-stock:{owned_uuid}"),
             dcc_address: 123,
-            decoder_id: "trn:decoder:acme:d-100".to_string(),
+            decoder_id: Some("trn:decoder:acme:d-100".to_string()),
         };
 
         let result = new_digital_rolling_stock_inner(&state, args)

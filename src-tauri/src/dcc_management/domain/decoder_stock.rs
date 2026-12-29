@@ -46,6 +46,18 @@ pub struct DecoderSlot {
 }
 
 impl DecoderSlot {
+    /// Checks that the vehicle can have an address without saying which decoder it has.
+    ///
+    /// Only a model that left the factory with a decoder has one that the user may not know.
+    pub fn ensure_has_factory_decoder(&self) -> Result<(), DomainError> {
+        if self.control.is_some_and(|control| control.has_decoder()) {
+            return Ok(());
+        }
+        Err(DomainError::validation(
+            "a decoder is required for a vehicle that came without one",
+        ))
+    }
+
     /// Checks that a decoder can go into the vehicle, and tells whether it counts as taken from
     /// the stock.
     ///

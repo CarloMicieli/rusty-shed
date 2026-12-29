@@ -121,7 +121,9 @@
                       onSelect: () => onSetUp(vehicle)
                     },
                     {
-                      label: m.dcc_management_remove_decoder(),
+                      label: vehicle.decoderId
+                        ? m.dcc_management_remove_decoder()
+                        : m.dcc_management_remove_address(),
                       icon: Trash2,
                       destructive: true,
                       onSelect: () => onRemove(vehicle)

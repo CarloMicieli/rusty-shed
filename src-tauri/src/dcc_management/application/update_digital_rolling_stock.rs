@@ -25,7 +25,8 @@ impl UpdateDigitalRollingStockUseCase {
     {
         let vehicle_id = OwnedRollingStockId::try_from(input.id.as_ref())
             .map_err(DomainError::invalid_identifier)?;
-        let from_stock = takes_from_stock(unit_of_work, &vehicle_id, &input.decoder_id).await?;
+        let from_stock =
+            takes_from_stock(unit_of_work, &vehicle_id, input.decoder_id.as_ref()).await?;
 
         let mut repo = unit_of_work.digital_rolling_stocks_repository();
         let duplicate = repo
@@ -56,7 +57,8 @@ impl UpdateDigitalRollingStockUseCase {
 #[derive(Debug, Clone)]
 pub struct UpdateDigitalRollingStockInput {
     pub id: DigitalRollingStockId,
-    pub decoder_id: DecoderId,
+    /// `None` for an unknown one that came with the vehicle
+    pub decoder_id: Option<DecoderId>,
     pub dcc_address: DccAddress,
 }
 
@@ -83,7 +85,7 @@ mod tests {
     fn input(decoder_id: &str, dcc_address: u16) -> UpdateDigitalRollingStockInput {
         UpdateDigitalRollingStockInput {
             id: DigitalRollingStockId::from_uuid(Uuid::new_v4()),
-            decoder_id: decoder(decoder_id),
+            decoder_id: Some(decoder(decoder_id)),
             dcc_address: address(dcc_address),
         }
     }
@@ -119,14 +121,14 @@ mod tests {
                 id.clone(),
                 OwnedRollingStockId::from(Uuid::new_v4()),
                 address(10),
-                decoder(OLD),
+                Some(decoder(OLD)),
             )))
         });
         mock.expect_save()
             .times(1)
             .withf(move |saved: &DigitalRollingStock| {
                 saved.dcc_address == address(dcc_address)
-                    && saved.decoder_id == decoder(decoder_id)
+                    && saved.decoder_id == Some(decoder(decoder_id))
                     && saved.pending_events.len() == events
             })
             .returning(|_| Ok(()));

@@ -99,8 +99,17 @@
     toRemove = null;
     if (!vehicle) return;
     const result = await roster.removeDecoder(vehicle);
-    if (result.ok) toaster.success({ title: m.dcc_management_success_removed(), duration: 3000 });
-    else toaster.error({ title: m.dcc_management_error_remove() });
+    if (result.ok) {
+      const title = vehicle.decoderId
+        ? m.dcc_management_success_removed()
+        : m.dcc_management_success_address_removed();
+      toaster.success({ title, duration: 3000 });
+    } else {
+      const title = vehicle.decoderId
+        ? m.dcc_management_error_remove()
+        : m.dcc_management_error_remove_address();
+      toaster.error({ title });
+    }
   }
 </script>
 
@@ -295,22 +304,28 @@
 {/if}
 
 {#if toRemove}
+  {const texts = $derived({ vehicle: toRemove.title, address: String(toRemove.address) })}
   <AlertDialog.Root open onOpenChange={(open) => !open && (toRemove = null)}>
     <AlertDialog.Content>
       <AlertDialog.Header>
-        <AlertDialog.Title>{m.dcc_management_remove_title()}</AlertDialog.Title>
+        <AlertDialog.Title>
+          {toRemove.decoderId
+            ? m.dcc_management_remove_title()
+            : m.dcc_management_remove_address_title()}
+        </AlertDialog.Title>
         <AlertDialog.Description>
-          {m.dcc_management_remove_description({
-            vehicle: toRemove.title,
-            address: String(toRemove.address)
-          })}
+          {toRemove.decoderId
+            ? m.dcc_management_remove_description(texts)
+            : m.dcc_management_remove_address_description(texts)}
           {#if toRemove.fromStock}{m.dcc_management_removed_to_stock()}{/if}
         </AlertDialog.Description>
       </AlertDialog.Header>
       <AlertDialog.Footer>
         <AlertDialog.Cancel>{m.common_cancel()}</AlertDialog.Cancel>
         <AlertDialog.Action onclick={() => void handleRemove()}>
-          {m.dcc_management_remove_decoder()}
+          {toRemove.decoderId
+            ? m.dcc_management_remove_decoder()
+            : m.dcc_management_remove_address()}
         </AlertDialog.Action>
       </AlertDialog.Footer>
     </AlertDialog.Content>

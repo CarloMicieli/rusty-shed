@@ -11,13 +11,15 @@ pub enum DigitalRollingStockEvent {
     Created {
         owned_rolling_stock_id: OwnedRollingStockId,
         dcc_address: DccAddress,
-        decoder_id: DecoderId,
+        /// `None` for a decoder that came with the vehicle and is not known.
+        decoder_id: Option<DecoderId>,
         /// Whether the decoder was taken from the stock.
         from_stock: bool,
     },
     /// The installed decoder was replaced.
     DecoderChanged {
-        decoder_id: DecoderId,
+        /// `None` for a decoder that came with the vehicle and is not known.
+        decoder_id: Option<DecoderId>,
         /// Whether the new decoder was taken from the stock.
         from_stock: bool,
     },
