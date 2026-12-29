@@ -1,60 +1,223 @@
 id,name,registered_company_name,status,country_code,website_url
+trn:manufacturer:4mfor,4MFOR,,ACTIVE,,
+trn:manufacturer:accurail,Accurail,,ACTIVE,,
+trn:manufacturer:ace,Ace,,ACTIVE,,
 trn:manufacturer:acme,A.C.M.E.,Anonima Costruzioni Modellistiche Esatte S.r.l.,ACTIVE,IT,https://www.acmetreni.com
 trn:manufacturer:accurascale,Accurascale,Accurascale Ltd,ACTIVE,IE,https://www.accurascale.com
+trn:manufacturer:aellemodelli,Aellemodelli,,ACTIVE,,
+trn:manufacturer:agm,AGM,,ACTIVE,,
+trn:manufacturer:ahm,Ahm,,ACTIVE,,
 trn:manufacturer:aimx-models,AiMX Models,AIMX Company Limited,ACTIVE,IT,https://aimx-hk.com
+trn:manufacturer:albedo-modelle,Albedo Modelle,,ACTIVE,,
 trn:manufacturer:albert-model,Albert Model,Albert Modell Kft.,ACTIVE,HU,https://albertmodell.com
+trn:manufacturer:almrose,ALMROSE,,ACTIVE,,
+trn:manufacturer:alpenmodel,AlpenModel,,ACTIVE,,
 trn:manufacturer:amintiri-feroviare,Amintiri Feroviare,Amintiri Feroviare S.R.L.,ACTIVE,RO,https://www.amintiriferoviare.com
 trn:manufacturer:arnold,Arnold,Hornby Hobbies Ltd,ACTIVE,GB,https://uk.arnoldmodel.com
+trn:manufacturer:artitec,Artitec,,ACTIVE,,
+trn:manufacturer:artmodel,Artmodel,,ACTIVE,,
+trn:manufacturer:aster-model,Aster Model,,ACTIVE,,
 trn:manufacturer:athearn,Athearn,Athearn Trains,ACTIVE,US,https://www.athearn.com
 trn:manufacturer:atlas-model-railroad-co,Atlas Model Railroad Co.,Atlas Model Railroad Co. Inc.,ACTIVE,US,https://shop.atlasrr.com
 trn:manufacturer:atm-antonini,ATM Antonini,Antonini Modellismo S.r.l.,ACTIVE,IT,https://www.atmonline.it
+trn:manufacturer:atrf,ATRF,,ACTIVE,,
+trn:manufacturer:auhagen,Auhagen,,ACTIVE,,
+trn:manufacturer:av-d-models,AV-D MODELS,,ACTIVE,,
+trn:manufacturer:awm,Awm,,ACTIVE,,
 trn:manufacturer:b-models,B-Models,Van Biervliet NV,ACTIVE,BE,https://www.vanbiervliet.com
 trn:manufacturer:bachmann-europe,Bachmann Europe,Bachmann Europe Plc,ACTIVE,GB,https://www.bachmann.co.uk
 trn:manufacturer:bachmann-industries,Bachmann Industries,Bachmann Industries Inc.,ACTIVE,US,https://www.bachmanntrains.com
+trn:manufacturer:balboa-scale-models,Balboa scale models,,ACTIVE,,
+trn:manufacturer:bavaria,Bavaria,,ACTIVE,,
 trn:manufacturer:bemo,Bemo,Bemo Modelleisenbahnen GmbH u. Co. KG,ACTIVE,DE,https://www.bemo-modellbahn.de
+trn:manufacturer:bettiart,Bettiart,,ACTIVE,,
+trn:manufacturer:bissel,Bissel,,ACTIVE,,
+trn:manufacturer:bitmodel,BitModel,,ACTIVE,,
 trn:manufacturer:black-star,Black Star,Black Star S.r.l.,ACTIVE,IT,https://www.blackstardistribution.it
+trn:manufacturer:blu-model,Blu Model,,ACTIVE,,
 trn:manufacturer:brawa,Brawa,Brawa Artur Braun Modellspielwarenfabrik GmbH & Co. KG,ACTIVE,DE,https://www.brawa.de
+trn:manufacturer:brekina,Brekina,,ACTIVE,,
 trn:manufacturer:broadway-limited-imports,Broadway Limited Imports,Broadway Limited Imports LLC,ACTIVE,US,https://www.broadway-limited.com
+trn:manufacturer:busch,Busch,,ACTIVE,,
+trn:manufacturer:caterpillar,Caterpillar,,ACTIVE,,
+trn:manufacturer:comofer,Comofer,,ACTIVE,,
+trn:manufacturer:con-cor,CON-COR,,ACTIVE,,
+trn:manufacturer:conti-comoge,Conti CO.MO.GE.,,ACTIVE,,
 trn:manufacturer:dapol,Dapol,Dapol Ltd,ACTIVE,GB,https://www.dapol.co.uk
+trn:manufacturer:decla,Decla,,ACTIVE,,
 trn:manufacturer:dekas,Dekas,Dekas ApS,ACTIVE,DK,https://dekas.dk
+trn:manufacturer:details-west,Details West,,ACTIVE,,
+trn:manufacturer:djh-modelloco,DJH ModelLoco,,ACTIVE,,
+trn:manufacturer:doc-models,Doc Models,,ACTIVE,,
+trn:manufacturer:dr-modellbahn,DR modellbahn,,ACTIVE,,
+trn:manufacturer:duegi,Duegi,,ACTIVE,,
 trn:manufacturer:electrotren,Electrotren,Electrotren S.A.,ACTIVE,ES,https://www.electrotren.com
+trn:manufacturer:elfer,Elfer,,ACTIVE,,
+trn:manufacturer:epm-production,EPM Production,,ACTIVE,,
+trn:manufacturer:epokemodeller,Epokemodeller,,ACTIVE,,
+trn:manufacturer:errezeta,Errezeta,,ACTIVE,,
 trn:manufacturer:esu,ESU,ESU electronic solutions ulm GmbH & Co. KG,ACTIVE,DE,https://www.esu.eu
+trn:manufacturer:etr,ETR,,ACTIVE,,
+trn:manufacturer:euro-scale,Euro-Scale,,ACTIVE,,
+trn:manufacturer:evergreen,Evergreen,,ACTIVE,,
 trn:manufacturer:exact-trains,Exact Trains,Exact-train B.V.,ACTIVE,NL,https://www.exact-train.com
+trn:manufacturer:faller,Faller,,ACTIVE,,
+trn:manufacturer:fasa-bayard,Fasa-Bayard,,ACTIVE,,
+trn:manufacturer:ferro-suisse,Ferro-Suisse,,ACTIVE,,
+trn:manufacturer:ferrovieit,FERROVIE.IT,,ACTIVE,,
 trn:manufacturer:fleischmann,Fleischmann,Modelleisenbahn München GmbH,ACTIVE,DE,https://www.fleischmann.de
+trn:manufacturer:fora-train,Fora Train,,ACTIVE,,
+trn:manufacturer:fulgurex,Fulgurex,,ACTIVE,,
+trn:manufacturer:garage-87,Garage 87,,ACTIVE,,
+trn:manufacturer:gc,GC,,ACTIVE,,
+trn:manufacturer:genesis,Genesis,,ACTIVE,,
+trn:manufacturer:gt,GT,,ACTIVE,,
+trn:manufacturer:gutzold,Gutzold,,ACTIVE,,
 trn:manufacturer:hag,hag,HAG Modelleisenbahnen GmbH,ACTIVE,CH,https://www.hag.ch
+trn:manufacturer:heico,Heico,,ACTIVE,,
+trn:manufacturer:heki,Heki,,ACTIVE,,
 trn:manufacturer:heljan,Heljan,Heljan A/S,ACTIVE,DK,https://www.heljan.dk
+trn:manufacturer:heris,Heris,,ACTIVE,,
+trn:manufacturer:herpa,Herpa,,ACTIVE,,
+trn:manufacturer:hf,HF,,ACTIVE,,
+trn:manufacturer:hobby-trade,Hobby-Trade,,ACTIVE,,
+trn:manufacturer:hobbytrain,HobbyTrain,,ACTIVE,,
 trn:manufacturer:hornby-railways,Hornby Railways,Hornby Hobbies Ltd,ACTIVE,GB,https://www.hornby.com
+trn:manufacturer:hrf,HRF,,ACTIVE,,
+trn:manufacturer:humbrol,HUMBROL,,ACTIVE,,
+trn:manufacturer:ibertren,Ibertren,,ACTIVE,,
 trn:manufacturer:igra-models,igra models,Igra Model s.r.o.,ACTIVE,CZ,https://igramodel.cz
 trn:manufacturer:intermountain-railway-co,InterMountain Railway Co.,InterMountain Railway Company,ACTIVE,US,https://www.intermountain-railway.com
+trn:manufacturer:italmodel,Italmodel,,ACTIVE,,
 trn:manufacturer:jaegerndorfer,Jaegerndorfer,Jägerndorfer Ges.m.b.H.,ACTIVE,AT,https://www.jaegerndorfer.at
 trn:manufacturer:jouef,Jouef,Jouef SAS,ACTIVE,FR,https://www.jouef.com
 trn:manufacturer:kadee-quality-products,Kadee Quality Products,Kadee Quality Products Co.,ACTIVE,US,https://www.kadee.com
 trn:manufacturer:kato-precision-railroad-models,Kato Precision Railroad Models,Seki-Sui Kinzoku Co. Ltd,ACTIVE,JP,https://www.katomodels.com
+trn:manufacturer:key-imports,Key Imports,,ACTIVE,,
+trn:manufacturer:keyser,Keyser,,ACTIVE,,
+trn:manufacturer:kibri,Kibri,,ACTIVE,,
+trn:manufacturer:klein,Klein,,ACTIVE,,
+trn:manufacturer:laisdcc,LAISDCC,,ACTIVE,,
+trn:manufacturer:laser,Laser,,ACTIVE,,
+trn:manufacturer:lemaco,Lemaco,,ACTIVE,,
 trn:manufacturer:lematec,Lematec,Lematec Prestige Models SA,ACTIVE,CH,https://www.lematec.ch
+trn:manufacturer:lemke,Lemke,,ACTIVE,,
 trn:manufacturer:lenz,Lenz,Lenz Elektronik GmbH,ACTIVE,DE,https://www.lenz-elektronik.de
+trn:manufacturer:lepri,Lepri,,ACTIVE,,
+trn:manufacturer:level,Level,,ACTIVE,,
 trn:manufacturer:lgb,LGB,Gebr. Märklin & Cie. GmbH,ACTIVE,DE,https://www.lgb.de
 trn:manufacturer:liliput,Liliput,Bachmann Europe Plc,ACTIVE,DE,https://www.liliput.de
+trn:manufacturer:lima-collection,Lima Collection,,ACTIVE,,
+trn:manufacturer:lima-expert,Lima Expert,,ACTIVE,,
+trn:manufacturer:lima-hobby,Lima Hobby,,ACTIVE,,
+trn:manufacturer:lineamodel,Lineamodel,,ACTIVE,,
 trn:manufacturer:lionel,Lionel,Lionel LLC,ACTIVE,US,https://www.lionel.com
 trn:manufacturer:ls-models,LS Models,LS Models Sprl,ACTIVE,BE,https://www.lsmodels.com
+trn:manufacturer:ma-il-treno,Ma Il Treno,,ACTIVE,,
+trn:manufacturer:mabar,MABAR,,ACTIVE,,
+trn:manufacturer:macomo,Ma.co.mo,,ACTIVE,,
 trn:manufacturer:marklin,Märklin,Gebr. Märklin & Cie. GmbH,ACTIVE,DE,https://www.maerklin.de
+trn:manufacturer:marklin-hamo,Marklin Hamo,,ACTIVE,,
+trn:manufacturer:marklin-scala-z,Marklin scala Z,,ACTIVE,,
+trn:manufacturer:mehano,Mehano,,ACTIVE,,
+trn:manufacturer:merten,Merten,,ACTIVE,,
+trn:manufacturer:metropolitan,Metropolitan,,ACTIVE,,
+trn:manufacturer:mgm,MGM,,ACTIVE,,
+trn:manufacturer:miber,Miber,,ACTIVE,,
 trn:manufacturer:micro-ace,Micro Ace,Micro Ace Co. Ltd,ACTIVE,JP,https://www.microace-arii.co.jp
+trn:manufacturer:micro-feinmechanik,Micro-Feinmechanik,,ACTIVE,,
+trn:manufacturer:micrometakit,Micrometakit,,ACTIVE,,
+trn:manufacturer:minitalia,Minitalia,,ACTIVE,,
+trn:manufacturer:minitrains,Minitrains,,ACTIVE,,
+trn:manufacturer:mistral,Mistral,,ACTIVE,,
+trn:manufacturer:mkb,MKB,,ACTIVE,,
+trn:manufacturer:model-loco,Model Loco,,ACTIVE,,
+trn:manufacturer:model-power,Model Power,,ACTIVE,,
+trn:manufacturer:model71,Model71,,ACTIVE,,
+trn:manufacturer:models-world,Models World,,ACTIVE,,
+trn:manufacturer:mondo-ferroviario,Mondo Ferroviario,,ACTIVE,,
 trn:manufacturer:mtb,mtb,mtb-model s.r.o.,ACTIVE,CZ,https://mtb-model.com
 trn:manufacturer:mth-electric-trains,MTH Electric Trains,MTH Electric Trains,ACTIVE,US,https://www.mthtrains.com
+trn:manufacturer:navitren-by-rovida,Navitren By Rovida,,ACTIVE,,
+trn:manufacturer:neo,Neo,,ACTIVE,,
+trn:manufacturer:new-press-edizioni,NEW PRESS EDIZIONI,,ACTIVE,,
 trn:manufacturer:nme,nme,NME Nürnberger Modell-Eisenbahnen GmbH,ACTIVE,DE,https://www.nme-online.de
+trn:manufacturer:nmj,NMJ,,ACTIVE,,
+trn:manufacturer:noch,Noch,,ACTIVE,,
+trn:manufacturer:norisberghen,Norisberghen,,ACTIVE,,
+trn:manufacturer:olearts,Olearts,,ACTIVE,,
+trn:manufacturer:orient-express,Orient-Express,,ACTIVE,,
 trn:manufacturer:oskar,Os.Kar,Os.kar S.r.l.,ACTIVE,IT,https://www.oskartrains.eu
+trn:manufacturer:overland-models,Overland Models,,ACTIVE,,
 trn:manufacturer:peco,Peco,Pritchard Patent Product Co. Ltd,ACTIVE,GB,https://peco-uk.com
+trn:manufacturer:perfect-scale-models,Perfect Scale Models,,ACTIVE,,
+trn:manufacturer:permot,Permot,,ACTIVE,,
+trn:manufacturer:pgm,Pgm,,ACTIVE,,
+trn:manufacturer:pierre,Pierre,,ACTIVE,,
 trn:manufacturer:piko,Piko,PIKO Spielwaren GmbH,ACTIVE,DE,https://www.piko.de
+trn:manufacturer:pirata,Pi.Ra.Ta.,,ACTIVE,,
+trn:manufacturer:pocher,Pocher,,ACTIVE,,
+trn:manufacturer:pola,Pola,,ACTIVE,,
+trn:manufacturer:preiser,Preiser,,ACTIVE,,
+trn:manufacturer:prodigi-edizioni,Prodigi Edizioni,,ACTIVE,,
+trn:manufacturer:proses,Proses,,ACTIVE,,
+trn:manufacturer:proto-2000-series,Proto 2000 Series,,ACTIVE,,
+trn:manufacturer:puravest,Puravest,,ACTIVE,,
+trn:manufacturer:r37,R37,,ACTIVE,,
+trn:manufacturer:rail-top,Rail Top,,ACTIVE,,
+trn:manufacturer:rail87,Rail87,,ACTIVE,,
 trn:manufacturer:rapido-trains,Rapido Trains,Rapido Trains Inc.,ACTIVE,CA,https://rapidotrains.com
 trn:manufacturer:ree-modeles,REE Modeles,Rails Europ Express,ACTIVE,FR,https://www.ree-modeles.com
+trn:manufacturer:revell,Revell,,ACTIVE,,
 trn:manufacturer:revolution-trains,Revolution Trains,Revolution Trains Ltd,ACTIVE,GB,https://www.revolutiontrains.com
+trn:manufacturer:ribu-train,Ribu Train,,ACTIVE,,
+trn:manufacturer:ricko,Ricko,,ACTIVE,,
+trn:manufacturer:rietze,Rietze,,ACTIVE,,
 trn:manufacturer:rivarossi,Rivarossi,Rivarossi S.p.A.,ACTIVE,IT,https://www.rivarossi.com
+trn:manufacturer:rma,R.M.A.,,ACTIVE,,
+trn:manufacturer:rocky-rail,Rocky Rail,,ACTIVE,,
 trn:manufacturer:roco,Roco,Modelleisenbahn München GmbH,ACTIVE,AT,https://www.roco.cc
+trn:manufacturer:roco-minitanks,Roco Minitanks,,ACTIVE,,
 trn:manufacturer:rokuhan,Rokuhan,Toytec Co. Ltd,ACTIVE,JP,https://www.rokuhan.com
+trn:manufacturer:romana-modelli,Romana Modelli,,ACTIVE,,
+trn:manufacturer:roskopf,Roskopf,,ACTIVE,,
+trn:manufacturer:roundhouse,Roundhouse,,ACTIVE,,
+trn:manufacturer:rowa,Rowa,,ACTIVE,,
+trn:manufacturer:roxy,Roxy,,ACTIVE,,
+trn:manufacturer:sachsen,Sachsen,,ACTIVE,,
+trn:manufacturer:safer,Safer,,ACTIVE,,
+trn:manufacturer:sagi,Sagi,,ACTIVE,,
 trn:manufacturer:scaletrains,ScaleTrains,ScaleTrains.com Inc.,ACTIVE,US,https://www.scaletrains.com
+trn:manufacturer:sdv-model,SDV MODEL,,ACTIVE,,
+trn:manufacturer:seuthe,Seuthe,,ACTIVE,,
+trn:manufacturer:simplon-model,Simplon Model,,ACTIVE,,
+trn:manufacturer:smf-ag,Smf ag,,ACTIVE,,
+trn:manufacturer:smtne,SMTNE,,ACTIVE,,
+trn:manufacturer:sommerfeldt,Sommerfeldt,,ACTIVE,,
+trn:manufacturer:spectrum,Spectrum,,ACTIVE,,
 trn:manufacturer:sudexpress,Sudexpress,Ginger SAS,ACTIVE,FR,https://www.sudexpress.com
+trn:manufacturer:tamodels,TAMODELS,,ACTIVE,,
+trn:manufacturer:tenshodo,Tenshodo,,ACTIVE,,
+trn:manufacturer:tg-trains,TG-Trains,,ACTIVE,,
 trn:manufacturer:tillig,Tillig,TILLIG Modellbahnen GmbH & Co. KG,ACTIVE,DE,https://www.tillig.com
 trn:manufacturer:tomix,Tomix,Tomytec Co. Ltd,ACTIVE,JP,https://www.tomytec.co.jp
+trn:manufacturer:top-train,Top Train,,ACTIVE,,
+trn:manufacturer:treinshop-olaerts,TREINSHOP OLAERTS,,ACTIVE,,
+trn:manufacturer:trenomodel,Trenomodel,,ACTIVE,,
 trn:manufacturer:trix,Trix,Gebr. Märklin & Cie. GmbH,ACTIVE,DE,https://www.trix.de
+trn:manufacturer:uhlenbrock,Uhlenbrock,,ACTIVE,,
+trn:manufacturer:united,UNITED,,ACTIVE,,
+trn:manufacturer:uteca-mfal,UTECA - MFAL,,ACTIVE,,
 trn:manufacturer:viessmann,Viessmann,Viessmann Modelltechnik GmbH,ACTIVE,DE,https://viessmann-modell.com
 trn:manufacturer:vitrains,ViTrains,ViTrains S.r.l.,ACTIVE,IT,https://www.vitrains.it
+trn:manufacturer:vk-modelle,Vk-Modelle,,ACTIVE,,
+trn:manufacturer:voith,Voith,,ACTIVE,,
+trn:manufacturer:vollmer,Vollmer,,ACTIVE,,
 trn:manufacturer:walthers,Walthers,Wm. K. Walthers Inc.,ACTIVE,US,https://www.walthers.com
+trn:manufacturer:weinert,Weinert,,ACTIVE,,
+trn:manufacturer:welly,WELLY,,ACTIVE,,
+trn:manufacturer:wiking,Wiking,,ACTIVE,,
+trn:manufacturer:woodland,Woodland,,ACTIVE,,
+trn:manufacturer:x-trains,X-TRAINS,,ACTIVE,,
+trn:manufacturer:zanatta,Zanatta,,ACTIVE,,
+trn:manufacturer:zimo,ZIMO,,ACTIVE,,

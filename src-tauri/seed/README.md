@@ -314,8 +314,16 @@ A changed logo also reaches the databases that already have the
 manufacturer, at the next start.
 
 The logos are trademarks of their owners, and only identify the makers of
-the models. Most were traced from the pictures on the
-[manufacturer page of modellbahnshop-lippe.com](https://www.modellbahnshop-lippe.com/Fabbricante/Prodotti/it/hersteller.html).
+the models. They were traced from the pictures on two sites:
+
+- the [manufacturer page of modellbahnshop-lippe.com](https://www.modellbahnshop-lippe.com/Fabbricante/Prodotti/it/hersteller.html),
+  for the manufacturers that have a company name in `manufacturers.csv`;
+- [trenietreni.it](https://www.trenietreni.it/), for the others and for
+  `atlas-model-railroad-co`, `atm-antonini`, `black-star`,
+  `broadway-limited-imports`, `hag`, `nme`, `oskar` (the emblem only) and
+  `tomix`. Many of these pictures are very small, so small text in the logos
+  can be unreadable.
+
 The exceptions:
 
 | Logo          | Source                                                   |
