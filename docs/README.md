@@ -7,35 +7,9 @@ recording maintenance, managing digital addresses and decoder installations,
 organizing rolling-stock formations, tracking track and layout inventory,
 reviewing budgets, and importing or exporting collection data.
 
-## Current application areas
+## Features
 
-The main desktop routes currently implemented in the application are:
-
-- **Dashboard** - collection totals, purchase groups, recent activity, and charts.
-- **Mixed purchases** - models, decoders, publications, tracks, scenery, and spare
-  parts bought together, recorded in one step from the home page.
-- **Collection** - model and rolling-stock catalogue, acquisition, condition,
-  purchase details, and sale information.
-- **Prototypes and liveries** - the real vehicles and the liveries of each railway
-  company, which rolling stock and train formations refer to.
-- **Depot** - every vehicle the user has at home, grouped by kind. It only reads
-  the data of the collection.
-- **Search** - global search across the collection.
-- **Wish lists** - named wish lists, priorities, moving items, and purchase
-  conversion.
-- **Maintenance** - maintenance cards, service events, status, and dashboards.
-- **DCC management** - decoder stock and purchases, digital rolling stock, DCC
-  addresses, and install/remove workflows.
-- **Train formations** - formation definitions, categories, prototypes, traction
-  assignments, and ordered rolling-stock elements.
-- **Accessories** - railway tracks and scenery kits, each with inventories,
-  products, quantities, and purchases.
-- **Finance** - budget configuration, extra budget entries, spending history,
-  and quarterly summaries.
-- **Settings** - language, regional values, measurement units, power system,
-  theme, and reference library management.
-- **Backup** - archive export/import, cloud backup
-  integration, and model image storage.
+See [Features](features.md) for what the app can do.
 
 The feature implementations live under `src/lib/features/`; corresponding Rust
 bounded contexts live under `src-tauri/src/`.
@@ -141,6 +115,7 @@ localized frontend messages.
 
 ## Documentation index
 
+- [Features](features.md)
 - [Contributing and local setup](../README.md)
 - [Architecture decision records](adr/README.md)
 - [Backend feature implementation](feature-implementation.md)

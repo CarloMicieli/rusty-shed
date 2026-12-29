@@ -8,6 +8,8 @@
 
 Rusty Shed helps model railway enthusiasts manage their collections, their wish lists, their railway model maintenance with a native desktop UI powered by Tauri (Rust) and a SvelteKit frontend.
 
+See the [list of features](docs/features.md) for what the app can do.
+
 ## Quick Overview
 
 - Frontend: SvelteKit (Vite)
