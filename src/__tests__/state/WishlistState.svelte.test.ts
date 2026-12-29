@@ -44,6 +44,7 @@ function makePreview(id: string, isDefault = false): WishlistPreview {
     notes: null,
     isDefault,
     count: 0,
+    openCount: 0,
     updatedAt: '2026-01-01T00:00:00Z',
     totalValue: {}
   };
@@ -372,7 +373,10 @@ describe('WishlistState', () => {
         .mockResolvedValueOnce(null)
         .mockResolvedValueOnce({ id: 'wl-from', items: [] })
         .mockResolvedValueOnce({ id: 'wl-to', items: [makeView('i-1')] })
-        .mockResolvedValueOnce([makePreview('wl-from'), { ...makePreview('wl-to'), count: 1 }]);
+        .mockResolvedValueOnce([
+          makePreview('wl-from'),
+          { ...makePreview('wl-to'), count: 1, openCount: 1 }
+        ]);
 
       await state.moveItemToList('i-1', 'wl-from', 'wl-to');
 
@@ -542,8 +546,8 @@ describe('WishlistState', () => {
       stored.a = [makeView('a1'), makeView('a2')];
       stored.b = [makeView('b1')];
       lists = [
-        { ...makePreview('a', true), count: 2 },
-        { ...makePreview('b'), count: 1 }
+        { ...makePreview('a', true), count: 2, openCount: 2 },
+        { ...makePreview('b'), count: 1, openCount: 1 }
       ];
       failing = null;
       mockInvoke.mockImplementation(async (command, args) => {

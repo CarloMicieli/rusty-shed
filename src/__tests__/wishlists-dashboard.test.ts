@@ -193,8 +193,8 @@ describe('WishlistsDashboard', () => {
   });
 
   describe('with a list open', () => {
-    const main = { id: 'wishlist-1', name: 'Main', isDefault: true, count: 3 };
-    const fair = { id: 'wishlist-2', name: 'Fair', isDefault: false, count: 0 };
+    const main = { id: 'wishlist-1', name: 'Main', isDefault: true, count: 3, openCount: 2 };
+    const fair = { id: 'wishlist-2', name: 'Fair', isDefault: false, count: 0, openCount: 0 };
     const item = (id: string, status: string, amount: number | null) => ({
       id,
       railwayModelId: `model-${id}`,
@@ -239,6 +239,11 @@ describe('WishlistsDashboard', () => {
       expect(mockWishlistState.removeItem).toHaveBeenCalledWith('wishlist-1', id);
     });
 
+    it('counts on the tab only the models still to buy', () => {
+      render(WishlistsDashboard);
+      expect(screen.getByRole('button', { name: /Main/ })).toHaveTextContent(/Main\s*2$/);
+    });
+
     it('switches list from the tabs', async () => {
       render(WishlistsDashboard);
       await fireEvent.click(screen.getByRole('button', { name: /Fair/ }));
@@ -266,7 +271,7 @@ describe('WishlistsDashboard', () => {
       const user = userEvent.setup();
       mockWishlistState.wishlists = [
         ...mockWishlistState.wishlists,
-        { id: 'wishlist-3', name: 'Christmas', isDefault: false, count: 0 }
+        { id: 'wishlist-3', name: 'Christmas', isDefault: false, count: 0, openCount: 0 }
       ];
       render(WishlistsDashboard);
 
@@ -307,7 +312,9 @@ describe('WishlistsDashboard', () => {
   });
 
   it('opens the first list when none is the default', async () => {
-    mockWishlistState.wishlists = [{ id: 'wishlist-9', name: 'Only', isDefault: false, count: 0 }];
+    mockWishlistState.wishlists = [
+      { id: 'wishlist-9', name: 'Only', isDefault: false, count: 0, openCount: 0 }
+    ];
     render(WishlistsDashboard);
     await waitFor(() =>
       expect(mockWishlistState.selectWishlist).toHaveBeenCalledWith('wishlist-9')

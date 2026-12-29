@@ -79,7 +79,7 @@
     <span class="max-w-full truncate">{(item.shortLabel ?? item.label)()}</span>
     {#if item.id === 'wishlists' && defaultWishlist}
       <Badge variant="outline" class="absolute top-1 left-1/2 ml-2 bg-card px-1.5 text-xs">
-        {defaultWishlist.count}
+        {defaultWishlist.openCount}
       </Badge>
     {/if}
   </a>

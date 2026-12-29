@@ -21,7 +21,7 @@ import { getWishlistContext } from '#lib/features/wishlists/WishlistState.svelte
 
 /** Creating a list from the form reads the lists again, before the model is saved */
 it('keeps what was typed when the wishlists are read again', async () => {
-  const lists = [{ id: 'w1', name: 'Main', isDefault: true, count: 0 }];
+  const lists = [{ id: 'w1', name: 'Main', isDefault: true, count: 0, openCount: 0 }];
   commands.getWishlists.mockImplementation(async () => structuredClone(lists));
   commands.getWishlistById.mockResolvedValue({ ...lists[0], items: [] });
   const state = getWishlistContext();

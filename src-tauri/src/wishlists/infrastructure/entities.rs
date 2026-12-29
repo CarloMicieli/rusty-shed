@@ -58,4 +58,5 @@ pub struct WishlistPreviewAggregateRow {
     pub updated_at: NaiveDateTime,
     pub totals_by_currency: Option<String>,
     pub item_count: i64,
+    pub open_item_count: i64,
 }

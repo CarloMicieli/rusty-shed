@@ -28,7 +28,7 @@
             class="flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-md border border-border px-3 text-left text-sm outline-none hover:border-primary focus-visible:ring-2 focus-visible:ring-ring"
           >
             <span class="min-w-0 flex-1 truncate">{target.name}</span>
-            <span class="text-muted-foreground tabular-nums">{target.count}</span>
+            <span class="text-muted-foreground tabular-nums">{target.openCount}</span>
           </button>
         </li>
       {/each}

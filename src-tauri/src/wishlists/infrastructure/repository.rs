@@ -425,6 +425,7 @@ impl<'conn> WishlistRepository for SqliteWishlistRepository<'conn> {
                 notes: row.notes,
                 is_default: row.is_default != 0,
                 count: row.item_count,
+                open_count: row.open_item_count,
                 updated_at: row.updated_at,
                 total_value: Self::parse_totals_by_currency(row.totals_by_currency.as_deref())?,
             });
@@ -717,6 +718,39 @@ mod tests {
         let previews = repo.find_wishlists().await?;
         assert_eq!(previews.len(), 0);
 
+        Ok(())
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_wishlists.sql")
+    )]
+    async fn it_should_count_the_open_items_of_a_wishlist_apart(conn: SqlitePool) -> Result<()> {
+        let list = "trn:wishlist:58fb6f1d-d838-44b5-b65c-21e5388ca4c9";
+        let item = "trn:wishlist-item:2af7578c-8857-4894-8c93-0be4b579ff25";
+        for (status, open_count) in [
+            ("WANTED", 2),
+            ("ON_ORDER", 2),
+            ("PURCHASED", 1),
+            ("IGNORED", 1),
+        ] {
+            sqlx::query("UPDATE wishlist_items SET status = ? WHERE id = ?")
+                .bind(status)
+                .bind(item)
+                .execute(&conn)
+                .await?;
+            let mut unit_of_work = SqliteUnitOfWork::new(&conn).await?;
+            let previews = unit_of_work.wishlist_repository().find_wishlists().await?;
+            let preview = previews
+                .iter()
+                .find(|preview| preview.id.to_string() == list)
+                .expect("the wishlist of the fixture");
+            assert_eq!(
+                (preview.count, preview.open_count),
+                (2, open_count),
+                "{status}"
+            );
+        }
         Ok(())
     }
 

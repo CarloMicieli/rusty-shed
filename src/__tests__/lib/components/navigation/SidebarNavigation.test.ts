@@ -53,10 +53,16 @@ vi.mock('#lib/components/index.ts', () => ({
   Badge: { name: 'Badge' }
 }));
 
+const lists = vi.hoisted(() => ({
+  defaultWishlist: null as { count: number; openCount: number } | null
+}));
+
 // Mock WishlistState
 vi.mock('#lib/features/wishlists/WishlistState.svelte.ts', () => ({
   getWishlistContext: () => ({
-    defaultWishlist: null
+    get defaultWishlist() {
+      return lists.defaultWishlist;
+    }
   })
 }));
 
@@ -96,6 +102,14 @@ describe('SidebarNavigation', () => {
     expect(screen.getByText('Train Formations')).toBeTruthy();
     expect(screen.getByText('Settings')).toBeTruthy();
     expect(screen.getByText('Debug')).toBeTruthy();
+  });
+
+  it('counts in a badge the models still to buy', () => {
+    lists.defaultWishlist = { count: 3, openCount: 2 };
+    render(SidebarNavigation);
+    lists.defaultWishlist = null;
+
+    expect(screen.getByRole('link', { name: /Wishlists/ })).toHaveTextContent(/2$/);
   });
 
   it('applies active state to current route', () => {
