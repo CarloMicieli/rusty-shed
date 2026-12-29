@@ -164,8 +164,9 @@
 
         <!-- Transparent, so that sidebar and header share one unbroken surface -->
         <div class="relative flex h-full min-w-0 flex-1 flex-col overflow-hidden">
-          <!-- Header -->
-          <header class="sticky top-0 z-50" data-tauri-drag-region>
+          <!-- Header. In small windows below the z-40 backdrops, so that drawers cover it, but above
+               the z-30 bottom bar, so that the search covers the bar. -->
+          <header class="sticky top-0 z-35 lg:z-50" data-tauri-drag-region>
             <div class="flex items-center justify-between p-4" style="pointer-events: auto;">
               <!-- Mobile: Logo / Brand (Visible only when sidebar is hidden) -->
               <div class="flex items-center gap-2 lg:hidden">

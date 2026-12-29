@@ -3,7 +3,17 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { openInstance } from './driver.js';
-import { goTo, invoke, press, pressUntil, sidebarMore, navLink, startApp } from './support.js';
+import {
+  buttonIn,
+  goTo,
+  invoke,
+  navLink,
+  openDialog,
+  press,
+  pressUntil,
+  sidebarMore,
+  startApp
+} from './support.js';
 
 /** How the list of the sidebar fits in the space it has */
 const measureSidebar = () =>
@@ -51,6 +61,64 @@ describe('Navigation', () => {
       async () => new URL(await browser.getUrl()).pathname === '/publications'
     );
     await expect(more).toHaveAttribute('aria-current', 'true');
+  });
+
+  describe('in a small window', () => {
+    /** Whether a click on the header, at the search button, would land on the header */
+    const isHeaderReachable = () =>
+      browser.execute(() => {
+        const button = [...document.querySelectorAll('header button')].at(-1);
+        const { x, y, width, height } = button.getBoundingClientRect();
+        return button.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+      });
+
+    /** What decides which of the two is on top, for a failure that happens only on CI */
+    const describeLayers = () =>
+      browser.execute(() => {
+        const backdrop = document.querySelector('[role="presentation"].fixed');
+        return JSON.stringify({
+          width: window.innerWidth,
+          isSmall: window.matchMedia('(width < 64rem)').matches,
+          header: getComputedStyle(document.querySelector('header')).zIndex,
+          backdrop: backdrop && getComputedStyle(backdrop).zIndex,
+          backdropArea: backdrop?.getBoundingClientRect()
+        });
+      });
+
+    before(async () => {
+      // The tests of the sidebar, which run first, leave another language
+      await invoke('update_settings', { input: { language: 'en' } });
+      await browser.refresh();
+    });
+
+    after(async () => {
+      await browser.setWindowSize(1024, 768);
+      await browser.waitUntil(() => browser.execute(() => window.innerWidth === 1024));
+    });
+
+    it('covers the header while a drawer is open', async () => {
+      // Its button is there with and without publications. From the page itself, the More menu
+      // would stay open over it.
+      await goTo('/dashboard');
+      await goTo('/publications');
+      await browser.setWindowSize(390, 844);
+      await browser.waitUntil(() => browser.execute(() => window.innerWidth === 390));
+      await browser.waitUntil(isHeaderReachable);
+
+      const drawer = await openDialog(
+        '(//main//button[normalize-space()="Add publication"])[1]',
+        'Add publication'
+      );
+      await browser
+        .waitUntil(async () => !(await isHeaderReachable()), { timeout: 10_000 })
+        .catch(async () => {
+          throw new Error(`The header is above the drawer: ${await describeLayers()}`);
+        });
+
+      await press(buttonIn(drawer, 'Cancel'));
+      await drawer.waitForExist({ reverse: true });
+      await browser.waitUntil(isHeaderReachable);
+    });
   });
 
   const languages = { en: 'More', it: 'Altro', de: 'Mehr', fr: 'Plus' };
