@@ -133,7 +133,7 @@ jobs:
         run: |
           sdkmanager --install \
             "platform-tools" \
-            "platforms;android-37" \
+            "platforms;android-37.0" \
             "build-tools;35.0.0" \
             "ndk;30.0.16248370"
 
