@@ -42,8 +42,6 @@
   // Such as IIIc: valid but rare, so they only show up when they are selected
   const otherEpochs = $derived(selected.filter((epoch) => !KNOWN_EPOCHS.includes(epoch)));
 
-  const tooltipId = (epoch: string) => `epoch-tooltip-${epoch.toLowerCase()}`;
-
   function toggle(epoch: string) {
     const next = selected.includes(epoch)
       ? selected.filter((e) => e !== epoch)
@@ -88,25 +86,22 @@
   <div class="flex flex-wrap gap-1.5 pt-0.5">
     {#each BASE_EPOCHS as epoch, index (epoch)}
       <Tooltip.Root>
-        <Tooltip.Trigger>
-          <button
-            type="button"
-            {disabled}
-            aria-describedby={tooltipId(epoch)}
-            data-invalid={error && index === 0 ? '' : undefined}
-            class="rounded-sm border px-3 py-1 text-xs font-semibold transition-colors
-              {selected.includes(epoch)
-              ? 'border-primary bg-primary text-primary-foreground'
-              : 'border-border bg-muted text-muted-foreground hover:bg-primary/10 hover:text-foreground'}
-              {disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}"
-            onclick={() => toggle(epoch)}
-          >
-            {epoch}
-          </button>
+        <!-- This is the button itself. Another one inside it would be a second tab stop. -->
+        <Tooltip.Trigger
+          type="button"
+          {disabled}
+          data-invalid={error && index === 0 ? '' : undefined}
+          class="rounded-sm border px-3 py-1 text-xs font-semibold transition-colors
+            {selected.includes(epoch)
+            ? 'border-primary bg-primary text-primary-foreground'
+            : 'border-border bg-muted text-muted-foreground hover:bg-primary/10 hover:text-foreground'}
+            {disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}"
+          onclick={() => toggle(epoch)}
+        >
+          {epoch}
         </Tooltip.Trigger>
         <Tooltip.Portal to="body">
           <Tooltip.Content
-            id={tooltipId(epoch)}
             role="tooltip"
             side="top"
             align="center"
