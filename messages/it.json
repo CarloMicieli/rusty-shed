@@ -806,6 +806,7 @@
   "search_result_count": "{count} risultati trovati",
   "search_results_shown": "{shown} di {total} visualizzati",
   "search_show_more": "Mostra altri",
+  "search_show_all": "Mostra tutti i {count} risultati",
   "search_min_length_hint": "Digita almeno 2 caratteri per cercare",
   "search_loading": "Ricerca in corso…",
   "rolling_stock_create_drawer_title": "Aggiungi Materiale Rotabile",
