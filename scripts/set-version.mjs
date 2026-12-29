@@ -25,11 +25,11 @@ function isRecord(value) {
 }
 
 /**
+ * @param {string} source
  * @param {string} path
  * @returns {Record<string, unknown>}
  */
-function readJsonObject(path) {
-  const source = readFileSync(path, 'utf8');
+function parseJsonObject(source, path) {
   /** @type {unknown} */
   const parsed = JSON.parse(source);
 
@@ -40,16 +40,23 @@ function readJsonObject(path) {
   return parsed;
 }
 
-function updatePackageJson() {
-  const data = readJsonObject(packageJsonPath);
-  data.version = version;
-  writeFileSync(packageJsonPath, `${JSON.stringify(data, null, 2)}\n`, 'utf8');
-}
+/**
+ * Replaces only the text of the top-level version, so that the file keeps its formatting.
+ *
+ * @param {string} path
+ */
+function updateJsonVersion(path) {
+  const source = readFileSync(path, 'utf8');
+  const updated = source.replace(
+    /^( {2}"version": ")[^"]*(")/m,
+    (_match, before, after) => `${before}${version}${after}`
+  );
 
-function updateTauriConfig() {
-  const data = readJsonObject(tauriConfigPath);
-  data.version = version;
-  writeFileSync(tauriConfigPath, `${JSON.stringify(data, null, 2)}\n`, 'utf8');
+  if (parseJsonObject(updated, path).version !== version) {
+    throw new Error(`Could not update the top-level version in ${path}`);
+  }
+
+  writeFileSync(path, updated, 'utf8');
 }
 
 function updateCargoToml() {
@@ -80,9 +87,9 @@ function updateCargoToml() {
   writeFileSync(cargoTomlPath, lines.join('\n'), 'utf8');
 }
 
-updatePackageJson();
+updateJsonVersion(packageJsonPath);
 updateCargoToml();
-updateTauriConfig();
+updateJsonVersion(tauriConfigPath);
 
 console.log(`Updated version to ${version} in:`);
 console.log('- package.json');
