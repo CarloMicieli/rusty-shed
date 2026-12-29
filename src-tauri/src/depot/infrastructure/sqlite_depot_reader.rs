@@ -26,7 +26,10 @@ const SELECT_ROLLING_STOCKS: &str = r#"
         rsd.livery,
         rsd.railway_company_name,
         rs.control,
-        CASE WHEN ors.installed_decoder_id IS NOT NULL THEN ors.dcc_address END AS dcc_address
+        CASE
+            WHEN ors.installed_decoder_id IS NOT NULL OR rs.control IN ('DCC_SOUND', 'DCC_FITTED')
+            THEN ors.dcc_address
+        END AS dcc_address
     FROM owned_rolling_stocks AS ors
     JOIN collection_items AS ci ON ci.id = ors.collection_item_id
     JOIN railway_models AS rm ON rm.id = ci.railway_model_id
@@ -221,6 +224,14 @@ mod tests {
             find_depot(&pool, Language::Italian).await[0].dcc_address,
             None
         );
+
+        // It came with a decoder, even if nobody knows which one
+        execute(&pool, "UPDATE rolling_stocks SET control = 'DCC_SOUND'").await;
+        assert_eq!(
+            find_depot(&pool, Language::Italian).await[0].dcc_address,
+            Some(44)
+        );
+        execute(&pool, "UPDATE rolling_stocks SET control = NULL").await;
 
         execute(
             &pool,

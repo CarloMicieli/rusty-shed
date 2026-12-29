@@ -2,15 +2,16 @@ use crate::catalog::domain::railway_model::DccInterface;
 use crate::dcc_management::domain::DecoderId;
 use serde::{Deserialize, Serialize};
 
-/// Represents the installation of a decoder into a locomotive (owned rolling stock).
+/// The DCC address of a vehicle (owned rolling stock) and the decoder that answers to it.
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
 pub struct DigitalSetup {
-    /// The physical interface present on the locomotive (socket/plug type).
-    pub interface: DccInterface,
+    /// The interface of the decoder (socket/plug type), when the decoder is known.
+    pub interface: Option<DccInterface>,
 
     /// The DCC address assigned to the decoder.
     pub dcc_address: u16,
 
-    /// The installed decoder id (URN) referencing the `decoders` master table.
-    pub installed_decoder_id: DecoderId,
+    /// The installed decoder id (URN) referencing the `decoders` master table. `None` when the
+    /// vehicle came with a decoder and nobody knows which one.
+    pub installed_decoder_id: Option<DecoderId>,
 }

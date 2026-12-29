@@ -39,7 +39,7 @@ impl NewDigitalRollingStockUseCase {
         let from_stock = takes_from_stock(
             unit_of_work,
             &input.owned_rolling_stock_id,
-            &input.decoder_id,
+            input.decoder_id.as_ref(),
         )
         .await?;
 
@@ -84,8 +84,9 @@ pub struct NewDigitalRollingStockInput {
     pub owned_rolling_stock_id: OwnedRollingStockId,
     /// The DCC address assigned to the digital rolling stock
     pub dcc_address: DccAddress,
-    /// The decoder id assigned to the digital rolling stock
-    pub decoder_id: DecoderId,
+    /// The decoder id assigned to the digital rolling stock, or `None` for an unknown one that
+    /// came with it
+    pub decoder_id: Option<DecoderId>,
 }
 
 #[cfg(test)]
@@ -130,7 +131,7 @@ mod tests {
         let input = NewDigitalRollingStockInput {
             owned_rolling_stock_id: OwnedRollingStockId::from(owned_uuid),
             dcc_address: DccAddress::new(123).unwrap(),
-            decoder_id: DecoderId::try_from("trn:decoder:acme:d-100").unwrap(),
+            decoder_id: Some(DecoderId::try_from("trn:decoder:acme:d-100").unwrap()),
         };
 
         let returned = NewDigitalRollingStockUseCase::execute(&mut uow, id_provider, input)
@@ -161,7 +162,7 @@ mod tests {
         let input = NewDigitalRollingStockInput {
             owned_rolling_stock_id: OwnedRollingStockId::from(Uuid::new_v4()),
             dcc_address: DccAddress::new(123).unwrap(),
-            decoder_id: DecoderId::try_from("trn:decoder:acme:d-100").unwrap(),
+            decoder_id: Some(DecoderId::try_from("trn:decoder:acme:d-100").unwrap()),
         };
 
         let res = NewDigitalRollingStockUseCase::execute(&mut uow, id_provider, input).await;

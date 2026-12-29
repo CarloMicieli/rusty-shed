@@ -10,4 +10,9 @@ export const decoderInstallSchema = z.object({
   address: z.number(addressRange).int(addressRange).min(1, addressRange).max(9999, addressRange)
 });
 
+/** For a vehicle that came with a decoder, which the user may not know */
+export const factoryDecoderSchema = decoderInstallSchema.extend({
+  decoderId: z.string().nullable()
+});
+
 export type DecoderInstallFormData = z.infer<typeof decoderInstallSchema>;

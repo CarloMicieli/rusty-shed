@@ -794,7 +794,7 @@ impl<'conn> CollectionRepository for SqliteCollectionRepository<'conn> {
                     id: ov.id,
                     rolling_stock_id: ov.rolling_stock_id,
                     notes: ov.notes,
-                    installed_decoder_id: ov.digital.map(|d| d.installed_decoder_id),
+                    installed_decoder_id: ov.digital.and_then(|d| d.installed_decoder_id),
                 })
                 .collect();
 
@@ -1418,7 +1418,7 @@ mod tests {
                             id: ov.id,
                             rolling_stock_id: ov.rolling_stock_id,
                             notes: ov.notes,
-                            installed_decoder_id: ov.digital.map(|d| d.installed_decoder_id),
+                            installed_decoder_id: ov.digital.and_then(|d| d.installed_decoder_id),
                         })
                         .collect(),
                     purchase_info: iv.purchase_info,

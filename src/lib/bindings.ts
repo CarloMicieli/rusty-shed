@@ -556,9 +556,9 @@ export const commands = {
 	/** Return the magazines with the numbers missing between their issues. */
 	getMagazineSeries: (options?: InvokeOptions) => __TAURI_INVOKE<MagazineSeriesView_Serialize[]>("get_magazine_series", undefined, options),
 	/** A command handler to create a new digital rolling stock. */
-	newDigitalRollingStock: (args: NewDigitalRollingStockArgs, options?: InvokeOptions) => __TAURI_INVOKE<ResponseNewDigitalRollingStock>("new_digital_rolling_stock", { args }, options),
+	newDigitalRollingStock: (args: NewDigitalRollingStockArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ResponseNewDigitalRollingStock>("new_digital_rolling_stock", { args }, options),
 	/** A command handler to change the decoder and the DCC address of a digital rolling stock. */
-	updateDigitalRollingStock: (args: UpdateDigitalRollingStockArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_digital_rolling_stock", { args }, options),
+	updateDigitalRollingStock: (args: UpdateDigitalRollingStockArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_digital_rolling_stock", { args }, options),
 	/** A command handler to remove the decoder of a digital rolling stock. */
 	removeDecoder: (args: RemoveDecoderArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("remove_decoder", { args }, options),
 	/** A command handler to retrieve all digital rolling stocks. */
@@ -2978,8 +2978,8 @@ export type DigitalRollingStockView_Deserialize = {
 	owned_rolling_stock_id: OwnedRollingStockId,
 	/**  The DCC address assigned to the digital rolling stock */
 	dcc_address: DccAddress,
-	/**  The decoder information associated with the digital rolling stock */
-	decoder: DecoderView,
+	/**  The decoder of the vehicle, or `None` for an unknown one that came with it */
+	decoder?: DecoderView | null,
 	/**  True if the decoder was taken from the stock, and goes back to it when removed */
 	decoder_from_stock: boolean,
 	/**  The category of the rolling stock (LOCOMOTIVE, PASSENGER_CAR, etc.) */
@@ -3015,8 +3015,8 @@ export type DigitalRollingStockView_Serialize = {
 	owned_rolling_stock_id: OwnedRollingStockId,
 	/**  The DCC address assigned to the digital rolling stock */
 	dcc_address: DccAddress,
-	/**  The decoder information associated with the digital rolling stock */
-	decoder: DecoderView,
+	/**  The decoder of the vehicle, or `None` for an unknown one that came with it */
+	decoder: DecoderView | null,
 	/**  True if the decoder was taken from the stock, and goes back to it when removed */
 	decoder_from_stock: boolean,
 	/**  The category of the rolling stock (LOCOMOTIVE, PASSENGER_CAR, etc.) */
@@ -3039,14 +3039,33 @@ export type DigitalRollingStockView_Serialize = {
 	railway_model_id: RailwayModelId,
 };
 
-/**  Represents the installation of a decoder into a locomotive (owned rolling stock). */
-export type DigitalSetup = {
-	/**  The physical interface present on the locomotive (socket/plug type). */
-	interface: DccInterface,
+/**  The DCC address of a vehicle (owned rolling stock) and the decoder that answers to it. */
+export type DigitalSetup = DigitalSetup_Serialize | DigitalSetup_Deserialize;
+
+/**  The DCC address of a vehicle (owned rolling stock) and the decoder that answers to it. */
+export type DigitalSetup_Deserialize = {
+	/**  The interface of the decoder (socket/plug type), when the decoder is known. */
+	interface?: DccInterface | null,
 	/**  The DCC address assigned to the decoder. */
 	dcc_address: number,
-	/**  The installed decoder id (URN) referencing the `decoders` master table. */
-	installed_decoder_id: DecoderId,
+	/**
+	 *  The installed decoder id (URN) referencing the `decoders` master table. `None` when the
+	 *  vehicle came with a decoder and nobody knows which one.
+	 */
+	installed_decoder_id?: DecoderId | null,
+};
+
+/**  The DCC address of a vehicle (owned rolling stock) and the decoder that answers to it. */
+export type DigitalSetup_Serialize = {
+	/**  The interface of the decoder (socket/plug type), when the decoder is known. */
+	interface: DccInterface | null,
+	/**  The DCC address assigned to the decoder. */
+	dcc_address: number,
+	/**
+	 *  The installed decoder id (URN) referencing the `decoders` master table. `None` when the
+	 *  vehicle came with a decoder and nobody knows which one.
+	 */
+	installed_decoder_id: DecoderId | null,
 };
 
 /**
@@ -4569,13 +4588,26 @@ export type MoveWishlistItemArgs = {
 };
 
 /**  Arguments for creating a new Digital Rolling Stock. */
-export type NewDigitalRollingStockArgs = {
+export type NewDigitalRollingStockArgs = NewDigitalRollingStockArgs_Serialize | NewDigitalRollingStockArgs_Deserialize;
+
+/**  Arguments for creating a new Digital Rolling Stock. */
+export type NewDigitalRollingStockArgs_Deserialize = {
 	/**  The owned rolling stock id. */
 	ownedRollingStockId: string,
 	/**  The DCC address. */
 	dccAddress: number,
-	/**  The decoder id. */
-	decoderId: string,
+	/**  The decoder id, or none for an unknown decoder that came with the vehicle. */
+	decoderId?: string | null,
+};
+
+/**  Arguments for creating a new Digital Rolling Stock. */
+export type NewDigitalRollingStockArgs_Serialize = {
+	/**  The owned rolling stock id. */
+	ownedRollingStockId: string,
+	/**  The DCC address. */
+	dccAddress: number,
+	/**  The decoder id, or none for an unknown decoder that came with the vehicle. */
+	decoderId: string | null,
 };
 
 /**  Command argument to create a scenery inventory. */
@@ -4699,7 +4731,7 @@ export type OwnedRollingStockView_Deserialize = {
 	/**  Railway company name derived from the catalog rolling stock data. */
 	railwayCompanyName?: string | null,
 	/**  Optional digital setup information if a decoder is installed. */
-	digital?: DigitalSetup | null,
+	digital?: DigitalSetup_Deserialize | null,
 	/**  Depot name derived from the catalog rolling stock data. */
 	depot?: string | null,
 	/**  DCC interface connector type from the catalog rolling stock data. */
@@ -4751,7 +4783,7 @@ export type OwnedRollingStockView_Serialize = {
 	/**  Railway company name derived from the catalog rolling stock data. */
 	railwayCompanyName: string | null,
 	/**  Optional digital setup information if a decoder is installed. */
-	digital: DigitalSetup | null,
+	digital: DigitalSetup_Serialize | null,
 	/**  Depot name derived from the catalog rolling stock data. */
 	depot: string | null,
 	/**  DCC interface connector type from the catalog rolling stock data. */
@@ -7883,10 +7915,23 @@ export type UpdateCollectionItemArgs_Serialize = {
 };
 
 /**  Arguments for changing the decoder and the DCC address of a vehicle. */
-export type UpdateDigitalRollingStockArgs = {
+export type UpdateDigitalRollingStockArgs = UpdateDigitalRollingStockArgs_Serialize | UpdateDigitalRollingStockArgs_Deserialize;
+
+/**  Arguments for changing the decoder and the DCC address of a vehicle. */
+export type UpdateDigitalRollingStockArgs_Deserialize = {
 	/**  The digital rolling stock id. */
 	id: string,
-	decoderId: string,
+	/**  The decoder id, or none for an unknown decoder that came with the vehicle. */
+	decoderId?: string | null,
+	dccAddress: number,
+};
+
+/**  Arguments for changing the decoder and the DCC address of a vehicle. */
+export type UpdateDigitalRollingStockArgs_Serialize = {
+	/**  The digital rolling stock id. */
+	id: string,
+	/**  The decoder id, or none for an unknown decoder that came with the vehicle. */
+	decoderId: string | null,
 	dccAddress: number,
 };
 

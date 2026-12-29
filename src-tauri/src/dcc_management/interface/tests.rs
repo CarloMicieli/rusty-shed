@@ -49,25 +49,29 @@ async fn buy(state: &AppState, decoder: &str, quantity: i64) -> DecoderPurchaseI
         .expect("purchase")
 }
 
-async fn install(state: &AppState, decoder: &str) -> Result<(), CommandError> {
+async fn install(state: &AppState, decoder: impl Into<Option<&str>>) -> Result<(), CommandError> {
     let args = NewDigitalRollingStockArgs {
         owned_rolling_stock_id: VEHICLE.to_string(),
         dcc_address: 3,
-        decoder_id: decoder.to_string(),
+        decoder_id: decoder.into().map(str::to_string),
     };
     new_digital_rolling_stock_inner(state, args)
         .await
         .map(|_| ())
 }
 
-async fn change(state: &AppState, decoder: &str) -> Result<(), CommandError> {
+async fn change(state: &AppState, decoder: impl Into<Option<&str>>) -> Result<(), CommandError> {
     update(state, decoder, 3).await
 }
 
-async fn update(state: &AppState, decoder: &str, dcc_address: u16) -> Result<(), CommandError> {
+async fn update(
+    state: &AppState,
+    decoder: impl Into<Option<&str>>,
+    dcc_address: u16,
+) -> Result<(), CommandError> {
     let args = UpdateDigitalRollingStockArgs {
         id: VEHICLE.to_string(),
-        decoder_id: decoder.to_string(),
+        decoder_id: decoder.into().map(str::to_string),
         dcc_address,
     };
     update_digital_rolling_stock_inner(state, args).await
@@ -322,7 +326,10 @@ async fn it_should_change_decoder_and_address_together_or_not_at_all(pool: Sqlit
             .await
             .expect("views")
             .remove(0);
-        (view.decoder.product_code, *view.dcc_address)
+        (
+            view.decoder.expect("a decoder").product_code,
+            *view.dcc_address,
+        )
     };
     let before = vehicle().await;
 
@@ -333,4 +340,66 @@ async fn it_should_change_decoder_and_address_together_or_not_at_all(pool: Sqlit
     buy(&state, OTHER_DECODER, 1).await;
     update(&state, OTHER_DECODER, 77).await.expect("update");
     assert_eq!(vehicle().await, ("D-200".to_string(), 77));
+}
+
+#[sqlx::test(
+    migrations = "./migrations",
+    fixtures("../../../fixtures/test_dcc_management.sql")
+)]
+async fn it_should_save_the_address_of_a_factory_fitted_vehicle_without_its_decoder(
+    pool: SqlitePool,
+) {
+    let state = state(&pool).await;
+    sqlx::query("UPDATE rolling_stocks SET control = 'DCC_SOUND'")
+        .execute(&pool)
+        .await
+        .expect("factory-fitted");
+    remove(&state).await;
+    let vehicles = async || {
+        get_digital_rolling_stocks_inner(&state, Language::English)
+            .await
+            .expect("views")
+            .into_iter()
+            .map(|view| {
+                let decoder = view.decoder.map(|decoder| decoder.product_code);
+                (decoder, *view.dcc_address)
+            })
+            .collect::<Vec<_>>()
+    };
+
+    install(&state, None).await.expect("only the address");
+    assert_eq!(vehicles().await, [(None, 3)]);
+    let installable = get_installable_rolling_stocks_inner(&state, Language::English)
+        .await
+        .expect("installable");
+    assert!(installable[0].has_decoder);
+
+    update(&state, None, 77).await.expect("another address");
+    assert_eq!(vehicles().await, [(None, 77)]);
+    // Once the user finds out which one it is, and if it was wrong
+    update(&state, DECODER, 77).await.expect("the decoder");
+    assert_eq!(vehicles().await, [(Some("D-100".to_string()), 77)]);
+    update(&state, None, 77).await.expect("unknown again");
+    assert_eq!(vehicles().await, [(None, 77)]);
+    assert!(stock(&state).await.is_empty());
+
+    remove(&state).await;
+    assert!(vehicles().await.is_empty());
+}
+
+#[sqlx::test(
+    migrations = "./migrations",
+    fixtures("../../../fixtures/test_dcc_management.sql")
+)]
+async fn it_should_ask_for_the_decoder_of_a_vehicle_that_came_without_one(pool: SqlitePool) {
+    let state = state(&pool).await;
+    let changed = change(&state, None).await;
+    assert!(matches!(changed, Err(CommandError::ValidationError { .. })));
+
+    remove(&state).await;
+    let installed = install(&state, None).await;
+    assert!(matches!(
+        installed,
+        Err(CommandError::ValidationError { .. })
+    ));
 }

@@ -25,8 +25,8 @@ pub struct NewDigitalRollingStockArgs {
     pub owned_rolling_stock_id: String,
     /// The DCC address.
     pub dcc_address: u16,
-    /// The decoder id.
-    pub decoder_id: String,
+    /// The decoder id, or none for an unknown decoder that came with the vehicle.
+    pub decoder_id: Option<String>,
 }
 
 /// Response for created digital rolling stock: returns the new id.
@@ -68,7 +68,8 @@ impl From<crate::dcc_management::domain::Decoder> for Decoder {
 pub struct UpdateDigitalRollingStockArgs {
     /// The digital rolling stock id.
     pub id: String,
-    pub decoder_id: String,
+    /// The decoder id, or none for an unknown decoder that came with the vehicle.
+    pub decoder_id: Option<String>,
     pub dcc_address: u16,
 }
 
@@ -121,12 +122,14 @@ impl TryFrom<NewDigitalRollingStockArgs> for NewDigitalRollingStockInput {
 
         let dcc_address = ctx.collect("dcc_address", DccAddress::new(input.dcc_address));
 
-        let decoder_id = ctx.validate_try_from::<DecoderId>("decoder_id", input.decoder_id);
+        let decoder_id = input
+            .decoder_id
+            .and_then(|id| ctx.validate_try_from::<DecoderId>("decoder_id", id));
 
         ctx.finish()?;
 
-        let (Some(owned_rolling_stock_id), Some(dcc_address), Some(decoder_id)) =
-            (owned_rolling_stock_id, dcc_address, decoder_id)
+        let (Some(owned_rolling_stock_id), Some(dcc_address)) =
+            (owned_rolling_stock_id, dcc_address)
         else {
             return Err(DomainError::validation(
                 "digital rolling stock input is incomplete after validation",
@@ -148,12 +151,14 @@ impl TryFrom<UpdateDigitalRollingStockArgs> for UpdateDigitalRollingStockInput {
         let mut ctx = ValidationContext::default();
 
         let id = ctx.validate_try_from::<DigitalRollingStockId>("id", input.id);
-        let decoder_id = ctx.validate_try_from::<DecoderId>("decoder_id", input.decoder_id);
+        let decoder_id = input
+            .decoder_id
+            .and_then(|id| ctx.validate_try_from::<DecoderId>("decoder_id", id));
         let dcc_address = ctx.collect("dcc_address", DccAddress::new(input.dcc_address));
 
         ctx.finish()?;
 
-        let (Some(id), Some(decoder_id), Some(dcc_address)) = (id, decoder_id, dcc_address) else {
+        let (Some(id), Some(dcc_address)) = (id, dcc_address) else {
             return Err(DomainError::validation(
                 "decoder input is incomplete after validation",
             ));
@@ -198,7 +203,7 @@ mod tests {
         let args = NewDigitalRollingStockArgs {
             owned_rolling_stock_id: format!("trn:owned-rolling-stock:{}", Uuid::new_v4()),
             dcc_address: 123,
-            decoder_id: "trn:decoder:acme:d-100".to_string(),
+            decoder_id: Some("trn:decoder:acme:d-100".to_string()),
         };
 
         let _input =
@@ -209,7 +214,7 @@ mod tests {
     fn it_should_convert_update_digital_rolling_stock_args() {
         let args = |dcc_address| UpdateDigitalRollingStockArgs {
             id: format!("trn:owned-rolling-stock:{}", Uuid::new_v4()),
-            decoder_id: "trn:decoder:acme:d-100".to_string(),
+            decoder_id: Some("trn:decoder:acme:d-100".to_string()),
             dcc_address,
         };
 

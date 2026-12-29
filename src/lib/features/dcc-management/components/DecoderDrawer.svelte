@@ -13,6 +13,7 @@
   import * as m from '#lib/paraglide/messages.js';
   import {
     decoderInstallSchema,
+    factoryDecoderSchema,
     type DecoderInstallFormData
   } from '#lib/schemas/decoder-install-form.ts';
   import { getErrorMessage } from '#lib/shared/domain/index.ts';
@@ -41,6 +42,13 @@
   let error = $state<string | null>(null);
 
   const isEdit = $derived(vehicle !== null && vehicle.address !== null);
+  const title = $derived.by(() => {
+    if (isEdit) return m.dcc_management_edit();
+    // The vehicle already has a decoder: only its address is missing
+    return vehicle?.usesStock === false
+      ? m.dcc_management_set_address()
+      : m.dcc_management_install_decoder();
+  });
 
   const form = createDrawerForm({
     initial: (): FormValues => ({
@@ -49,7 +57,11 @@
       address: vehicle?.address ?? null
     }),
     validate: (values) => {
-      const issues = decoderInstallSchema.safeParse(values).error?.issues ?? [];
+      const schema =
+        findVehicle(values.vehicleId)?.usesStock === false
+          ? factoryDecoderSchema
+          : decoderInstallSchema;
+      const issues = schema.safeParse(values).error?.issues ?? [];
       const messageFor = (field: keyof FormValues) =>
         issues.find((issue) => issue.path[0] === field)?.message;
       return {
@@ -60,9 +72,7 @@
     }
   });
 
-  const selectedVehicle = $derived(
-    vehicle ?? roster.candidates.find((other) => other.id === form.values.vehicleId) ?? null
-  );
+  const selectedVehicle = $derived(findVehicle(form.values.vehicleId));
   const addressOwner = $derived(
     findAddressOwner(roster.vehicles, form.values.address, form.values.vehicleId)
   );
@@ -107,6 +117,10 @@
       }));
   });
 
+  function findVehicle(id: string | null): DigitalVehicle | null {
+    return vehicle ?? roster.candidates.find((other) => other.id === id) ?? null;
+  }
+
   function vehicleLabel(other: DigitalVehicle): string {
     return [other.title, other.company].filter(Boolean).join(' · ');
   }
@@ -131,7 +145,7 @@
     if (isSubmitting || isLoading) return;
     form.touch();
     const { decoderId, address } = form.values;
-    if (!form.isValid || addressOwner || !selectedVehicle || !decoderId || address === null) return;
+    if (!form.isValid || addressOwner || !selectedVehicle || address === null) return;
 
     isSubmitting = true;
     error = null;
@@ -141,8 +155,11 @@
       error = getErrorMessage(result.error);
       return;
     }
+    const installed = decoderId
+      ? m.dcc_management_success_installed()
+      : m.dcc_management_success_address();
     toaster.success({
-      title: isEdit ? m.dcc_management_success_updated() : m.dcc_management_success_installed(),
+      title: isEdit ? m.dcc_management_success_updated() : installed,
       duration: 3000
     });
     onClose();
@@ -164,7 +181,7 @@
   {#snippet header({ requestClose })}
     <DrawerHeader
       id="decoder-drawer-title"
-      title={isEdit ? m.dcc_management_edit() : m.dcc_management_install_decoder()}
+      {title}
       subtitle={vehicle ? vehicleLabel(vehicle) : m.dcc_management_title()}
       icon={Cpu}
       onClose={requestClose}
@@ -208,8 +225,17 @@
         value={form.values.decoderId ?? ''}
         placeholder={isLoading ? m.app_loading() : m.form_new_model_select_placeholder()}
         disabled={isLoading}
-        onSelect={(id) => (form.values.decoderId = id)}
+        emptyOption={usesStock
+          ? undefined
+          : { value: '', label: m.dcc_management_decoder_unknown() }}
+        aria-describedby={usesStock ? undefined : 'decoder-model-hint'}
+        onSelect={(id) => (form.values.decoderId = id || null)}
       />
+      {#if !usesStock}
+        <p id="decoder-model-hint" class="text-xs text-muted-foreground">
+          {m.dcc_management_decoder_unknown_hint()}
+        </p>
+      {/if}
       {@render FieldError('decoder-model-error', form.errors.decoderId)}
       {#if !isLoading && usesStock && decoderOptions.length === 0}
         <div class="flex flex-wrap items-center justify-between gap-2 pt-1">

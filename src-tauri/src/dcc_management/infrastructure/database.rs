@@ -16,6 +16,14 @@ pub(super) const OWNED_ITEM: &str = "ci.removed_date IS NULL
                 AND pi.purchase_type IN ('PREORDER', 'SOLD')
           )";
 
+/// A vehicle that answers to its address: its decoder drives it, or it came with one that is not
+/// on record. An address left without a decoder in any other vehicle doesn't count.
+const HAS_ADDRESS: &str = "ors.dcc_address IS NOT NULL
+          AND CASE
+              WHEN d.id IS NULL THEN rs.control IN ('DCC_SOUND', 'DCC_FITTED')
+              ELSE d.decoder_type != 'FUNCTION'
+          END";
+
 async fn ensure_owned_rolling_stock_exists(
     executor: &mut sqlx::SqliteConnection,
     owned_rolling_stock_id: &str,
@@ -206,7 +214,7 @@ pub async fn find_all_digital_rolling_stocks_view(
             ci.id AS collection_item_id,
             ci.railway_model_id
         FROM owned_rolling_stocks ors
-        JOIN decoders d ON ors.installed_decoder_id = d.id
+        LEFT JOIN decoders d ON ors.installed_decoder_id = d.id
         LEFT JOIN manufacturers m ON d.manufacturer_id = m.id
         LEFT JOIN rolling_stocks rs ON ors.rolling_stock_id = rs.id
         LEFT JOIN rolling_stock_details rsd
@@ -220,8 +228,7 @@ pub async fn find_all_digital_rolling_stocks_view(
                     ORDER BY language_code <> ?1, language_code <> 'en', language_code
                     LIMIT 1
                 )
-        WHERE d.decoder_type != 'FUNCTION'
-          AND ors.dcc_address IS NOT NULL
+        WHERE {HAS_ADDRESS}
           AND {OWNED_ITEM}
         ORDER BY ors.dcc_address ASC
     "#
@@ -323,7 +330,7 @@ pub async fn find_installable_rolling_stocks(
             rsd.series_code,
             rsd.railway_company_name,
             CASE
-                WHEN ors.dcc_address IS NOT NULL AND d.decoder_type != 'FUNCTION' THEN 1
+                WHEN {HAS_ADDRESS} THEN 1
                 ELSE 0
             END AS has_decoder,
             rs.dcc_interface,

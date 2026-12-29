@@ -212,6 +212,53 @@ describe('routes/dcc-management/+page.svelte', () => {
     expect(changes()).toEqual([]);
   });
 
+  it('saves the address of a vehicle that came with an unknown decoder', async () => {
+    await renderPage();
+    await fireEvent.click(screen.getByRole('button', { name: 'Set address: E.656 200' }));
+    expect(screen.getByRole('heading', { name: 'Set address' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText('Decoder')).toBeEnabled());
+    expect(screen.getByLabelText('Decoder')).toHaveTextContent('Not known');
+    await typeAddress('77');
+    await save();
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(changes()).toEqual([
+      [
+        'new_digital_rolling_stock',
+        {
+          args: {
+            ownedRollingStockId: 'trn:owned-rolling-stock:200',
+            dccAddress: 77,
+            decoderId: null
+          }
+        }
+      ]
+    ]);
+    expect(toaster.success).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ title: 'Address saved' })
+    );
+  });
+
+  it('removes an address without speaking of a decoder that is not on record', async () => {
+    answers.get_digital_rolling_stocks = [makeDigital('001', { dcc_address: 44, decoder: null })];
+    await renderPage();
+    const menu = screen.getByRole('button', { name: 'More actions: E.444 001' });
+    await fireEvent.pointerDown(menu, { button: 0 });
+    await fireEvent.click(menu);
+    const item = await screen.findByRole('menuitem', { name: 'Remove address' });
+    await fireEvent.pointerUp(item);
+    await fireEvent.click(item);
+
+    const dialog = await screen.findByRole('alertdialog', { name: 'Remove the address?' });
+    expect(dialog).not.toHaveTextContent(/decoder/i);
+    await fireEvent.click(within(dialog).getByRole('button', { name: 'Remove address' }));
+    await waitFor(() =>
+      expect(toaster.success).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ title: 'Address removed' })
+      )
+    );
+  });
+
   it('sends the address with the decoder it has', async () => {
     await renderPage();
     await fireEvent.click(screen.getByRole('button', { name: /^Edit address or decoder: 44/ }));
