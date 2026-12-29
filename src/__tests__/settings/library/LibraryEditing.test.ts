@@ -49,6 +49,13 @@ describe('editing the library', () => {
     commands.getSellers.mockResolvedValue([]);
   });
 
+  it('does not say that the entity will be selected, as there is no form to select it in', async () => {
+    const user = await renderLibrary();
+    const form = await openEditor(user, 'ACME');
+    expect(form.getByRole('button', { name: 'Update' })).toBeInTheDocument();
+    expect(form.queryByText(/selected automatically/)).not.toBeInTheDocument();
+  });
+
   it('starts from the stored values, and shows the saved ones in the list', async () => {
     commands.updateManufacturer.mockResolvedValue(maker('acme', 'ACME Treni', 'DE'));
     const user = await renderLibrary();

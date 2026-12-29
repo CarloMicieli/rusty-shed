@@ -11,7 +11,8 @@
     title: string;
     onDismiss: () => void;
     children: Snippet;
-    footer: Snippet;
+    /** A hint below the form */
+    footer?: Snippet;
   }
 
   let { open, title, onDismiss, children, footer }: Props = $props();
@@ -113,8 +114,10 @@
       {@render children()}
     </div>
 
-    <div class="border-t border-border p-4">
-      {@render footer()}
-    </div>
+    {#if footer}
+      <div class="border-t border-border p-4">
+        {@render footer()}
+      </div>
+    {/if}
   </div>
 {/if}
