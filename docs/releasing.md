@@ -94,6 +94,15 @@ Then open the GitHub Releases page and verify:
 - Linux AppImage and DEB artifacts are attached
 - the Android APK artifact is attached
 - the release is not marked as a prerelease
+- the release notes list the changes since the previous tag
+
+The workflow writes the notes with `scripts/release-notes.sh`, from the `feat`, `fix`, `perf`
+and breaking commits since the previous tag. To see them before a release, run the script
+with an existing tag:
+
+```bash
+scripts/release-notes.sh vX.Y.Z
+```
 
 ## Tag rules
 

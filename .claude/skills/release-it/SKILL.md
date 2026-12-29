@@ -155,6 +155,7 @@ Check that:
 - it is neither a draft nor a prerelease
 - it has the Linux AppImage and DEB, and the Android APK
 
-Report the result and the release page URL. The workflow publishes the release with empty
-notes: offer to set them from the new `CHANGELOG.md` section
-(`gh release edit vX.Y.Z --notes-file <file>`), and do it only if the user agrees.
+Check also that the notes are not empty: the workflow writes them from the commits since the
+previous tag with `scripts/release-notes.sh`.
+
+Report the result and the release page URL.

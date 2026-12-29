@@ -18,17 +18,25 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      - name: 📂 Checkout
+        uses: actions/checkout@v7
+        with:
+          # The notes need the commits and the tags since the previous release
+          fetch-depth: 0
+
       - name: 🚀 Create draft release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="${GITHUB_REF_NAME}"
 
+          bash scripts/release-notes.sh "$TAG" > "$RUNNER_TEMP/release-notes.md"
+
           gh release create "$TAG" \
             --repo "${GITHUB_REPOSITORY}" \
             --draft \
             --title "rusty-shed $TAG" \
-            --notes ""
+            --notes-file "$RUNNER_TEMP/release-notes.md"
 
   release-linux:
     runs-on: ubuntu-latest
