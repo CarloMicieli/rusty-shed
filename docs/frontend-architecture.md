@@ -460,5 +460,4 @@ same exception is needed again, change this document instead.
 The code is older than these rules. New code follows them; existing code changes when it is worked
 on or in a planned migration.
 
-- The refusals of the cloud backup have no reason of their own yet, so their text comes from Rust and
-  isn't localized.
+No gap is known at the moment. List here the ones that are found.

@@ -44,47 +44,28 @@ fn create_oauth_service(storage: Arc<dyn SecureStorage>) -> OAuthService {
 /// Map a `CloudBackupError` to a typed `CommandError`.
 impl From<CloudBackupError> for CommandError {
     fn from(err: CloudBackupError) -> Self {
-        match err {
-            CloudBackupError::NotConnected => CommandError::business_rule(
-                RefusalReason::CloudBackup,
-                "NOT_CONNECTED: Not connected to Google Drive",
-            ),
-            CloudBackupError::OfflineError => CommandError::business_rule(
-                RefusalReason::CloudBackup,
-                "OFFLINE_ERROR: No internet connection",
-            ),
-            CloudBackupError::OAuthCancelled => CommandError::business_rule(
-                RefusalReason::CloudBackup,
-                "OAUTH_CANCELLED: OAuth flow was cancelled",
-            ),
-            CloudBackupError::OAuthTimeout => CommandError::business_rule(
-                RefusalReason::CloudBackup,
-                "OAUTH_TIMEOUT: OAuth flow timed out",
-            ),
-            CloudBackupError::TokenExpired => CommandError::business_rule(
-                RefusalReason::CloudBackup,
-                "TOKEN_EXPIRED: Please reconnect your Google account",
-            ),
-            CloudBackupError::ImportInProgress => CommandError::business_rule(
-                RefusalReason::CloudBackup,
-                "IMPORT_IN_PROGRESS: Cannot backup while import is in progress",
-            ),
+        let text = err.to_string();
+        let reason = match err {
+            CloudBackupError::NotConnected => RefusalReason::NotConnected,
+            CloudBackupError::OfflineError => RefusalReason::Offline,
+            CloudBackupError::OAuthCancelled => RefusalReason::SignInCancelled,
+            CloudBackupError::OAuthTimeout => RefusalReason::SignInTimeout,
+            CloudBackupError::TokenExpired => RefusalReason::SignInExpired,
+            CloudBackupError::ImportInProgress => RefusalReason::ImportInProgress,
+            CloudBackupError::IntegrityCheckFailed(_) => RefusalReason::DamagedBackup,
+            CloudBackupError::NotImplemented => RefusalReason::NotSupported,
             CloudBackupError::InvalidConfirmation => {
-                CommandError::validation_field("confirmation", "Must type 'RESTORE' to confirm")
+                return CommandError::validation_field(
+                    "confirmation",
+                    "Must type 'RESTORE' to confirm",
+                );
             }
             CloudBackupError::BackupNotFound(id) => {
-                CommandError::not_found(format!("Backup not found: {id}"))
+                return CommandError::not_found(format!("Backup not found: {id}"));
             }
-            CloudBackupError::IntegrityCheckFailed(msg) => CommandError::business_rule(
-                RefusalReason::CloudBackup,
-                format!("INTEGRITY_ERROR: {msg}"),
-            ),
-            CloudBackupError::NotImplemented => CommandError::business_rule(
-                RefusalReason::CloudBackup,
-                "NOT_IMPLEMENTED: This operation is not supported on this platform",
-            ),
-            other => CommandError::unknown(other.to_string()),
-        }
+            _ => return CommandError::unknown(text),
+        };
+        CommandError::business_rule(reason, text)
     }
 }
 
@@ -157,9 +138,9 @@ pub async fn cloud_backup_connect_google(
 pub async fn cloud_backup_disconnect_google_inner(
     state: &AppState,
 ) -> std::result::Result<(), CommandError> {
-    let _user_email = state.connected_email().ok_or_else(|| {
-        CommandError::business_rule(RefusalReason::CloudBackup, "NOT_CONNECTED: Not connected")
-    })?;
+    let _user_email = state
+        .connected_email()
+        .ok_or(CloudBackupError::NotConnected)?;
 
     let storage = create_platform_storage(STORAGE_SERVICE.to_string());
     let oauth_service = Arc::new(create_oauth_service(storage.clone()));
@@ -620,14 +601,37 @@ mod tests {
     }
 
     #[test]
-    fn it_should_map_the_not_connected_error() {
-        let err = CloudBackupError::NotConnected;
-        let cmd_err = CommandError::from(err);
-        match cmd_err {
-            CommandError::BusinessRule { message: msg, .. } => {
-                assert!(msg.contains("NOT_CONNECTED"));
+    fn it_should_give_every_refusal_its_own_reason() {
+        for (error, expected) in [
+            (CloudBackupError::NotConnected, RefusalReason::NotConnected),
+            (CloudBackupError::OfflineError, RefusalReason::Offline),
+            (
+                CloudBackupError::OAuthCancelled,
+                RefusalReason::SignInCancelled,
+            ),
+            (CloudBackupError::OAuthTimeout, RefusalReason::SignInTimeout),
+            (CloudBackupError::TokenExpired, RefusalReason::SignInExpired),
+            (
+                CloudBackupError::ImportInProgress,
+                RefusalReason::ImportInProgress,
+            ),
+            (
+                CloudBackupError::IntegrityCheckFailed("hash mismatch".to_string()),
+                RefusalReason::DamagedBackup,
+            ),
+            (
+                CloudBackupError::NotImplemented,
+                RefusalReason::NotSupported,
+            ),
+        ] {
+            // The log keeps the details
+            let text = error.to_string();
+            match CommandError::from(error) {
+                CommandError::BusinessRule {
+                    reason, message, ..
+                } => assert_eq!((reason, message), (expected, text)),
+                other => panic!("Expected BusinessRule, got {other:?}"),
             }
-            _ => panic!("Expected BusinessRule"),
         }
     }
 
@@ -642,66 +646,6 @@ mod tests {
     }
 
     #[test]
-    fn it_should_map_the_offline_error() {
-        let err = CloudBackupError::OfflineError;
-        let cmd_err = CommandError::from(err);
-        match cmd_err {
-            CommandError::BusinessRule { message: msg, .. } => {
-                assert!(msg.contains("OFFLINE_ERROR"))
-            }
-            _ => panic!("Expected BusinessRule"),
-        }
-    }
-
-    #[test]
-    fn it_should_map_the_oauth_cancelled_error() {
-        let err = CloudBackupError::OAuthCancelled;
-        let cmd_err = CommandError::from(err);
-        match cmd_err {
-            CommandError::BusinessRule { message: msg, .. } => {
-                assert!(msg.contains("OAUTH_CANCELLED"))
-            }
-            _ => panic!("Expected BusinessRule"),
-        }
-    }
-
-    #[test]
-    fn it_should_map_the_oauth_timeout_error() {
-        let err = CloudBackupError::OAuthTimeout;
-        let cmd_err = CommandError::from(err);
-        match cmd_err {
-            CommandError::BusinessRule { message: msg, .. } => {
-                assert!(msg.contains("OAUTH_TIMEOUT"))
-            }
-            _ => panic!("Expected BusinessRule"),
-        }
-    }
-
-    #[test]
-    fn it_should_map_the_token_expired_error() {
-        let err = CloudBackupError::TokenExpired;
-        let cmd_err = CommandError::from(err);
-        match cmd_err {
-            CommandError::BusinessRule { message: msg, .. } => {
-                assert!(msg.contains("TOKEN_EXPIRED"))
-            }
-            _ => panic!("Expected BusinessRule"),
-        }
-    }
-
-    #[test]
-    fn it_should_map_the_import_in_progress_error() {
-        let err = CloudBackupError::ImportInProgress;
-        let cmd_err = CommandError::from(err);
-        match cmd_err {
-            CommandError::BusinessRule { message: msg, .. } => {
-                assert!(msg.contains("IMPORT_IN_PROGRESS"))
-            }
-            _ => panic!("Expected BusinessRule"),
-        }
-    }
-
-    #[test]
     fn it_should_map_the_backup_not_found_error() {
         let err = CloudBackupError::BackupNotFound("bkp-123".to_string());
         let cmd_err = CommandError::from(err);
@@ -710,31 +654,6 @@ mod tests {
                 assert_eq!(msg, "Backup not found: bkp-123")
             }
             _ => panic!("Expected NotFound"),
-        }
-    }
-
-    #[test]
-    fn it_should_map_the_integrity_check_failed_error() {
-        let err = CloudBackupError::IntegrityCheckFailed("hash mismatch".to_string());
-        let cmd_err = CommandError::from(err);
-        match cmd_err {
-            CommandError::BusinessRule { message: msg, .. } => {
-                assert!(msg.contains("INTEGRITY_ERROR"));
-                assert!(msg.contains("hash mismatch"));
-            }
-            _ => panic!("Expected BusinessRule"),
-        }
-    }
-
-    #[test]
-    fn it_should_map_the_not_implemented_error() {
-        let err = CloudBackupError::NotImplemented;
-        let cmd_err = CommandError::from(err);
-        match cmd_err {
-            CommandError::BusinessRule { message: msg, .. } => {
-                assert!(msg.contains("NOT_IMPLEMENTED"))
-            }
-            _ => panic!("Expected BusinessRule"),
         }
     }
 
@@ -769,8 +688,8 @@ mod tests {
     fn it_should_reject_a_restore_in_offline_mode() {
         let result = ensure_online_for_restore(false);
         match result {
-            Err(CommandError::BusinessRule { message: msg, .. }) => {
-                assert!(msg.contains("OFFLINE_ERROR"), "unexpected message: {msg}");
+            Err(CommandError::BusinessRule { reason, .. }) => {
+                assert_eq!(reason, RefusalReason::Offline);
             }
             other => panic!("Expected offline business-rule error, got: {other:?}"),
         }
@@ -780,8 +699,8 @@ mod tests {
     fn it_should_reject_a_restore_when_not_connected() {
         let result = resolve_restore_user_email(None);
         match result {
-            Err(CommandError::BusinessRule { message: msg, .. }) => {
-                assert!(msg.contains("NOT_CONNECTED"), "unexpected message: {msg}");
+            Err(CommandError::BusinessRule { reason, .. }) => {
+                assert_eq!(reason, RefusalReason::NotConnected);
             }
             other => panic!("Expected not-connected business-rule error, got: {other:?}"),
         }

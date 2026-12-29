@@ -96,8 +96,17 @@ describe('normalizeError with refusals', () => {
     expect(getErrorMessage(error)).toBe("This change isn't possible.");
   });
 
-  it('shows the text of the cloud backup, which has no reasons yet', () => {
-    expect(getErrorMessage(refusal({ code: 'CLOUD_BACKUP' }))).toBe('from the backend');
+  it.each([
+    ['NOT_CONNECTED', /Connect Google Drive first/],
+    ['OFFLINE', /no internet connection/],
+    ['SIGN_IN_CANCELLED', /not completed/],
+    ['SIGN_IN_TIMEOUT', /took too long/],
+    ['SIGN_IN_EXPIRED', /expired/],
+    ['IMPORT_IN_PROGRESS', /import is running/],
+    ['DAMAGED_BACKUP', /damaged/],
+    ['NOT_SUPPORTED', /this device/]
+  ] as const)('explains the refusal %s of the cloud backup', (code, text) => {
+    expect(getErrorMessage(refusal({ code }))).toMatch(text);
   });
 
   it('shows the text of the backend for a reason it does not know', () => {

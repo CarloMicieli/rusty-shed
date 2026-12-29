@@ -6053,8 +6053,18 @@ export type RefusalReason =
 { code: "VEHICLE_IN_FORMATION" } | { code: "INVALID_IMAGE" } |
 /**  The backup comes from an unsupported version of the app. */
 { code: "UNSUPPORTED_VERSION" } | { code: "INVALID_PACKAGE"; detail: string } |
-/**  The message starts with a code of its own. */
-{ code: "CLOUD_BACKUP" } |
+/**  The cloud backup has no Google account. */
+{ code: "NOT_CONNECTED" } | { code: "OFFLINE" } |
+/**  The user did not finish signing in to Google. */
+{ code: "SIGN_IN_CANCELLED" } | { code: "SIGN_IN_TIMEOUT" } |
+/**  Google no longer accepts the sign-in: the account has to be connected again. */
+{ code: "SIGN_IN_EXPIRED" } |
+/**  The backup has to wait for an import. */
+{ code: "IMPORT_IN_PROGRESS" } |
+/**  The backup is not a database. */
+{ code: "DAMAGED_BACKUP" } |
+/**  The platform lacks the feature. */
+{ code: "NOT_SUPPORTED" } |
 /**  Nothing the user can meet or solve. */
 { code: "OTHER" };
 
