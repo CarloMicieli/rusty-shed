@@ -29,15 +29,15 @@ beforeEach(async () => {
 
 describe('ManufacturerLogo', () => {
   it('refers to the symbol, in its proportions', () => {
-    render(ManufacturerLogo, { manufacturerId: ACME });
+    render(ManufacturerLogo, { manufacturerId: ACME, label: 'ACME' });
 
     expect(logo()?.querySelector('svg')).toHaveAttribute('viewBox', '0 0 280 136');
     expect(logo()?.querySelector('use')).toHaveAttribute('href', '#logo-acme');
-    expect(logo()).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.getByRole('img', { name: 'ACME' })).toBe(logo());
   });
 
   it.each(['trn:manufacturer:other', null, undefined])('shows nothing for %s', (manufacturerId) => {
-    render(ManufacturerLogo, { manufacturerId });
+    render(ManufacturerLogo, { manufacturerId, label: 'Other' });
     expect(logo()).not.toBeInTheDocument();
   });
 
@@ -54,10 +54,13 @@ it('puts the symbols into the page once', () => {
 });
 
 describe('where a model is shown', () => {
-  it('is on the card of the collection', () => {
+  it.each([
+    [ACME, true],
+    ['trn:manufacturer:other', false]
+  ])('replaces the name on the card of the collection for %s: %s', (manufacturerId, hasLogo) => {
     const model: RailwayModelCardData = {
       id: 'model',
-      manufacturerId: ACME,
+      manufacturerId,
       manufacturer: 'ACME',
       productCode: '60100',
       scale: 'H0',
@@ -70,25 +73,33 @@ describe('where a model is shown', () => {
     };
     render(RailwayModelPreviewCard, { model });
 
-    expect(logo()).toBeInTheDocument();
-    expect(screen.getByText('ACME')).toBeInTheDocument();
+    expect(logo() !== null).toBe(hasLogo);
+    expect(screen.queryByText('ACME') === null).toBe(hasLogo);
   });
 
-  it.each(['A description', ''])(
-    'is on the page of the model with the description "%s"',
-    (text) => {
+  it.each([
+    [ACME, 'A description', 'A description'],
+    [ACME, '', '60100'],
+    ['trn:manufacturer:other', 'A description', 'A description'],
+    ['trn:manufacturer:other', '', 'ACME 60100']
+  ])(
+    'names the manufacturer once on the page of the model, for %s with the description "%s"',
+    (manufacturerId, description, title) => {
       const model = {
         id: 'model',
-        manufacturer_id: ACME,
+        manufacturer_id: manufacturerId,
         manufacturer: 'ACME',
         product_code: '60100',
-        description: text,
+        description,
         descriptionLang: 'en',
         rolling_stock: []
       } as unknown as RailwayModel;
-      render(RailwayModelCardHeader, { model });
+      const { container } = render(RailwayModelCardHeader, { model });
 
-      expect(logo()).toBeInTheDocument();
+      const hasLogo = manufacturerId === ACME;
+      expect(logo() !== null).toBe(hasLogo);
+      expect(screen.getByRole('heading')).toHaveTextContent(new RegExp(`^${title}$`));
+      expect(container.textContent.split('ACME')).toHaveLength(hasLogo ? 1 : 2);
     }
   );
 });

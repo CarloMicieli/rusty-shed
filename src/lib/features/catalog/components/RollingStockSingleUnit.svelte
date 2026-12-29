@@ -43,8 +43,13 @@
       <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
         <span class="text-lg leading-none" aria-hidden="true">{getFlag(unit.country_code)}</span>
         {#if unit.railway_company}
-          <RailwayCompanyLogo companyId={unit.railway_company_id} {epoch} />
-          <span class="text-sm text-muted-foreground">{unit.railway_company}</span>
+          <RailwayCompanyLogo
+            companyId={unit.railway_company_id}
+            {epoch}
+            label={unit.railway_company}
+          >
+            <span class="text-sm text-muted-foreground">{unit.railway_company}</span>
+          </RailwayCompanyLogo>
         {/if}
         <div class="min-w-0 font-mono font-bold">
           <EditableValue

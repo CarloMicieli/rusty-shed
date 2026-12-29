@@ -287,7 +287,7 @@ mod tests {
 
     #[test]
     fn it_should_accept_a_symbol_of_shapes() {
-        let symbol = r##"<symbol id="logo-first" viewBox="0 0 2 1"><g fill="#fff"><path d="M0 0"/></g></symbol>"##;
+        let symbol = r##"<symbol id="logo-first" viewBox="0 0 2 1"><g fill="#fff"><path fill="var(--logo-ink,#000)" d="M0 0"/></g></symbol>"##;
 
         assert_eq!(logo(symbol).problem(), None);
     }

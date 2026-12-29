@@ -59,22 +59,26 @@ describe('RailwayCompanyLogo', () => {
     ['unknown', 'fallback'],
     [null, 'fallback']
   ])('has the logo of the epoch %s', (epoch, expected) => {
-    render(RailwayCompanyLogo, { companyId: FIRST, epoch });
+    render(RailwayCompanyLogo, { companyId: FIRST, epoch, label: 'First' });
     expect(symbolShown()).toBe(`#${expected}`);
   });
 
   it('has the only logo in every epoch', () => {
-    render(RailwayCompanyLogo, { companyId: SECOND, epoch: 'VI' });
+    render(RailwayCompanyLogo, { companyId: SECOND, epoch: 'VI', label: 'Second' });
     expect(symbolShown()).toBe('#only');
   });
 
   it.each(['trn:railway-company:other', null, undefined])('shows nothing for %s', (companyId) => {
-    render(RailwayCompanyLogo, { companyId, epoch: 'IV' });
+    render(RailwayCompanyLogo, { companyId, epoch: 'IV', label: 'Other' });
     expect(shown()).not.toBeInTheDocument();
   });
 
   it('is decorative, unless it has a label', async () => {
-    const { rerender } = render(RailwayCompanyLogo, { companyId: FIRST, epoch: 'IV' });
+    const { rerender } = render(RailwayCompanyLogo, {
+      companyId: FIRST,
+      epoch: 'IV',
+      label: null
+    });
     expect(shown()).toHaveAttribute('aria-hidden', 'true');
 
     await rerender({ label: 'First' });
@@ -137,9 +141,18 @@ describe('where a model is shown', () => {
   } as unknown as UnitFields;
   const actions = { editable: false, onOpenSpecs: vi.fn(), onDelete: vi.fn() };
 
-  it('is next to the company of a single unit', () => {
+  it('replaces the name of the company of a single unit', () => {
     render(RollingStockSingleUnit, { unit, fields, epoch: 'VI', ...actions });
     expect(symbolShown()).toBe('#six');
+    expect(screen.getByRole('img', { name: 'First' })).toBeInTheDocument();
+    expect(screen.queryByText('First')).not.toBeInTheDocument();
+  });
+
+  it('leaves the name of a company without a logo', () => {
+    const other = { ...unit, railway_company_id: 'trn:railway-company:other' };
+    render(RollingStockSingleUnit, { unit: other, fields, epoch: 'VI', ...actions });
+    expect(shown()).not.toBeInTheDocument();
+    expect(screen.getByText('First')).toBeInTheDocument();
   });
 
   it.each([
@@ -153,5 +166,6 @@ describe('where a model is shown', () => {
       ...actions
     });
     expect(symbolShown()).toBe(expected);
+    expect(screen.queryByText('First')).not.toBeInTheDocument();
   });
 });

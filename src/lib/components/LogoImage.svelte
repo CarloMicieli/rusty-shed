@@ -4,8 +4,8 @@
 
   interface Props {
     logo: LogoReference;
-    /** Only when the name is not next to the logo, which is decorative otherwise */
-    label?: string | null;
+    /** The name that the logo stands for. Without it, the logo is decorative. */
+    label: string | null | undefined;
     /** Sets the height; the width follows the logo */
     class?: string;
     'data-testid'?: string;
@@ -14,9 +14,8 @@
   const { logo, label, class: className, 'data-testid': testId }: Props = $props();
 </script>
 
-<!-- The logos are made for white paper, in every theme -->
 <span
-  class={cn('inline-flex h-6 shrink-0 items-center rounded-sm bg-white p-1', className)}
+  class={cn('inline-flex h-6 shrink-0 items-center', className)}
   role={label ? 'img' : undefined}
   aria-label={label || undefined}
   title={label || undefined}

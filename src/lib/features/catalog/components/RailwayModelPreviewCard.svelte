@@ -158,8 +158,15 @@
     <div class="flex items-start justify-between gap-2">
       <div class="min-w-0 flex-1 space-y-1">
         <div class="flex min-w-0 items-center gap-1 whitespace-nowrap">
-          <ManufacturerLogo manufacturerId={model.manufacturerId} class="mr-1 h-5 p-0.5" />
-          <span class="truncate text-xs font-semibold text-foreground">{displayManufacturer}</span>
+          <ManufacturerLogo
+            manufacturerId={model.manufacturerId}
+            label={displayManufacturer}
+            class="h-5 max-w-24"
+          >
+            <span class="truncate text-xs font-semibold text-foreground">
+              {displayManufacturer}
+            </span>
+          </ManufacturerLogo>
           {#if model.productCode}
             <span class="shrink-0 text-muted-foreground" aria-hidden="true">·</span>
             <span class="shrink-0 font-mono text-xs text-muted-foreground">
@@ -170,7 +177,7 @@
             companyId={model.railwayCompany?.id}
             epoch={model.era}
             label={model.railwayCompany?.name}
-            class="ml-auto h-5 max-w-20 p-0.5"
+            class="ml-auto h-5 max-w-20"
           />
         </div>
         {#if displayDescription}

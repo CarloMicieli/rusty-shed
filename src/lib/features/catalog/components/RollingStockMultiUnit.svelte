@@ -101,11 +101,15 @@
             class="col-span-2 flex min-w-0 flex-wrap items-center gap-x-2 pr-10 pl-6 @2xl:col-span-1 @2xl:p-0"
           >
             {#if !isCompanyShared}
-              <RailwayCompanyLogo companyId={unit.railway_company_id} {epoch} class="h-5 p-0.5" />
-              <span class="text-sm text-muted-foreground">
-                <span aria-hidden="true">{getFlag(unit.country_code)}</span>
-                {unit.railway_company}
-              </span>
+              <span class="text-sm" aria-hidden="true">{getFlag(unit.country_code)}</span>
+              <RailwayCompanyLogo
+                companyId={unit.railway_company_id}
+                {epoch}
+                label={unit.railway_company}
+                class="h-5"
+              >
+                <span class="text-sm text-muted-foreground">{unit.railway_company}</span>
+              </RailwayCompanyLogo>
             {/if}
             <div class="min-w-0 font-mono font-bold">
               <EditableValue

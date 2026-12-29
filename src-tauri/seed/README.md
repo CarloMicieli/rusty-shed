@@ -291,8 +291,9 @@ To add or replace a logo:
 
 1. Name the file like the last part of the id: `piko.svg` for
    `trn:manufacturer:piko`.
-2. Put a single symbol in it, cropped to the logo and without a white
-   background. The application shows it on white in every theme.
+2. Put a single symbol in it, cropped to the logo and with a transparent
+   background: no white box, and holes instead of white shapes inside the
+   letters. White is only for what is white on a coloured shape.
 
    ```svg
    <symbol id="logo-piko" viewBox="0 0 1272 288"><path fill="#e3001b" d="…"/></symbol>
@@ -301,9 +302,13 @@ To add or replace a logo:
 3. Use only shapes and `fill` attributes: no `<style>`, gradients, text,
    images, links or scripts. Aim for less than 15 KB, for example with
    SVGO.
-4. Add a new file to the list in
+4. Check the logo on a dark and on a light background, as the application
+   has both themes. For a colour that is too dark on the dark one, such as
+   black or navy, write `fill="var(--logo-ink,#003082)"`: the dark theme
+   shows it in white, and the light theme in the colour given.
+5. Add a new file to the list in
    `src-tauri/src/core/infrastructure/logos.rs`.
-5. Run `pnpm seed:check`.
+6. Run `pnpm seed:check`.
 
 A changed logo also reaches the databases that already have the
 manufacturer, at the next start.
