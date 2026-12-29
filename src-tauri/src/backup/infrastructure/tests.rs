@@ -14,8 +14,8 @@ mod roundtrip {
     use crate::backup::application::ports::{ImportRepository, PackageManipulationPort};
     use crate::backup::application::{ExecuteImportUseCase, ValidatePackageUseCase};
     use crate::backup::domain::{
-        DataContainerDto, ExportEntitySelection, ImportIssue, ImportIssueReason, ImportRecordType,
-        ImportResult, ImportSession, RecordCounts,
+        DataContainerDto, ExportEntitySelection, ImportIssue, ImportIssueReason, ImportMode,
+        ImportRecordType, ImportResult, ImportSession, RecordCounts,
     };
     use crate::backup::infrastructure::{
         ArchiveExtractor, InfrastructurePackageManipulation, SqliteImportRepository,
@@ -441,7 +441,13 @@ mod roundtrip {
         let session = ImportSession::new(archive_path.to_path_buf(), format);
 
         use_case
-            .execute(&session, &manifest, archive_path, import_media_dir)
+            .execute(
+                &session,
+                &manifest,
+                archive_path,
+                import_media_dir,
+                ImportMode::Merge,
+            )
             .await
             .expect("ExecuteImportUseCase should succeed")
     }
@@ -3210,6 +3216,7 @@ mod roundtrip {
                 &manifest,
                 Path::new("unused.zip"),
                 media_dir.path(),
+                ImportMode::Merge,
             )
             .await
             .expect("the import should not stop")

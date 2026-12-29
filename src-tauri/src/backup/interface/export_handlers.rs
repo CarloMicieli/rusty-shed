@@ -12,25 +12,6 @@ use tracing::info;
 // Inner (testable) implementations – take &AppState directly
 // ---------------------------------------------------------------------------
 
-/// Everything the user has.
-const fn whole_collection() -> ExportEntitySelection {
-    ExportEntitySelection {
-        include_railway_models: true,
-        include_collection_items: true,
-        include_sellers: true,
-        include_maintenance_logs: true,
-        include_dcc_roster: true,
-        include_orphaned_images: false,
-        include_track_inventory: true,
-        include_scenery_inventory: true,
-        include_spare_parts: true,
-        include_publications: true,
-        include_train_formations: true,
-        include_wishlists: true,
-        include_budget: true,
-    }
-}
-
 /// Inner implementation for [`open_export_file_dialog`].
 ///
 /// `dialog_runner` is a closure that opens the OS dialog and returns the selected path.
@@ -80,9 +61,14 @@ pub async fn execute_export_inner(
 
     let mut session = state.read_session().await?;
 
-    execute_export::export_to_archive(&mut session, archive_path, media_dir, &whole_collection())
-        .await
-        .map_err(|e| CommandError::unknown(e.to_string()))
+    execute_export::export_to_archive(
+        &mut session,
+        archive_path,
+        media_dir,
+        &ExportEntitySelection::everything(),
+    )
+    .await
+    .map_err(|e| CommandError::unknown(e.to_string()))
 }
 
 /// Execute the export operation.
@@ -103,6 +89,7 @@ pub async fn execute_export(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::backup::domain::ImportMode;
     use crate::backup::interface::import_handlers::{
         analyze_import_package_inner, execute_import_inner, get_import_preview_inner,
     };
@@ -112,6 +99,7 @@ mod tests {
     use crate::budget::interface::command_args::GetBudgetBootstrapArgs;
     use crate::budget::interface::command_handlers::get_budget_bootstrap_inner;
     use crate::core::domain::{Language, Year};
+    use crate::core::infrastructure::db::Database;
     use crate::dcc_management::interface::command_handlers::{
         get_decoder_inventory_inner, get_decoder_purchases_inner, get_digital_rolling_stocks_inner,
     };
@@ -161,6 +149,22 @@ mod tests {
 
     /// Goes through the same steps as the import screen.
     async fn import(state: &AppState, archive: &str) -> ImportResultResponse {
+        import_with(state, archive, ImportMode::Merge).await
+    }
+
+    async fn import_with(
+        state: &AppState,
+        archive: &str,
+        mode: ImportMode,
+    ) -> ImportResultResponse {
+        try_import(state, archive, mode).await.expect("import")
+    }
+
+    async fn try_import(
+        state: &AppState,
+        archive: &str,
+        mode: ImportMode,
+    ) -> Result<ImportResultResponse, CommandError> {
         let args = AnalyzeImportPackageArgs {
             file_path: archive.to_string(),
         };
@@ -175,9 +179,7 @@ mod tests {
             .await
             .expect("preview");
         assert!(preview.can_import, "{:?}", preview.errors);
-        execute_import_inner(state, ExecuteImportArgs { session_id })
-            .await
-            .expect("import")
+        execute_import_inner(state, ExecuteImportArgs { session_id, mode }).await
     }
 
     /// The decoders in stock, their purchases, the digital vehicles and the monthly spending.
@@ -297,6 +299,159 @@ mod tests {
         assert_eq!(result.issues, []);
         assert_eq!(result.skipped.digital_rolling_stocks, 1);
         assert_eq!(decoders_and_finance(&state).await, before);
+    }
+
+    async fn names(state: &AppState, table: &'static str) -> Vec<String> {
+        sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+            "SELECT name FROM {table} ORDER BY name"
+        )))
+        .fetch_all(&state.db_pool())
+        .await
+        .expect(table)
+    }
+
+    async fn run(state: &AppState, sql: &'static str) {
+        sqlx::raw_sql(sql)
+            .execute(&state.db_pool())
+            .await
+            .expect(sql);
+    }
+
+    /// An installation with a wishlist and an image, and the archive of another one with a
+    /// wishlist, a model and its image.
+    async fn installation_and_archive(dir: &Path) -> (AppState, String) {
+        let other_dir = dir.join("other");
+        std::fs::create_dir_all(other_dir.join("models")).expect("folder");
+        let other = new_installation(&other_dir).await;
+        run(
+            &other,
+            "INSERT INTO manufacturers (id, name) VALUES ('trn:manufacturer:mine', 'Mine');
+             INSERT INTO railway_models (id, manufacturer_id, product_code, power_method, scale, epoch, category)
+             VALUES ('trn:railway-model:mine:1', 'trn:manufacturer:mine', '1', 'DC', 'H0', 'IV', 'LOCOMOTIVES');
+             INSERT INTO wishlists (id, name) VALUES ('archived', 'Archived');",
+        )
+        .await;
+        std::fs::write(other_dir.join("models/new.png"), b"new").expect("image");
+        run(
+            &other,
+            "INSERT INTO railway_model_images (id, railway_model_id, is_preferred, position)
+             VALUES ('new', 'trn:railway-model:mine:1', 1, 0);",
+        )
+        .await;
+        let archive = export(&other, &other_dir).await;
+
+        let state_dir = dir.join("current");
+        std::fs::create_dir_all(state_dir.join("tracks")).expect("folder");
+        std::fs::write(state_dir.join("tracks/old.png"), b"old").expect("image");
+        let state = new_installation(&state_dir).await;
+        run(
+            &state,
+            "INSERT INTO wishlists (id, name) VALUES ('current', 'Current');",
+        )
+        .await;
+        (state, archive)
+    }
+
+    #[tokio::test]
+    async fn it_should_replace_the_data_and_keep_a_copy_that_can_be_imported() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let (state, archive) = installation_and_archive(dir.path()).await;
+
+        let result = import_with(&state, &archive, ImportMode::Replace).await;
+
+        assert_eq!(result.issues, []);
+        assert_eq!(result.images_failed.len(), 0);
+        assert_eq!(names(&state, "wishlists").await, ["Archived"]);
+        assert!(!names(&state, "sellers").await.is_empty(), "the seed");
+        let root = dir.path().join("current");
+        assert!(!root.join("tracks/old.png").exists());
+        let images = std::fs::read_dir(root.join("models")).expect("models");
+        assert_eq!(images.count(), 1);
+        assert_eq!(result.images_imported, 1);
+
+        let copy = result.safety_copy.expect("safety copy");
+        let result = import_with(&state, &copy, ImportMode::Replace).await;
+
+        assert_eq!(result.issues, []);
+        assert_eq!(names(&state, "wishlists").await, ["Current"]);
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures(
+            "../../../fixtures/test_dcc_management.sql",
+            "../../../fixtures/test_decoder_stock.sql"
+        )
+    )]
+    async fn it_should_replace_the_data_with_the_same_as_in_a_new_installation(pool: SqlitePool) {
+        let state = installation(
+            pool,
+            "UPDATE owned_rolling_stocks SET dcc_address = 42, decoder_from_stock = 1",
+        )
+        .await;
+        let dir = tempfile::tempdir().expect("tempdir");
+        let archive = export(&state, dir.path()).await;
+        let new_dir = dir.path().join("new");
+        std::fs::create_dir_all(&new_dir).expect("folder");
+        let new = new_installation(&new_dir).await;
+        Database::run_initial_seed(&new.db_pool())
+            .await
+            .expect("seed");
+        let expected = import(&new, &archive).await;
+        let (replaced, _) = installation_and_archive(dir.path()).await;
+
+        let result = import_with(&replaced, &archive, ImportMode::Replace).await;
+
+        assert_eq!(result.issues, []);
+        assert_eq!(result.added.total(), expected.added.total());
+        assert_eq!(
+            decoders_and_finance(&replaced).await,
+            decoders_and_finance(&new).await
+        );
+        for table in ["wishlists", "sellers", "manufacturers", "railway_companies"] {
+            assert_eq!(names(&replaced, table).await, names(&new, table).await);
+        }
+    }
+
+    #[tokio::test]
+    async fn it_should_keep_the_data_when_it_cannot_be_replaced() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let (state, archive) = installation_and_archive(dir.path()).await;
+        run(
+            &state,
+            "CREATE TRIGGER refuse BEFORE INSERT ON wishlists
+             BEGIN SELECT RAISE(ABORT, 'refused'); END;",
+        )
+        .await;
+
+        let result = try_import(&state, &archive, ImportMode::Replace).await;
+
+        assert!(result.is_err());
+        assert_eq!(names(&state, "wishlists").await, ["Current"]);
+        assert_eq!(names(&state, "manufacturers").await, Vec::<String>::new());
+        let root = dir.path().join("current");
+        assert!(root.join("tracks/old.png").exists());
+        let left_behind = std::fs::read_dir(&root)
+            .expect("root")
+            .filter_map(Result::ok)
+            .any(|entry| entry.file_name().to_string_lossy().starts_with(".import-"));
+        assert!(!left_behind);
+    }
+
+    #[tokio::test]
+    async fn it_should_replace_nothing_without_a_safety_copy() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let (state, archive) = installation_and_archive(dir.path()).await;
+        // A file where the folder of the copies should be
+        std::fs::write(dir.path().join("current/backups"), b"").expect("file");
+
+        let result = try_import(&state, &archive, ImportMode::Replace).await;
+
+        assert!(
+            matches!(result, Err(CommandError::Unknown { ref message, .. }) if message.contains("safety copy")),
+            "{result:?}"
+        );
+        assert_eq!(names(&state, "wishlists").await, ["Current"]);
     }
 
     #[test]

@@ -176,6 +176,21 @@ describe('WishlistState', () => {
       expect(state.activeWishlistId).toBe('w2');
     });
 
+    it('opens another list when an import replaced the open one', async () => {
+      mockInvoke.mockResolvedValueOnce([makePreview('old', true)]);
+      mockInvoke.mockResolvedValueOnce({ id: 'old', name: 'Old', items: [makeView('i1')] });
+      const state = createWishlistState();
+      await state.fetchWishlists();
+
+      mockInvoke.mockResolvedValueOnce([makePreview('new', true)]);
+      mockInvoke.mockResolvedValueOnce({ id: 'new', name: 'New', items: [makeView('i2')] });
+      await state.fetchWishlists();
+
+      expect(state.activeWishlistId).toBe('new');
+      expect(Object.keys(state.itemsByWishlist)).toEqual(['new']);
+      expect(state.error).toBeNull();
+    });
+
     it('handles fetch error gracefully', async () => {
       mockInvoke.mockRejectedValueOnce({ DatabaseError: 'Connection failed' });
 

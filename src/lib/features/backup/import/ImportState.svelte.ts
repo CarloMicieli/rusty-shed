@@ -1,4 +1,4 @@
-import type { ImportPreviewResponse, ImportResultResponse } from '#lib/bindings.ts';
+import type { ImportMode, ImportPreviewResponse, ImportResultResponse } from '#lib/bindings.ts';
 import { onFileDrag } from '#lib/services/files.ts';
 import type { NormalizedError } from '#lib/shared/domain/index.ts';
 import { logged } from '#lib/shared/services/index.ts';
@@ -101,14 +101,14 @@ export class ImportState {
     this.#preview = preview.data;
   }
 
-  /** Adds the records of the preview */
-  async import(): Promise<void> {
+  /** Adds the records of the preview to the current ones, or replaces those with them */
+  async import(mode: ImportMode): Promise<void> {
     if (!this.#sessionId || this.#step) return;
 
     this.#step = 'importing';
     const imported = await logged(
       '[Import] Failed to import',
-      service.executeImport(this.#sessionId)
+      service.executeImport(this.#sessionId, mode)
     );
     if (!imported.ok) return this.#fail(imported.error);
 

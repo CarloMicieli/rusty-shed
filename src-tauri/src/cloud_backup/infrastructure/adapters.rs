@@ -334,6 +334,7 @@ impl ImportStatusPort for ImportStatusAdapter<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::backup::domain::ImportMode;
     use crate::backup::domain::{ArchiveFormat, DataContainerDto, ImportSession, ManifestDto};
     use crate::backup::interface::ExecuteImportArgs;
     use crate::backup::interface::import_handlers::execute_import_inner;
@@ -515,7 +516,10 @@ mod tests {
         state.import_session_store.insert(session).await;
         let mut import = Box::pin(execute_import_inner(
             &state,
-            ExecuteImportArgs { session_id },
+            ExecuteImportArgs {
+                session_id,
+                mode: ImportMode::Merge,
+            },
         ));
         // Start the import, then leave it waiting for the database
         let started = std::future::poll_fn(|cx| Poll::Ready(import.as_mut().poll(cx))).await;

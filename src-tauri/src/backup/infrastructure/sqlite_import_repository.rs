@@ -1,7 +1,9 @@
 use super::publication_records::{local_publication_ids, persist_publications};
 use super::purchase_conversions::{import_conversions, known_purchases};
 use crate::accessories::infrastructure::scenery_kits::search_index::rebuild_scenery_search_index;
-use crate::backup::application::ports::{AllDuplicates, ImportRepository, PersistResult};
+use crate::backup::application::ports::{
+    AllDuplicates, ImportRepository, ImportedRecords, PersistResult,
+};
 use crate::backup::domain::{
     BackupError, CollectionItemRecord, DataContainerDto, ImageFailure, ImportIssueReason,
     ImportRecordType, LocalizedTextRecord, MaintenanceCardRecord, MoneyRecord, PurchaseRecord,
@@ -11,12 +13,14 @@ use crate::backup::infrastructure::ArchiveExtractor;
 use crate::backup::infrastructure::DuplicateChecker;
 use crate::backup::infrastructure::import_issues::IssueLog;
 use crate::backup::infrastructure::local_ids::{LocalizedData, use_local_ids};
+use crate::backup::infrastructure::replace_data::replace_data;
 use crate::backup::infrastructure::schema_mapper::{
     schema_box_condition_to_db, schema_category_to_db, schema_maintenance_type_to_db,
     schema_manufacturer_status_to_db, schema_model_condition_to_db, schema_power_method_to_db,
     schema_purchase_condition_to_db, schema_purchase_type_to_db,
     schema_railway_company_status_to_db, schema_seller_type_to_db,
 };
+use crate::backup::infrastructure::user_records::count_user_records;
 use crate::catalog::domain::railway_model::RailwayModelId;
 use crate::core::domain::domain_error::DomainError;
 use crate::core::domain::identifiers::Identifier;
@@ -2821,6 +2825,21 @@ impl ImportRepository for SqliteImportRepository {
             images_failed,
             issues: acc.log.into_issues(),
         })
+    }
+
+    async fn count_user_records(&self) -> Result<RecordCounts, BackupError> {
+        count_user_records(&self.pool)
+            .await
+            .map_err(|e| BackupError::DatabaseError(e.to_string()))
+    }
+
+    async fn replace(
+        &self,
+        data: &DataContainerDto,
+        archive_path: &Path,
+        media_root: &Path,
+    ) -> Result<ImportedRecords, BackupError> {
+        replace_data(&self.pool, data, archive_path, media_root).await
     }
 }
 

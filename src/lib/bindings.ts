@@ -618,9 +618,10 @@ export const commands = {
 	 *
 	 * This command:
 	 * 1. Loads the validated session and manifest
-	 * 2. Checks for duplicates and skips them
-	 * 3. Writes new records to the database
-	 * 4. Returns import results with added/skipped counts
+	 * 2. When replacing, saves a copy of the current data and deletes it
+	 * 3. Checks for duplicates and skips them
+	 * 4. Writes new records to the database
+	 * 5. Returns import results with added/skipped counts
 	 */
 	executeImport: (args: ExecuteImportArgs, options?: InvokeOptions) => __TAURI_INVOKE<ImportResultResponse_Serialize>("execute_import", { args }, options),
 	/**
@@ -3203,6 +3204,8 @@ export type ExchangeRateFailure =
 export type ExecuteImportArgs = {
 	/**  Session ID from analyze_import_package */
 	sessionId: string,
+	/**  What to do with the data that is already here */
+	mode: ImportMode,
 };
 
 /**  Result of a completed export operation. */
@@ -3744,6 +3747,13 @@ export type ImportIssue_Serialize = {
 	detail: string | null,
 };
 
+/**  What an import does with the data that is already there. */
+export type ImportMode =
+/**  Adds the records of the archive that are missing */
+"merge" |
+/**  Deletes everything first, so that only the archive and the records of the app remain */
+"replace";
+
 /**  Import outcome */
 export type ImportOutcome =
 /**  All operations succeeded */
@@ -3764,6 +3774,8 @@ export type ImportPreviewResponse_Deserialize = {
 	sessionId: string,
 	/**  Total records in manifest */
 	totalRecords: RecordCounts,
+	/**  Records of the user that are already here. With any, the user chooses the mode. */
+	currentRecords: RecordCounts,
 	/**  Records that will be imported (new) */
 	newRecords: RecordCounts,
 	/**  Records that will be skipped (duplicates) */
@@ -3784,6 +3796,8 @@ export type ImportPreviewResponse_Serialize = {
 	sessionId: string,
 	/**  Total records in manifest */
 	totalRecords: RecordCounts,
+	/**  Records of the user that are already here. With any, the user chooses the mode. */
+	currentRecords: RecordCounts,
 	/**  Records that will be imported (new) */
 	newRecords: RecordCounts,
 	/**  Records that will be skipped (duplicates) */
@@ -3829,6 +3843,8 @@ export type ImportResultResponse_Deserialize = {
 	warnings: ImportWarning_Deserialize[],
 	/**  Records that could not be imported as they are */
 	issues: ImportIssue_Deserialize[],
+	/**  Path of the archive with the data that was replaced */
+	safetyCopy?: string | null,
 };
 
 /**  Response for execute_import command */
@@ -3851,6 +3867,8 @@ export type ImportResultResponse_Serialize = {
 	warnings: ImportWarning_Serialize[],
 	/**  Records that could not be imported as they are */
 	issues: ImportIssue_Serialize[],
+	/**  Path of the archive with the data that was replaced */
+	safetyCopy: string | null,
 };
 
 /**  A validation error that blocks import. */

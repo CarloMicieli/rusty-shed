@@ -111,8 +111,15 @@ impl PreviewImportUseCase {
             extra_budgets: duplicates.extra_budget_dupes.new_count() as u32,
         };
 
+        let current_records = self
+            .repo
+            .count_user_records()
+            .await
+            .map_err(|e| PreviewImportError::Database(e.to_string()))?;
+
         // Create preview
         let mut preview = ImportPreview::new();
+        preview.current_records = current_records;
         preview.total_records = total_counts;
         preview.new_records = new_records;
         preview.duplicate_records = duplicate_counts;
@@ -249,7 +256,9 @@ pub enum PreviewImportError {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::backup::application::ports::{AllDuplicates, ImportRepository, PersistResult};
+    use crate::backup::application::ports::{
+        AllDuplicates, ImportRepository, ImportedRecords, PersistResult,
+    };
     use crate::backup::domain::BackupError;
     use crate::backup::domain::DuplicateCheckResult;
     use crate::backup::domain::{
@@ -291,6 +300,22 @@ mod tests {
             _media_dir: &Path,
         ) -> Result<PersistResult, BackupError> {
             unreachable!("persist is not used by PreviewImportUseCase")
+        }
+
+        async fn count_user_records(&self) -> Result<RecordCounts, BackupError> {
+            Ok(RecordCounts {
+                railway_models: 2,
+                ..RecordCounts::default()
+            })
+        }
+
+        async fn replace(
+            &self,
+            _data: &DataContainerDto,
+            _archive_path: &Path,
+            _media_dir: &Path,
+        ) -> Result<ImportedRecords, BackupError> {
+            unreachable!("replace is not used by PreviewImportUseCase")
         }
     }
 

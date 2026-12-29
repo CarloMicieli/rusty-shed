@@ -1,5 +1,6 @@
-import { render, screen } from '@testing-library/svelte';
-import { describe, expect, it } from 'vitest';
+import { render, screen, within } from '@testing-library/svelte';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
 import type { ImportPreviewResponse, RecordCounts } from '#lib/bindings.ts';
 import ImportPreview from '#lib/features/backup/import/components/ImportPreview.svelte';
 import ImportReport from '#lib/features/backup/import/components/ImportReport.svelte';
@@ -34,6 +35,7 @@ const none: RecordCounts = {
 const preview: ImportPreviewResponse = {
   sessionId: 's1',
   totalRecords: { ...none, railwayModels: 5 },
+  currentRecords: none,
   newRecords: { ...none, railwayModels: 3 },
   duplicateRecords: { ...none, railwayModels: 2 },
   duplicateDetails: {
@@ -105,6 +107,57 @@ describe('ImportPreview', () => {
     expect(screen.getByRole('button', { name: 'Confirm Import' })).toBeEnabled();
   });
 
+  it('has nothing to ask when there is no data', async () => {
+    const onConfirm = vi.fn();
+    render(ImportPreview, { props: { preview, onConfirm } });
+
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm Import' }));
+    expect(onConfirm).toHaveBeenCalledExactlyOnceWith('merge');
+  });
+
+  describe('with data in the app', () => {
+    const withData = {
+      ...preview,
+      currentRecords: { ...none, railwayModels: 9, wishlists: 2, trainFormations: 1 }
+    };
+    const setup = () => {
+      const onConfirm = vi.fn();
+      render(ImportPreview, { props: { preview: withData, onConfirm } });
+      return { onConfirm, user: userEvent.setup() };
+    };
+
+    it('does not import until the user chooses what to do with it', async () => {
+      const { onConfirm, user } = setup();
+      for (const radio of screen.getAllByRole('radio')) expect(radio).not.toBeChecked();
+      expect(screen.getByRole('button', { name: 'Confirm Import' })).toBeDisabled();
+
+      await user.click(screen.getByRole('radio', { name: /^Merge/ }));
+      await user.click(screen.getByRole('button', { name: 'Confirm Import' }));
+      expect(onConfirm).toHaveBeenCalledExactlyOnceWith('merge');
+    });
+
+    it('replaces only after the keyword is typed, telling what is lost', async () => {
+      const { onConfirm, user } = setup();
+      await user.click(screen.getByRole('radio', { name: /^Replace/ }));
+      expect(screen.getByRole('heading', { name: 'To be deleted' })).toBeInTheDocument();
+      expect(screen.queryByText('ACME 60100')).not.toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Replace my data' }));
+
+      const dialog = within(await screen.findByRole('alertdialog'));
+      expect(dialog.getByText('Records deleted: 12')).toBeInTheDocument();
+      expect(dialog.getByText(/without them: Wishlists, Train formations$/i)).toBeInTheDocument();
+      const confirm = dialog.getByRole('button', { name: 'Replace my data' });
+      await user.type(dialog.getByRole('textbox'), 'replac');
+      expect(confirm).toBeDisabled();
+      await user.clear(dialog.getByRole('textbox'));
+      await user.type(dialog.getByRole('textbox'), 'REPLACE');
+      expect(onConfirm).not.toHaveBeenCalled();
+      await user.click(confirm);
+      expect(onConfirm).toHaveBeenCalledExactlyOnceWith('replace');
+    });
+  });
+
   it('blocks the import when the archive has errors', () => {
     render(ImportPreview, {
       props: {
@@ -122,11 +175,33 @@ describe('ImportPreview', () => {
 });
 
 describe('ImportReport', () => {
+  it('tells where the data that was replaced is', () => {
+    const safetyCopy = '/data/backups/rusty-shed-before-import.zip';
+    render(ImportReport, {
+      props: {
+        result: {
+          sessionId: 's1',
+          status: 'success',
+          added: none,
+          skipped: none,
+          imagesImported: 0,
+          imagesFailed: [],
+          durationMs: 10,
+          warnings: [],
+          issues: [],
+          safetyCopy
+        }
+      }
+    });
+    expect(screen.getByText(safetyCopy)).toBeInTheDocument();
+  });
+
   it('sums up what was added and the images that failed', () => {
     render(ImportReport, {
       props: {
         result: {
           sessionId: 's1',
+          safetyCopy: null,
           status: 'successWithWarnings',
           added: { ...none, railwayModels: 3, maintenanceCards: 2 },
           skipped: none,
@@ -149,6 +224,7 @@ describe('ImportReport', () => {
       props: {
         result: {
           sessionId: 's1',
+          safetyCopy: null,
           status: 'successWithWarnings',
           added: none,
           skipped: none,

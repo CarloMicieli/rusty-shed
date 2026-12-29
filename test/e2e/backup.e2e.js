@@ -51,7 +51,7 @@ describe('Backup', () => {
     const preview = await invoke('get_import_preview', { args: { sessionId } }, session);
     expect(preview.errors).toEqual([]);
     expect(preview.canImport).toBe(true);
-    const result = await invoke('execute_import', { args: { sessionId } }, session);
+    const result = await invoke('execute_import', { args: { sessionId, mode: 'merge' } }, session);
     expect(result.issues).toEqual([]);
 
     const names = async (command) => (await invoke(command, {}, session)).map(({ name }) => name);
@@ -66,5 +66,33 @@ describe('Backup', () => {
     await session.execute(() => window.location.assign('/collection'));
     await session.$('main input[type="search"]').setValue('E2E-BACKUP');
     await expect(session.$('main')).toHaveText(expect.stringContaining('Saved locomotive'));
+  });
+
+  it('replaces the data, and keeps a copy of it', async () => {
+    const { session } = empty;
+    const call = (command, args) => invoke(command, args, session);
+    const lists = async () => (await call('get_wishlists', {})).map(({ name }) => name);
+    const archivePath = path.join(folder, 'archive.zip');
+    await call('create_wishlist', { input: { name: 'E2E Only Here' } });
+
+    const read = async (filePath) => {
+      const { sessionId } = await call('analyze_import_package', { args: { filePath } });
+      const preview = await call('get_import_preview', { args: { sessionId } });
+      expect(preview.currentRecords.wishlists).toBeGreaterThan(0);
+      return sessionId;
+    };
+    const replace = async (filePath) => {
+      const sessionId = await read(filePath);
+      return call('execute_import', { args: { sessionId, mode: 'replace' } });
+    };
+
+    const { issues, safetyCopy } = await replace(archivePath);
+    expect(issues).toEqual([]);
+    expect(await lists()).not.toContain('E2E Only Here');
+    expect(await lists()).toContain('E2E Saved List');
+    expect((await call('get_collection', { lang: 'en' })).items).not.toHaveLength(0);
+
+    await replace(safetyCopy);
+    expect(await lists()).toContain('E2E Only Here');
   });
 });

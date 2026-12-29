@@ -1,5 +1,5 @@
-use crate::backup::application::ports::ImportRepository;
-use crate::backup::domain::{BackupError, ImportResult, ImportSession, ManifestDto};
+use crate::backup::application::ports::{ImportRepository, ImportedRecords};
+use crate::backup::domain::{BackupError, ImportMode, ImportResult, ImportSession, ManifestDto};
 use std::path::Path;
 use std::sync::Arc;
 
@@ -27,14 +27,31 @@ impl ExecuteImportUseCase {
         manifest: &ManifestDto,
         archive_path: &Path,
         media_dir: &Path,
+        mode: ImportMode,
     ) -> Result<ImportResult, BackupError> {
         let start = std::time::Instant::now();
 
-        let duplicates = self.repo.check_duplicates(&manifest.data).await?;
-        let stats = self
-            .repo
-            .persist(&manifest.data, &duplicates, archive_path, media_dir)
-            .await?;
+        let ImportedRecords {
+            persisted: stats,
+            model_warnings,
+        } = match mode {
+            ImportMode::Merge => {
+                let duplicates = self.repo.check_duplicates(&manifest.data).await?;
+                let persisted = self
+                    .repo
+                    .persist(&manifest.data, &duplicates, archive_path, media_dir)
+                    .await?;
+                ImportedRecords {
+                    persisted,
+                    model_warnings: duplicates.model_warnings,
+                }
+            }
+            ImportMode::Replace => {
+                self.repo
+                    .replace(&manifest.data, archive_path, media_dir)
+                    .await?
+            }
+        };
 
         Ok(ImportResult {
             session_id: session.id.clone(),
@@ -43,7 +60,7 @@ impl ExecuteImportUseCase {
             images_imported: stats.images_imported,
             images_failed: stats.images_failed,
             duration_ms: start.elapsed().as_millis() as u64,
-            warnings: duplicates.model_warnings,
+            warnings: model_warnings,
             issues: stats.issues,
         })
     }
@@ -55,9 +72,22 @@ mod tests {
     use crate::backup::application::ports::{AllDuplicates, PersistResult};
     use crate::backup::domain::{ArchiveFormat, DataContainerDto, RecordCounts};
     use async_trait::async_trait;
+    use parking_lot::Mutex;
     use pretty_assertions::assert_eq;
 
-    struct FakeImportRepository;
+    /// Remembers how the archive was imported.
+    #[derive(Default)]
+    struct FakeImportRepository(Mutex<Vec<ImportMode>>);
+
+    fn nothing() -> PersistResult {
+        PersistResult {
+            added: RecordCounts::default(),
+            skipped: RecordCounts::default(),
+            images_imported: 0,
+            images_failed: vec![],
+            issues: vec![],
+        }
+    }
 
     #[async_trait]
     impl ImportRepository for FakeImportRepository {
@@ -75,25 +105,34 @@ mod tests {
             _archive_path: &Path,
             _media_dir: &Path,
         ) -> Result<PersistResult, BackupError> {
-            Ok(PersistResult {
-                added: RecordCounts::default(),
-                skipped: RecordCounts::default(),
-                images_imported: 0,
-                images_failed: vec![],
-                issues: vec![],
+            self.0.lock().push(ImportMode::Merge);
+            Ok(nothing())
+        }
+
+        async fn count_user_records(&self) -> Result<RecordCounts, BackupError> {
+            unreachable!("the preview counts the records")
+        }
+
+        async fn replace(
+            &self,
+            _data: &DataContainerDto,
+            _archive_path: &Path,
+            _media_dir: &Path,
+        ) -> Result<ImportedRecords, BackupError> {
+            self.0.lock().push(ImportMode::Replace);
+            Ok(ImportedRecords {
+                persisted: nothing(),
+                model_warnings: vec![],
             })
         }
     }
 
     #[tokio::test]
-    async fn it_should_delegate_the_import_to_the_repository() {
-        let repo = Arc::new(FakeImportRepository);
-        let use_case = ExecuteImportUseCase::new(repo);
-
-        let session = ImportSession::new(
-            std::path::PathBuf::from("/tmp/test.zip"),
-            ArchiveFormat::Zip,
-        );
+    async fn it_should_import_the_archive_in_the_chosen_way() {
+        let repo = Arc::new(FakeImportRepository::default());
+        let use_case = ExecuteImportUseCase::new(repo.clone());
+        let archive = Path::new("/tmp/test.zip");
+        let session = ImportSession::new(archive.to_path_buf(), ArchiveFormat::Zip);
         let manifest = ManifestDto {
             schema: None,
             version: "2.0".to_string(),
@@ -102,19 +141,15 @@ mod tests {
             data: DataContainerDto::default(),
         };
 
-        let result = use_case
-            .execute(
-                &session,
-                &manifest,
-                std::path::Path::new("/tmp/test.zip"),
-                std::path::Path::new("/tmp"),
-            )
-            .await;
-
-        assert!(result.is_ok());
-        let import_result = result.unwrap();
-        assert_eq!(import_result.added.total(), 0);
-        assert_eq!(import_result.skipped.total(), 0);
-        assert_eq!(import_result.images_imported, 0);
+        for mode in [ImportMode::Merge, ImportMode::Replace] {
+            let result = use_case
+                .execute(&session, &manifest, archive, Path::new("/tmp"), mode)
+                .await
+                .expect("import");
+            assert_eq!(result.session_id, session.id);
+            assert_eq!(result.added.total(), 0);
+            assert_eq!(result.skipped.total(), 0);
+        }
+        assert_eq!(*repo.0.lock(), [ImportMode::Merge, ImportMode::Replace]);
     }
 }

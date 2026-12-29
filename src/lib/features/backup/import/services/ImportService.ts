@@ -2,6 +2,7 @@ import {
   commands,
   type AnalyzeImportPackageResponse,
   type CancelImportSessionResponse,
+  type ImportMode,
   type ImportPreviewResponse,
   type ImportResultResponse
 } from '#lib/bindings.ts';
@@ -25,8 +26,11 @@ export function getImportPreview(sessionId: string): Promise<SafeResult<ImportPr
   return safeCmd(() => commands.getImportPreview({ sessionId }));
 }
 
-export function executeImport(sessionId: string): Promise<SafeResult<ImportResultResponse>> {
-  return safeCmd(() => commands.executeImport({ sessionId }));
+export function executeImport(
+  sessionId: string,
+  mode: ImportMode
+): Promise<SafeResult<ImportResultResponse>> {
+  return safeCmd(() => commands.executeImport({ sessionId, mode }));
 }
 
 export function cancelImportSession(
