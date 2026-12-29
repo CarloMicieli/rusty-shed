@@ -187,6 +187,7 @@ pub fn embedded() -> Vec<SeedLogo> {
             "mercitalia",
             "network-rail",
             "nmbs-sncb",
+            "ns",
             "nsb",
             "ntv",
             "obb",
