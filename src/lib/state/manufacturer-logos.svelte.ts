@@ -1,26 +1,13 @@
 import type { ManufacturerLogo } from '#lib/bindings.ts';
 import { getManufacturerLogos } from '#lib/services/manufacturer-logos.ts';
 import { logged } from '#lib/shared/services/index.ts';
-
-export interface LogoReference {
-  /** The id of the symbol in the page */
-  symbolId: string;
-  width: number;
-  height: number;
-}
-
-function toReference({ manufacturerId, symbol }: ManufacturerLogo): LogoReference | null {
-  const [, box] = /viewBox="([^"]+)"/.exec(symbol) ?? [];
-  const [, , width, height] = box?.split(' ').map(Number) ?? [];
-  if (!width || !height) return null;
-  return { symbolId: `logo-${manufacturerId.split(':').at(-1)}`, width, height };
-}
+import { toLogoReference, type LogoReference } from '#lib/utils/logo-reference.ts';
 
 /** The logos that come with the app. They never change while it runs. */
 class ManufacturerLogos {
   #logos = $state.raw<ManufacturerLogo[]>([]);
   readonly #references = $derived(
-    new Map(this.#logos.map((logo) => [logo.manufacturerId, toReference(logo)]))
+    new Map(this.#logos.map((logo) => [logo.manufacturerId, toLogoReference(logo.symbol)]))
   );
 
   /** The markup of all the symbols, which the page has once */

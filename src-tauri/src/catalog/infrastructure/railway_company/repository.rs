@@ -1,5 +1,5 @@
 use crate::catalog::domain::railway_company::{
-    RailwayCompany, RailwayCompanyRepository, RailwayCompanyUowExt,
+    RailwayCompany, RailwayCompanyLogo, RailwayCompanyRepository, RailwayCompanyUowExt,
 };
 use crate::catalog::infrastructure::entities::RailwayCompanyRow;
 use crate::core::domain::domain_error::DomainError;
@@ -52,6 +52,16 @@ impl<'conn> RailwayCompanyRepository for SqliteRailwayCompanyRepository<'conn> {
         row.into_iter()
             .map(RailwayCompany::try_from)
             .collect::<Result<Vec<RailwayCompany>, DomainError>>()
+    }
+
+    async fn find_logos(&mut self) -> Result<Vec<RailwayCompanyLogo>, DomainError> {
+        let logos = sqlx::query_as(
+            "SELECT railway_company_id, first_epoch, last_epoch, logo_svg AS symbol \
+             FROM railway_company_logos ORDER BY id",
+        )
+        .fetch_all(&mut *self.executor)
+        .await?;
+        Ok(logos)
     }
 }
 

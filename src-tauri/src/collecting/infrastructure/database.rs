@@ -114,6 +114,7 @@ const SELECT_OWNED_ROLLING_STOCKS: &str = r#"
         rsd.road_number,
         rsd.livery,
         rs.control,
+        rsd.railway_company_id,
         rsd.railway_company_name,
         rsd.railway_company_country_code AS country_code,
         rsd.category,

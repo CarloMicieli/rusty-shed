@@ -26,6 +26,7 @@
 
   import { Card, CardHeader, CardContent } from '#lib/components/ui/card/index.ts';
   import ManufacturerLogo from '#lib/components/ManufacturerLogo.svelte';
+  import RailwayCompanyLogo from '#lib/components/RailwayCompanyLogo.svelte';
   import { Badge } from '#lib/components/ui/badge/index.ts';
   import { Separator } from '#lib/components/ui/separator/index.ts';
   import Volume2 from '@lucide/svelte/icons/volume-2';
@@ -165,6 +166,12 @@
               {model.productCode}
             </span>
           {/if}
+          <RailwayCompanyLogo
+            companyId={model.railwayCompany?.id}
+            epoch={model.era}
+            label={model.railwayCompany?.name}
+            class="ml-auto h-5 max-w-20 p-0.5"
+          />
         </div>
         {#if displayDescription}
           <h3 class="line-clamp-2 text-sm leading-tight font-medium text-foreground">

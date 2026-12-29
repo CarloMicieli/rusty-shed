@@ -16,8 +16,6 @@ CREATE TABLE manufacturers
     postal_code             TEXT,
     country_code            TEXT,
     website_url             TEXT,
-    -- An SVG <symbol>, which only the seed writes
-    logo_svg                TEXT,
     is_system_seeded        INTEGER NOT NULL DEFAULT 0 CHECK (is_system_seeded IN (0, 1)),
     created_at              TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at              TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP,

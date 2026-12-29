@@ -1,6 +1,6 @@
 //! The CSV files of the folder `seed`: the records that come with the application.
 
-use crate::core::infrastructure::manufacturer_logos::{self, SeedLogo};
+use crate::core::infrastructure::logos::{self, LogoOwner, SeedLogo};
 use anyhow::Context;
 use std::borrow::Cow;
 use std::fmt;
@@ -134,7 +134,7 @@ impl SeedFiles {
     pub fn embedded() -> Self {
         Self {
             contents: SeedFile::ALL.map(|file| Cow::Borrowed(file.embedded())),
-            logos: manufacturer_logos::embedded(),
+            logos: logos::embedded(),
         }
     }
 
@@ -160,17 +160,19 @@ impl SeedFiles {
         &self.contents[file as usize]
     }
 
-    /// The logos of the manufacturers, which are always the ones of the application.
-    pub fn logos(&self) -> &[SeedLogo] {
-        &self.logos
+    /// The logos, which are always the ones of the application.
+    pub fn logos(&self, owner: LogoOwner) -> impl Iterator<Item = &SeedLogo> {
+        self.logos.iter().filter(move |logo| logo.owner == owner)
     }
 
-    /// Adds the logo of a manufacturer, or replaces it.
+    /// Adds a logo, or replaces it.
     #[cfg(test)]
-    pub fn with_logo(mut self, slug: &str, symbol: &str) -> Self {
-        self.logos.retain(|logo| logo.slug != slug);
+    pub fn with_logo(mut self, owner: LogoOwner, name: &str, symbol: &str) -> Self {
+        self.logos
+            .retain(|logo| (logo.owner, logo.name.as_ref()) != (owner, name));
         self.logos.push(SeedLogo {
-            slug: slug.to_string().into(),
+            owner,
+            name: name.to_string().into(),
             symbol: symbol.to_string().into(),
         });
         self

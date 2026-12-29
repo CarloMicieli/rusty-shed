@@ -28,6 +28,13 @@ function parseEpoch(epoch: string): EpochPart[] {
   return parts.every((part) => part !== null) ? parts : [];
 }
 
+/** The number of an epoch, or of the first of two, from 1 to 6. Museum models (Vm) have none. */
+export function firstEpochNumber(epoch: string): number | null {
+  const base = parseEpoch(epoch)[0]?.base;
+  if (!base || base === 'Vm') return null;
+  return BASE_EPOCHS.filter((name) => name !== 'Vm').indexOf(base) + 1;
+}
+
 function isSameTime(a: EpochPart, b: EpochPart): boolean {
   if (a.base === b.base) return a.half === null || b.half === null || a.half === b.half;
   // The only two epochs that share more than a year

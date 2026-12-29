@@ -302,7 +302,7 @@ To add or replace a logo:
    images, links or scripts. Aim for less than 15 KB, for example with
    SVGO.
 4. Add a new file to the list in
-   `src-tauri/src/core/infrastructure/manufacturer_logos.rs`.
+   `src-tauri/src/core/infrastructure/logos.rs`.
 5. Run `pnpm seed:check`.
 
 A changed logo also reaches the databases that already have the
@@ -318,6 +318,50 @@ The exceptions:
 | `athearn`     | The SVG on athearn.com                                   |
 | `esu`         | Traced from a picture on esu.eu                          |
 | `ree-modeles` | Traced from ree-modeles.com, on an added dark background |
+
+## Railway company logos
+
+The folder `railway_company_logos` has the logos of the railway
+companies. The rules for the symbols are the same as above, but the id
+starts with `company-logo-`: `company-logo-fs_iv-v` for `fs_iv-v.svg`.
+
+The name of the file says for which models a logo is:
+
+| File          | Used for                                              |
+| ------------- | ----------------------------------------------------- |
+| `fs.svg`      | The fallback: every epoch that has no logo of its own |
+| `fs_vi.svg`   | Epoch VI                                              |
+| `fs_iv-v.svg` | Epochs IV and V                                       |
+
+A company with logos for some epochs also needs the fallback, and two
+logos can't be for the same epoch. A model of two epochs, such as
+`IV/V`, has the logo of the first one. A half epoch counts as the whole,
+and a museum model (`Vm`) has the fallback.
+
+A logo that is removed from the folder also disappears from the
+databases that have it, at the next start.
+
+The logos are trademarks of their owners, and only identify the companies
+of the models. They come from the SVG files of Wikipedia and Wikimedia
+Commons, made plain. The changes that can be seen:
+
+| Logo                          | Change                                       |
+| ----------------------------- | -------------------------------------------- |
+| `br`, `rhb`, `tper`           | The emblem only, without the text next to it |
+| `network-rail`, `fnm`, `sncf` | One colour in place of a gradient            |
+| `fse`                         | Simplified outlines                          |
+| `db-cargo`, `db-cargo-it`     | The logo of DB, which they use               |
+
+The epochs of the logos that have them:
+
+| Company | Logo        | In use                              |
+| ------- | ----------- | ----------------------------------- |
+| DB      | `db_iii-iv` | Deutsche Bundesbahn, until 1993     |
+| FS      | `fs`        | 1965-1982                           |
+| FS      | `fs_iv-v`   | 1982-1994, the "logo inclinato"     |
+| FS      | `fs_vi`     | Trenitalia                          |
+| FSE     | `fse_vi`    | Since the company belongs to the FS |
+| RENFE   | `renfe_v`   | From 1988                           |
 
 ## 7. Pull request checklist
 

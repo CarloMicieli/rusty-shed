@@ -23,6 +23,7 @@ function makeRollingStock(overrides: Partial<OwnedRollingStockView> = {}): Owned
     category: null,
     subcategory: null,
     control: null,
+    railwayCompanyId: null,
     railwayCompanyName: null,
     digital: null,
     depot: null,
@@ -67,6 +68,21 @@ function makeItem(overrides: Partial<CollectionItemView> = {}): CollectionItemVi
 // ---------------------------------------------------------------------------
 
 describe('collectionItemToCardData', () => {
+  it('has the railway company only when all the vehicles have the same one', () => {
+    const of = (slug: string) =>
+      makeRollingStock({
+        railwayCompanyId: `trn:railway-company:${slug}`,
+        railwayCompanyName: slug
+      });
+    const company = (rollingStocks: OwnedRollingStockView[]) =>
+      collectionItemToCardData(makeItem({ rollingStocks })).railwayCompany;
+
+    expect(company([of('fs'), of('fs')])).toEqual({ id: 'trn:railway-company:fs', name: 'fs' });
+    expect(company([of('fs'), of('db')])).toBeNull();
+    expect(company([makeRollingStock()])).toBeNull();
+    expect(company([])).toBeNull();
+  });
+
   it('maps all direct fields correctly', () => {
     const result = collectionItemToCardData(makeItem());
 

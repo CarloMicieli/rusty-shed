@@ -1,4 +1,5 @@
 <script lang="ts">
+  import RailwayCompanyLogo from '#lib/components/RailwayCompanyLogo.svelte';
   import type { SpecsSection } from '../specs-sections';
   import * as m from '#lib/paraglide/messages.js';
   import type { RollingStock } from '#lib/types/railway-model.ts';
@@ -10,6 +11,8 @@
 
   interface Props {
     units: { unit: RollingStock; fields: UnitFields }[];
+    /** The epoch of the model */
+    epoch: string | null;
     /** Whether the header of the section already names the company */
     isCompanyShared: boolean;
     editable: boolean;
@@ -20,6 +23,7 @@
 
   const {
     units,
+    epoch,
     isCompanyShared,
     editable,
     onOpenSpecs,
@@ -97,6 +101,7 @@
             class="col-span-2 flex min-w-0 flex-wrap items-center gap-x-2 pr-10 pl-6 @2xl:col-span-1 @2xl:p-0"
           >
             {#if !isCompanyShared}
+              <RailwayCompanyLogo companyId={unit.railway_company_id} {epoch} class="h-5 p-0.5" />
               <span class="text-sm text-muted-foreground">
                 <span aria-hidden="true">{getFlag(unit.country_code)}</span>
                 {unit.railway_company}

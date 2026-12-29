@@ -1,4 +1,4 @@
-use crate::catalog::domain::railway_company::RailwayCompany;
+use crate::catalog::domain::railway_company::{RailwayCompany, RailwayCompanyLogo};
 use crate::core::domain::domain_error::DomainError;
 
 /// Repository trait for managing Railway company data.
@@ -14,6 +14,9 @@ pub trait RailwayCompanyRepository: Send + Sync {
     /// - Returns the list of all [`RailwayCompany`]s in the database.
     /// - Returns a [`DomainError::DatabaseError`] if the query fails.
     async fn find_all(&mut self) -> Result<Vec<RailwayCompany>, DomainError>;
+
+    /// The logos of the railway companies that have one.
+    async fn find_logos(&mut self) -> Result<Vec<RailwayCompanyLogo>, DomainError>;
 }
 
 /// An extension trait that provides access to the `RailwayCompanyRepository`.

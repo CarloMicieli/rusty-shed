@@ -139,6 +139,7 @@ impl CollectionMapper {
                                 .control
                                 .as_deref()
                                 .and_then(|c| Control::from_str(c).ok()),
+                            railway_company_id: rs_row.railway_company_id.clone(),
                             railway_company_name: rs_row.railway_company_name.clone(),
                             country_code: rs_row.country_code.clone(),
                             category: rs_row
@@ -459,6 +460,7 @@ mod tests {
             road_number: None,
             livery: None,
             control: None,
+            railway_company_id: None,
             railway_company_name: None,
             country_code: None,
             category: None,
@@ -779,6 +781,7 @@ mod tests {
             road_number: None,
             livery: None,
             control: None,
+            railway_company_id: None,
             railway_company_name: None,
             country_code: None,
             category: None,
@@ -856,6 +859,7 @@ mod tests {
             road_number: None,
             livery: None,
             control: None,
+            railway_company_id: None,
             railway_company_name: None,
             country_code: None,
             category: None,
@@ -924,6 +928,7 @@ mod tests {
             road_number: None,
             livery: None,
             control: None,
+            railway_company_id: None,
             railway_company_name: None,
             country_code: None,
             category: None,
@@ -992,6 +997,7 @@ mod tests {
             road_number: None,
             livery: None,
             control: None,
+            railway_company_id: None,
             railway_company_name: None,
             country_code: None,
             category: None,

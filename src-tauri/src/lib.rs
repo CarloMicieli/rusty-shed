@@ -213,6 +213,7 @@ fn create_specta_builder() -> Builder<tauri::Wry> {
             liveries_command_handlers::update_livery,
             liveries_command_handlers::delete_livery,
             railway_companies_command_handlers::get_railway_companies,
+            railway_companies_command_handlers::get_railway_company_logos,
             catalogue_command_handlers::lookup_catalogue_model,
             catalog_command_handlers::create_railway_model,
             catalog_command_handlers::update_railway_model_text,

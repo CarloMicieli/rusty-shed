@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/svelte';
 import ManufacturerLogo from '#lib/components/ManufacturerLogo.svelte';
-import ManufacturerLogoSprite from '#lib/components/ManufacturerLogoSprite.svelte';
+import LogoSprite from '#lib/components/LogoSprite.svelte';
 import RailwayModelCardHeader from '#lib/features/catalog/components/RailwayModelCardHeader.svelte';
 import RailwayModelPreviewCard from '#lib/features/catalog/components/RailwayModelPreviewCard.svelte';
 import type { RailwayModelCardData } from '#lib/features/catalog/index.ts';
@@ -49,7 +49,7 @@ describe('ManufacturerLogo', () => {
 });
 
 it('puts the symbols into the page once', () => {
-  const { container } = render(ManufacturerLogoSprite);
+  const { container } = render(LogoSprite);
   expect(container.querySelectorAll('#logo-acme')).toHaveLength(1);
 });
 

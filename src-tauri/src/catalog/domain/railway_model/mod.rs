@@ -45,6 +45,7 @@ pub use coupling::Coupling;
 pub use coupling_socket::CouplingSocket;
 pub use dcc_interface::DccInterface;
 pub use delivery_date::DeliveryDate;
+pub use epoch::BaseEpoch;
 pub use epoch::Epoch;
 pub use epoch::EpochKind;
 pub use feature_flag::FeatureFlag;

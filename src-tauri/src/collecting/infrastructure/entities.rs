@@ -1,4 +1,5 @@
 use crate::catalog::domain::manufacturer::ManufacturerId;
+use crate::catalog::domain::railway_company::RailwayCompanyId;
 use crate::catalog::domain::railway_model::{
     Category, DccInterface, Epoch, PowerMethod, RailwayModelId, RollingStockId,
 };
@@ -90,6 +91,7 @@ pub struct OwnedRollingStockRow {
     pub road_number: Option<String>,
     pub livery: Option<String>,
     pub control: Option<String>,
+    pub railway_company_id: Option<RailwayCompanyId>,
     pub railway_company_name: Option<String>,
     pub country_code: Option<String>,
     pub category: Option<String>,

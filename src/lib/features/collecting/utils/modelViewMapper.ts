@@ -96,6 +96,7 @@ function toRollingStock(view: RollingStockView): RollingStock {
     ownedRollingStockId: '',
     currentCouplerId: null,
     railway_model_id: 0, // Not available from view
+    railway_company_id: view.railway.railwayCompanyId,
     railway_company: view.railway.display,
     country_code: view.railway.countryCode ?? null,
     series_code: view.seriesCode,

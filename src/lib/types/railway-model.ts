@@ -33,6 +33,8 @@ export interface RollingStock {
   ownedRollingStockId: string;
   currentCouplerId: string | null;
   railway_model_id: number;
+  /** Its logo is shown when it has one */
+  railway_company_id?: string | null;
   railway_company: string | null;
   country_code: string | null;
   series_code: string;
