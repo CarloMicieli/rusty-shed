@@ -77,11 +77,11 @@
 <div class="relative hidden w-64 items-center lg:flex xl:w-96">
   {#if search.isLoading}
     <Loader2
-      class="text-surface-400 pointer-events-none absolute left-3 z-10 animate-spin"
+      class="pointer-events-none absolute left-3 z-10 animate-spin text-muted-foreground"
       size={18}
     />
   {:else}
-    <Search class="text-surface-400 pointer-events-none absolute left-3 z-10" size={18} />
+    <Search class="pointer-events-none absolute left-3 z-10 text-muted-foreground" size={18} />
   {/if}
   <Input
     type="text"
@@ -99,29 +99,29 @@
   {#if showResults}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div
-      class="absolute top-full right-0 left-0 z-50 mt-1 max-h-80 overflow-y-auto rounded-xl border border-zinc-800 bg-layout-surface shadow-xl"
+      class="absolute top-full right-0 left-0 z-50 mt-1 max-h-80 overflow-y-auto rounded-xl border border-border bg-layout-surface shadow-xl"
       onmousedown={(e) => e.preventDefault()}
     >
       {#if search.isLoading}
-        <div class="px-4 py-3 text-xs text-zinc-500">{m.search_loading()}</div>
+        <div class="px-4 py-3 text-xs text-muted-foreground">{m.search_loading()}</div>
       {:else if search.error}
         <div class="px-4 py-3 text-xs text-destructive" role="alert">
           {getErrorMessage(search.error)}
         </div>
       {:else if results.length === 0}
-        <div class="px-4 py-3 text-xs text-zinc-500">{m.app_search_no_results()}</div>
+        <div class="px-4 py-3 text-xs text-muted-foreground">{m.app_search_no_results()}</div>
       {:else}
         {#each results as result (result.itemId)}
           <button
             type="button"
-            class="flex w-full items-start gap-3 px-4 py-3 text-left hover:bg-zinc-800/60"
+            class="flex w-full items-start gap-3 px-4 py-3 text-left hover:bg-surface-hover"
             onclick={() => openResult(result)}
           >
             <div class="min-w-0 flex-1">
-              <p class="truncate text-xs font-semibold text-zinc-200">
+              <p class="truncate text-xs font-semibold text-foreground">
                 {result.displayName || result.railwayModelId}
               </p>
-              <p class="truncate text-xs text-zinc-500">
+              <p class="truncate text-xs text-muted-foreground">
                 {result.manufacturerName}
                 <span class="font-mono">{result.productCode}</span> · {sourceLabel(result)}
               </p>
@@ -147,7 +147,7 @@
         <X size={24} />
       </Button>
       <div class="relative w-full">
-        <Search class="text-surface-400 absolute top-1/2 left-4 -translate-y-1/2" size={20} />
+        <Search class="absolute top-1/2 left-4 -translate-y-1/2 text-muted-foreground" size={20} />
         <Input
           type="text"
           value={query}
@@ -161,7 +161,7 @@
       </div>
 
       {#if search.isLoading}
-        <div class="text-surface-400 mt-8 text-center text-sm tracking-widest uppercase">
+        <div class="mt-8 text-center text-sm tracking-widest text-muted-foreground uppercase">
           {m.search_loading()}
         </div>
       {:else if search.error}
@@ -173,14 +173,14 @@
           {#each results as result (result.itemId)}
             <button
               type="button"
-              class="flex w-full items-start gap-3 rounded-lg border border-zinc-800 bg-zinc-900/40 px-4 py-3 text-left"
+              class="flex w-full items-start gap-3 rounded-lg border border-border bg-card px-4 py-3 text-left"
               onclick={() => openResult(result)}
             >
               <div class="min-w-0 flex-1">
-                <p class="truncate text-sm font-semibold text-zinc-200">
+                <p class="truncate text-sm font-semibold text-foreground">
                   {result.displayName || result.railwayModelId}
                 </p>
-                <p class="truncate text-xs text-zinc-500">
+                <p class="truncate text-xs text-muted-foreground">
                   {result.manufacturerName}
                   <span class="font-mono">{result.productCode}</span> · {sourceLabel(result)}
                 </p>
@@ -189,9 +189,11 @@
           {/each}
         </div>
       {:else if showResults}
-        <div class="text-surface-400 mt-8 text-center text-sm">{m.app_search_no_results()}</div>
+        <div class="mt-8 text-center text-sm text-muted-foreground">
+          {m.app_search_no_results()}
+        </div>
       {:else}
-        <div class="text-surface-400 mt-8 text-center text-sm tracking-widest uppercase">
+        <div class="mt-8 text-center text-sm tracking-widest text-muted-foreground uppercase">
           {m.app_search_instruction()}
         </div>
       {/if}
