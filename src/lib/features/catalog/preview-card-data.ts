@@ -29,6 +29,8 @@ export type DigitalFeature =
 export interface RailwayModelCardData {
   /** Unique identifier for the model */
   id: string;
+  /** Its logo is shown when it has one */
+  manufacturerId?: string | null;
   /** Manufacturer name (e.g., "A.C.M.E.", "Märklin") */
   manufacturer: string | null;
   /** Manufacturer's product code (e.g., "1236", "H0-2047") */

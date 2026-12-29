@@ -5,6 +5,7 @@
   import type { Language } from '#lib/bindings.ts';
   import { Badge } from '#lib/components/ui/badge/index.ts';
   import { Button } from '#lib/components/ui/button/index.ts';
+  import ManufacturerLogo from '#lib/components/ManufacturerLogo.svelte';
   import LanguageFallbackBadge from '#lib/components/LanguageFallbackBadge.svelte';
   import * as m from '#lib/paraglide/messages.js';
   import { MAX_DESCRIPTION_LENGTH, type ReferenceText } from '#lib/utils/localized-text.ts';
@@ -91,6 +92,7 @@
 
 <div class="min-w-0">
   <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+    <ManufacturerLogo manufacturerId={model.manufacturer_id} class="h-8" />
     <!-- Without a description, the title already says this -->
     {#if hasDescription}
       <span>{model.manufacturer}</span>

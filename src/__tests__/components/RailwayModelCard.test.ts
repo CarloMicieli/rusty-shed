@@ -204,6 +204,7 @@ describe('RailwayModelCard', () => {
     // Single-unit model fixture
     mockModelSingleUnit = {
       id: 'trn:railway-model:rivarossi:hr2873',
+      manufacturer_id: 'trn:manufacturer:acme',
       manufacturer: 'Rivarossi',
       product_code: 'HR2906',
       scale: 'H0',
@@ -245,6 +246,7 @@ describe('RailwayModelCard', () => {
     // Multi-unit model fixture (will be used in Phase 5 tests)
     _mockModelMultiUnit = {
       id: 'trn:railway-model:roco:72198',
+      manufacturer_id: 'trn:manufacturer:acme',
       manufacturer: 'Roco',
       product_code: '74141',
       scale: 'H0',

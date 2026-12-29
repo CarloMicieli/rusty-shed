@@ -167,6 +167,7 @@ describe('toRailwayModel', () => {
       const result = toRailwayModel(modelView);
 
       expect(result.id).toBe('trn:railway-model:test:001');
+      expect(result.manufacturer_id).toBe('mfr-1');
       expect(result.manufacturer).toBe('Roco');
       expect(result.product_code).toBe('79894');
     });

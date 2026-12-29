@@ -68,6 +68,7 @@ export function toRailwayModel(
 
   return {
     id: modelView.id,
+    manufacturer_id: modelView.manufacturer?.manufacturerId ?? null,
     manufacturer: modelView.manufacturer?.display ?? '—',
     product_code: modelView.productCode,
     scale: modelView.scale,

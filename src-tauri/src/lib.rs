@@ -198,6 +198,7 @@ fn create_specta_builder() -> Builder<tauri::Wry> {
             get_database_path,
             show_main_window,
             manufacturers_command_handlers::get_manufacturers,
+            manufacturers_command_handlers::get_manufacturer_logos,
             manufacturers_command_handlers::create_manufacturer,
             manufacturers_command_handlers::update_manufacturer,
             manufacturers_command_handlers::delete_manufacturer,

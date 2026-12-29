@@ -38,6 +38,7 @@ function makeItem(overrides: Partial<CollectionItemView> = {}): CollectionItemVi
     id: 'coll-1',
     railwayModel: {
       railwayModelId: 'trn:railway-model:marklin:3000',
+      manufacturerId: 'trn:manufacturer:acme',
       manufacturer: 'Märklin',
       productCode: '3000',
       scale: 'H0',
@@ -70,6 +71,7 @@ describe('collectionItemToCardData', () => {
     const result = collectionItemToCardData(makeItem());
 
     expect(result.id).toBe('trn:railway-model:marklin:3000');
+    expect(result.manufacturerId).toBe('trn:manufacturer:acme');
     expect(result.manufacturer).toBe('Märklin');
     expect(result.productCode).toBe('3000');
     expect(result.description).toBe('BR 89.0');

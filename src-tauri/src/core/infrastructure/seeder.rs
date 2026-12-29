@@ -1,4 +1,5 @@
 use crate::accessories::domain::railway_tracks::{TrackCode, TrackType};
+use crate::core::infrastructure::manufacturer_logos::SeedLogo;
 use crate::core::infrastructure::seed_files::{SeedFile, SeedFiles};
 use crate::core::infrastructure::unit_of_work::begin_write;
 use anyhow::Context;
@@ -25,7 +26,7 @@ pub async fn seed_file(pool: &SqlitePool, files: &SeedFiles, file: SeedFile) -> 
     let content = files.content(file);
     match file {
         SeedFile::RailwayCompanies => seed_railway_companies(pool, content).await,
-        SeedFile::Manufacturers => seed_manufacturers(pool, content).await,
+        SeedFile::Manufacturers => seed_manufacturers(pool, content, files.logos()).await,
         SeedFile::Decoders => seed_decoders(pool, content).await,
         SeedFile::TrackProducts => seed_track_products(pool, content).await,
         SeedFile::Sellers => seed_sellers(pool, content).await,
@@ -41,7 +42,11 @@ pub async fn seed_file(pool: &SqlitePool, files: &SeedFiles, file: SeedFile) -> 
     }
 }
 
-async fn seed_manufacturers(pool: &SqlitePool, content: &str) -> anyhow::Result<()> {
+async fn seed_manufacturers(
+    pool: &SqlitePool,
+    content: &str,
+    logos: &[SeedLogo],
+) -> anyhow::Result<()> {
     let mut rdr = ReaderBuilder::new()
         .has_headers(true)
         .from_reader(content.as_bytes());
@@ -106,6 +111,16 @@ async fn seed_manufacturers(pool: &SqlitePool, content: &str) -> anyhow::Result<
             .execute(&mut *tx)
             .await
             .context("Failed to execute manufacturer insert chunk")?;
+    }
+
+    // The user can't change a logo, so the manufacturers that are already there get it too
+    for logo in logos {
+        sqlx::query("UPDATE manufacturers SET logo_svg = ?2 WHERE id = ?1 AND logo_svg IS NOT ?2")
+            .bind(logo.manufacturer_id())
+            .bind(logo.symbol.trim())
+            .execute(&mut *tx)
+            .await
+            .with_context(|| format!("Failed to store the logo of {}", logo.slug))?;
     }
 
     // 6. Commit everything
@@ -983,6 +998,28 @@ mod tests {
             .await,
             ["imported|500|Mine"]
         );
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_give_a_logo_to_the_manufacturers_that_are_already_there(pool: SqlitePool) {
+        const LOGOS: &str =
+            "SELECT name || '|' || COALESCE(logo_svg, '-') FROM manufacturers ORDER BY id";
+        start(&pool).await;
+        execute(
+            &pool,
+            "UPDATE manufacturers SET name = 'Edited' WHERE id = 'trn:manufacturer:first';
+             DELETE FROM manufacturers WHERE id = 'trn:manufacturer:second';",
+        )
+        .await;
+
+        let files = SeedFiles::made_up()
+            .with_logo("first", "old")
+            .with_logo("second", "deleted");
+        start_with(&pool, files.clone()).await;
+        assert_eq!(texts(&pool, LOGOS).await, ["Edited|old", "Third|-"]);
+
+        start_with(&pool, files.with_logo("first", "new")).await;
+        assert_eq!(texts(&pool, LOGOS).await, ["Edited|new", "Third|-"]);
     }
 
     const EDIT_LIBRARY: &str =

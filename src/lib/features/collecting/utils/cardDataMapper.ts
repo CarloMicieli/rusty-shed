@@ -21,6 +21,7 @@ export function collectionItemToCardData(item: CollectionItemView): RailwayModel
 
   return {
     id: railwayModel.railwayModelId,
+    manufacturerId: railwayModel.manufacturerId,
     manufacturer: railwayModel.manufacturer,
     productCode: railwayModel.productCode,
     description: railwayModel.description,

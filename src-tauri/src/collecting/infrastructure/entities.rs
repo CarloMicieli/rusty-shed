@@ -51,6 +51,7 @@ pub struct CollectionItemRow {
     pub notes: Option<String>,
 
     pub category: Category,
+    pub manufacturer_id: ManufacturerId,
     pub manufacturer: String,
     pub product_code: String,
     pub scale: Scale,
