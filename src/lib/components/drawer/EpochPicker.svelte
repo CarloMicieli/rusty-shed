@@ -1,18 +1,19 @@
 <script lang="ts">
   import * as Tooltip from '#lib/components/ui/tooltip/index.ts';
+  import * as m from '#lib/paraglide/messages.js';
   import { BASE_EPOCHS, EPOCH_YEARS, type BaseEpoch } from '#lib/utils/epochs.ts';
 
   const HALF_EPOCHS = ['IIa', 'IIb', 'IIIa', 'IIIb', 'IVa', 'IVb', 'Va', 'Vb'] as const;
   const KNOWN_EPOCHS: readonly string[] = [...BASE_EPOCHS, ...HALF_EPOCHS];
 
-  const CONTEXTS: Record<BaseEpoch, string> = {
-    I: 'State Railways',
-    II: 'Large Network Era',
-    III: 'Post-War/Economic Miracle',
-    IV: 'International Standardization',
-    V: 'Privatization & High Speed',
-    Vm: 'Modern Transition',
-    VI: 'Current Era'
+  const CONTEXTS: Record<BaseEpoch, () => string> = {
+    I: m.epoch_context_i,
+    II: m.epoch_context_ii,
+    III: m.epoch_context_iii,
+    IV: m.epoch_context_iv,
+    V: m.epoch_context_v,
+    Vm: m.epoch_context_vm,
+    VI: m.epoch_context_vi
   };
 
   interface Props {
@@ -72,12 +73,12 @@
 
   {#snippet epochTooltip(epoch: BaseEpoch)}
     <div class="space-y-1.5">
-      <div class="text-sm font-bold text-orange-500">Epoch {epoch}</div>
+      <div class="text-sm font-bold text-orange-500">{m.epoch_tooltip_title({ epoch })}</div>
       <div class="font-mono text-xs text-zinc-300">
         {EPOCH_YEARS[epoch].start}–{EPOCH_YEARS[epoch].end ?? new Date().getFullYear()}
       </div>
       <p class="text-xs leading-snug text-zinc-400">
-        {CONTEXTS[epoch]}
+        {CONTEXTS[epoch]()}
       </p>
     </div>
   {/snippet}
