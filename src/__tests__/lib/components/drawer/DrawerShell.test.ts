@@ -343,7 +343,10 @@ describe('DrawerShell', () => {
     });
 
     const alert = screen.getByRole('alert');
-    const body = screen.getByText('Drawer body content').closest('.overflow-y-auto');
+    // Around the body and the band, which scroll together in small windows
+    const body = screen
+      .getByText('Drawer body content')
+      .closest<HTMLElement>('.max-sm\\:overflow-y-auto');
     expect(alert).toHaveTextContent('Something went wrong');
     expect(body).not.toBeNull();
     expect(body).not.toContainElement(alert);
