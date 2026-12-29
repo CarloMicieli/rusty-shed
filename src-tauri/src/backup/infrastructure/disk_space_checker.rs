@@ -65,8 +65,17 @@ pub fn check_available_space(path: &Path) -> Result<u64, ExportError> {
 
         // f_bavail: blocks available to unprivileged processes
         // f_frsize: fundamental filesystem block size in bytes
-        Ok(stat.f_bavail * stat.f_frsize)
+        Ok(available_bytes(stat.f_bavail, stat.f_frsize))
     }
+}
+
+/// The size in bytes of a number of blocks.
+///
+/// The fields of `statvfs` have 32 bits on 32-bit Android, so they are widened before they are
+/// multiplied: the product overflows them from 4 GB on.
+#[cfg(not(target_os = "windows"))]
+fn available_bytes(blocks: impl Into<u64>, block_size: impl Into<u64>) -> u64 {
+    blocks.into().saturating_mul(block_size.into())
 }
 
 /// Validate that there's enough disk space for export
@@ -94,6 +103,16 @@ pub fn validate_disk_space(path: &Path, estimated_size: u64) -> Result<(), Expor
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pretty_assertions::assert_eq;
+
+    #[cfg(not(target_os = "windows"))]
+    #[test]
+    fn it_should_count_more_than_4_gb_from_32_bit_fields() {
+        let blocks: u32 = 2 * 1024 * 1024;
+        let block_size: u32 = 4096;
+
+        assert_eq!(available_bytes(blocks, block_size), 8 * 1024 * 1024 * 1024);
+    }
 
     #[test]
     fn it_should_accept_sufficient_disk_space() {
