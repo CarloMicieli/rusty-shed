@@ -5,7 +5,9 @@
   import type { Language } from '#lib/bindings.ts';
   import { Badge } from '#lib/components/ui/badge/index.ts';
   import { Button } from '#lib/components/ui/button/index.ts';
+  import ManufacturerLogo from '#lib/components/ManufacturerLogo.svelte';
   import LanguageFallbackBadge from '#lib/components/LanguageFallbackBadge.svelte';
+  import { manufacturerLogos } from '#lib/state/manufacturer-logos.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { MAX_DESCRIPTION_LENGTH, type ReferenceText } from '#lib/utils/localized-text.ts';
   import TextReference from './TextReference.svelte';
@@ -30,6 +32,12 @@
   }: _Props = $props();
 
   const hasDescription = $derived(!!model.description?.trim());
+  /** The logo above the title already names the manufacturer */
+  const title = $derived(
+    !hasDescription && manufacturerLogos.find(model.manufacturer_id)
+      ? model.product_code
+      : modelTitle(model)
+  );
   const isSet = $derived(model.rolling_stock.length > 1);
 
   const currentLocale = getLocale() as Language;
@@ -91,9 +99,11 @@
 
 <div class="min-w-0">
   <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
-    <!-- Without a description, the title already says this -->
+    <!-- Without a description, the title says what the logo does not -->
+    <ManufacturerLogo manufacturerId={model.manufacturer_id} label={model.manufacturer} class="h-8">
+      {#if hasDescription}<span>{model.manufacturer}</span>{/if}
+    </ManufacturerLogo>
     {#if hasDescription}
-      <span>{model.manufacturer}</span>
       <span class="font-mono">{model.product_code}</span>
     {/if}
     {#if isSet}
@@ -138,10 +148,10 @@
           class="line-clamp-2 cursor-text rounded-sm text-left outline-none hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring"
           onclick={startDescriptionEditing}
         >
-          {modelTitle(model)}
+          {title}
         </button>
       {:else}
-        <span class="line-clamp-2">{modelTitle(model)}</span>
+        <span class="line-clamp-2">{title}</span>
       {/if}
     </h1>
     {#if editable && !hasDescription}

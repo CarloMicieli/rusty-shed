@@ -1,4 +1,5 @@
 use crate::accessories::domain::railway_tracks::{TrackCode, TrackType};
+use crate::core::infrastructure::logos::{LogoOwner, SeedLogo};
 use crate::core::infrastructure::seed_files::{SeedFile, SeedFiles};
 use crate::core::infrastructure::unit_of_work::begin_write;
 use anyhow::Context;
@@ -24,8 +25,13 @@ pub async fn seed(pool: &SqlitePool, files: &SeedFiles) -> anyhow::Result<()> {
 pub async fn seed_file(pool: &SqlitePool, files: &SeedFiles, file: SeedFile) -> anyhow::Result<()> {
     let content = files.content(file);
     match file {
-        SeedFile::RailwayCompanies => seed_railway_companies(pool, content).await,
-        SeedFile::Manufacturers => seed_manufacturers(pool, content).await,
+        SeedFile::RailwayCompanies => {
+            seed_railway_companies(pool, content).await?;
+            seed_railway_company_logos(pool, files.logos(LogoOwner::RailwayCompany)).await
+        }
+        SeedFile::Manufacturers => {
+            seed_manufacturers(pool, content, files.logos(LogoOwner::Manufacturer)).await
+        }
         SeedFile::Decoders => seed_decoders(pool, content).await,
         SeedFile::TrackProducts => seed_track_products(pool, content).await,
         SeedFile::Sellers => seed_sellers(pool, content).await,
@@ -41,7 +47,11 @@ pub async fn seed_file(pool: &SqlitePool, files: &SeedFiles, file: SeedFile) -> 
     }
 }
 
-async fn seed_manufacturers(pool: &SqlitePool, content: &str) -> anyhow::Result<()> {
+async fn seed_manufacturers(
+    pool: &SqlitePool,
+    content: &str,
+    logos: impl Iterator<Item = &SeedLogo>,
+) -> anyhow::Result<()> {
     let mut rdr = ReaderBuilder::new()
         .has_headers(true)
         .from_reader(content.as_bytes());
@@ -106,6 +116,16 @@ async fn seed_manufacturers(pool: &SqlitePool, content: &str) -> anyhow::Result<
             .execute(&mut *tx)
             .await
             .context("Failed to execute manufacturer insert chunk")?;
+    }
+
+    // The user can't change a logo, so the manufacturers that are already there get it too
+    for logo in logos {
+        sqlx::query("UPDATE manufacturers SET logo_svg = ?2 WHERE id = ?1 AND logo_svg IS NOT ?2")
+            .bind(logo.owner_id())
+            .bind(logo.symbol.trim())
+            .execute(&mut *tx)
+            .await
+            .with_context(|| format!("Failed to store the logo of {}", logo.name))?;
     }
 
     // 6. Commit everything
@@ -194,6 +214,39 @@ async fn seed_railway_companies(pool: &SqlitePool, content: &str) -> anyhow::Res
     // 4. Commit the transaction
     tx.commit().await.context("Failed to commit transaction")?;
 
+    Ok(())
+}
+
+/// Makes the stored logos of the railway companies the same as the ones of the seed.
+///
+/// The user can't change them, so nothing of theirs is lost.
+async fn seed_railway_company_logos(
+    pool: &SqlitePool,
+    logos: impl Iterator<Item = &SeedLogo>,
+) -> anyhow::Result<()> {
+    let mut tx = begin_write(pool)
+        .await
+        .context("Failed to start transaction")?;
+    sqlx::query("DELETE FROM railway_company_logos")
+        .execute(&mut *tx)
+        .await
+        .context("Failed to clear the logos of the railway companies")?;
+    for logo in logos {
+        let epochs = logo.epochs()?;
+        sqlx::query(
+            "INSERT INTO railway_company_logos (id, railway_company_id, first_epoch, last_epoch, logo_svg)
+             SELECT ?1, id, ?3, ?4, ?5 FROM railway_companies WHERE id = ?2",
+        )
+        .bind(logo.name.as_ref())
+        .bind(logo.owner_id())
+        .bind(epochs.map(|(first, _)| first))
+        .bind(epochs.map(|(_, last)| last))
+        .bind(logo.symbol.trim())
+        .execute(&mut *tx)
+        .await
+        .with_context(|| format!("Failed to store the logo {}", logo.name))?;
+    }
+    tx.commit().await.context("Failed to commit transaction")?;
     Ok(())
 }
 
@@ -982,6 +1035,68 @@ mod tests {
             )
             .await,
             ["imported|500|Mine"]
+        );
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_give_a_logo_to_the_manufacturers_that_are_already_there(pool: SqlitePool) {
+        const LOGOS: &str =
+            "SELECT name || '|' || COALESCE(logo_svg, '-') FROM manufacturers ORDER BY id";
+        start(&pool).await;
+        execute(
+            &pool,
+            "UPDATE manufacturers SET name = 'Edited' WHERE id = 'trn:manufacturer:first';
+             DELETE FROM manufacturers WHERE id = 'trn:manufacturer:second';",
+        )
+        .await;
+
+        let files = SeedFiles::made_up()
+            .with_logo(LogoOwner::Manufacturer, "first", "old")
+            .with_logo(LogoOwner::Manufacturer, "second", "deleted");
+        start_with(&pool, files.clone()).await;
+        assert_eq!(texts(&pool, LOGOS).await, ["Edited|old", "Third|-"]);
+
+        start_with(
+            &pool,
+            files.with_logo(LogoOwner::Manufacturer, "first", "new"),
+        )
+        .await;
+        assert_eq!(texts(&pool, LOGOS).await, ["Edited|new", "Third|-"]);
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_keep_the_logos_of_the_companies_like_the_seed(pool: SqlitePool) {
+        const LOGOS: &str = "SELECT id || '|' || railway_company_id || '|' ||
+             COALESCE(first_epoch || '-' || last_epoch, 'fallback') || '|' || logo_svg
+             FROM railway_company_logos ORDER BY id";
+        let with = |logos: &[(&str, &str)]| {
+            logos
+                .iter()
+                .fold(SeedFiles::made_up(), |files, (name, symbol)| {
+                    files.with_logo(LogoOwner::RailwayCompany, name, symbol)
+                })
+        };
+
+        start_with(
+            &pool,
+            with(&[("alfa", "old"), ("alfa_iv-v", "red"), ("none", "unknown")]),
+        )
+        .await;
+        assert_eq!(
+            texts(&pool, LOGOS).await,
+            [
+                "alfa|trn:railway-company:alfa|fallback|old",
+                "alfa_iv-v|trn:railway-company:alfa|4-5|red",
+            ]
+        );
+
+        start_with(&pool, with(&[("alfa", "new"), ("alfa_vi", "green")])).await;
+        assert_eq!(
+            texts(&pool, LOGOS).await,
+            [
+                "alfa|trn:railway-company:alfa|fallback|new",
+                "alfa_vi|trn:railway-company:alfa|6-6|green",
+            ]
         );
     }
 

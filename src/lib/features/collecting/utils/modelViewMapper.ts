@@ -68,6 +68,7 @@ export function toRailwayModel(
 
   return {
     id: modelView.id,
+    manufacturer_id: modelView.manufacturer?.manufacturerId ?? null,
     manufacturer: modelView.manufacturer?.display ?? '—',
     product_code: modelView.productCode,
     scale: modelView.scale,
@@ -95,6 +96,7 @@ function toRollingStock(view: RollingStockView): RollingStock {
     ownedRollingStockId: '',
     currentCouplerId: null,
     railway_model_id: 0, // Not available from view
+    railway_company_id: view.railway.railwayCompanyId,
     railway_company: view.railway.display,
     country_code: view.railway.countryCode ?? null,
     series_code: view.seriesCode,

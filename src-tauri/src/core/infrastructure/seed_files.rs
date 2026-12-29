@@ -1,5 +1,6 @@
 //! The CSV files of the folder `seed`: the records that come with the application.
 
+use crate::core::infrastructure::logos::{self, LogoOwner, SeedLogo};
 use anyhow::Context;
 use std::borrow::Cow;
 use std::fmt;
@@ -123,12 +124,18 @@ impl fmt::Display for SeedFile {
 
 /// The text of every file of the seed.
 #[derive(Clone)]
-pub struct SeedFiles([Cow<'static, str>; SeedFile::ALL.len()]);
+pub struct SeedFiles {
+    contents: [Cow<'static, str>; SeedFile::ALL.len()],
+    logos: Vec<SeedLogo>,
+}
 
 impl SeedFiles {
     /// The files that are compiled into the application.
     pub fn embedded() -> Self {
-        Self(SeedFile::ALL.map(|file| Cow::Borrowed(file.embedded())))
+        Self {
+            contents: SeedFile::ALL.map(|file| Cow::Borrowed(file.embedded())),
+            logos: logos::embedded(),
+        }
     }
 
     /// The files of a folder. One that isn't there is the one of the application.
@@ -141,7 +148,7 @@ impl SeedFiles {
             if path.exists() {
                 let content = std::fs::read_to_string(&path)
                     .with_context(|| format!("Failed to read {}", path.display()))?;
-                files.0[file as usize] = Cow::Owned(content);
+                files.contents[file as usize] = Cow::Owned(content);
                 found = true;
             }
         }
@@ -150,13 +157,35 @@ impl SeedFiles {
     }
 
     pub fn content(&self, file: SeedFile) -> &str {
-        &self.0[file as usize]
+        &self.contents[file as usize]
+    }
+
+    /// The logos, which are always the ones of the application.
+    pub fn logos(&self, owner: LogoOwner) -> impl Iterator<Item = &SeedLogo> {
+        self.logos.iter().filter(move |logo| logo.owner == owner)
+    }
+
+    /// Adds a logo, or replaces it.
+    #[cfg(test)]
+    pub fn with_logo(mut self, owner: LogoOwner, name: &str, symbol: &str) -> Self {
+        self.logos
+            .retain(|logo| (logo.owner, logo.name.as_ref()) != (owner, name));
+        self.logos.push(SeedLogo {
+            owner,
+            name: name.to_string().into(),
+            symbol: symbol.to_string().into(),
+        });
+        self
     }
 
     /// Files that have a header and no record.
     #[cfg(test)]
     pub fn empty() -> Self {
-        Self(SeedFile::ALL.map(|file| Cow::Owned(format!("{}\n", file.columns().join(",")))))
+        Self {
+            contents: SeedFile::ALL
+                .map(|file| Cow::Owned(format!("{}\n", file.columns().join(",")))),
+            logos: Vec::new(),
+        }
     }
 
     /// Valid files with a few records that don't exist, for the tests of the seeder.
@@ -226,7 +255,7 @@ impl SeedFiles {
     #[cfg(test)]
     pub fn with(mut self, file: SeedFile, records: &[&str]) -> Self {
         for record in records {
-            let content = self.0[file as usize].to_mut();
+            let content = self.contents[file as usize].to_mut();
             content.push_str(record);
             content.push('\n');
         }
@@ -237,7 +266,7 @@ impl SeedFiles {
     #[cfg(test)]
     pub fn replacing(mut self, file: SeedFile, from: &str, to: &str) -> Self {
         let content = self.content(file).replace(from, to);
-        self.0[file as usize] = Cow::Owned(content);
+        self.contents[file as usize] = Cow::Owned(content);
         self
     }
 }

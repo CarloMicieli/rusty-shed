@@ -187,6 +187,7 @@
   --foreground: hsl(0 0% 98%);
 
   --card: hsl(240 10% 7%);
+  --logo-ink: hsl(0 0% 98%); /* For the parts of the logos that are too dark on this theme */
   --card-foreground: hsl(0 0% 98%);
 
   --popover: hsl(240 10% 7%);

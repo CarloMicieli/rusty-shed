@@ -999,6 +999,7 @@ impl<'conn> CollectionRepository for SqliteCollectionRepository<'conn> {
 mod tests {
     use super::*;
     use crate::catalog::domain::manufacturer::ManufacturerId;
+    use crate::catalog::domain::railway_company::RailwayCompanyId;
     use crate::catalog::domain::railway_model::localized_field::LocalizedField;
     use crate::catalog::domain::railway_model::{
         Category, PowerMethod, ProductCode, RailwayModel, RollingStock,
@@ -1083,6 +1084,10 @@ mod tests {
         let railway_model = &collection_item.railway_model;
         assert_eq!(railway_model.railway_model_id, expected_railway_model_id);
         assert_eq!(railway_model.manufacturer, "ACME");
+        assert_eq!(
+            railway_model.manufacturer_id.to_string(),
+            "trn:manufacturer:acme"
+        );
         assert_eq!(railway_model.product_code, "60100");
         assert_eq!(railway_model.scale, Scale::H0);
         assert_eq!(railway_model.epoch, "IV".into());
@@ -1099,6 +1104,10 @@ mod tests {
                 .expect("valid rolling stock id");
         assert_eq!(rolling_stocks.id, expected_owned_rolling_stock_id);
         assert_eq!(rolling_stocks.rolling_stock_id, expected_rolling_stock_id);
+        assert_eq!(
+            rolling_stocks.railway_company_id,
+            Some(RailwayCompanyId::new_from_parts(&["fs"]))
+        );
         assert_eq!(
             rolling_stocks.notes,
             Some(String::from("My rolling stock notes go here"))

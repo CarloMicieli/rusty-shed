@@ -139,6 +139,7 @@ impl CollectionMapper {
                                 .control
                                 .as_deref()
                                 .and_then(|c| Control::from_str(c).ok()),
+                            railway_company_id: rs_row.railway_company_id.clone(),
                             railway_company_name: rs_row.railway_company_name.clone(),
                             country_code: rs_row.country_code.clone(),
                             category: rs_row
@@ -201,6 +202,7 @@ impl CollectionMapper {
             epoch: row.epoch,
             description: row.description,
             product_code: row.product_code,
+            manufacturer_id: row.manufacturer_id,
             manufacturer: row.manufacturer,
             railway_model_id: row.railway_model_id,
             power_method: row.power_method,
@@ -317,6 +319,7 @@ impl CollectionMapper {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::catalog::domain::manufacturer::ManufacturerId;
     use crate::catalog::domain::railway_model::{
         Category, DccInterface, PowerMethod, RailwayModelId, RollingStockId,
     };
@@ -422,6 +425,7 @@ mod tests {
             epoch: "VI".into(),
             description: "Some description".to_string(),
             product_code: "60100".to_string(),
+            manufacturer_id: ManufacturerId::new_from_parts(&["acme"]),
             manufacturer: "Acme".to_string(),
             railway_model_id: railway_model_id.clone(),
             added_date: NaiveDate::from_ymd_opt(2025, 12, 26).unwrap(),
@@ -456,6 +460,7 @@ mod tests {
             road_number: None,
             livery: None,
             control: None,
+            railway_company_id: None,
             railway_company_name: None,
             country_code: None,
             category: None,
@@ -745,6 +750,7 @@ mod tests {
             epoch: "VI".into(),
             description: "Some description".to_string(),
             product_code: "60100".to_string(),
+            manufacturer_id: ManufacturerId::new_from_parts(&["acme"]),
             manufacturer: "Acme".to_string(),
             railway_model_id: RailwayModelId::try_from("trn:railway-model:acme:60100").unwrap(),
             added_date: NaiveDate::from_ymd_opt(2025, 12, 26).unwrap(),
@@ -775,6 +781,7 @@ mod tests {
             road_number: None,
             livery: None,
             control: None,
+            railway_company_id: None,
             railway_company_name: None,
             country_code: None,
             category: None,
@@ -821,6 +828,7 @@ mod tests {
             epoch: "VI".into(),
             description: "Some description".to_string(),
             product_code: "60100".to_string(),
+            manufacturer_id: ManufacturerId::new_from_parts(&["acme"]),
             manufacturer: "Acme".to_string(),
             railway_model_id: RailwayModelId::try_from("trn:railway-model:acme:60100").unwrap(),
             added_date: NaiveDate::from_ymd_opt(2025, 12, 26).unwrap(),
@@ -851,6 +859,7 @@ mod tests {
             road_number: None,
             livery: None,
             control: None,
+            railway_company_id: None,
             railway_company_name: None,
             country_code: None,
             category: None,
@@ -888,6 +897,7 @@ mod tests {
             epoch: "VI".into(),
             description: "Some description".to_string(),
             product_code: "60100".to_string(),
+            manufacturer_id: ManufacturerId::new_from_parts(&["acme"]),
             manufacturer: "Acme".to_string(),
             railway_model_id: RailwayModelId::try_from("trn:railway-model:acme:60100").unwrap(),
             added_date: NaiveDate::from_ymd_opt(2025, 12, 26).unwrap(),
@@ -918,6 +928,7 @@ mod tests {
             road_number: None,
             livery: None,
             control: None,
+            railway_company_id: None,
             railway_company_name: None,
             country_code: None,
             category: None,
@@ -955,6 +966,7 @@ mod tests {
             epoch: "VI".into(),
             description: "Some description".to_string(),
             product_code: "60100".to_string(),
+            manufacturer_id: ManufacturerId::new_from_parts(&["acme"]),
             manufacturer: "Acme".to_string(),
             railway_model_id: RailwayModelId::try_from("trn:railway-model:acme:60100").unwrap(),
             added_date: NaiveDate::from_ymd_opt(2025, 12, 26).unwrap(),
@@ -985,6 +997,7 @@ mod tests {
             road_number: None,
             livery: None,
             control: None,
+            railway_company_id: None,
             railway_company_name: None,
             country_code: None,
             category: None,

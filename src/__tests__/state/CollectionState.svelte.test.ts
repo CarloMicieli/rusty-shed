@@ -46,6 +46,7 @@ function makeItem(
     id,
     railwayModel: {
       railwayModelId: `trn:railway-model:test:${id}`,
+      manufacturerId: 'trn:manufacturer:acme',
       manufacturer: overrides.manufacturer ?? 'Roco',
       productCode: overrides.productCode ?? `CODE-${id}`,
       description: overrides.description ?? `Model ${id}`,

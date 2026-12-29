@@ -139,6 +139,7 @@ describe('CollectionState (Read-Only)', () => {
         id: '1',
         railwayModel: {
           railwayModelId: 'model-1',
+          manufacturerId: 'trn:manufacturer:acme',
           manufacturer: 'Roco',
           productCode: '79894',
           description: 'BR 185 Electric Locomotive',
@@ -160,6 +161,7 @@ describe('CollectionState (Read-Only)', () => {
         id: '2',
         railwayModel: {
           railwayModelId: 'model-2',
+          manufacturerId: 'trn:manufacturer:acme',
           manufacturer: 'Märklin',
           productCode: '37712',
           description: 'ICE 3 High Speed Train',
@@ -181,6 +183,7 @@ describe('CollectionState (Read-Only)', () => {
         id: '3',
         railwayModel: {
           railwayModelId: 'model-3',
+          manufacturerId: 'trn:manufacturer:acme',
           manufacturer: 'Fleischmann',
           productCode: '4170',
           description: 'Tank Wagon',

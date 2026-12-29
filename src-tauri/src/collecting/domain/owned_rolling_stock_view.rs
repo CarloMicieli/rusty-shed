@@ -1,3 +1,4 @@
+use crate::catalog::domain::railway_company::RailwayCompanyId;
 use crate::catalog::domain::railway_model::{
     Control, CouplerTypeId, DccInterface, LengthOverBuffers, RollingStockId,
 };
@@ -49,6 +50,9 @@ pub struct OwnedRollingStockView {
 
     /// Control system derived from the catalog rolling stock data.
     pub control: Option<Control>,
+
+    /// The railway company, derived from the catalog rolling stock data.
+    pub railway_company_id: Option<RailwayCompanyId>,
 
     /// Railway company name derived from the catalog rolling stock data.
     pub railway_company_name: Option<String>,

@@ -5,6 +5,7 @@ import { createRawSnippet } from 'svelte';
 // ── Mocks ────────────────────────────────────────────────────
 
 const mockInvoke = vi.hoisted(() => vi.fn());
+const LOGO_COMMANDS = ['get_manufacturer_logos', 'get_railway_company_logos'];
 vi.mock('#lib/features/prototypes/PrototypeLibrary.svelte.ts', async (importOriginal) =>
   (await import('../mocks/prototype-library')).withPrototypeLibrary(importOriginal)
 );
@@ -172,6 +173,7 @@ function mockSuccessfulStartup() {
     if (command === 'show_main_window') return null;
     if (command === 'get_app_version') return '1.0.0';
     if (command === 'init_database') return null;
+    if (LOGO_COMMANDS.includes(command)) return [];
     return null;
   });
 }
@@ -241,6 +243,7 @@ describe('routes/+layout.svelte', () => {
   it('shows a "Startup Failed" error when init_database fails', async () => {
     mockInvoke.mockImplementation(async (command: string) => {
       if (command === 'show_main_window') return null;
+      if (LOGO_COMMANDS.includes(command)) return [];
       if (command === 'get_app_version') return '1.0.0';
       if (command === 'init_database') {
         throw { DatabaseError: { message: 'DB init error', error_id: 'e-1' } };
@@ -348,7 +351,7 @@ describe('routes/+layout.svelte', () => {
     mockInvoke.mockImplementation((command: string) =>
       command === 'init_database'
         ? new Promise((resolve) => (finishInit = resolve))
-        : Promise.resolve(null)
+        : Promise.resolve(LOGO_COMMANDS.includes(command) ? [] : null)
     );
 
     render(Layout, { children: createChildrenSnippet() });

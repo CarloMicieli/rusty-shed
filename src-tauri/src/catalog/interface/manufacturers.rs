@@ -1,10 +1,10 @@
 use crate::catalog::application::{
-    CreateManufacturer, CreateManufacturerInput, DeleteManufacturer, GetManufacturers,
-    MergeManufacturers, UpdateManufacturer, UpdateManufacturerInput,
+    CreateManufacturer, CreateManufacturerInput, DeleteManufacturer, GetManufacturerLogos,
+    GetManufacturers, MergeManufacturers, UpdateManufacturer, UpdateManufacturerInput,
 };
 use crate::catalog::domain::manufacturer::ManufacturerUowExt;
 use crate::catalog::domain::manufacturer::{
-    Manufacturer as DomainManufacturer, ManufacturerId, ManufacturerStatus,
+    Manufacturer as DomainManufacturer, ManufacturerId, ManufacturerLogo, ManufacturerStatus,
 };
 use crate::core::domain::address::parse_country_code;
 use crate::core::domain::domain_error::DomainError;
@@ -74,6 +74,22 @@ pub async fn get_manufacturers(
     state: tauri::State<'_, AppState>,
 ) -> Result<Vec<Manufacturer>, CommandError> {
     get_manufacturers_inner(&state).await
+}
+
+pub async fn get_manufacturer_logos_inner(
+    state: &AppState,
+) -> Result<Vec<ManufacturerLogo>, CommandError> {
+    let mut session = state.read_session().await?;
+    Ok(GetManufacturerLogos::execute(&mut session).await?)
+}
+
+/// Tauri command to retrieve the logos of the manufacturers that have one.
+#[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
+pub async fn get_manufacturer_logos(
+    state: tauri::State<'_, AppState>,
+) -> Result<Vec<ManufacturerLogo>, CommandError> {
+    get_manufacturer_logos_inner(&state).await
 }
 
 fn normalize_optional(value: Option<String>) -> Option<String> {
@@ -288,6 +304,30 @@ mod tests {
             website_url: None,
             country_code: None,
         }
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_return_only_the_logos_that_are_there(pool: SqlitePool) {
+        sqlx::raw_sql(
+            "INSERT INTO manufacturers (id, name, logo_svg) VALUES
+             ('trn:manufacturer:first', 'First', '<symbol/>'),
+             ('trn:manufacturer:second', 'Second', NULL)",
+        )
+        .execute(&pool)
+        .await
+        .expect("the manufacturers should be stored");
+
+        let logos = get_manufacturer_logos_inner(&app_state(pool))
+            .await
+            .expect("the logos should be read");
+
+        assert_eq!(
+            logos,
+            [ManufacturerLogo {
+                manufacturer_id: ManufacturerId::new_from_parts(&["first"]),
+                symbol: "<symbol/>".to_string(),
+            }]
+        );
     }
 
     #[sqlx::test(migrations = "./migrations")]

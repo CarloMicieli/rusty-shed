@@ -4,6 +4,7 @@
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import type { RollingStockId } from '#lib/bindings.ts';
+  import RailwayCompanyLogo from '#lib/components/RailwayCompanyLogo.svelte';
   import { Button } from '#lib/components/ui/button/index.ts';
   import {
     DccManagementState,
@@ -183,10 +184,14 @@
           <span>{m.rolling_stock_unit_count({ count: units.length })}</span>
           {#if shared.company && units[0].railway_company}
             <span aria-hidden="true">·</span>
-            <span>
-              <span aria-hidden="true">{getFlag(units[0].country_code)}</span>
-              {units[0].railway_company}
-            </span>
+            <span aria-hidden="true">{getFlag(units[0].country_code)}</span>
+            <RailwayCompanyLogo
+              companyId={units[0].railway_company_id}
+              epoch={model.era}
+              label={units[0].railway_company}
+            >
+              <span>{units[0].railway_company}</span>
+            </RailwayCompanyLogo>
           {/if}
           {#each sharedFields as field (field.id)}
             <span aria-hidden="true">·</span>
@@ -224,6 +229,7 @@
     {const { unit, fields } = $derived(unitsWithFields[0])}
     <RollingStockSingleUnit
       {unit}
+      epoch={model.era}
       {fields}
       {editable}
       onOpenSpecs={(section) => openSpecs(unit.id, section)}
@@ -233,6 +239,7 @@
   {:else if units.length > 0}
     <RollingStockMultiUnit
       units={unitsWithFields}
+      epoch={model.era}
       isCompanyShared={shared.company}
       {editable}
       onOpenSpecs={openSpecs}

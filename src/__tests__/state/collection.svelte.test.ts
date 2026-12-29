@@ -39,6 +39,7 @@ function makeItem(id: string) {
     id,
     railwayModel: {
       railwayModelId: `trn:railway-model:test:${id}`,
+      manufacturerId: 'trn:manufacturer:acme',
       manufacturer: 'Roco',
       productCode: `CODE-${id}`,
       description: `Model ${id}`,

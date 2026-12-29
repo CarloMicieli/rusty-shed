@@ -21,7 +21,9 @@ export function collectionItemToCardData(item: CollectionItemView): RailwayModel
 
   return {
     id: railwayModel.railwayModelId,
+    manufacturerId: railwayModel.manufacturerId,
     manufacturer: railwayModel.manufacturer,
+    railwayCompany: sharedCompany(rollingStocks),
     productCode: railwayModel.productCode,
     description: railwayModel.description,
     category: mapCategory(railwayModel.category),
@@ -36,6 +38,16 @@ export function collectionItemToCardData(item: CollectionItemView): RailwayModel
     unitCount: rollingStocks.length > 1 ? rollingStocks.length : null,
     digitalFeatures: extractDigitalFeatures(rollingStocks)
   };
+}
+
+/** The railway company of the vehicles, when they all have the same one */
+function sharedCompany(
+  rollingStocks: OwnedRollingStockView[]
+): RailwayModelCardData['railwayCompany'] {
+  const [first, ...others] = rollingStocks;
+  if (!first?.railwayCompanyId) return null;
+  const { railwayCompanyId: id, railwayCompanyName: name } = first;
+  return others.every((other) => other.railwayCompanyId === id) ? { id, name: name ?? '' } : null;
 }
 
 /**

@@ -1,4 +1,4 @@
-use crate::catalog::domain::manufacturer::{Manufacturer, ManufacturerId};
+use crate::catalog::domain::manufacturer::{Manufacturer, ManufacturerId, ManufacturerLogo};
 use crate::core::domain::domain_error::DomainError;
 
 /// Repository trait for managing Manufacturers data.
@@ -14,6 +14,9 @@ pub trait ManufacturerRepository: Send + Sync {
     /// - Returns the list of all [`Manufacturer`]s in the database.
     /// - Returns a [`DomainError::DatabaseError`] if the query fails.
     async fn find_all(&mut self) -> Result<Vec<Manufacturer>, DomainError>;
+
+    /// The logos of the manufacturers that have one.
+    async fn find_logos(&mut self) -> Result<Vec<ManufacturerLogo>, DomainError>;
 
     /// Fetch a manufacturer row by its ID.
     ///

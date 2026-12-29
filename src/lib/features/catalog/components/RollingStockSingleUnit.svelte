@@ -2,6 +2,7 @@
   import Plus from '@lucide/svelte/icons/plus';
   import Settings from '@lucide/svelte/icons/settings';
   import { Button } from '#lib/components/ui/button/index.ts';
+  import RailwayCompanyLogo from '#lib/components/RailwayCompanyLogo.svelte';
   import type { SpecsSection } from '../specs-sections';
   import * as m from '#lib/paraglide/messages.js';
   import type { RollingStock } from '#lib/types/railway-model.ts';
@@ -12,6 +13,8 @@
 
   interface Props {
     unit: RollingStock;
+    /** The epoch of the model */
+    epoch: string | null;
     fields: UnitFields;
     editable: boolean;
     onOpenSpecs: (section: SpecsSection) => void;
@@ -19,7 +22,15 @@
     deletePending?: boolean;
   }
 
-  const { unit, fields, editable, onOpenSpecs, onDelete, deletePending = false }: Props = $props();
+  const {
+    unit,
+    epoch,
+    fields,
+    editable,
+    onOpenSpecs,
+    onDelete,
+    deletePending = false
+  }: Props = $props();
 
   const shown = $derived(
     [fields.serviceLevel, ...fields.main, ...fields.recorded].filter((field) => field !== null)
@@ -32,7 +43,13 @@
       <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
         <span class="text-lg leading-none" aria-hidden="true">{getFlag(unit.country_code)}</span>
         {#if unit.railway_company}
-          <span class="text-sm text-muted-foreground">{unit.railway_company}</span>
+          <RailwayCompanyLogo
+            companyId={unit.railway_company_id}
+            {epoch}
+            label={unit.railway_company}
+          >
+            <span class="text-sm text-muted-foreground">{unit.railway_company}</span>
+          </RailwayCompanyLogo>
         {/if}
         <div class="min-w-0 font-mono font-bold">
           <EditableValue

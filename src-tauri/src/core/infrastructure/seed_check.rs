@@ -16,6 +16,7 @@ use crate::catalog::domain::railway_model::{
 use crate::core::domain::Language;
 use crate::core::domain::identifiers::Identifier;
 use crate::core::infrastructure::db::Database;
+use crate::core::infrastructure::logos::{EpochRange, LogoOwner};
 use crate::core::infrastructure::seed_files::{SeedFile, SeedFiles};
 use crate::core::infrastructure::seeder;
 use crate::core::infrastructure::unit_of_work::SqliteUnitOfWork;
@@ -117,6 +118,7 @@ pub async fn check_seed(files: &SeedFiles) -> anyhow::Result<SeedReport> {
     for table in &tables {
         check.table(table);
     }
+    check.logos(files);
     let mut problems = check.problems;
     problems.extend(import(&database.pool, files, &tables, &problems).await?);
     problems.extend(read_back(&database.pool, &problems).await?);
@@ -290,12 +292,60 @@ fn category(value: &str) -> Option<RollingStockCategory> {
     serde_json::from_value(value.into()).ok()
 }
 
+/// What is wrong with the logos of one company, taken together.
+fn problem_of_ranges(mut ranges: Vec<Option<EpochRange>>) -> Option<String> {
+    // The fallback comes first
+    ranges.sort_unstable();
+    if ranges.first().is_some_and(Option::is_some) {
+        return Some("logo: a logo without epochs is needed too, as the fallback".to_string());
+    }
+    let is_overlapping = ranges
+        .windows(2)
+        .any(|pair| matches!(pair, [Some((_, last)), Some((first, _))] if first <= last));
+    is_overlapping.then(|| "logo: two logos are for the same epoch".to_string())
+}
+
 struct Check<'a> {
     ids: &'a HashMap<SeedFile, HashSet<&'a str>>,
     problems: Vec<SeedProblem>,
 }
 
 impl Check<'_> {
+    fn logos(&mut self, files: &SeedFiles) {
+        for (owner, file) in [
+            (LogoOwner::RailwayCompany, SeedFile::RailwayCompanies),
+            (LogoOwner::Manufacturer, SeedFile::Manufacturers),
+        ] {
+            let mut epochs: HashMap<String, Vec<Option<EpochRange>>> = HashMap::new();
+            for logo in files.logos(owner) {
+                let id = logo.owner_id();
+                let message = if self.ids[&file].contains(id.as_str()) {
+                    logo.problem()
+                } else {
+                    Some(format!("logo: the owner is not in {file}"))
+                };
+                if message.is_none()
+                    && let Ok(range) = logo.epochs()
+                {
+                    epochs.entry(id.clone()).or_default().push(range);
+                }
+                self.logo_problem(file, id, message);
+            }
+            for (id, ranges) in epochs {
+                self.logo_problem(file, id, problem_of_ranges(ranges));
+            }
+        }
+    }
+
+    fn logo_problem(&mut self, file: SeedFile, id: String, message: Option<String>) {
+        self.problems.extend(message.map(|message| SeedProblem {
+            file,
+            row: None,
+            id: Some(id),
+            message,
+        }));
+    }
+
     fn table(&mut self, table: &Table) {
         self.header(table);
         for message in &table.unreadable {
@@ -627,6 +677,7 @@ async fn read_back(pool: &SqlitePool, known: &[SeedProblem]) -> anyhow::Result<V
 mod tests {
     use super::*;
     use pretty_assertions::assert_eq;
+    use rstest::rstest;
 
     async fn problems(files: SeedFiles) -> Vec<String> {
         let report = check_seed(&files).await.expect("the check should run");
@@ -700,6 +751,57 @@ mod tests {
                 "liveries.csv:3 [trn:livery:alfa-blue] en: a value is needed",
             ]
         );
+    }
+
+    #[tokio::test]
+    async fn it_should_report_the_logos_that_can_not_be_used() {
+        let files = SeedFiles::made_up()
+            .with_logo(
+                LogoOwner::Manufacturer,
+                "first",
+                r#"<symbol id="logo-first" viewBox="0 0 2 1"><path/></symbol>"#,
+            )
+            .with_logo(
+                LogoOwner::Manufacturer,
+                "second",
+                r#"<symbol id="logo-second" viewBox="0 0 2 1"><script/></symbol>"#,
+            )
+            .with_logo(
+                LogoOwner::Manufacturer,
+                "none",
+                r#"<symbol id="logo-none" viewBox="0 0 2 1"></symbol>"#,
+            );
+
+        assert_eq!(
+            problems(files).await,
+            [
+                "manufacturers.csv [trn:manufacturer:second] logo: the element `script` is not allowed",
+                "manufacturers.csv [trn:manufacturer:none] logo: the owner is not in manufacturers.csv",
+            ]
+        );
+    }
+
+    #[rstest]
+    #[case(&["alfa", "alfa_iv-v", "alfa_vi"], &[])]
+    #[case(&["none"], &["[trn:railway-company:none] logo: the owner is not in railway_companies.csv"])]
+    #[case(&["alfa", "alfa_vii"], &["[trn:railway-company:alfa] logo: `vii` is not an epoch, or a range such as `iv-v`"])]
+    #[case(&["alfa_vi"], &["[trn:railway-company:alfa] logo: a logo without epochs is needed too, as the fallback"])]
+    #[case(&["alfa", "alfa_iv-v", "alfa_v"], &["[trn:railway-company:alfa] logo: two logos are for the same epoch"])]
+    #[tokio::test]
+    async fn it_should_check_the_epochs_of_the_company_logos(
+        #[case] names: &[&str],
+        #[case] expected: &[&str],
+    ) {
+        let files = names.iter().fold(SeedFiles::made_up(), |files, name| {
+            let symbol = format!(r#"<symbol id="company-logo-{name}" viewBox="0 0 2 1"></symbol>"#);
+            files.with_logo(LogoOwner::RailwayCompany, name, &symbol)
+        });
+
+        let expected: Vec<String> = expected
+            .iter()
+            .map(|problem| format!("railway_companies.csv {problem}"))
+            .collect();
+        assert_eq!(problems(files).await, expected);
     }
 
     #[tokio::test]

@@ -121,6 +121,8 @@ describe('onboarding gate integration', () => {
       if (command === 'show_main_window') return null;
       if (command === 'get_app_version') return '1.0.0';
       if (command === 'init_database') return null;
+      if (command === 'get_manufacturer_logos') return [];
+      if (command === 'get_railway_company_logos') return [];
       return null;
     });
   });

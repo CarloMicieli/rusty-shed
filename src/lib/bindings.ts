@@ -19,6 +19,8 @@ export const commands = {
 	showMainWindow: (options?: InvokeOptions) => __TAURI_INVOKE<null>("show_main_window", undefined, options),
 	/** Tauri command to retrieve all manufacturers. */
 	getManufacturers: (options?: InvokeOptions) => __TAURI_INVOKE<Manufacturer_Serialize[]>("get_manufacturers", undefined, options),
+	/** Tauri command to retrieve the logos of the manufacturers that have one. */
+	getManufacturerLogos: (options?: InvokeOptions) => __TAURI_INVOKE<ManufacturerLogo[]>("get_manufacturer_logos", undefined, options),
 	createManufacturer: (args: CreateManufacturerArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<Manufacturer_Serialize>("create_manufacturer", { args }, options),
 	updateManufacturer: (args: UpdateManufacturerArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<Manufacturer_Serialize>("update_manufacturer", { args }, options),
 	deleteManufacturer: (id: ManufacturerId, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_manufacturer", { id }, options),
@@ -43,6 +45,8 @@ export const commands = {
 	deleteLivery: (id: LiveryId, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_livery", { id }, options),
 	/** Tauri command to retrieve all railway companies. */
 	getRailwayCompanies: (options?: InvokeOptions) => __TAURI_INVOKE<RailwayCompany_Serialize[]>("get_railway_companies", undefined, options),
+	/** Tauri command to retrieve the logos of the railway companies that have one. */
+	getRailwayCompanyLogos: (options?: InvokeOptions) => __TAURI_INVOKE<RailwayCompanyLogo_Serialize[]>("get_railway_company_logos", undefined, options),
 	/** Retrieves a model from the online catalogue set by the user, without saving it. */
 	lookupCatalogueModel: (args: LookupCatalogueModelArgs, options?: InvokeOptions) => __TAURI_INVOKE<CatalogueModelView_Serialize>("lookup_catalogue_model", { args }, options),
 	/** Tauri command to create a new railway model. */
@@ -1916,6 +1920,8 @@ export type CollectionItemView_Serialize = {
 export type CollectionRailwayModel = {
 	/**  The unique identifier of the railway model. */
 	railwayModelId: RailwayModelId,
+	/**  The unique identifier of the manufacturer. */
+	manufacturerId: ManufacturerId,
 	/**  The manufacturer of the railway model. */
 	manufacturer: string,
 	/**  The product code of the railway model. */
@@ -4307,6 +4313,19 @@ export type Manufacturer = Manufacturer_Serialize | Manufacturer_Deserialize;
  */
 export type ManufacturerId = string;
 
+/**
+ *  The logo of a manufacturer. It is read apart from the manufacturers, which are needed more
+ *  often than their logos.
+ */
+export type ManufacturerLogo = {
+	manufacturerId: ManufacturerId,
+	/**
+	 *  An SVG `<symbol>` with the id `logo-{slug}`, where the slug is the last part of the id of
+	 *  the manufacturer.
+	 */
+	symbol: string,
+};
+
 export type ManufacturerMergeResult = {
 	sourceId: string,
 	targetId: string,
@@ -4669,6 +4688,8 @@ export type OwnedRollingStockView_Deserialize = {
 	subcategory?: string | null,
 	/**  Control system derived from the catalog rolling stock data. */
 	control?: Control | null,
+	/**  The railway company, derived from the catalog rolling stock data. */
+	railwayCompanyId?: RailwayCompanyId | null,
 	/**  Railway company name derived from the catalog rolling stock data. */
 	railwayCompanyName?: string | null,
 	/**  Optional digital setup information if a decoder is installed. */
@@ -4719,6 +4740,8 @@ export type OwnedRollingStockView_Serialize = {
 	subcategory: string | null,
 	/**  Control system derived from the catalog rolling stock data. */
 	control: Control | null,
+	/**  The railway company, derived from the catalog rolling stock data. */
+	railwayCompanyId: RailwayCompanyId | null,
 	/**  Railway company name derived from the catalog rolling stock data. */
 	railwayCompanyName: string | null,
 	/**  Optional digital setup information if a decoder is installed. */
@@ -5625,6 +5648,31 @@ export type RailwayCompany = RailwayCompany_Serialize | RailwayCompany_Deseriali
  *  All identifiers are automatically slugified and validated.
  */
 export type RailwayCompanyId = string;
+
+/**  One of the logos of a railway company. The one without epochs is the fallback. */
+export type RailwayCompanyLogo = RailwayCompanyLogo_Serialize | RailwayCompanyLogo_Deserialize;
+
+/**  One of the logos of a railway company. The one without epochs is the fallback. */
+export type RailwayCompanyLogo_Deserialize = {
+	railwayCompanyId: RailwayCompanyId,
+	/**  The first epoch that has this logo, from 1 to 6. */
+	firstEpoch?: number | null,
+	/**  The last epoch that has this logo, from 1 to 6. */
+	lastEpoch?: number | null,
+	/**  An SVG `<symbol>` with an id of its own. */
+	symbol: string,
+};
+
+/**  One of the logos of a railway company. The one without epochs is the fallback. */
+export type RailwayCompanyLogo_Serialize = {
+	railwayCompanyId: RailwayCompanyId,
+	/**  The first epoch that has this logo, from 1 to 6. */
+	firstEpoch: number | null,
+	/**  The last epoch that has this logo, from 1 to 6. */
+	lastEpoch: number | null,
+	/**  An SVG `<symbol>` with an id of its own. */
+	symbol: string,
+};
 
 /**
  *  A railway company (operator or owner).

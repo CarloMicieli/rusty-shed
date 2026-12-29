@@ -3,6 +3,7 @@
   import { beforeNavigate } from '$app/navigation';
   import '../app.css';
   import './layout.css';
+  import LogoSprite from '#lib/components/LogoSprite.svelte';
   import SidebarNavigation from '#lib/components/SidebarNavigation.svelte';
   import BottomNavigation from '#lib/components/BottomNavigation.svelte';
   import DatabaseFailureView from '#lib/components/signal-failure/DatabaseFailureView.svelte';
@@ -11,6 +12,8 @@
   import { fade } from 'svelte/transition';
   import { GlobalDrawers, setGlobalDrawers } from '#lib/state/global-drawers.svelte.ts';
   import { AppStartup } from '#lib/state/startup.svelte.ts';
+  import { manufacturerLogos } from '#lib/state/manufacturer-logos.svelte.ts';
+  import { railwayCompanyLogos } from '#lib/state/railway-company-logos.svelte.ts';
   import { localeState } from '#lib/state/locale.svelte.ts';
   import { guardWindowClose, holdNavigation } from '#lib/navigation-guard.ts';
   import * as m from '#lib/paraglide/messages.js';
@@ -83,7 +86,9 @@
     Promise.all([
       dashboardState.loadBudget(),
       collectionState.fetchCollection(),
-      wishlistState.fetchWishlists()
+      wishlistState.fetchWishlists(),
+      manufacturerLogos.load(),
+      railwayCompanyLogos.load()
     ])
   );
 
@@ -137,6 +142,7 @@
 {:else if startup.phase === 'welcome'}
   <WelcomeWizard onComplete={() => void startup.finishWelcome()} />
 {:else}
+  <LogoSprite />
   <!-- Messages are not reactive: a new language redraws the app -->
   {#key localeState.activeLocale}
     <Tooltip.Provider>

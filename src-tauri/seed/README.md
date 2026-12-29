@@ -282,6 +282,92 @@ The command can't tell whether the data is true. Check these by hand:
   count, or permanent coupling. Leave optional fields empty if the
   information is not known and the schema permits it.
 
+## Manufacturer logos
+
+The folder `manufacturer_logos` has the logos of the manufacturers, one
+file for each. A manufacturer without a logo is shown by its name only.
+
+To add or replace a logo:
+
+1. Name the file like the last part of the id: `piko.svg` for
+   `trn:manufacturer:piko`.
+2. Put a single symbol in it, cropped to the logo and with a transparent
+   background: no white box, and holes instead of white shapes inside the
+   letters. White is only for what is white on a coloured shape.
+
+   ```svg
+   <symbol id="logo-piko" viewBox="0 0 1272 288"><path fill="#e3001b" d="…"/></symbol>
+   ```
+
+3. Use only shapes and `fill` attributes: no `<style>`, gradients, text,
+   images, links or scripts. Aim for less than 15 KB, for example with
+   SVGO.
+4. Check the logo on a dark and on a light background, as the application
+   has both themes. For a colour that is too dark on the dark one, such as
+   black or navy, write `fill="var(--logo-ink,#003082)"`: the dark theme
+   shows it in white, and the light theme in the colour given.
+5. Add a new file to the list in
+   `src-tauri/src/core/infrastructure/logos.rs`.
+6. Run `pnpm seed:check`.
+
+A changed logo also reaches the databases that already have the
+manufacturer, at the next start.
+
+The logos are trademarks of their owners, and only identify the makers of
+the models. Most were traced from the pictures on the
+[manufacturer page of modellbahnshop-lippe.com](https://www.modellbahnshop-lippe.com/Fabbricante/Prodotti/it/hersteller.html).
+The exceptions:
+
+| Logo          | Source                                                   |
+| ------------- | -------------------------------------------------------- |
+| `athearn`     | The SVG on athearn.com                                   |
+| `esu`         | Traced from a picture on esu.eu                          |
+| `ree-modeles` | Traced from ree-modeles.com, on an added dark background |
+
+## Railway company logos
+
+The folder `railway_company_logos` has the logos of the railway
+companies. The rules for the symbols are the same as above, but the id
+starts with `company-logo-`: `company-logo-fs_iv-v` for `fs_iv-v.svg`.
+
+The name of the file says for which models a logo is:
+
+| File          | Used for                                              |
+| ------------- | ----------------------------------------------------- |
+| `fs.svg`      | The fallback: every epoch that has no logo of its own |
+| `fs_vi.svg`   | Epoch VI                                              |
+| `fs_iv-v.svg` | Epochs IV and V                                       |
+
+A company with logos for some epochs also needs the fallback, and two
+logos can't be for the same epoch. A model of two epochs, such as
+`IV/V`, has the logo of the first one. A half epoch counts as the whole,
+and a museum model (`Vm`) has the fallback.
+
+A logo that is removed from the folder also disappears from the
+databases that have it, at the next start.
+
+The logos are trademarks of their owners, and only identify the companies
+of the models. They come from the SVG files of Wikipedia and Wikimedia
+Commons, made plain. The changes that can be seen:
+
+| Logo                          | Change                                       |
+| ----------------------------- | -------------------------------------------- |
+| `br`, `rhb`, `tper`           | The emblem only, without the text next to it |
+| `network-rail`, `fnm`, `sncf` | One colour in place of a gradient            |
+| `fse`                         | Simplified outlines                          |
+| `db-cargo`, `db-cargo-it`     | The logo of DB, which they use               |
+
+The epochs of the logos that have them:
+
+| Company | Logo        | In use                              |
+| ------- | ----------- | ----------------------------------- |
+| DB      | `db_iii-iv` | Deutsche Bundesbahn, until 1993     |
+| FS      | `fs`        | 1965-1982                           |
+| FS      | `fs_iv-v`   | 1982-1994, the "logo inclinato"     |
+| FS      | `fs_vi`     | Trenitalia                          |
+| FSE     | `fse_vi`    | Since the company belongs to the FS |
+| RENFE   | `renfe_v`   | From 1988                           |
+
 ## 7. Pull request checklist
 
 In the pull request description, include:
