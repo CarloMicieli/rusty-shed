@@ -32,7 +32,7 @@
       <tr>
         <th scope="col" class={headClass}>{m.track_piece()}</th>
         <th scope="col" class="{headClass} hidden @2xl:table-cell">{m.track_product_type()}</th>
-        <th scope="col" class="{headClass} w-32">{m.track_have_and_need()}</th>
+        <th scope="col" class="{headClass} w-24 @md:w-32">{m.track_have_and_need()}</th>
         <th scope="col" class="{headClass} w-16">
           <span class="sr-only">{m.track_inventory_actions()}</span>
         </th>
@@ -71,10 +71,14 @@
                     class="min-h-11 cursor-pointer rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-9"
                     onclick={() => onShow(item)}
                   >
-                    <span class="line-clamp-2 text-base font-medium text-foreground">{title}</span>
+                    <span
+                      class="line-clamp-4 text-base font-medium text-foreground @md:line-clamp-2"
+                    >
+                      {title}
+                    </span>
                   </button>
                   {#if product.description}
-                    <span class="line-clamp-1 text-muted-foreground">
+                    <span class="line-clamp-2 text-muted-foreground @md:line-clamp-1">
                       {product.manufacturer_name}
                       <span class="font-mono">{product.product_code}</span>
                     </span>

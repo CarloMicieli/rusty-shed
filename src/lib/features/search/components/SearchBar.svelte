@@ -134,7 +134,7 @@
             onclick={() => openResult(result)}
           >
             <div class="min-w-0 flex-1">
-              <p class="truncate text-xs font-semibold text-foreground">
+              <p class="line-clamp-2 text-xs font-semibold wrap-anywhere text-foreground">
                 {result.displayName || result.railwayModelId}
               </p>
               <p class="truncate text-xs text-muted-foreground">
@@ -218,7 +218,7 @@
               onclick={() => openResult(result)}
             >
               <div class="min-w-0 flex-1">
-                <p class="truncate text-sm font-semibold text-foreground">
+                <p class="line-clamp-3 text-sm font-semibold wrap-anywhere text-foreground">
                   {result.displayName || result.railwayModelId}
                 </p>
                 <p class="truncate text-xs text-muted-foreground">

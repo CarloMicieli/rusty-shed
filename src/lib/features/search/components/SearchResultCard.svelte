@@ -33,23 +33,25 @@
     {/if}
   </div>
 
-  <!-- Text content -->
-  <div class="min-w-0 flex-1">
-    <p class="truncate text-sm font-semibold text-foreground">
-      {result.displayName || result.railwayModelId}
-    </p>
-    <p class="truncate text-xs text-muted-foreground">
-      {result.manufacturerName}
-      <span class="font-mono">{result.productCode}</span>
-    </p>
-  </div>
+  <!-- In small windows the badge is below the text, which needs the space to tell the models apart -->
+  <div class="flex min-w-0 flex-1 flex-col items-start gap-2 sm:flex-row sm:items-center sm:gap-4">
+    <div class="w-full min-w-0 sm:flex-1">
+      <p class="line-clamp-3 text-sm font-semibold wrap-anywhere text-foreground sm:line-clamp-2">
+        {result.displayName || result.railwayModelId}
+      </p>
+      <p class="truncate text-xs text-muted-foreground">
+        {result.manufacturerName}
+        <span class="font-mono">{result.productCode}</span>
+      </p>
+    </div>
 
-  <!-- Source badge -->
-  <span
-    class="shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium text-foreground {isCollection
-      ? 'bg-primary/15'
-      : 'bg-rose-500/15'}"
-  >
-    {sourceLabel(result)}
-  </span>
+    <!-- Source badge -->
+    <span
+      class="shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium text-foreground {isCollection
+        ? 'bg-primary/15'
+        : 'bg-rose-500/15'}"
+    >
+      {sourceLabel(result)}
+    </span>
+  </div>
 </button>
