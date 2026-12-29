@@ -3,8 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import Harness from './EpochPickerHarness.svelte';
 
-/** The innermost button, as the base epochs are wrapped by the one of their tooltip. */
-const button = (name: string) => screen.getAllByRole('button', { name }).at(-1)!;
+const button = (name: string) => screen.getByRole('button', { name });
 const isSelected = (name: string) => button(name).classList.contains('bg-primary');
 
 describe('EpochPicker', () => {
@@ -34,6 +33,32 @@ describe('EpochPicker', () => {
     await userEvent.setup().click(button('IIIc'));
 
     expect(onchange).toHaveBeenCalledWith(null);
+  });
+
+  it('has one tab stop for each epoch', async () => {
+    render(Harness, { value: null, onchange: vi.fn() });
+    const user = userEvent.setup();
+
+    const stops: string[] = [];
+    for (let i = 0; i < 8; i++) {
+      await user.tab();
+      stops.push(document.activeElement?.textContent.trim() ?? '');
+    }
+
+    expect(stops).toEqual(['I', 'II', 'III', 'IV', 'V', 'Vm', 'VI', 'IIa']);
+  });
+
+  it('picks an epoch with the mouse and with the keyboard', async () => {
+    const onchange = vi.fn();
+    render(Harness, { value: null, onchange });
+    const user = userEvent.setup();
+
+    await user.click(button('III'));
+    expect(onchange).toHaveBeenLastCalledWith('III');
+
+    button('IV').focus();
+    await user.keyboard('{Enter}');
+    expect(onchange).toHaveBeenLastCalledWith('III/IV');
   });
 
   it('picks a half epoch in place of the current one', async () => {

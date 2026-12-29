@@ -47,11 +47,7 @@ describe('Mixed purchase', () => {
     await $('#purchase-item-1-product-code').setValue('E2E-194');
     await $('#purchase-item-1-description').setValue('Mixed locomotive');
     await select('purchase-item-1-category', 'Locomotives');
-    await press(
-      drawer.$(
-        './/button[@aria-describedby="epoch-tooltip-iv"][@type="button"][normalize-space()="IV"]'
-      )
-    );
+    await press(drawer.$('.//button[normalize-space()="IV"]'));
     await $('#purchase-item-1-price').setValue('100.00');
 
     await press(buttonIn(drawer, 'Add Another Item'));
