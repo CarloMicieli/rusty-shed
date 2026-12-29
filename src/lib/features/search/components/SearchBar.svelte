@@ -58,15 +58,20 @@
     clear();
   }
 
+  /** Opens the page with all the results */
+  function showAll() {
+    const path = `${resolve('search')}?q=${encodeURIComponent(query.trim())}`;
+    // The page searches again, and nothing may cover it
+    clearTimeout(timer);
+    search.reset();
+    showResults = false;
+    isExpanded = false;
+    void goto(path);
+  }
+
   function handleKeydown(e: KeyboardEvent) {
     if (e.key === 'Enter' && isSearchable(query)) {
-      const path = `${resolve('search')}?q=${encodeURIComponent(query.trim())}`;
-      // The page searches again, and nothing may cover it
-      clearTimeout(timer);
-      search.reset();
-      showResults = false;
-      isExpanded = false;
-      void goto(path);
+      showAll();
     } else if (e.key === 'Escape') {
       clear();
     }
@@ -169,7 +174,7 @@
           {getErrorMessage(search.error)}
         </div>
       {:else if results.length > 0}
-        <div class="mt-4 space-y-2">
+        <div class="mt-4 min-h-0 space-y-2 overflow-y-auto overscroll-contain">
           {#each results as result (result.itemId)}
             <button
               type="button"
@@ -188,6 +193,12 @@
             </button>
           {/each}
         </div>
+        <!-- Outside the list, so that it's visible wherever the list is scrolled to -->
+        {#if search.total > results.length}
+          <Button variant="outline" class="mt-4 w-full shrink-0" onclick={showAll}>
+            {m.search_show_all({ count: search.total })}
+          </Button>
+        {/if}
       {:else if showResults}
         <div class="mt-8 text-center text-sm text-muted-foreground">
           {m.app_search_no_results()}

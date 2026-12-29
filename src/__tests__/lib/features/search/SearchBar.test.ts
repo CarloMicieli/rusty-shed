@@ -21,7 +21,8 @@ const makeResult = (overrides: Partial<GlobalSearchResultView> = {}): GlobalSear
   ...overrides
 });
 
-const input = () => screen.getByRole('textbox');
+/** The field of large windows, also when the one of small windows is open */
+const input = () => screen.getAllByRole('textbox')[0];
 const type = (value: string) => fireEvent.input(input(), { target: { value } });
 
 /** Types and waits for the search to start */
@@ -112,6 +113,32 @@ describe('SearchBar', () => {
     await vi.advanceTimersByTimeAsync(300);
     expect(globalSearch).not.toHaveBeenCalled();
     expect(screen.queryByText('BR 88')).not.toBeInTheDocument();
+  });
+
+  it('tells on small windows how many results there are, and opens the page with all of them', async () => {
+    const results = Array.from({ length: 12 }, (_, i) => makeResult({ itemId: `item-${i}` }));
+    globalSearch.mockResolvedValue({ ...found(results), total: 25 });
+    const { container } = render(SearchBar);
+    await fireEvent.click(container.querySelector('button')!);
+    await searchFor('br 88');
+
+    await fireEvent.click(
+      await screen.findByRole('button', { name: m.search_show_all({ count: 25 }) })
+    );
+    expect(goto).toHaveBeenCalledExactlyOnceWith('/search?q=br%2088');
+    expect(screen.getAllByRole('textbox')).toHaveLength(1);
+  });
+
+  it('offers no other results when all of them are shown', async () => {
+    globalSearch.mockResolvedValue(found([makeResult()]));
+    const { container } = render(SearchBar);
+    await fireEvent.click(container.querySelector('button')!);
+    await searchFor('br 88');
+
+    expect(await screen.findAllByRole('button', { name: /^BR 88/ })).toHaveLength(2);
+    expect(
+      screen.queryByRole('button', { name: m.search_show_all({ count: 1 }) })
+    ).not.toBeInTheDocument();
   });
 
   it('says when nothing was found', async () => {

@@ -902,6 +902,7 @@
   "search_result_count": "Résultats trouvés : {count}",
   "search_results_shown": "{shown} sur {total} affichés",
   "search_show_more": "Afficher plus",
+  "search_show_all": "Afficher les {count} résultats",
   "search_min_length_hint": "Saisissez au moins 2 caractères pour rechercher",
   "search_loading": "Recherche…",
   "rolling_stock_create_drawer_title": "Ajouter un véhicule",
