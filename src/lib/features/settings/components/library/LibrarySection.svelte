@@ -233,8 +233,4 @@
       onCancel={() => (form = null)}
     />
   {/if}
-
-  {#snippet footer()}
-    <div class="text-xs text-muted-foreground">{m.quick_add_footer_hint()}</div>
-  {/snippet}
 </QuickAddShell>
