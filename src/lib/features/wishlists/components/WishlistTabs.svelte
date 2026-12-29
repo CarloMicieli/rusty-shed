@@ -122,7 +122,7 @@
             <span class="sr-only">{m.wishlist_header_default_badge()}</span>
           {/if}
           {wishlist.name}
-          <span class="text-muted-foreground tabular-nums">{wishlist.count}</span>
+          <span class="text-muted-foreground tabular-nums">{wishlist.openCount}</span>
         </button>
       {/each}
     </div>

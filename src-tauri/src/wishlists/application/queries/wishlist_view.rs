@@ -28,6 +28,8 @@ pub struct WishlistView {
     pub is_default: bool,
     /// Number of items contained in the wishlist (derived from `items` when present).
     pub count: i32,
+    /// How many of them are still to buy or on order.
+    pub open_count: i32,
     /// Timestamp of the last update for the wishlist.
     pub updated_at: DateTime<Utc>,
     /// Summed monetary totals per currency for the wishlist items.
@@ -45,6 +47,7 @@ impl From<WishlistPreview> for WishlistView {
     fn from(p: WishlistPreview) -> Self {
         let updated_at = DateTime::from_naive_utc_and_offset(p.updated_at, Utc);
         let count = p.count.clamp(0, i32::MAX as i64) as i32;
+        let open_count = p.open_count.clamp(0, i32::MAX as i64) as i32;
         let total_value = p
             .total_value
             .into_iter()
@@ -61,6 +64,7 @@ impl From<WishlistPreview> for WishlistView {
             notes: p.notes,
             is_default: p.is_default,
             count,
+            open_count,
             updated_at,
             total_value,
             items: None,
@@ -110,6 +114,7 @@ impl WishlistView {
                 })
             })
             .collect::<Result<Vec<_>, DomainError>>()?;
+        let open_count = items.iter().filter(|item| item.status.is_open()).count();
 
         Ok(WishlistView {
             id: w.id,
@@ -117,6 +122,7 @@ impl WishlistView {
             notes: w.notes,
             is_default: w.is_default,
             count: i32::try_from(items.len()).unwrap_or(i32::MAX),
+            open_count: i32::try_from(open_count).unwrap_or(i32::MAX),
             updated_at: w.metadata.updated_at,
             total_value: HashMap::new(),
             items: Some(items),
@@ -148,7 +154,8 @@ mod tests {
             name: "Preview".to_string(),
             notes: None,
             is_default: false,
-            count: 0,
+            count: 3,
+            open_count: 2,
             updated_at: NaiveDate::from_ymd_opt(2020, 1, 1)
                 .unwrap()
                 .and_hms_opt(0, 0, 0)
@@ -158,7 +165,7 @@ mod tests {
 
         let view: WishlistView = preview.into();
         assert!(view.items.is_none());
-        assert_eq!(view.count, 0);
+        assert_eq!((view.count, view.open_count), (3, 2));
     }
 
     fn wishlist_of(railway_model_id: &RailwayModelId) -> Wishlist {
@@ -184,6 +191,38 @@ mod tests {
             pending_events: Vec::new(),
             metadata: Metadata::default(),
         }
+    }
+
+    #[test]
+    fn it_should_count_the_open_items_of_a_view_apart() {
+        let id = RailwayModelId::try_from("trn:railway-model:acme:1").unwrap();
+        let model = WishlistRailwayModel {
+            railway_model_id: id.clone(),
+            manufacturer: "ACME".to_string(),
+            product_code: "1".to_string(),
+            description: "Tartaruga".to_string(),
+            scale: Scale::H0,
+            epoch: Epoch::from("IV"),
+            category: Category::Locomotives,
+            power_method: PowerMethod::DC,
+        };
+        let mut wishlist = wishlist_of(&id);
+        let item = wishlist.items[0].clone();
+        wishlist.items = [
+            WishlistStatus::Wanted,
+            WishlistStatus::OnOrder,
+            WishlistStatus::Purchased,
+            WishlistStatus::Ignored,
+        ]
+        .map(|status| WishlistItem {
+            status,
+            ..item.clone()
+        })
+        .to_vec();
+
+        let view = WishlistView::with_items(wishlist, vec![model]).unwrap();
+
+        assert_eq!((view.count, view.open_count), (4, 2));
     }
 
     #[test]

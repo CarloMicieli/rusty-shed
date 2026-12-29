@@ -32,6 +32,13 @@ pub enum WishlistStatus {
     Ignored,
 }
 
+impl WishlistStatus {
+    /// Whether the item is still to buy or on its way, as opposed to bought or ignored.
+    pub const fn is_open(&self) -> bool {
+        matches!(self, Self::Wanted | Self::OnOrder)
+    }
+}
+
 /// Garde validator for `WishlistStatus`.
 #[allow(dead_code)]
 pub fn validate_wishlist_status(value: &str, _ctx: &()) -> garde::Result {

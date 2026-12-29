@@ -38,10 +38,16 @@ vi.mock('#lib/components/index.ts', () => ({
   Badge: { name: 'Badge' }
 }));
 
+const lists = vi.hoisted(() => ({
+  defaultWishlist: null as { count: number; openCount: number } | null
+}));
+
 // Mock WishlistState
 vi.mock('#lib/features/wishlists/WishlistState.svelte.ts', () => ({
   getWishlistContext: () => ({
-    defaultWishlist: null,
+    get defaultWishlist() {
+      return lists.defaultWishlist;
+    },
     wishlists: [],
     fetchWishlists: mockFetchWishlists
   })
@@ -128,13 +134,13 @@ describe('BottomNavigation', () => {
     });
   });
 
-  it('displays badges for wishlist count', () => {
-    // This would require mocking the defaultWishlist context
-    // For now, test that the structure is ready for badges
-    const { container: _container } = render(BottomNavigation);
+  it('counts in a badge the models still to buy', () => {
+    lists.defaultWishlist = { count: 3, openCount: 2 };
+    render(BottomNavigation);
+    lists.defaultWishlist = null;
 
-    // Badge rendering is conditional, so we just verify the structure exists
-    expect(_container.querySelector('a')).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Wishlists/ })).toHaveTextContent(/2/);
+    expect(screen.getByRole('link', { name: /Wishlists/ })).not.toHaveTextContent(/3/);
   });
 
   it('uses responsive class for mobile-only display', () => {

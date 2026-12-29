@@ -14,6 +14,7 @@ const list = (id: string, name = id) => ({
   notes: null,
   isDefault: false,
   count: 0,
+  openCount: 0,
   items: []
 });
 

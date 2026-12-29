@@ -8927,7 +8927,10 @@ export type WishlistPreview_Deserialize = {
 	name: string,
 	notes?: string | null,
 	isDefault: boolean,
+	/**  Every item of the list, bought and ignored ones included. */
 	count: number,
+	/**  The items still to buy or on order. */
+	openCount: number,
 	updatedAt: string,
 	totalValue: Partial<{ [key in Currency]: number }>,
 };
@@ -8945,7 +8948,10 @@ export type WishlistPreview_Serialize = {
 	name: string,
 	notes: string | null,
 	isDefault: boolean,
+	/**  Every item of the list, bought and ignored ones included. */
 	count: number,
+	/**  The items still to buy or on order. */
+	openCount: number,
 	updatedAt: string,
 	totalValue: Partial<{ [key in Currency]: number }>,
 };
@@ -9042,6 +9048,8 @@ export type WishlistView_Deserialize = {
 	isDefault: boolean,
 	/**  Number of items contained in the wishlist (derived from `items` when present). */
 	count: number,
+	/**  How many of them are still to buy or on order. */
+	openCount: number,
 	/**  Timestamp of the last update for the wishlist. */
 	updatedAt: string,
 	/**  Summed monetary totals per currency for the wishlist items. */
@@ -9072,6 +9080,8 @@ export type WishlistView_Serialize = {
 	isDefault: boolean,
 	/**  Number of items contained in the wishlist (derived from `items` when present). */
 	count: number,
+	/**  How many of them are still to buy or on order. */
+	openCount: number,
 	/**  Timestamp of the last update for the wishlist. */
 	updatedAt: string,
 	/**  Summed monetary totals per currency for the wishlist items. */

@@ -162,10 +162,14 @@ pub async fn find_wishlist_previews(
             w.is_default,
             w.updated_at,
             COALESCE(item_counts.item_count, 0) as item_count,
+            COALESCE(item_counts.open_item_count, 0) as open_item_count,
             totals.totals_by_currency
         FROM wishlists w
         LEFT JOIN (
-            SELECT wishlist_id, COUNT(*) as item_count
+            SELECT
+                wishlist_id,
+                COUNT(*) as item_count,
+                COUNT(*) FILTER (WHERE status IN ('WANTED', 'ON_ORDER')) as open_item_count
             FROM wishlist_items
             GROUP BY wishlist_id
         ) item_counts ON item_counts.wishlist_id = w.id

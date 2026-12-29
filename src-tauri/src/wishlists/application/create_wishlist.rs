@@ -98,6 +98,7 @@ mod tests {
                 name: "New Wishlist".to_string(),
                 is_default: false,
                 count: 0,
+                open_count: 0,
                 notes: None,
                 total_value: std::collections::HashMap::new(),
                 updated_at: NaiveDate::from_ymd_opt(2016, 7, 8)

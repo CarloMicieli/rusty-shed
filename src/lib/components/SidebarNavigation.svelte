@@ -117,7 +117,7 @@
                   {#if !collapsed}
                     <span class="truncate tracking-wide">{item.label()}</span>
                     {#if item.id === 'wishlists' && defaultWishlist}
-                      <Badge variant="outline" class="ml-auto">{defaultWishlist.count}</Badge>
+                      <Badge variant="outline" class="ml-auto">{defaultWishlist.openCount}</Badge>
                     {/if}
                   {/if}
                 </a>

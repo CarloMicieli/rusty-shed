@@ -64,6 +64,7 @@ mod tests {
                 notes: None,
                 is_default: true,
                 count: 3,
+                open_count: 2,
                 updated_at: NaiveDateTime::default(),
                 total_value: HashMap::new(),
             }])

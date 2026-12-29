@@ -20,7 +20,10 @@ pub struct WishlistPreview {
     pub name: String,
     pub notes: Option<String>,
     pub is_default: bool,
+    /// Every item of the list, bought and ignored ones included.
     pub count: i64,
+    /// The items still to buy or on order.
+    pub open_count: i64,
     pub updated_at: NaiveDateTime,
     pub total_value: HashMap<Currency, i64>,
 }

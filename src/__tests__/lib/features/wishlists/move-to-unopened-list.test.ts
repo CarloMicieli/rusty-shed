@@ -24,8 +24,8 @@ beforeEach(() => {
     async (cmd: string, args: { id: string; input: { itemId: string } }) => {
       if (cmd === 'get_wishlists')
         return [
-          { id: 'a', name: 'A', isDefault: true, count: lists.a.length },
-          { id: 'b', name: 'B', isDefault: false, count: lists.b.length }
+          { id: 'a', name: 'A', isDefault: true, count: lists.a.length, openCount: lists.a.length },
+          { id: 'b', name: 'B', isDefault: false, count: lists.b.length, openCount: lists.b.length }
         ];
       if (cmd === 'get_wishlist_by_id') return { id: args.id, items: lists[args.id] };
       if (cmd === 'move_item_to_list') {
@@ -59,7 +59,7 @@ function holdNext(cmd: string) {
   return release;
 }
 const ids = (s: ReturnType<typeof createWishlistState>) => s.wishlistItems.map((i) => i.id).sort();
-const counts = (s: ReturnType<typeof createWishlistState>) => s.wishlists.map((w) => w.count);
+const counts = (s: ReturnType<typeof createWishlistState>) => s.wishlists.map((w) => w.openCount);
 
 it('counts the moved model once on the tabs', async () => {
   const s = createWishlistState();
