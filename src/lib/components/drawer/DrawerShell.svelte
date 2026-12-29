@@ -204,21 +204,24 @@
       {@render header({ requestClose: handleCloseRequest })}
     </div>
 
-    <!-- Optional sticky band (e.g. batch fields) -->
-    {#if stickyBand}
-      <div class="border-b border-border">
-        {@render stickyBand()}
-      </div>
-    {/if}
+    <!-- In small windows the band scrolls with the body, as it would leave little room for it -->
+    <div class="flex min-h-0 flex-1 flex-col max-sm:overflow-y-auto">
+      <!-- Optional sticky band (e.g. batch fields) -->
+      {#if stickyBand}
+        <div class="shrink-0 border-b border-border">
+          {@render stickyBand()}
+        </div>
+      {/if}
 
-    <!-- Scrollable body -->
-    <div
-      class={cn(
-        'flex-1 overflow-y-auto p-4 transition-opacity',
-        dimmed && 'pointer-events-none opacity-70'
-      )}
-    >
-      {@render children()}
+      <!-- Body -->
+      <div
+        class={cn(
+          'p-4 transition-opacity max-sm:shrink-0 sm:min-h-0 sm:flex-1 sm:overflow-y-auto',
+          dimmed && 'pointer-events-none opacity-70'
+        )}
+      >
+        {@render children()}
+      </div>
     </div>
 
     <!-- Outside the scrollable body, so that it's visible wherever the form is scrolled to -->
