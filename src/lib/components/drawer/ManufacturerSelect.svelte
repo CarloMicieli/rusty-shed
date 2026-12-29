@@ -3,7 +3,9 @@
   import * as Select from '#lib/components/ui/select/index.ts';
   import { Button } from '#lib/components/index.ts';
   import Plus from '@lucide/svelte/icons/plus';
+  import SelectOptionLabel from '#lib/components/SelectOptionLabel.svelte';
   import type { Manufacturer } from '#lib/bindings.ts';
+  import { manufacturerOptions } from '#lib/utils/favourite-options.ts';
 
   interface Props {
     manufacturerId: string | null;
@@ -27,9 +29,8 @@
     onQuickAdd
   }: Props = $props();
 
-  const selectedManufacturer = $derived(
-    manufacturers.find((manufacturer) => manufacturer.id === manufacturerId)
-  );
+  const options = $derived(manufacturerOptions(manufacturers));
+  const selectedOption = $derived(options.find(({ value }) => value === manufacturerId));
 </script>
 
 <div class="space-y-1">
@@ -56,8 +57,8 @@
             aria-invalid={error ? 'true' : undefined}
             aria-describedby={error ? `${id}-error` : undefined}
           >
-            {#if selectedManufacturer}
-              <span class="truncate">{selectedManufacturer.name}</span>
+            {#if selectedOption}
+              <span class="truncate"><SelectOptionLabel option={selectedOption} /></span>
             {:else}
               <span class="truncate text-muted-foreground">
                 {m.wishlist_modal_manufacturer_placeholder()}
@@ -65,8 +66,13 @@
             {/if}
           </Select.Trigger>
           <Select.Content>
-            {#each manufacturers as manufacturer (manufacturer.id)}
-              <Select.Item value={manufacturer.id} label={manufacturer.name} />
+            {#each options as option, index (option.value)}
+              {#if option.group && option.group !== options[index - 1]?.group}
+                <Select.Label>{option.group}</Select.Label>
+              {/if}
+              <Select.Item value={option.value} label={option.label}>
+                <SelectOptionLabel {option} />
+              </Select.Item>
             {/each}
           </Select.Content>
         </Select.Root>

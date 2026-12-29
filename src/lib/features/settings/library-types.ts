@@ -1,8 +1,8 @@
 import type { FormSeller } from '#lib/services/sellerAdapter.ts';
 
-export type LibraryTab = 'manufacturers' | 'sellers';
+export type LibraryTab = 'manufacturers' | 'railwayCompanies' | 'sellers';
 
-/** A manufacturer or a seller */
+/** A manufacturer, a railway company or a seller */
 export interface LibraryEntityRow {
   id: string;
   name: string;
@@ -10,8 +10,9 @@ export interface LibraryEntityRow {
   websiteUrl?: string | null;
   usageCount: number;
   isSystemSeeded: boolean;
-  /** Only sellers can be favourites. */
   isFavourite?: boolean;
+  /** Railway companies come with the application: they can only be favourites. */
+  isReadOnly?: boolean;
   /** All stored values of a seller, so an edit can keep the ones its form doesn't show. */
   seller?: FormSeller;
 }

@@ -45,6 +45,9 @@ pub struct ManufacturerRow {
 
     /// Whether this manufacturer is system-seeded (protected from deletion/rename).
     pub is_system_seeded: i64,
+
+    /// Whether the user chose this manufacturer as a favourite.
+    pub is_favourite: bool,
 }
 
 /// Row mapping for the `railway_companies` table.
@@ -81,6 +84,9 @@ pub struct RailwayCompanyRow {
     pub updated_at: NaiveDateTime,
     /// Row version for optimistic concurrency control.
     pub version: i64,
+
+    /// Whether the user chose this railway company as a favourite.
+    pub is_favourite: bool,
 }
 
 /// Row mapping for railway model queries with language-resolved text.

@@ -1,7 +1,8 @@
 <script lang="ts">
+  import { type ManufacturerChoice } from '#lib/utils/favourite-options.ts';
   import * as m from '#lib/paraglide/messages.js';
   import * as Dialog from '#lib/components/ui/dialog/index.ts';
-  import type { ManufacturerId, TrackProductView, UpdateTrackProductArgs } from '#lib/bindings.ts';
+  import type { TrackProductView, UpdateTrackProductArgs } from '#lib/bindings.ts';
   import { createDrawerForm } from '#lib/components/drawer/createDrawerForm.svelte.ts';
   import { getErrorMessage, type SafeResult } from '#lib/shared/domain/index.ts';
   import { NewTrackProduct } from './TrackPurchaseOptions.svelte';
@@ -27,7 +28,7 @@
 
   interface Props {
     open?: boolean;
-    manufacturers: Array<{ id: ManufacturerId; name: string }>;
+    manufacturers: ManufacturerChoice[];
     onClose?: () => void;
     /** Edits a product instead of adding one. Mount the dialog again for another product. */
     edit?: TrackProductEdit;

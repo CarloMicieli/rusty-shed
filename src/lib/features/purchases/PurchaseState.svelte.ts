@@ -14,6 +14,7 @@ type ProductKind = Exclude<PurchaseKind, 'RAILWAY_MODEL'>;
 interface Party {
   id: string;
   name: string;
+  isFavourite?: boolean;
 }
 
 /** What can be chosen in a purchase, and the recording of it */

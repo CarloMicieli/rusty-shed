@@ -73,17 +73,19 @@
       <Heart class={row.isFavourite ? 'fill-current' : ''} aria-hidden="true" />
     </Button>
   {/if}
-  {#each actions as { label, icon: Icon, disabled, run } (label)}
-    <Button
-      variant="ghost"
-      size="icon"
-      class="text-muted-foreground"
-      aria-label={label}
-      title={label}
-      {disabled}
-      onclick={() => run(row)}
-    >
-      <Icon aria-hidden="true" />
-    </Button>
-  {/each}
+  {#if !row.isReadOnly}
+    {#each actions as { label, icon: Icon, disabled, run } (label)}
+      <Button
+        variant="ghost"
+        size="icon"
+        class="text-muted-foreground"
+        aria-label={label}
+        title={label}
+        {disabled}
+        onclick={() => run(row)}
+      >
+        <Icon aria-hidden="true" />
+      </Button>
+    {/each}
+  {/if}
 </div>

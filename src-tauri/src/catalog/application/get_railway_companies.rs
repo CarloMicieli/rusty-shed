@@ -47,6 +47,7 @@ mod tests {
             country_code: None,
             metadata: Metadata::default(),
             period_of_activity: None,
+            is_favourite: false,
         };
 
         mock.expect_find_all().returning(move || {

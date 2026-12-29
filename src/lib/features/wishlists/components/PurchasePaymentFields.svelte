@@ -7,7 +7,7 @@
   import { regionalManager } from '#lib/state/regional.svelte.ts';
   import { CalendarDate } from '@internationalized/date';
   import type { Currency, SellerView } from '#lib/bindings.ts';
-  import { sellerOptions } from '#lib/utils/seller-options.ts';
+  import { sellerOptions } from '#lib/utils/favourite-options.ts';
 
   interface Props {
     priceAmount: number | null;

@@ -63,6 +63,7 @@ impl TryFrom<ManufacturerRow> for Manufacturer {
             status: row.status,
             website_url,
             is_system_seeded: row.is_system_seeded != 0,
+            is_favourite: row.is_favourite,
             metadata: Metadata {
                 version: u32::try_from(row.version).map_err(|error| {
                     DomainError::infrastructure(format!(
@@ -251,6 +252,7 @@ impl TryFrom<RailwayCompanyRow> for RailwayCompany {
                 updated_at,
             },
             period_of_activity,
+            is_favourite: row.is_favourite,
         })
     }
 }
@@ -401,6 +403,7 @@ mod tests {
                 updated_at: utc_timestamp,
                 version: 256,
                 is_system_seeded: 0,
+                is_favourite: true,
             };
 
             let domain = Manufacturer::try_from(row).expect("mapping should succeed");
@@ -408,6 +411,7 @@ mod tests {
             assert_eq!(domain.id, id);
             assert_eq!(domain.metadata.version, 256);
             assert_eq!(domain.name, "ACME Models");
+            assert!(domain.is_favourite);
             assert_eq!(domain.status, ManufacturerStatus::Active);
             assert_eq!(
                 domain.registered_company_name.as_deref(),
@@ -448,6 +452,7 @@ mod tests {
                     created_at: utc_timestamp,
                     updated_at: utc_timestamp,
                     version: 256,
+                    is_favourite: true,
                 };
 
                 let domain = RailwayCompany::try_from(row).expect("mapping should succeed");
@@ -455,6 +460,7 @@ mod tests {
                 assert_eq!(domain.id, railway_company_id);
                 assert_eq!(domain.metadata.version, 256);
                 assert_eq!(domain.name, "Name");
+                assert!(domain.is_favourite);
                 assert_eq!(
                     domain.registered_company_name.as_deref(),
                     Some("Registered Company Name")

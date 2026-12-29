@@ -10,7 +10,7 @@
   import * as m from '#lib/paraglide/messages.js';
   import { regionalManager } from '#lib/state/regional.svelte.ts';
   import { todayIsoDate } from '#lib/utils/local-date.ts';
-  import { sellerOptions } from '#lib/utils/seller-options.ts';
+  import { sellerOptions } from '#lib/utils/favourite-options.ts';
 
   const collectionState = getCollectionContext();
 

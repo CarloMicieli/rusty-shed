@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const { mockCommands } = vi.hoisted(() => ({
   mockCommands: {
     getManufacturers: vi.fn(),
+    getRailwayCompanies: () => Promise.resolve([]),
     getSellers: vi.fn(),
     updateManufacturer: vi.fn(),
     updateSeller: vi.fn()

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { railwayCompanyOptions } from '#lib/utils/favourite-options.ts';
   import { onMount, untrack } from 'svelte';
   import type { PrototypeView, RailwayCompany } from '#lib/bindings.ts';
   import { Button, Checkbox } from '#lib/components/index.ts';
@@ -99,7 +100,7 @@
     required
     isSearchable
     placeholder={m.form_new_model_select_placeholder()}
-    options={companies.map((company) => ({ value: company.id, label: company.name }))}
+    options={railwayCompanyOptions(companies)}
     bind:value={form.values.companyId}
     error={form.errors.companyId}
   />

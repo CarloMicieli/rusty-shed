@@ -43,6 +43,7 @@
 
   const tabs = [
     { value: 'manufacturers', label: m.settings_library_tab_manufacturers() },
+    { value: 'railwayCompanies', label: m.settings_library_tab_railway_companies() },
     { value: 'sellers', label: m.settings_library_tab_sellers() }
   ];
 </script>

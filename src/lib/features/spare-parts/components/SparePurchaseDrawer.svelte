@@ -33,7 +33,7 @@
   import { spareProductTitle, sparePartsErrorMessage } from '../utils/spare-parts';
   import { SparePurchaseOptions } from './SparePartsFormStates.svelte';
   import SpareProductDrawer from './SpareProductDrawer.svelte';
-  import { sellerOptions } from '#lib/utils/seller-options.ts';
+  import { sellerOptions } from '#lib/utils/favourite-options.ts';
 
   interface Props {
     open?: boolean;

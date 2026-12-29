@@ -29,6 +29,9 @@ pub struct Manufacturer {
     /// Whether this manufacturer is system-seeded (protected from deletion/rename).
     pub is_system_seeded: bool,
 
+    /// Whether the user chose this manufacturer as a favourite.
+    pub is_favourite: bool,
+
     /// Metadata about the manufacturer (creation date, version, last updated).
     #[serde(skip)]
     pub metadata: Metadata,

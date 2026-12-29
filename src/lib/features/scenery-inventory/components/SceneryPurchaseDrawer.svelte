@@ -28,7 +28,7 @@
   import { sceneryTitle } from '../utils/scenery-items';
   import { SceneryPurchaseOptions } from './SceneryFormStates.svelte';
   import SceneryProductDrawer from './SceneryProductDrawer.svelte';
-  import { sellerOptions } from '#lib/utils/seller-options.ts';
+  import { sellerOptions } from '#lib/utils/favourite-options.ts';
 
   interface Props {
     open?: boolean;

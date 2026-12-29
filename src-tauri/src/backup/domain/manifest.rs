@@ -151,6 +151,9 @@ pub struct ManufacturerRecord {
     pub state_region: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub postal_code: Option<String>,
+    /// Only there when it is true
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub is_favourite: Option<bool>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
@@ -166,6 +169,9 @@ pub struct RailwayCompanyRecord {
     pub operating_since: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub operating_until: Option<String>,
+    /// Only there when it is true
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub is_favourite: Option<bool>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type, Default)]

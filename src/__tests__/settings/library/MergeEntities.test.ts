@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const { mockCommands, mockToaster } = vi.hoisted(() => ({
   mockCommands: {
     getManufacturers: vi.fn(),
+    getRailwayCompanies: () => Promise.resolve([]),
     getSellers: vi.fn(),
     mergeManufacturers: vi.fn(),
     mergeSellers: vi.fn()
@@ -40,6 +41,7 @@ describe('MergeEntities', () => {
             isSystemSeeded: false
           }
         ],
+        headings: { favourites: 'Favourites', others: 'Others' },
         targetId: null,
         onTargetChange: vi.fn(),
         onOpenChange: vi.fn(),
@@ -73,6 +75,7 @@ describe('MergeEntities', () => {
             isSystemSeeded: false
           }
         ],
+        headings: { favourites: 'Favourites', others: 'Others' },
         targetId: null,
         onTargetChange: vi.fn(),
         onOpenChange: vi.fn(),
@@ -102,6 +105,7 @@ describe('MergeEntities', () => {
             isSystemSeeded: false
           }
         ],
+        headings: { favourites: 'Favourites', others: 'Others' },
         targetId: null,
         onTargetChange,
         onOpenChange: vi.fn(),

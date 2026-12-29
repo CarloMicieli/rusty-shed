@@ -4,6 +4,7 @@
   import * as m from '#lib/paraglide/messages.js';
   import type { PurchaseItemForm } from '#lib/schemas/purchase-form.ts';
   import { categoryOptions } from '#lib/utils/enum-options.ts';
+  import { manufacturerOptions, type ManufacturerChoice } from '#lib/utils/favourite-options.ts';
 
   interface Props {
     item: PurchaseItemForm;
@@ -11,7 +12,7 @@
     id: string;
     symbol: string;
     errorFor: (field: keyof PurchaseItemForm) => string | undefined;
-    manufacturers: { id: string; name: string }[];
+    manufacturers: ManufacturerChoice[];
     disabled: boolean;
     onAddManufacturer: () => void;
   }
@@ -31,7 +32,7 @@
   <FormSelect
     id={`${id}-manufacturer`}
     label={m.purchase_item_manufacturer_label()}
-    options={manufacturers.map(({ id: value, name: label }) => ({ value, label }))}
+    options={manufacturerOptions(manufacturers)}
     bind:value={item.manufacturerId}
     placeholder={m.purchase_item_manufacturer_placeholder()}
     error={errorFor('manufacturerId')}

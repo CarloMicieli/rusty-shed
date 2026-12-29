@@ -876,6 +876,24 @@ impl SqliteImportRepository {
             added += 1;
         }
 
+        // Also those that were here already. The archive never removes a favourite.
+        for manufacturer in data
+            .manufacturers
+            .iter()
+            .filter(|manufacturer| manufacturer.is_favourite == Some(true))
+        {
+            sqlx::query(
+                "UPDATE manufacturers SET is_favourite = 1 WHERE id = \
+                 (SELECT id FROM manufacturers WHERE id = ?1 OR LOWER(name) = LOWER(?2) \
+                  ORDER BY id = ?1 DESC LIMIT 1)",
+            )
+            .bind(&manufacturer.id)
+            .bind(&manufacturer.name)
+            .execute(&mut **tx)
+            .await
+            .map_err(|e| BackupError::DatabaseError(e.to_string()))?;
+        }
+
         Ok(added)
     }
 
@@ -922,6 +940,24 @@ impl SqliteImportRepository {
                 continue;
             }
             added += 1;
+        }
+
+        // Also those that were here already. The archive never removes a favourite.
+        for company in data
+            .railway_companies
+            .iter()
+            .filter(|company| company.is_favourite == Some(true))
+        {
+            sqlx::query(
+                "UPDATE railway_companies SET is_favourite = 1 WHERE id = \
+                 (SELECT id FROM railway_companies WHERE id = ?1 OR LOWER(name) = LOWER(?2) \
+                  ORDER BY id = ?1 DESC LIMIT 1)",
+            )
+            .bind(&company.id)
+            .bind(&company.name)
+            .execute(&mut **tx)
+            .await
+            .map_err(|e| BackupError::DatabaseError(e.to_string()))?;
         }
 
         Ok(added)
@@ -3080,6 +3116,7 @@ mod tests {
                 city: None,
                 state_region: None,
                 postal_code: None,
+                is_favourite: None,
             });
 
         data.railway_companies.push(RailwayCompanyRecord {
@@ -3089,6 +3126,7 @@ mod tests {
             status: Some("ACTIVE".to_string()),
             operating_since: None,
             operating_until: None,
+            is_favourite: None,
         });
 
         data.railway_models.push(RailwayModelRecord {
@@ -3488,6 +3526,7 @@ mod tests {
                 city: None,
                 state_region: None,
                 postal_code: None,
+                is_favourite: None,
             });
 
         data.railway_companies.push(RailwayCompanyRecord {
@@ -3497,6 +3536,7 @@ mod tests {
             status: Some("ACTIVE".to_string()),
             operating_since: None,
             operating_until: None,
+            is_favourite: None,
         });
 
         data.railway_models.push(RailwayModelRecord {

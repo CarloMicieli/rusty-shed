@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const commands = vi.hoisted(() => ({
   getManufacturers: vi.fn(),
+  getRailwayCompanies: () => Promise.resolve([]),
   getSellers: vi.fn(),
   createManufacturer: vi.fn(),
   updateManufacturer: vi.fn(),

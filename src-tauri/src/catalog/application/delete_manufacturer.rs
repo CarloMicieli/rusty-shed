@@ -71,6 +71,7 @@ mod tests {
             status: ManufacturerStatus::Active,
             website_url: None,
             is_system_seeded,
+            is_favourite: false,
             metadata: Metadata::default(),
         }
     }

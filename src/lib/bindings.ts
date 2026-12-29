@@ -21,6 +21,8 @@ export const commands = {
 	getManufacturers: (options?: InvokeOptions) => __TAURI_INVOKE<Manufacturer_Serialize[]>("get_manufacturers", undefined, options),
 	/** Tauri command to retrieve the logos of the manufacturers that have one. */
 	getManufacturerLogos: (options?: InvokeOptions) => __TAURI_INVOKE<ManufacturerLogo[]>("get_manufacturer_logos", undefined, options),
+	/** Tauri command to add a manufacturer to the favourites, or remove it. */
+	setManufacturerFavourite: (id: ManufacturerId, isFavourite: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_manufacturer_favourite", { id, isFavourite }, options),
 	createManufacturer: (args: CreateManufacturerArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<Manufacturer_Serialize>("create_manufacturer", { args }, options),
 	updateManufacturer: (args: UpdateManufacturerArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<Manufacturer_Serialize>("update_manufacturer", { args }, options),
 	deleteManufacturer: (id: ManufacturerId, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_manufacturer", { id }, options),
@@ -47,6 +49,8 @@ export const commands = {
 	getRailwayCompanies: (options?: InvokeOptions) => __TAURI_INVOKE<RailwayCompany_Serialize[]>("get_railway_companies", undefined, options),
 	/** Tauri command to retrieve the logos of the railway companies that have one. */
 	getRailwayCompanyLogos: (options?: InvokeOptions) => __TAURI_INVOKE<RailwayCompanyLogo_Serialize[]>("get_railway_company_logos", undefined, options),
+	/** Tauri command to add a railway company to the favourites, or remove it. */
+	setRailwayCompanyFavourite: (id: RailwayCompanyId, isFavourite: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_railway_company_favourite", { id, isFavourite }, options),
 	/** Retrieves a model from the online catalogue set by the user, without saving it. */
 	lookupCatalogueModel: (args: LookupCatalogueModelArgs, options?: InvokeOptions) => __TAURI_INVOKE<CatalogueModelView_Serialize>("lookup_catalogue_model", { args }, options),
 	/** Tauri command to create a new railway model. */
@@ -4348,6 +4352,7 @@ export type Manufacturer_Deserialize = {
 	status: ManufacturerStatus,
 	websiteUrl?: string | null,
 	isSystemSeeded: boolean,
+	isFavourite: boolean,
 	usageCount: number,
 };
 
@@ -4360,6 +4365,7 @@ export type Manufacturer_Serialize = {
 	status: ManufacturerStatus,
 	websiteUrl: string | null,
 	isSystemSeeded: boolean,
+	isFavourite: boolean,
 	usageCount: number,
 };
 
@@ -5694,6 +5700,8 @@ export type RailwayCompany_Deserialize = {
 	countryCode?: string | null,
 	/**  The period of activity of the railway company (nullable). */
 	periodOfActivity?: PeriodOfActivity_Deserialize | null,
+	/**  Whether the user chose this railway company as a favourite. */
+	isFavourite: boolean,
 };
 
 /**
@@ -5716,6 +5724,8 @@ export type RailwayCompany_Serialize = {
 	countryCode: string | null,
 	/**  The period of activity of the railway company (nullable). */
 	periodOfActivity: PeriodOfActivity_Serialize | null,
+	/**  Whether the user chose this railway company as a favourite. */
+	isFavourite: boolean,
 };
 
 /**  A detail of a railway model that can be missing, and be filled in later. */

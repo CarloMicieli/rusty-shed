@@ -291,7 +291,7 @@ async fn export_manufacturers_if_needed(
 
     let rows = sqlx::query(
         "SELECT id, name, registered_company_name, country_code, status, website_url, \
-                street_address, extended_address, city, state_region, postal_code \
+                street_address, extended_address, city, state_region, postal_code, is_favourite \
          FROM manufacturers ORDER BY name",
     )
     .fetch_all(pool)
@@ -313,6 +313,7 @@ async fn export_manufacturers_if_needed(
                 "city": row.try_get::<Option<String>, _>("city").ok().flatten(),
                 "stateRegion": row.try_get::<Option<String>, _>("state_region").ok().flatten(),
                 "postalCode": row.try_get::<Option<String>, _>("postal_code").ok().flatten(),
+                "isFavourite": row.try_get::<bool, _>("is_favourite").ok().filter(|favourite| *favourite),
             }))
         })
         .collect();
@@ -361,7 +362,7 @@ async fn export_railway_models_if_needed(
     }
 
     let rc_rows = sqlx::query(
-        "SELECT id, name, country_code, status, operating_since, operating_until \
+        "SELECT id, name, country_code, status, operating_since, operating_until, is_favourite \
          FROM railway_companies ORDER BY name",
     )
     .fetch_all(pool)
@@ -378,6 +379,7 @@ async fn export_railway_models_if_needed(
                 "status": enum_value(row.try_get::<Option<String>, _>("status").ok().flatten(), db_railway_company_status_to_schema),
                 "operatingSince": row.try_get::<Option<String>, _>("operating_since").ok().flatten(),
                 "operatingUntil": row.try_get::<Option<String>, _>("operating_until").ok().flatten(),
+                "isFavourite": row.try_get::<bool, _>("is_favourite").ok().filter(|favourite| *favourite),
             }))
         })
         .collect();
@@ -1288,7 +1290,7 @@ async fn export_train_formations_if_needed(
 
     if data["railwayCompanies"].is_null() || data["railwayCompanies"] == json!(null) {
         let rc_rows = sqlx::query(
-            "SELECT id, name, country_code, status, operating_since, operating_until \
+            "SELECT id, name, country_code, status, operating_since, operating_until, is_favourite \
              FROM railway_companies ORDER BY name",
         )
         .fetch_all(pool)
@@ -1305,6 +1307,7 @@ async fn export_train_formations_if_needed(
                     "status": enum_value(row.try_get::<Option<String>, _>("status").ok().flatten(), db_railway_company_status_to_schema),
                     "operatingSince": row.try_get::<Option<String>, _>("operating_since").ok().flatten(),
                     "operatingUntil": row.try_get::<Option<String>, _>("operating_until").ok().flatten(),
+                    "isFavourite": row.try_get::<bool, _>("is_favourite").ok().filter(|favourite| *favourite),
                 }))
             })
             .collect();

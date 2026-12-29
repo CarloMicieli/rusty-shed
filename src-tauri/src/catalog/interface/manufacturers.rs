@@ -1,6 +1,7 @@
 use crate::catalog::application::{
     CreateManufacturer, CreateManufacturerInput, DeleteManufacturer, GetManufacturerLogos,
-    GetManufacturers, MergeManufacturers, UpdateManufacturer, UpdateManufacturerInput,
+    GetManufacturers, MergeManufacturers, SetManufacturerFavourite, UpdateManufacturer,
+    UpdateManufacturerInput,
 };
 use crate::catalog::domain::manufacturer::ManufacturerUowExt;
 use crate::catalog::domain::manufacturer::{
@@ -27,6 +28,7 @@ pub struct Manufacturer {
     pub status: ManufacturerStatus,
     pub website_url: Option<Url>,
     pub is_system_seeded: bool,
+    pub is_favourite: bool,
     pub usage_count: i64,
 }
 
@@ -40,6 +42,7 @@ impl From<DomainManufacturer> for Manufacturer {
             status: value.status,
             website_url: value.website_url,
             is_system_seeded: value.is_system_seeded,
+            is_favourite: value.is_favourite,
             usage_count: 0,
         }
     }
@@ -285,6 +288,28 @@ pub async fn merge_manufacturers(
     args: MergeManufacturerArgs,
 ) -> Result<ManufacturerMergeResult, CommandError> {
     merge_manufacturers_inner(&state, args).await
+}
+
+pub async fn set_manufacturer_favourite_inner(
+    state: &AppState,
+    id: ManufacturerId,
+    is_favourite: bool,
+) -> Result<(), CommandError> {
+    let mut uow = state.unit_of_work().await?;
+    SetManufacturerFavourite::execute(&mut uow, &id, is_favourite).await?;
+    uow.commit().await?;
+    Ok(())
+}
+
+/// Tauri command to add a manufacturer to the favourites, or remove it.
+#[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
+pub async fn set_manufacturer_favourite(
+    state: tauri::State<'_, AppState>,
+    id: ManufacturerId,
+    is_favourite: bool,
+) -> Result<(), CommandError> {
+    set_manufacturer_favourite_inner(&state, id, is_favourite).await
 }
 
 #[cfg(test)]
@@ -598,5 +623,106 @@ mod tests {
 
         assert!(seeded.is_system_seeded);
         assert_eq!(seeded.usage_count, 0);
+    }
+
+    async fn add_manufacturer(pool: &SqlitePool, slug: &str, is_favourite: bool) -> ManufacturerId {
+        let id = ManufacturerId::new_from_parts(&[slug]);
+        sqlx::query("INSERT INTO manufacturers (id, name, is_favourite) VALUES (?1, ?2, ?3)")
+            .bind(id.as_ref())
+            .bind(slug)
+            .bind(is_favourite)
+            .execute(pool)
+            .await
+            .expect("the manufacturer should be stored");
+        id
+    }
+
+    async fn favourites(state: &AppState) -> Vec<String> {
+        get_manufacturers_inner(state)
+            .await
+            .expect("the manufacturers should be read")
+            .into_iter()
+            .filter(|manufacturer| manufacturer.is_favourite)
+            .map(|manufacturer| manufacturer.name)
+            .collect()
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_add_and_remove_a_built_in_favourite_manufacturer(pool: SqlitePool) {
+        let id = add_manufacturer(&pool, "acme", false).await;
+        add_manufacturer(&pool, "other", false).await;
+        sqlx::query("UPDATE manufacturers SET is_system_seeded = 1")
+            .execute(&pool)
+            .await
+            .expect("the manufacturers should be protected");
+        let state = app_state(pool);
+        assert!(favourites(&state).await.is_empty());
+
+        set_manufacturer_favourite_inner(&state, id.clone(), true)
+            .await
+            .expect("the favourite should be added");
+        assert_eq!(favourites(&state).await, ["acme"]);
+
+        set_manufacturer_favourite_inner(&state, id, false)
+            .await
+            .expect("the favourite should be removed");
+        assert!(favourites(&state).await.is_empty());
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_not_find_a_missing_manufacturer_to_favour(pool: SqlitePool) {
+        let id = ManufacturerId::new_from_parts(&["missing"]);
+
+        let result = set_manufacturer_favourite_inner(&app_state(pool), id, true).await;
+
+        assert!(matches!(result, Err(CommandError::NotFound { .. })));
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_keep_a_favourite_when_the_manufacturer_is_edited(pool: SqlitePool) {
+        let id = add_manufacturer(&pool, "acme", true).await;
+
+        let updated = update_manufacturer_inner(
+            &app_state(pool),
+            UpdateManufacturerArgs {
+                id,
+                name: "Renamed".to_string(),
+                website_url: None,
+                country_code: None,
+            },
+        )
+        .await
+        .expect("the manufacturer should be updated");
+
+        assert!(updated.is_favourite);
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_favour_the_target_when_either_merged_manufacturer_was(pool: SqlitePool) {
+        let state = app_state(pool.clone());
+        let mut expected = Vec::new();
+        for (index, (source, target)) in [(true, false), (false, true), (false, false)]
+            .into_iter()
+            .enumerate()
+        {
+            let source_id = add_manufacturer(&pool, &format!("source{index}"), source).await;
+            let target_name = format!("target{index}");
+            let target_id = add_manufacturer(&pool, &target_name, target).await;
+
+            merge_manufacturers_inner(
+                &state,
+                MergeManufacturerArgs {
+                    source_id,
+                    target_id,
+                },
+            )
+            .await
+            .expect("the manufacturers should be merged");
+
+            if source || target {
+                expected.push(target_name);
+            }
+        }
+        assert_eq!(favourites(&state).await, expected);
     }
 }

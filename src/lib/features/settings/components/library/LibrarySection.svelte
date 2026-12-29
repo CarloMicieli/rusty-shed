@@ -8,6 +8,7 @@
   import * as m from '#lib/paraglide/messages.js';
   import { getErrorMessage, type NormalizedError } from '#lib/shared/domain/index.ts';
   import { toaster } from '#lib/toaster.ts';
+  import { manufacturerHeadings, sellerHeadings } from '#lib/utils/favourite-options.ts';
   import type { LibraryEntityRow } from '../../library-types';
   import { getLibraryContext } from '../../LibraryState.svelte';
   import DeleteEntityDialog from './DeleteEntityDialog.svelte';
@@ -133,10 +134,12 @@
 <section class="space-y-4" aria-label={m.settings_library_title()}>
   <div class="flex items-center justify-between gap-4">
     <p class="text-sm text-muted-foreground">{m.settings_library_subtitle()}</p>
-    <Button variant="outline" onclick={() => (form = { row: null })}>
-      <Plus aria-hidden="true" />
-      {m.settings_library_add_new()}
-    </Button>
+    {#if library.tab !== 'railwayCompanies'}
+      <Button variant="outline" onclick={() => (form = { row: null })}>
+        <Plus aria-hidden="true" />
+        {m.settings_library_add_new()}
+      </Button>
+    {/if}
   </div>
 
   <EntitySearch
@@ -195,6 +198,7 @@
   sourceName={pendingMerge?.name ?? ''}
   sourceId={pendingMerge?.id ?? ''}
   options={library.rows ?? []}
+  headings={isManufacturer ? manufacturerHeadings() : sellerHeadings()}
   targetId={mergeTargetId}
   {merging}
   onTargetChange={(id) => (mergeTargetId = id)}
