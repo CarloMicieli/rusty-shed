@@ -29,9 +29,11 @@
           {#if row.countryCode}
             <p class="text-sm text-muted-foreground">{row.countryCode}</p>
           {/if}
-          <div class="mt-1">
-            <EntityStatusBadge {badge} />
-          </div>
+          {#if !row.isReadOnly}
+            <div class="mt-1">
+              <EntityStatusBadge {badge} />
+            </div>
+          {/if}
         </div>
         <EntityRowActions
           {row}

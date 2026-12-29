@@ -21,7 +21,7 @@
   import { getErrorMessage } from '#lib/shared/domain/index.ts';
   import { focusFirstError } from '#lib/utils/first-error.ts';
   import { getWishlistContext } from '../WishlistState.svelte';
-  import { sellerOptions } from '#lib/utils/seller-options.ts';
+  import { sellerOptions } from '#lib/utils/favourite-options.ts';
 
   interface Props {
     open?: boolean;

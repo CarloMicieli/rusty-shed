@@ -6,7 +6,7 @@
   import * as m from '#lib/paraglide/messages.js';
   import type { PurchaseErrors, PurchaseForm } from '#lib/schemas/purchase-form.ts';
   import { powerMethodOptions, scaleOptions } from '#lib/utils/enum-options.ts';
-  import { sellerOptions } from '#lib/utils/seller-options.ts';
+  import { sellerOptions } from '#lib/utils/favourite-options.ts';
 
   interface Props {
     values: PurchaseForm;

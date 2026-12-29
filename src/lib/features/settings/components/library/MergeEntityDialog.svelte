@@ -1,7 +1,7 @@
 <script lang="ts">
   import * as AlertDialog from '#lib/components/ui/alert-dialog/index.ts';
   import * as m from '#lib/paraglide/messages.js';
-  import { favouritesFirst } from '#lib/utils/seller-options.ts';
+  import { favouritesFirst } from '#lib/utils/favourite-options.ts';
   import type { LibraryEntityRow } from '#lib/features/settings/library-types.ts';
 
   interface Props {
@@ -9,6 +9,8 @@
     sourceName: string;
     sourceId: string;
     options: LibraryEntityRow[];
+    /** Only shown when there are favourites */
+    headings: { favourites: string; others: string };
     targetId: string | null;
     merging?: boolean;
     onTargetChange: (targetId: string) => void;
@@ -21,6 +23,7 @@
     sourceName,
     sourceId,
     options,
+    headings,
     targetId,
     merging = false,
     onTargetChange,
@@ -70,10 +73,10 @@
       >
         <option value="">{m.settings_library_merge_target_placeholder()}</option>
         {#if targets.favourites.length > 0}
-          <optgroup label={m.seller_options_favourites()}>
+          <optgroup label={headings.favourites}>
             {@render targetOptions(targets.favourites)}
           </optgroup>
-          <optgroup label={m.seller_options_others()}>
+          <optgroup label={headings.others}>
             {@render targetOptions(targets.others)}
           </optgroup>
         {:else}

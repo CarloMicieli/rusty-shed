@@ -30,6 +30,7 @@ describe('LibraryService', () => {
         status: 'ACTIVE',
         websiteUrl: 'https://www.acme.example/',
         isSystemSeeded: true,
+        isFavourite: true,
         usageCount: 3
       }
     ]);
@@ -45,6 +46,7 @@ describe('LibraryService', () => {
           countryCode: 'IT',
           websiteUrl: 'https://www.acme.example/',
           isSystemSeeded: true,
+          isFavourite: true,
           usageCount: 3
         }
       ]

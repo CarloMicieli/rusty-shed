@@ -1,4 +1,6 @@
-use crate::catalog::domain::railway_company::{RailwayCompany, RailwayCompanyLogo};
+use crate::catalog::domain::railway_company::{
+    RailwayCompany, RailwayCompanyId, RailwayCompanyLogo,
+};
 use crate::core::domain::domain_error::DomainError;
 
 /// Repository trait for managing Railway company data.
@@ -17,6 +19,15 @@ pub trait RailwayCompanyRepository: Send + Sync {
 
     /// The logos of the railway companies that have one.
     async fn find_logos(&mut self) -> Result<Vec<RailwayCompanyLogo>, DomainError>;
+
+    /// Adds a railway company to the favourites, or removes it.
+    ///
+    /// Returns the number of railway companies found: 0 or 1.
+    async fn set_favourite(
+        &mut self,
+        id: &RailwayCompanyId,
+        is_favourite: bool,
+    ) -> Result<u64, DomainError>;
 }
 
 /// An extension trait that provides access to the `RailwayCompanyRepository`.

@@ -1100,6 +1100,26 @@ mod tests {
         );
     }
 
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_keep_the_favourites_when_it_runs_again(pool: SqlitePool) {
+        const FAVOURITES: &str = "SELECT id FROM manufacturers WHERE is_favourite
+             UNION ALL SELECT id FROM railway_companies WHERE is_favourite";
+        start(&pool).await;
+        assert!(texts(&pool, FAVOURITES).await.is_empty());
+        execute(
+            &pool,
+            "UPDATE manufacturers SET is_favourite = 1;
+             UPDATE railway_companies SET is_favourite = 1;",
+        )
+        .await;
+        let favourites = texts(&pool, FAVOURITES).await;
+        assert!(!favourites.is_empty());
+
+        start(&pool).await;
+
+        assert_eq!(texts(&pool, FAVOURITES).await, favourites);
+    }
+
     const EDIT_LIBRARY: &str =
         "UPDATE manufacturers SET name = 'Edited name', country_code = NULL WHERE id = 'trn:manufacturer:first';
          DELETE FROM manufacturers WHERE id = 'trn:manufacturer:second';

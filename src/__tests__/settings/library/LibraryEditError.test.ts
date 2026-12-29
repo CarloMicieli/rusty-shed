@@ -5,6 +5,7 @@ const { mockCommands, mockSignal } = vi.hoisted(() => ({
   mockCommands: {
     deleteManufacturer: vi.fn(),
     getManufacturers: vi.fn(),
+    getRailwayCompanies: () => Promise.resolve([]),
     getSellers: vi.fn(),
     createSeller: vi.fn(),
     updateManufacturer: vi.fn(),

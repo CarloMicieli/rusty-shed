@@ -23,7 +23,7 @@
   } from '#lib/bindings.ts';
   import { getCollectionContext } from '../CollectionState.svelte';
   import { SellerOptions } from './CollectionFormStates.svelte';
-  import { sellerOptions } from '#lib/utils/seller-options.ts';
+  import { sellerOptions } from '#lib/utils/favourite-options.ts';
 
   const collectionState = getCollectionContext();
 

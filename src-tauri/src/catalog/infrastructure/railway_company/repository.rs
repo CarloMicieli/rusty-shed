@@ -1,5 +1,6 @@
 use crate::catalog::domain::railway_company::{
-    RailwayCompany, RailwayCompanyLogo, RailwayCompanyRepository, RailwayCompanyUowExt,
+    RailwayCompany, RailwayCompanyId, RailwayCompanyLogo, RailwayCompanyRepository,
+    RailwayCompanyUowExt,
 };
 use crate::catalog::infrastructure::entities::RailwayCompanyRow;
 use crate::core::domain::domain_error::DomainError;
@@ -41,7 +42,7 @@ impl<'conn> RailwayCompanyRepository for SqliteRailwayCompanyRepository<'conn> {
     async fn find_all(&mut self) -> Result<Vec<RailwayCompany>, DomainError> {
         let sql = r#"
              SELECT id, name, registered_company_name, country_code, status, operating_since, 
-                 operating_until, created_at, updated_at, version
+                 operating_until, created_at, updated_at, version, is_favourite
              FROM railway_companies
              ORDER BY name"#;
 
@@ -63,6 +64,20 @@ impl<'conn> RailwayCompanyRepository for SqliteRailwayCompanyRepository<'conn> {
         .await?;
         Ok(logos)
     }
+
+    async fn set_favourite(
+        &mut self,
+        id: &RailwayCompanyId,
+        is_favourite: bool,
+    ) -> Result<u64, DomainError> {
+        let rows = sqlx::query("UPDATE railway_companies SET is_favourite = ?2 WHERE id = ?1")
+            .bind(id.as_ref())
+            .bind(is_favourite)
+            .execute(&mut *self.executor)
+            .await?
+            .rows_affected();
+        Ok(rows)
+    }
 }
 
 impl RailwayCompanyUowExt for SqliteUnitOfWork {
@@ -78,9 +93,7 @@ impl RailwayCompanyUowExt for SqliteUnitOfWork {
 #[cfg(test)]
 mod railway_repo_tests {
     use super::*;
-    use crate::catalog::domain::railway_company::{
-        PeriodOfActivity, RailwayCompanyId, RailwayStatus,
-    };
+    use crate::catalog::domain::railway_company::{PeriodOfActivity, RailwayStatus};
     use chrono::NaiveDate;
     use pretty_assertions::assert_eq;
 

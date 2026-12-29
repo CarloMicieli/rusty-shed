@@ -207,7 +207,7 @@
 
 <TrackProductDialog
   bind:open={showCreateProduct}
-  manufacturers={options.manufacturers.map((mfr) => ({ id: mfr.id, name: mfr.name }))}
+  manufacturers={options.manufacturers}
   onClose={() => (showCreateProduct = false)}
   onSaved={handleProductCreated}
 />

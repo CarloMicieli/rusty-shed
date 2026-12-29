@@ -4,7 +4,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const { mockCommands, mockToaster } = vi.hoisted(() => ({
   mockCommands: {
     getManufacturers: vi.fn(),
+    getRailwayCompanies: vi.fn(),
     getSellers: vi.fn(),
+    setManufacturerFavourite: vi.fn(),
+    setRailwayCompanyFavourite: vi.fn(),
     setSellerFavourite: vi.fn()
   },
   mockToaster: { success: vi.fn(), signal: vi.fn() }
@@ -32,10 +35,14 @@ const seller = (isFavourite: boolean) => ({
 /** The table and the cards are both there: a style shows only one of them */
 const heart = async (name: string) => (await screen.findAllByRole('button', { name }))[0];
 
-describe('Favourite sellers in the settings', () => {
+describe('Favourites in the settings', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockCommands.getManufacturers.mockResolvedValue([]);
+    mockCommands.getRailwayCompanies.mockResolvedValue([]);
+    mockCommands.getSellers.mockResolvedValue([]);
+    mockCommands.setManufacturerFavourite.mockResolvedValue(null);
+    mockCommands.setRailwayCompanyFavourite.mockResolvedValue(null);
     mockCommands.setSellerFavourite.mockResolvedValue(null);
   });
 
@@ -65,15 +72,32 @@ describe('Favourite sellers in the settings', () => {
     await waitFor(() => expect(mockToaster.signal).toHaveBeenCalledOnce());
   });
 
-  it('has no favourites among the manufacturers', async () => {
-    mockCommands.getSellers.mockResolvedValue([]);
-    mockCommands.getManufacturers.mockResolvedValue([
-      { id: 'm', name: 'ACME', usageCount: 0, isSystemSeeded: false }
-    ]);
+  it('adds a protected manufacturer', async () => {
+    const acme = { id: 'm', name: 'ACME', usageCount: 0, isSystemSeeded: true };
+    mockCommands.getManufacturers
+      .mockResolvedValueOnce([{ ...acme, isFavourite: false }])
+      .mockResolvedValue([{ ...acme, isFavourite: true }]);
     render(LibraryHarness, { tab: 'manufacturers' });
 
-    expect(await screen.findAllByRole('button', { name: 'Edit ACME' })).not.toHaveLength(0);
-    expect(screen.queryByRole('button', { name: /favourites/ })).not.toBeInTheDocument();
+    await fireEvent.click(await heart('Add ACME to favourites'));
+
+    expect(mockCommands.setManufacturerFavourite).toHaveBeenCalledWith('m', true);
+    expect(await heart('Remove ACME from favourites')).toBeEnabled();
+  });
+
+  it('only offers the favourites for a railway company', async () => {
+    mockCommands.getRailwayCompanies.mockResolvedValue([
+      { id: 'fs', name: 'FS', countryCode: 'IT', isFavourite: true }
+    ]);
+    render(LibraryHarness, { tab: 'railwayCompanies' });
+
+    await fireEvent.click(await heart('Remove FS from favourites'));
+
+    expect(mockCommands.setRailwayCompanyFavourite).toHaveBeenCalledWith('fs', false);
+    expect(screen.queryByRole('button', { name: /^(Edit|Merge|Delete) FS/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add New' })).toBeNull();
+    expect(screen.queryByText('Protected')).toBeNull();
+    expect(screen.queryByText('Status')).toBeNull();
   });
 
   it('offers the favourites first to merge into', () => {
@@ -90,13 +114,14 @@ describe('Favourite sellers in the settings', () => {
       sourceName: 'Source',
       sourceId: 'Source',
       options: [row('Alpha', false), row('Source', true), row('Zeta', true)],
+      headings: { favourites: 'Favourite makers', others: 'Other makers' },
       targetId: null,
       onTargetChange: vi.fn(),
       onOpenChange: vi.fn(),
       onConfirm: vi.fn()
     });
 
-    const favourites = screen.getByRole('group', { name: 'Favourite sellers' });
+    const favourites = screen.getByRole('group', { name: 'Favourite makers' });
     expect(within(favourites).getAllByRole('option')).toHaveLength(1);
     const names = screen.getAllByRole('option').map(({ textContent }) => textContent);
     expect(names.slice(1)).toEqual(['Zeta', 'Alpha']);

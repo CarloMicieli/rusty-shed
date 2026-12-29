@@ -2,6 +2,7 @@ import {
   commands,
   type Manufacturer,
   type ManufacturerMergeResult,
+  type RailwayCompany,
   type Seller,
   type SellerMergeResult,
   type SellerView
@@ -24,7 +25,18 @@ const manufacturerRow = (row: Manufacturer): LibraryEntityRow => ({
   countryCode: row.countryCode ?? null,
   websiteUrl: row.websiteUrl ?? null,
   usageCount: row.usageCount,
-  isSystemSeeded: row.isSystemSeeded
+  isSystemSeeded: row.isSystemSeeded,
+  isFavourite: row.isFavourite
+});
+
+const railwayCompanyRow = (row: RailwayCompany): LibraryEntityRow => ({
+  id: row.id,
+  name: row.name,
+  countryCode: row.countryCode ?? null,
+  usageCount: 0,
+  isSystemSeeded: true,
+  isFavourite: row.isFavourite,
+  isReadOnly: true
 });
 
 const sellerRow = (row: SellerView): LibraryEntityRow => ({
@@ -40,6 +52,10 @@ const sellerRow = (row: SellerView): LibraryEntityRow => ({
 
 export function getManufacturers(): Promise<SafeResult<LibraryEntityRow[]>> {
   return safeCmd(async () => (await commands.getManufacturers()).map(manufacturerRow));
+}
+
+export function getRailwayCompanies(): Promise<SafeResult<LibraryEntityRow[]>> {
+  return safeCmd(async () => (await commands.getRailwayCompanies()).map(railwayCompanyRow));
 }
 
 export function getSellers(): Promise<SafeResult<LibraryEntityRow[]>> {
@@ -65,6 +81,20 @@ export function updateSeller(
     ...cleaned(values)
   });
   return safeCmd(() => commands.updateSeller(payload));
+}
+
+export function setManufacturerFavourite(
+  id: string,
+  isFavourite: boolean
+): Promise<SafeResult<null>> {
+  return safeCmd(() => commands.setManufacturerFavourite(id, isFavourite));
+}
+
+export function setRailwayCompanyFavourite(
+  id: string,
+  isFavourite: boolean
+): Promise<SafeResult<null>> {
+  return safeCmd(() => commands.setRailwayCompanyFavourite(id, isFavourite));
 }
 
 export function setSellerFavourite(id: string, isFavourite: boolean): Promise<SafeResult<null>> {

@@ -13,7 +13,7 @@
   import type { SafeResult } from '#lib/shared/domain/index.ts';
   import { getPublicationsContext } from '../PublicationsState.svelte';
   import { publicationTitle } from '../utils/publications';
-  import { sellerOptions } from '#lib/utils/seller-options.ts';
+  import { sellerOptions } from '#lib/utils/favourite-options.ts';
   import type { SelectOption } from '#lib/types/select-option.ts';
 
   interface Props {

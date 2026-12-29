@@ -11,7 +11,7 @@
   import { FormCurrency, FormPrice } from '#lib/components/drawer/index.ts';
   import { regionalManager } from '#lib/state/regional.svelte.ts';
   import SearchableSelect from '#lib/components/SearchableSelect.svelte';
-  import { sellerOptions } from '#lib/utils/seller-options.ts';
+  import { sellerOptions } from '#lib/utils/favourite-options.ts';
 
   interface Props {
     products?: TrackProductView[];

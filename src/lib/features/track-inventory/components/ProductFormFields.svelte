@@ -1,8 +1,9 @@
 <script lang="ts">
+  import { manufacturerOptions, type ManufacturerChoice } from '#lib/utils/favourite-options.ts';
   import { trackCodeLabel, trackTypeLabel } from '../utils/track-items';
   import * as m from '#lib/paraglide/messages.js';
   import X from '@lucide/svelte/icons/x';
-  import type { ManufacturerId, TrackType, TrackCode } from '#lib/bindings.ts';
+  import type { TrackType, TrackCode } from '#lib/bindings.ts';
   import { FormInput, FormSelect } from '#lib/components/drawer/index.ts';
   import type { TrackProductErrors } from '../utils/track-product-form';
   import { localeState } from '#lib/state/locale.svelte.ts';
@@ -20,7 +21,7 @@
     radius?: number | null;
     submitting?: boolean;
     error?: string | null;
-    manufacturers?: Array<{ id: ManufacturerId; name: string }>;
+    manufacturers?: ManufacturerChoice[];
   }
 
   const trackTypes: TrackType[] = ['STRAIGHT', 'CURVE', 'TURNOUT', 'CROSSING', 'FLEX_TRACK'];
@@ -40,11 +41,6 @@
     error = null,
     manufacturers = []
   }: Props = $props();
-
-  // Map manufacturers to { value, label }[] for FormSelect
-  const manufacturerOptions = $derived(
-    manufacturers.map((mfr) => ({ value: mfr.id, label: mfr.name }))
-  );
 
   const trackTypeOptions = $derived.by(() => {
     const locale = localeState.activeLocale;
@@ -80,7 +76,7 @@
     <FormSelect
       id="manufacturer-select"
       label={m.track_product_field_manufacturer()}
-      options={manufacturerOptions}
+      options={manufacturerOptions(manufacturers)}
       bind:value={manufacturerId}
       placeholder={m.wishlist_modal_manufacturer_placeholder()}
       error={errors.manufacturerId}

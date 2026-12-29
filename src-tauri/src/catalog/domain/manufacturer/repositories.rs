@@ -88,6 +88,15 @@ pub trait ManufacturerRepository: Send + Sync {
         country_code: Option<String>,
         website_url: Option<String>,
     ) -> Result<Manufacturer, DomainError>;
+
+    /// Adds a manufacturer to the favourites, or removes it.
+    ///
+    /// Returns the number of manufacturers found: 0 or 1.
+    async fn set_favourite(
+        &mut self,
+        id: &ManufacturerId,
+        is_favourite: bool,
+    ) -> Result<u64, DomainError>;
 }
 
 /// An extension trait that provides access to the `ManufacturerRepository`.

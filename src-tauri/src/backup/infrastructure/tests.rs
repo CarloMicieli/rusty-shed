@@ -1298,6 +1298,78 @@ mod roundtrip {
         );
     }
 
+    async fn add_makers_and_companies(pool: &sqlx::SqlitePool, prefix: &str, favourites: &str) {
+        for (table, kind) in [
+            ("manufacturers", "manufacturer"),
+            ("railway_companies", "railway-company"),
+        ] {
+            for name in ["Fav-A", "Fav-B", "Fav-C"] {
+                sqlx::query(sqlx::AssertSqlSafe(format!(
+                    "INSERT INTO {table} (id, name, status, is_favourite) \
+                     VALUES (?, ?, 'ACTIVE', ?)"
+                )))
+                .bind(format!("trn:{kind}:{prefix}-{}", name.to_lowercase()))
+                .bind(name)
+                .bind(favourites.contains(name))
+                .execute(pool)
+                .await
+                .expect("insert entry");
+            }
+        }
+    }
+
+    async fn favourite_makers_and_companies(pool: &sqlx::SqlitePool) -> Vec<String> {
+        sqlx::query_scalar(
+            "SELECT 'maker ' || name FROM manufacturers WHERE is_favourite \
+             UNION ALL SELECT 'company ' || name FROM railway_companies WHERE is_favourite \
+             ORDER BY 1",
+        )
+        .fetch_all(pool)
+        .await
+        .expect("query favourites")
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_preserve_the_favourite_manufacturers_and_companies(pool: sqlx::SqlitePool) {
+        seed_pool(&pool).await;
+        add_makers_and_companies(&pool, "here", "Fav-A").await;
+        let media_dir = tempfile::tempdir().expect("media tempdir");
+        let archive_path = build_archive(&pool, media_dir.path()).await;
+
+        let import_pool = fresh_import_pool().await;
+        run_import(&import_pool, &archive_path, media_dir.path()).await;
+
+        assert_eq!(
+            favourite_makers_and_companies(&import_pool).await,
+            ["company Fav-A", "maker Fav-A"]
+        );
+    }
+
+    /// The seeded ones are always there before an import, maybe under another id.
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_add_the_favourites_of_the_archive_to_known_entries(pool: sqlx::SqlitePool) {
+        seed_pool(&pool).await;
+        add_makers_and_companies(&pool, "here", "Fav-A").await;
+        let media_dir = tempfile::tempdir().expect("media tempdir");
+        let archive_path = build_archive(&pool, media_dir.path()).await;
+
+        for prefix in ["here", "there"] {
+            let import_pool = fresh_import_pool().await;
+            add_makers_and_companies(&import_pool, prefix, "Fav-B").await;
+            run_import(&import_pool, &archive_path, media_dir.path()).await;
+
+            assert_eq!(
+                favourite_makers_and_companies(&import_pool).await,
+                [
+                    "company Fav-A",
+                    "company Fav-B",
+                    "maker Fav-A",
+                    "maker Fav-B"
+                ]
+            );
+        }
+    }
+
     /// A formation category known here under another id: the imported formation must use it.
     #[sqlx::test(migrations = "./migrations")]
     async fn it_should_link_imported_formations_to_the_local_category(pool: sqlx::SqlitePool) {

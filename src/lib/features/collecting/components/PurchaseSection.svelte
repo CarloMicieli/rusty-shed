@@ -10,7 +10,7 @@
   import { isDepositAboveTotal } from '../schemas/collection-form';
   import type { SellerView } from '#lib/bindings.ts';
   import type { PurchaseFormState } from '#lib/features/collecting/types/AddModelFormTypes.ts';
-  import { sellerOptions } from '#lib/utils/seller-options.ts';
+  import { sellerOptions } from '#lib/utils/favourite-options.ts';
 
   interface Props {
     /** Purchase state bound two-way */

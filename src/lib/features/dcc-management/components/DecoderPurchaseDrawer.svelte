@@ -25,7 +25,7 @@
   import { toaster } from '#lib/toaster.ts';
   import type { DccManagementState } from '../DccManagementState.svelte';
   import { decoderLabel, interfaceLabel } from '../utils/digital-vehicles';
-  import { sellerOptions } from '#lib/utils/seller-options.ts';
+  import { sellerOptions } from '#lib/utils/favourite-options.ts';
 
   interface Props {
     roster: DccManagementState;

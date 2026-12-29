@@ -52,7 +52,7 @@ impl<'conn> ManufacturerRepository for SqliteManufacturerRepository<'conn> {
     /// - Returns a [`DomainError::DatabaseError`] if the query fails.
     async fn find_all(&mut self) -> Result<Vec<Manufacturer>, DomainError> {
         let sql = r#"
-            SELECT id, name, registered_company_name, status, country_code, website_url, created_at, updated_at, version, is_system_seeded
+            SELECT id, name, registered_company_name, status, country_code, website_url, created_at, updated_at, version, is_system_seeded, is_favourite
             FROM manufacturers
             ORDER BY name
         "#;
@@ -93,7 +93,7 @@ impl<'conn> ManufacturerRepository for SqliteManufacturerRepository<'conn> {
         id: &ManufacturerId,
     ) -> Result<Option<Manufacturer>, DomainError> {
         let sql = r#"
-            SELECT id, name, registered_company_name, status, country_code, website_url, created_at, updated_at, version, is_system_seeded
+            SELECT id, name, registered_company_name, status, country_code, website_url, created_at, updated_at, version, is_system_seeded, is_favourite
             FROM manufacturers
             WHERE id = ?1 
             LIMIT 1"#;
@@ -290,7 +290,7 @@ impl<'conn> ManufacturerRepository for SqliteManufacturerRepository<'conn> {
 
         let row = sqlx::query_as::<_, ManufacturerRow>(
             r#"SELECT id, name, registered_company_name, status, country_code, website_url,
-                      created_at, updated_at, version, is_system_seeded
+                      created_at, updated_at, version, is_system_seeded, is_favourite
                FROM manufacturers
                WHERE id = ?1
                LIMIT 1"#,
@@ -337,7 +337,7 @@ impl<'conn> ManufacturerRepository for SqliteManufacturerRepository<'conn> {
 
         let row = sqlx::query_as::<_, ManufacturerRow>(
             r#"SELECT id, name, registered_company_name, status, country_code, website_url,
-                      created_at, updated_at, version, is_system_seeded
+                      created_at, updated_at, version, is_system_seeded, is_favourite
                FROM manufacturers
                WHERE id = ?1
                LIMIT 1"#,
@@ -356,6 +356,20 @@ impl<'conn> ManufacturerRepository for SqliteManufacturerRepository<'conn> {
         self.rebuild_affected_search_indexes(model_ids).await?;
 
         Manufacturer::try_from(row)
+    }
+
+    async fn set_favourite(
+        &mut self,
+        id: &ManufacturerId,
+        is_favourite: bool,
+    ) -> Result<u64, DomainError> {
+        let rows = sqlx::query("UPDATE manufacturers SET is_favourite = ?2 WHERE id = ?1")
+            .bind(id.as_ref())
+            .bind(is_favourite)
+            .execute(&mut *self.executor)
+            .await?
+            .rows_affected();
+        Ok(rows)
     }
 }
 

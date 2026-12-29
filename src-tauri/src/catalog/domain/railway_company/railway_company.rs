@@ -31,6 +31,9 @@ pub struct RailwayCompany {
     /// The period of activity of the railway company (nullable).
     pub period_of_activity: Option<PeriodOfActivity>,
 
+    /// Whether the user chose this railway company as a favourite.
+    pub is_favourite: bool,
+
     /// Metadata about the railway company (creation date, version, last updated).
     #[serde(skip)]
     pub metadata: Metadata,

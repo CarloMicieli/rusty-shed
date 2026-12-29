@@ -39,6 +39,7 @@ vi.mock('#lib/toaster.ts', () => ({
 vi.mock('#lib/bindings.ts', () => ({
   commands: {
     getManufacturers: () => mockGetManufacturers(),
+    getRailwayCompanies: () => Promise.resolve([]),
     getSellers: () => mockGetSellers(),
     updateManufacturer: (...args: unknown[]) => mockUpdateManufacturer(...args),
     updateSeller: (...args: unknown[]) => mockUpdateSeller(...args)

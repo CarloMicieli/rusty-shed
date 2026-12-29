@@ -6,12 +6,13 @@ import type { LibraryEntityRow, LibraryTab } from './library-types';
 import * as service from './services/LibraryService';
 
 /**
- * The manufacturers and sellers of the settings page.
+ * The manufacturers, railway companies and sellers of the settings page.
  *
  * The root layout keeps it, so the tab and the search are still there after visiting other pages.
  */
 export class LibraryState {
   #manufacturers = $state.raw<LibraryEntityRow[] | null>(null);
+  #railwayCompanies = $state.raw<LibraryEntityRow[] | null>(null);
   #sellers = $state.raw<LibraryEntityRow[] | null>(null);
   #error = $state.raw<NormalizedError | null>(null);
   #isLoading = $state(false);
@@ -38,7 +39,14 @@ export class LibraryState {
 
   /** Those of the open tab. Null until they are loaded for the first time. */
   get rows(): LibraryEntityRow[] | null {
-    return this.tab === 'manufacturers' ? this.#manufacturers : this.#sellers;
+    switch (this.tab) {
+      case 'manufacturers':
+        return this.#manufacturers;
+      case 'railwayCompanies':
+        return this.#railwayCompanies;
+      case 'sellers':
+        return this.#sellers;
+    }
   }
 
   /** Why the last load failed, also when it did for one of the lists. What it lacks is kept. */
@@ -57,8 +65,9 @@ export class LibraryState {
 
   async #load(request: number): Promise<void> {
     this.#isLoading = true;
-    const [manufacturers, sellers] = await Promise.all([
+    const [manufacturers, railwayCompanies, sellers] = await Promise.all([
       logged('[Library] Failed to load the manufacturers', service.getManufacturers()),
+      logged('[Library] Failed to load the railway companies', service.getRailwayCompanies()),
       logged('[Library] Failed to load the sellers', service.getSellers())
     ]);
     // Callers read the state afterwards, so they wait for the newer load that replaced this one
@@ -66,11 +75,14 @@ export class LibraryState {
 
     this.#isLoading = false;
     if (manufacturers.ok) this.#manufacturers = manufacturers.data;
+    if (railwayCompanies.ok) this.#railwayCompanies = railwayCompanies.data;
     if (sellers.ok) this.#sellers = sellers.data;
-    this.#error = !manufacturers.ok ? manufacturers.error : !sellers.ok ? sellers.error : null;
+    const failed = [manufacturers, railwayCompanies, sellers].find((result) => !result.ok);
+    this.#error = failed && !failed.ok ? failed.error : null;
   }
 
-  // The changes below are for the open tab, and load everything again once they are saved
+  // The changes below are for the open tab, and load everything again once they are saved.
+  // Railway companies are read-only: only their favourites change.
 
   /** The form that calls it logs a failure */
   async update(row: LibraryEntityRow, values: QuickAddValues): Promise<SafeResult<QuickAddEntity>> {
@@ -83,11 +95,14 @@ export class LibraryState {
     return this.#thenLoad(logged('[Library] Failed to delete', remove(id)));
   }
 
-  /** Adds a seller to the favourites, or removes it */
+  /** Adds to the favourites, or removes from them */
   setFavourite(id: string, isFavourite: boolean): Promise<SafeResult<null>> {
-    return this.#thenLoad(
-      logged('[Library] Failed to change a favourite', service.setSellerFavourite(id, isFavourite))
-    );
+    const save = {
+      manufacturers: service.setManufacturerFavourite,
+      railwayCompanies: service.setRailwayCompanyFavourite,
+      sellers: service.setSellerFavourite
+    }[this.tab];
+    return this.#thenLoad(logged('[Library] Failed to change a favourite', save(id, isFavourite)));
   }
 
   /** Moves everything from the source to the target, and deletes the source */

@@ -53,6 +53,10 @@ impl MergeManufacturers {
 
         let relinked_count = repository.relink_products(source_id, target_id).await?;
 
+        if source.is_favourite && !target.is_favourite {
+            repository.set_favourite(target_id, true).await?;
+        }
+
         let deleted = repository.delete_by_id(source_id).await?;
 
         if deleted == 0 {
@@ -88,6 +92,7 @@ mod tests {
             status: ManufacturerStatus::Active,
             website_url: None,
             is_system_seeded,
+            is_favourite: false,
             metadata: Metadata::default(),
         }
     }

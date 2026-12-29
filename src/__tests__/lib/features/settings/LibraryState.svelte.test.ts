@@ -2,7 +2,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const commands = vi.hoisted(() => ({
   getManufacturers: vi.fn(),
+  getRailwayCompanies: vi.fn(),
   getSellers: vi.fn(),
+  setManufacturerFavourite: vi.fn(),
+  setRailwayCompanyFavourite: vi.fn(),
+  setSellerFavourite: vi.fn(),
   updateManufacturer: vi.fn(),
   updateSeller: vi.fn(),
   deleteManufacturer: vi.fn(),
@@ -30,6 +34,7 @@ describe('LibraryState', () => {
   beforeEach(() => {
     for (const command of Object.values(commands)) command.mockReset();
     commands.getManufacturers.mockResolvedValue([entity('acme', 'ACME'), entity('roco', 'Roco')]);
+    commands.getRailwayCompanies.mockResolvedValue([entity('fs', 'FS')]);
     commands.getSellers.mockResolvedValue([entity('shop', 'Shop')]);
     vi.spyOn(console, 'error').mockImplementation(() => {});
   });
@@ -45,8 +50,30 @@ describe('LibraryState', () => {
     expect(state.isLoading).toBe(false);
     expect(names(state)).toEqual(['ACME', 'Roco']);
 
+    state.tab = 'railwayCompanies';
+    expect(names(state)).toEqual(['FS']);
     state.tab = 'sellers';
     expect(names(state)).toEqual(['Shop']);
+  });
+
+  it('tells when only the railway companies fail to load', async () => {
+    commands.getRailwayCompanies.mockRejectedValue(failure);
+    const state = new LibraryState();
+    await state.load();
+    expect(state.error).not.toBeNull();
+    expect(names(state)).toEqual(['ACME', 'Roco']);
+  });
+
+  it.each([
+    ['manufacturers', commands.setManufacturerFavourite],
+    ['railwayCompanies', commands.setRailwayCompanyFavourite],
+    ['sellers', commands.setSellerFavourite]
+  ] as const)('changes a favourite of the tab %s', async (tab, command) => {
+    command.mockResolvedValue(null);
+    const state = new LibraryState();
+    state.tab = tab;
+    expect((await state.setFavourite('id', true)).ok).toBe(true);
+    expect(command).toHaveBeenCalledExactlyOnceWith('id', true);
   });
 
   it('finds the rows of the open tab by name or country', async () => {

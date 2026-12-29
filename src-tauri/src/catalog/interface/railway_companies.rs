@@ -1,5 +1,9 @@
-use crate::catalog::application::{GetRailwayCompanies, GetRailwayCompanyLogos};
-use crate::catalog::domain::railway_company::{RailwayCompany, RailwayCompanyLogo};
+use crate::catalog::application::{
+    GetRailwayCompanies, GetRailwayCompanyLogos, SetRailwayCompanyFavourite,
+};
+use crate::catalog::domain::railway_company::{
+    RailwayCompany, RailwayCompanyId, RailwayCompanyLogo,
+};
 use crate::core::infrastructure::error::CommandError;
 use crate::state::AppState;
 use tracing::info;
@@ -39,10 +43,31 @@ pub async fn get_railway_company_logos(
     get_railway_company_logos_inner(&state).await
 }
 
+pub async fn set_railway_company_favourite_inner(
+    state: &AppState,
+    id: RailwayCompanyId,
+    is_favourite: bool,
+) -> Result<(), CommandError> {
+    let mut uow = state.unit_of_work().await?;
+    SetRailwayCompanyFavourite::execute(&mut uow, &id, is_favourite).await?;
+    uow.commit().await?;
+    Ok(())
+}
+
+/// Tauri command to add a railway company to the favourites, or remove it.
+#[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
+pub async fn set_railway_company_favourite(
+    state: tauri::State<'_, AppState>,
+    id: RailwayCompanyId,
+    is_favourite: bool,
+) -> Result<(), CommandError> {
+    set_railway_company_favourite_inner(&state, id, is_favourite).await
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::catalog::domain::railway_company::RailwayCompanyId;
     use crate::core::domain::identifiers::Identifier;
     use pretty_assertions::assert_eq;
     use sqlx::SqlitePool;
@@ -74,5 +99,41 @@ mod tests {
             logos,
             [logo(None, "<symbol/>"), logo(Some((4, 5)), "<symbol />")]
         );
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_add_and_remove_a_favourite_railway_company(pool: SqlitePool) {
+        sqlx::raw_sql(
+            "INSERT INTO railway_companies (id, name) VALUES
+             ('trn:railway-company:first', 'First'), ('trn:railway-company:second', 'Second')",
+        )
+        .execute(&pool)
+        .await
+        .expect("the companies should be stored");
+        let state = AppState::for_test(pool);
+
+        for is_favourite in [true, false] {
+            let id = RailwayCompanyId::new_from_parts(&["second"]);
+            set_railway_company_favourite_inner(&state, id, is_favourite)
+                .await
+                .expect("the favourite should be saved");
+
+            let flags: Vec<bool> = get_railway_companies_inner(&state)
+                .await
+                .expect("the companies should be read")
+                .into_iter()
+                .map(|company| company.is_favourite)
+                .collect();
+            assert_eq!(flags, [false, is_favourite]);
+        }
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_not_find_a_missing_railway_company_to_favour(pool: SqlitePool) {
+        let id = RailwayCompanyId::new_from_parts(&["missing"]);
+
+        let result = set_railway_company_favourite_inner(&AppState::for_test(pool), id, true).await;
+
+        assert!(matches!(result, Err(CommandError::NotFound { .. })));
     }
 }

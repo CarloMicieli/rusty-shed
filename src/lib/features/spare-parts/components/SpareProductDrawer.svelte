@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { manufacturerOptions } from '#lib/utils/favourite-options.ts';
   import { untrack } from 'svelte';
   import Bolt from '@lucide/svelte/icons/bolt';
   import { defaults, superForm } from 'sveltekit-superforms';
@@ -123,7 +124,7 @@
       <FormSelect
         id="spare-product-manufacturer"
         label={m.scenery_manufacturer()}
-        options={editor.manufacturers.map(({ id: value, name: label }) => ({ value, label }))}
+        options={manufacturerOptions(editor.manufacturers)}
         bind:value={$form.manufacturerId}
         placeholder={m.wishlist_modal_manufacturer_placeholder()}
         error={$errors.manufacturerId?.[0]}

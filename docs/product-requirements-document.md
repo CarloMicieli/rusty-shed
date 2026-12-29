@@ -44,6 +44,7 @@ The system maintains a consistent identity while optimizing for the user's devic
 - **Wishlist to Owned:** Track desired items with priority/price; convert to "Owned" with a single click.
 - **Mixed Purchases:** Record models, decoders, publications, tracks, scenery and spare parts bought together in one step, with one seller and date. All of them are saved, or none.
 - **Favourite Sellers:** Favourite sellers come first in every list to choose a seller from, marked with a heart. The user adds and removes them in the settings. A seller also becomes a favourite when a purchase from it is recorded and it has at least 25 purchases, or at least 25% of all of them once there are 10. One that the user removed is never added again automatically.
+- **Favourite Manufacturers and Railway Companies:** They come first in every list to choose one from, marked with a heart. Only the user adds and removes them, in the settings.
 - **Hobby Budgeting:** Set monthly/yearly limits with rollover tracking and spend visualization. Counts models, accessories, decoders, spare parts and publications.
 - **Acquisition History:** Review recent purchases grouped by event (date, seller, and batch notes).
 - **Batch Entry:** Record multiple items at once via a single drawer with smart defaults.

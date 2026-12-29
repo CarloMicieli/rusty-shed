@@ -3,6 +3,8 @@ import { render, screen, waitFor, cleanup } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 
 vi.mock('#lib/paraglide/messages.js', () => ({
+  manufacturer_options_favourites: () => 'Favourites',
+  manufacturer_options_others: () => 'Others',
   drawer_section_model_info: () => 'Model Details',
   wishlist_modal_manufacturer: () => 'Manufacturer',
   wishlist_modal_manufacturer_placeholder: () => '— Select manufacturer —',

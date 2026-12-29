@@ -52,6 +52,7 @@ mod tests {
             metadata: Metadata::default(),
             website_url: None,
             is_system_seeded: false,
+            is_favourite: false,
         };
 
         mock.expect_find_all().returning(move || {
