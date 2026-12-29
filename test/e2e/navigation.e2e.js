@@ -72,6 +72,19 @@ describe('Navigation', () => {
         return button.contains(document.elementFromPoint(x + width / 2, y + height / 2));
       });
 
+    /** What decides which of the two is on top, for a failure that happens only on CI */
+    const describeLayers = () =>
+      browser.execute(() => {
+        const backdrop = document.querySelector('[role="presentation"].fixed');
+        return JSON.stringify({
+          width: window.innerWidth,
+          isSmall: window.matchMedia('(width < 64rem)').matches,
+          header: getComputedStyle(document.querySelector('header')).zIndex,
+          backdrop: backdrop && getComputedStyle(backdrop).zIndex,
+          backdropArea: backdrop?.getBoundingClientRect()
+        });
+      });
+
     before(async () => {
       // The tests of the sidebar, which run first, leave another language
       await invoke('update_settings', { input: { language: 'en' } });
@@ -96,7 +109,11 @@ describe('Navigation', () => {
         '(//main//button[normalize-space()="Add publication"])[1]',
         'Add publication'
       );
-      expect(await isHeaderReachable()).toBe(false);
+      await browser
+        .waitUntil(async () => !(await isHeaderReachable()), { timeout: 10_000 })
+        .catch(async () => {
+          throw new Error(`The header is above the drawer: ${await describeLayers()}`);
+        });
 
       await press(buttonIn(drawer, 'Cancel'));
       await drawer.waitForExist({ reverse: true });
