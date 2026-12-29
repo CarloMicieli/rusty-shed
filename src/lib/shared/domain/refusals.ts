@@ -54,7 +54,22 @@ export function refusalMessage(reason: RefusalReason): string | null {
       return m.refusal_unsupported_version();
     case 'INVALID_PACKAGE':
       return m.refusal_invalid_package({ detail: reason.detail });
-    case 'CLOUD_BACKUP':
+    case 'NOT_CONNECTED':
+      return m.refusal_not_connected();
+    case 'OFFLINE':
+      return m.refusal_offline();
+    case 'SIGN_IN_CANCELLED':
+      return m.refusal_sign_in_cancelled();
+    case 'SIGN_IN_TIMEOUT':
+      return m.refusal_sign_in_timeout();
+    case 'SIGN_IN_EXPIRED':
+      return m.refusal_sign_in_expired();
+    case 'IMPORT_IN_PROGRESS':
+      return m.refusal_import_in_progress();
+    case 'DAMAGED_BACKUP':
+      return m.refusal_damaged_backup();
+    case 'NOT_SUPPORTED':
+      return m.refusal_not_supported();
     case 'OTHER':
       return null;
   }

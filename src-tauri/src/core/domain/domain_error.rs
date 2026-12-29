@@ -74,8 +74,20 @@ pub enum RefusalReason {
     InvalidPackage {
         detail: String,
     },
-    /// The message starts with a code of its own.
-    CloudBackup,
+    /// The cloud backup has no Google account.
+    NotConnected,
+    Offline,
+    /// The user did not finish signing in to Google.
+    SignInCancelled,
+    SignInTimeout,
+    /// Google no longer accepts the sign-in: the account has to be connected again.
+    SignInExpired,
+    /// The backup has to wait for an import.
+    ImportInProgress,
+    /// The backup is not a database.
+    DamagedBackup,
+    /// The platform lacks the feature.
+    NotSupported,
     /// Nothing the user can meet or solve.
     Other,
 }
