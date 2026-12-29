@@ -19,6 +19,7 @@
     sparePartsInYear,
     monthTotal,
     spentInYear,
+    yearChoices,
     yearTotal
   } from '#lib/features/budget/utils/budget-year.ts';
   import { getGlobalDrawers } from '#lib/state/global-drawers.svelte.ts';
@@ -29,13 +30,10 @@
 
   const drawers = getGlobalDrawers();
 
-  const YEARS_SHOWN = 5;
-
   const now = new Date();
   const currentYear = now.getFullYear();
-  const years = Array.from({ length: YEARS_SHOWN }, (_, index) => currentYear - index);
-
   const budget = new BudgetYearState(currentYear);
+  const years = $derived(yearChoices(currentYear, budget.spendingYears));
 
   let budgetDrawerOpen = $state(false);
   let extraDrawerOpen = $state(false);
@@ -97,7 +95,7 @@
       <div
         role="group"
         aria-label={m.budget_history_year_label()}
-        class="flex gap-2 overflow-x-auto p-0.5"
+        class="flex gap-2 overflow-x-auto p-0.5 md:flex-wrap"
       >
         {#each years as year (year)}
           {const active = $derived(year === budget.year)}

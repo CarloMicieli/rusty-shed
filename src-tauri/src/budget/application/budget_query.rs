@@ -28,6 +28,8 @@ pub struct BudgetBootstrapData {
     pub dashboard_summary: BudgetDashboardSummary,
     /// The monthly budget records
     pub monthly_records: Option<Vec<MonthlyBudgetRecord>>,
+    /// The years with purchases, newest first
+    pub spending_years: Vec<i32>,
 }
 
 /// Get budget dashboard summary for widgets.
@@ -94,10 +96,17 @@ where
     )
     .await?;
 
+    let (_, currency_code) = resolve_dashboard_currency(config.as_ref(), user_currency);
+    let spending_years = unit_of_work
+        .budget_repo()
+        .get_spending_years(currency_code)
+        .await?;
+
     Ok(BudgetBootstrapData {
         config,
         dashboard_summary,
         monthly_records,
+        spending_years,
     })
 }
 
@@ -512,6 +521,15 @@ mod tests {
         get_monthly_budget_records_for_config(unit_of_work, year, &config).await
     }
 
+    fn mock_spending_years() -> MockBudgetRepository {
+        let mut mock = MockBudgetRepository::new();
+        mock.expect_get_spending_years()
+            .withf(|currency| currency == "EUR")
+            .once()
+            .returning(|_| Ok(vec![2025, 2005]));
+        mock
+    }
+
     #[tokio::test]
     async fn it_should_return_12_monthly_records() {
         let config = sample_budget_config();
@@ -583,7 +601,8 @@ mod tests {
 
         let mut uow = FakeBudgetUow::new()
             .with_repo(mock_get_config)
-            .with_repo(mock_dashboard_spending);
+            .with_repo(mock_dashboard_spending)
+            .with_repo(mock_spending_years());
 
         let year = Year::try_from(Local::now().year()).expect("valid current year");
         let result = get_budget_bootstrap(&mut uow, year, "EUR")
@@ -928,7 +947,8 @@ mod tests {
             .with_repo(mock_get_config)
             .with_repo(mock_current_year_spending)
             .with_repo(mock_current_year_extra)
-            .with_repo(mock_dashboard_spending);
+            .with_repo(mock_dashboard_spending)
+            .with_repo(mock_spending_years());
 
         let year = Year::try_from(Local::now().year()).unwrap();
 
@@ -1003,7 +1023,8 @@ mod tests {
             .with_repo(mock_requested_year_extra)
             .with_repo(mock_dashboard_spending)
             .with_repo(mock_current_year_spending)
-            .with_repo(mock_current_year_extra);
+            .with_repo(mock_current_year_extra)
+            .with_repo(mock_spending_years());
 
         let year = Year::try_from(requested_year).expect("valid test year");
 
@@ -1013,6 +1034,7 @@ mod tests {
 
         assert!(result.config.is_some());
         assert!(matches!(result.monthly_records, Some(records) if records.len() == 12));
+        assert_eq!(result.spending_years, [2025, 2005]);
     }
 
     mod get_budget_dashboard_with_context_tests {

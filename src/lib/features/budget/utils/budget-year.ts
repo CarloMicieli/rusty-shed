@@ -35,6 +35,8 @@ export interface BudgetYear {
   config: BudgetConfigDto | null;
   months: BudgetMonth[];
   extras: ExtraBudgetDto[];
+  /** Every year with purchases, not only this one */
+  spendingYears: number[];
 }
 
 export interface BudgetTotal {
@@ -54,7 +56,7 @@ export interface BudgetTotal {
 
 export function toBudgetYear(
   year: number,
-  { config, dashboardSummary, monthlyRecords }: BudgetBootstrapDto,
+  { config, dashboardSummary, monthlyRecords, spendingYears }: BudgetBootstrapDto,
   extras: ExtraBudgetDto[]
 ): BudgetYear {
   const months: BudgetMonth[] = config
@@ -86,8 +88,17 @@ export function toBudgetYear(
     currency: config?.currency ?? dashboardSummary.currency,
     config: config ?? null,
     months,
-    extras
+    extras,
+    spendingYears
   };
+}
+
+const RECENT_YEARS = 5;
+
+/** The years to choose from, newest first: the last five, and any other with purchases */
+export function yearChoices(currentYear: number, spendingYears: number[]): number[] {
+  const recent = Array.from({ length: RECENT_YEARS }, (_, index) => currentYear - index);
+  return [...new Set([...recent, ...spendingYears])].sort((a, b) => b - a);
 }
 
 export function spentInYear({ months }: BudgetYear): number {

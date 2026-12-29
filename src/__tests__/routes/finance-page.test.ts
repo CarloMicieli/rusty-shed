@@ -163,6 +163,25 @@ describe('routes/finance/+page.svelte', () => {
     expect(screen.queryByText('Left this month')).not.toBeInTheDocument();
   });
 
+  it('opens every year with purchases, also after another one was opened', async () => {
+    commands.getBudgetBootstrap.mockResolvedValue({
+      ...makeBootstrap(makeConfig(), records),
+      spendingYears: [year, year - 7, year - 20]
+    });
+    await renderPage();
+    const years = () =>
+      within(screen.getByRole('group', { name: 'Year' }))
+        .getAllByRole('button')
+        .map((button) => Number(button.textContent));
+    const expected = [0, 1, 2, 3, 4, 7, 20].map((ago) => year - ago);
+    expect(years()).toEqual(expected);
+
+    await click(String(year - 20));
+    await screen.findByRole('heading', { name: `Left in ${year - 20}` });
+    expect(commands.getBudgetBootstrap).toHaveBeenLastCalledWith({ year: year - 20 });
+    expect(years()).toEqual(expected);
+  });
+
   it('ignores a slower answer about another year', async () => {
     await renderPage();
     let answer: (value: unknown) => void = () => {};
