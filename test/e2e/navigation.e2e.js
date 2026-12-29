@@ -84,14 +84,17 @@ describe('Navigation', () => {
     });
 
     it('covers the header while a drawer is open', async () => {
-      await goTo('/spare-parts');
+      // Its button is there with and without publications. From the page itself, the More menu
+      // would stay open over it.
+      await goTo('/dashboard');
+      await goTo('/publications');
       await browser.setWindowSize(390, 844);
       await browser.waitUntil(() => browser.execute(() => window.innerWidth === 390));
       await browser.waitUntil(isHeaderReachable);
 
       const drawer = await openDialog(
-        '//main//button[normalize-space()="New product"]',
-        'New product'
+        '(//main//button[normalize-space()="Add publication"])[1]',
+        'Add publication'
       );
       expect(await isHeaderReachable()).toBe(false);
 
