@@ -1,5 +1,5 @@
 use crate::catalog::domain::manufacturer::{
-    Manufacturer, ManufacturerId, ManufacturerRepository, ManufacturerUowExt,
+    Manufacturer, ManufacturerId, ManufacturerLogo, ManufacturerRepository, ManufacturerUowExt,
 };
 use crate::catalog::infrastructure::entities::ManufacturerRow;
 use crate::core::domain::domain_error::{DomainError, RefusalReason};
@@ -64,6 +64,16 @@ impl<'conn> ManufacturerRepository for SqliteManufacturerRepository<'conn> {
         row.into_iter()
             .map(Manufacturer::try_from)
             .collect::<Result<Vec<Manufacturer>, DomainError>>()
+    }
+
+    async fn find_logos(&mut self) -> Result<Vec<ManufacturerLogo>, DomainError> {
+        let logos = sqlx::query_as(
+            "SELECT id AS manufacturer_id, logo_svg AS symbol FROM manufacturers \
+             WHERE logo_svg IS NOT NULL ORDER BY id",
+        )
+        .fetch_all(&mut *self.executor)
+        .await?;
+        Ok(logos)
     }
 
     /// Fetch a manufacturer row by its ID.

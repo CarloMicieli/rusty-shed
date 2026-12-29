@@ -8,6 +8,8 @@ import type { AvailabilityStatus, BodyShellType, ChassisType, Language } from '#
 
 export interface RailwayModel {
   id: string;
+  /** Null when only its name is known */
+  manufacturer_id: string | null;
   manufacturer: string;
   product_code: string;
   scale: string;

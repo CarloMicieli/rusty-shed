@@ -19,6 +19,8 @@ export const commands = {
 	showMainWindow: (options?: InvokeOptions) => __TAURI_INVOKE<null>("show_main_window", undefined, options),
 	/** Tauri command to retrieve all manufacturers. */
 	getManufacturers: (options?: InvokeOptions) => __TAURI_INVOKE<Manufacturer_Serialize[]>("get_manufacturers", undefined, options),
+	/** Tauri command to retrieve the logos of the manufacturers that have one. */
+	getManufacturerLogos: (options?: InvokeOptions) => __TAURI_INVOKE<ManufacturerLogo[]>("get_manufacturer_logos", undefined, options),
 	createManufacturer: (args: CreateManufacturerArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<Manufacturer_Serialize>("create_manufacturer", { args }, options),
 	updateManufacturer: (args: UpdateManufacturerArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<Manufacturer_Serialize>("update_manufacturer", { args }, options),
 	deleteManufacturer: (id: ManufacturerId, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_manufacturer", { id }, options),
@@ -1916,6 +1918,8 @@ export type CollectionItemView_Serialize = {
 export type CollectionRailwayModel = {
 	/**  The unique identifier of the railway model. */
 	railwayModelId: RailwayModelId,
+	/**  The unique identifier of the manufacturer. */
+	manufacturerId: ManufacturerId,
 	/**  The manufacturer of the railway model. */
 	manufacturer: string,
 	/**  The product code of the railway model. */
@@ -4306,6 +4310,19 @@ export type Manufacturer = Manufacturer_Serialize | Manufacturer_Deserialize;
  *  of invalid identifiers across the codebase.
  */
 export type ManufacturerId = string;
+
+/**
+ *  The logo of a manufacturer. It is read apart from the manufacturers, which are needed more
+ *  often than their logos.
+ */
+export type ManufacturerLogo = {
+	manufacturerId: ManufacturerId,
+	/**
+	 *  An SVG `<symbol>` with the id `logo-{slug}`, where the slug is the last part of the id of
+	 *  the manufacturer.
+	 */
+	symbol: string,
+};
 
 export type ManufacturerMergeResult = {
 	sourceId: string,

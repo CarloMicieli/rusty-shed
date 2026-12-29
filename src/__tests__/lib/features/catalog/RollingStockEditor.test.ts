@@ -22,6 +22,7 @@ import type { RailwayModel, RollingStock } from '#lib/types/railway-model.ts';
 function makeModel(): RailwayModel {
   return {
     id: 'model-1',
+    manufacturer_id: 'trn:manufacturer:acme',
     manufacturer: 'Roco',
     product_code: '12345',
     scale: 'H0',

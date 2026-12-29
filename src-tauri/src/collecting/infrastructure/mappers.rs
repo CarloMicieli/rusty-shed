@@ -201,6 +201,7 @@ impl CollectionMapper {
             epoch: row.epoch,
             description: row.description,
             product_code: row.product_code,
+            manufacturer_id: row.manufacturer_id,
             manufacturer: row.manufacturer,
             railway_model_id: row.railway_model_id,
             power_method: row.power_method,
@@ -317,6 +318,7 @@ impl CollectionMapper {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::catalog::domain::manufacturer::ManufacturerId;
     use crate::catalog::domain::railway_model::{
         Category, DccInterface, PowerMethod, RailwayModelId, RollingStockId,
     };
@@ -422,6 +424,7 @@ mod tests {
             epoch: "VI".into(),
             description: "Some description".to_string(),
             product_code: "60100".to_string(),
+            manufacturer_id: ManufacturerId::new_from_parts(&["acme"]),
             manufacturer: "Acme".to_string(),
             railway_model_id: railway_model_id.clone(),
             added_date: NaiveDate::from_ymd_opt(2025, 12, 26).unwrap(),
@@ -745,6 +748,7 @@ mod tests {
             epoch: "VI".into(),
             description: "Some description".to_string(),
             product_code: "60100".to_string(),
+            manufacturer_id: ManufacturerId::new_from_parts(&["acme"]),
             manufacturer: "Acme".to_string(),
             railway_model_id: RailwayModelId::try_from("trn:railway-model:acme:60100").unwrap(),
             added_date: NaiveDate::from_ymd_opt(2025, 12, 26).unwrap(),
@@ -821,6 +825,7 @@ mod tests {
             epoch: "VI".into(),
             description: "Some description".to_string(),
             product_code: "60100".to_string(),
+            manufacturer_id: ManufacturerId::new_from_parts(&["acme"]),
             manufacturer: "Acme".to_string(),
             railway_model_id: RailwayModelId::try_from("trn:railway-model:acme:60100").unwrap(),
             added_date: NaiveDate::from_ymd_opt(2025, 12, 26).unwrap(),
@@ -888,6 +893,7 @@ mod tests {
             epoch: "VI".into(),
             description: "Some description".to_string(),
             product_code: "60100".to_string(),
+            manufacturer_id: ManufacturerId::new_from_parts(&["acme"]),
             manufacturer: "Acme".to_string(),
             railway_model_id: RailwayModelId::try_from("trn:railway-model:acme:60100").unwrap(),
             added_date: NaiveDate::from_ymd_opt(2025, 12, 26).unwrap(),
@@ -955,6 +961,7 @@ mod tests {
             epoch: "VI".into(),
             description: "Some description".to_string(),
             product_code: "60100".to_string(),
+            manufacturer_id: ManufacturerId::new_from_parts(&["acme"]),
             manufacturer: "Acme".to_string(),
             railway_model_id: RailwayModelId::try_from("trn:railway-model:acme:60100").unwrap(),
             added_date: NaiveDate::from_ymd_opt(2025, 12, 26).unwrap(),

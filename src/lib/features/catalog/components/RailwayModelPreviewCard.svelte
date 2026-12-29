@@ -25,6 +25,7 @@
   let { model, vehicleIds = [], onDelete, class: className }: Props = $props();
 
   import { Card, CardHeader, CardContent } from '#lib/components/ui/card/index.ts';
+  import ManufacturerLogo from '#lib/components/ManufacturerLogo.svelte';
   import { Badge } from '#lib/components/ui/badge/index.ts';
   import { Separator } from '#lib/components/ui/separator/index.ts';
   import Volume2 from '@lucide/svelte/icons/volume-2';
@@ -156,6 +157,7 @@
     <div class="flex items-start justify-between gap-2">
       <div class="min-w-0 flex-1 space-y-1">
         <div class="flex min-w-0 items-center gap-1 whitespace-nowrap">
+          <ManufacturerLogo manufacturerId={model.manufacturerId} class="mr-1 h-5 p-0.5" />
           <span class="truncate text-xs font-semibold text-foreground">{displayManufacturer}</span>
           {#if model.productCode}
             <span class="shrink-0 text-muted-foreground" aria-hidden="true">·</span>

@@ -117,6 +117,7 @@ pub async fn check_seed(files: &SeedFiles) -> anyhow::Result<SeedReport> {
     for table in &tables {
         check.table(table);
     }
+    check.logos(files);
     let mut problems = check.problems;
     problems.extend(import(&database.pool, files, &tables, &problems).await?);
     problems.extend(read_back(&database.pool, &problems).await?);
@@ -296,6 +297,24 @@ struct Check<'a> {
 }
 
 impl Check<'_> {
+    fn logos(&mut self, files: &SeedFiles) {
+        let file = SeedFile::Manufacturers;
+        for logo in files.logos() {
+            let id = logo.manufacturer_id();
+            let message = if self.ids[&file].contains(id.as_str()) {
+                logo.problem()
+            } else {
+                Some(format!("logo: the manufacturer is not in {file}"))
+            };
+            self.problems.extend(message.map(|message| SeedProblem {
+                file,
+                row: None,
+                id: Some(id),
+                message,
+            }));
+        }
+    }
+
     fn table(&mut self, table: &Table) {
         self.header(table);
         for message in &table.unreadable {
@@ -698,6 +717,31 @@ mod tests {
                 "prototypes.csv:7 [trn:prototype:d] 5 columns, but the header has 12",
                 "prototype_translations.csv:3 [trn:prototype:none] prototype_id: `trn:prototype:none` is not in prototypes.csv",
                 "liveries.csv:3 [trn:livery:alfa-blue] en: a value is needed",
+            ]
+        );
+    }
+
+    #[tokio::test]
+    async fn it_should_report_the_logos_that_can_not_be_used() {
+        let files = SeedFiles::made_up()
+            .with_logo(
+                "first",
+                r#"<symbol id="logo-first" viewBox="0 0 2 1"><path/></symbol>"#,
+            )
+            .with_logo(
+                "second",
+                r#"<symbol id="logo-second" viewBox="0 0 2 1"><script/></symbol>"#,
+            )
+            .with_logo(
+                "none",
+                r#"<symbol id="logo-none" viewBox="0 0 2 1"></symbol>"#,
+            );
+
+        assert_eq!(
+            problems(files).await,
+            [
+                "manufacturers.csv [trn:manufacturer:second] logo: the element `script` is not allowed",
+                "manufacturers.csv [trn:manufacturer:none] logo: the manufacturer is not in manufacturers.csv",
             ]
         );
     }

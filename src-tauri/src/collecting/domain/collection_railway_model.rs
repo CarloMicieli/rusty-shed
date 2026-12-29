@@ -1,3 +1,4 @@
+use crate::catalog::domain::manufacturer::ManufacturerId;
 use crate::catalog::domain::railway_model::{Category, Epoch, PowerMethod, RailwayModelId};
 use crate::catalog::domain::scale::Scale;
 use serde::{Deserialize, Serialize};
@@ -11,6 +12,8 @@ use serde::{Deserialize, Serialize};
 pub struct CollectionRailwayModel {
     /// The unique identifier of the railway model.
     pub railway_model_id: RailwayModelId,
+    /// The unique identifier of the manufacturer.
+    pub manufacturer_id: ManufacturerId,
     /// The manufacturer of the railway model.
     pub manufacturer: String,
     /// The product code of the railway model.

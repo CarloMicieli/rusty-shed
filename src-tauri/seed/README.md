@@ -282,6 +282,43 @@ The command can't tell whether the data is true. Check these by hand:
   count, or permanent coupling. Leave optional fields empty if the
   information is not known and the schema permits it.
 
+## Manufacturer logos
+
+The folder `manufacturer_logos` has the logos of the manufacturers, one
+file for each. A manufacturer without a logo is shown by its name only.
+
+To add or replace a logo:
+
+1. Name the file like the last part of the id: `piko.svg` for
+   `trn:manufacturer:piko`.
+2. Put a single symbol in it, cropped to the logo and without a white
+   background. The application shows it on white in every theme.
+
+   ```svg
+   <symbol id="logo-piko" viewBox="0 0 1272 288"><path fill="#e3001b" d="…"/></symbol>
+   ```
+
+3. Use only shapes and `fill` attributes: no `<style>`, gradients, text,
+   images, links or scripts. Aim for less than 15 KB, for example with
+   SVGO.
+4. Add a new file to the list in
+   `src-tauri/src/core/infrastructure/manufacturer_logos.rs`.
+5. Run `pnpm seed:check`.
+
+A changed logo also reaches the databases that already have the
+manufacturer, at the next start.
+
+The logos are trademarks of their owners, and only identify the makers of
+the models. Most were traced from the pictures on the
+[manufacturer page of modellbahnshop-lippe.com](https://www.modellbahnshop-lippe.com/Fabbricante/Prodotti/it/hersteller.html).
+The exceptions:
+
+| Logo          | Source                                                   |
+| ------------- | -------------------------------------------------------- |
+| `athearn`     | The SVG on athearn.com                                   |
+| `esu`         | Traced from a picture on esu.eu                          |
+| `ree-modeles` | Traced from ree-modeles.com, on an added dark background |
+
 ## 7. Pull request checklist
 
 In the pull request description, include:

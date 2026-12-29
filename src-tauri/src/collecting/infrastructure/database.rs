@@ -69,6 +69,7 @@ pub async fn get_collection_items_including_removed(
              rm.epoch,
              COALESCE(t.description, '') AS description,
              rm.power_method,
+             m.id AS manufacturer_id,
              m.name AS manufacturer
    FROM collection_items ci
    JOIN railway_models rm ON rm.id = ci.railway_model_id

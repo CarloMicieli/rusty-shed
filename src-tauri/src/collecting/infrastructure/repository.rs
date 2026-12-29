@@ -1083,6 +1083,10 @@ mod tests {
         let railway_model = &collection_item.railway_model;
         assert_eq!(railway_model.railway_model_id, expected_railway_model_id);
         assert_eq!(railway_model.manufacturer, "ACME");
+        assert_eq!(
+            railway_model.manufacturer_id.to_string(),
+            "trn:manufacturer:acme"
+        );
         assert_eq!(railway_model.product_code, "60100");
         assert_eq!(railway_model.scale, Scale::H0);
         assert_eq!(railway_model.epoch, "IV".into());
