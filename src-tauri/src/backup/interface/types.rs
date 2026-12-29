@@ -1,5 +1,5 @@
 use crate::backup::domain::{
-    ArchiveFormat, ImportIssue, ImportWarning, RecordCounts, ValidationError,
+    ArchiveFormat, ImportIssue, ImportMode, ImportWarning, RecordCounts, ValidationError,
 };
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -58,6 +58,8 @@ pub struct ImportPreviewResponse {
     pub session_id: String,
     /// Total records in manifest
     pub total_records: RecordCounts,
+    /// Records of the user that are already here. With any, the user chooses the mode.
+    pub current_records: RecordCounts,
     /// Records that will be imported (new)
     pub new_records: RecordCounts,
     /// Records that will be skipped (duplicates)
@@ -78,6 +80,8 @@ pub struct ImportPreviewResponse {
 pub struct ExecuteImportArgs {
     /// Session ID from analyze_import_package
     pub session_id: String,
+    /// What to do with the data that is already here
+    pub mode: ImportMode,
 }
 
 /// Response for execute_import command
@@ -102,6 +106,8 @@ pub struct ImportResultResponse {
     pub warnings: Vec<ImportWarning>,
     /// Records that could not be imported as they are
     pub issues: Vec<ImportIssue>,
+    /// Path of the archive with the data that was replaced
+    pub safety_copy: Option<String>,
 }
 
 /// Import outcome

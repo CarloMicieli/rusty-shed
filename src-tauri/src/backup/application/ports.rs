@@ -46,6 +46,13 @@ pub struct PersistResult {
     pub issues: Vec<ImportIssue>,
 }
 
+/// Outcome of an import, whatever it did with the data that was there.
+pub struct ImportedRecords {
+    pub persisted: PersistResult,
+    /// Models repeated in the archive, or sharing a product code
+    pub model_warnings: Vec<ImportWarning>,
+}
+
 /// Port that abstracts database access for the import use cases.
 ///
 /// Implementations live in the infrastructure layer (e.g., `SqliteImportRepository`).
@@ -68,6 +75,19 @@ pub trait ImportRepository: Send + Sync {
         archive_path: &Path,
         media_dir: &Path,
     ) -> Result<PersistResult, BackupError>;
+
+    /// Count the records of the user, without those that come with the app.
+    async fn count_user_records(&self) -> Result<RecordCounts, BackupError>;
+
+    /// Delete everything, then import the archive as a new installation would.
+    ///
+    /// Either all of it happens or nothing does, images included.
+    async fn replace(
+        &self,
+        data: &DataContainerDto,
+        archive_path: &Path,
+        media_dir: &Path,
+    ) -> Result<ImportedRecords, BackupError>;
 }
 
 /// Port for archive and package manipulation operations.

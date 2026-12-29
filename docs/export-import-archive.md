@@ -48,6 +48,13 @@ The supported image extensions are `.png`, `.jpg`, `.jpeg`, `.webp`, and `.avif`
 
 Paths containing `..`, absolute paths, or platform-specific prefixes are rejected. The `manifest.json` entry must be named exactly `manifest.json`.
 
+## Importing over existing data
+
+When the app already has data of the user, the import asks what to do with it. The records that come with the app don't count.
+
+- **Merge** adds the records that are missing. Those that are already there are skipped.
+- **Replace** deletes everything first, whatever the archive holds, so that the result is the same as importing the archive into a new installation. The preferences are not touched. The data is first exported to an archive in the `backups` folder of the app data, and the report of the import tells its path: importing that archive with **Replace** brings the data back. When the copy can't be saved, or the import fails, nothing is replaced.
+
 ## Manifest schema
 
 The normative manifest definition is the JSON Schema file:

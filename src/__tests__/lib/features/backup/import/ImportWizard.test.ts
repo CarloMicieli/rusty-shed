@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/svelte';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RecordCounts } from '#lib/bindings.ts';
@@ -32,6 +32,7 @@ const counts = (railwayModels = 0) => ({ railwayModels }) as RecordCounts;
 const preview = {
   sessionId: 's1',
   totalRecords: counts(2),
+  currentRecords: counts(),
   newRecords: counts(2),
   duplicateRecords: counts(),
   duplicateDetails: {},
@@ -48,7 +49,8 @@ const result = {
   imagesFailed: [],
   durationMs: 1200,
   warnings: [],
-  issues: []
+  issues: [],
+  safetyCopy: null
 };
 
 let answers: Record<string, () => unknown>;
@@ -105,6 +107,23 @@ describe('ImportWizard', () => {
     expect(onFinish).toHaveBeenCalledExactlyOnceWith(true);
     // Ready for another archive
     expect(screen.getByRole('button', { name: 'Select File' })).toBeInTheDocument();
+  });
+
+  it('imports in the way that is chosen when there is data', async () => {
+    answers.get_import_preview = () => ({ ...preview, currentRecords: counts(7) });
+    const { user } = renderWizard();
+    await chooseArchive(user);
+    await user.click(await screen.findByRole('radio', { name: /^Replace/ }));
+    await user.click(screen.getByRole('button', { name: 'Replace my data' }));
+    const dialog = within(await screen.findByRole('alertdialog'));
+    expect(commandsSent()).not.toContain('execute_import');
+
+    await user.type(dialog.getByRole('textbox'), 'REPLACE');
+    await user.click(dialog.getByRole('button', { name: 'Replace my data' }));
+    expect(await screen.findByText('Import Complete')).toBeInTheDocument();
+    expect(invoke.mock.calls.find(([command]) => command === 'execute_import')?.[1]).toEqual({
+      args: { sessionId: 's1', mode: 'replace' }
+    });
   });
 
   it('ends the session on the backend when the preview is cancelled', async () => {

@@ -16,10 +16,12 @@ pub mod normalizer;
 pub mod package_manipulation_impl;
 mod publication_records;
 mod purchase_conversions;
+mod replace_data;
 pub mod schema_mapper;
 pub mod schema_validator;
 pub mod sqlite_export_repository;
 pub mod sqlite_import_repository;
+mod user_records;
 
 pub use archive_extractor::*;
 pub use archive_writer::*;

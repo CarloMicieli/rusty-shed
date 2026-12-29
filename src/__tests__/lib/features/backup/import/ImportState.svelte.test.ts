@@ -116,24 +116,27 @@ describe('ImportState', () => {
 
   it('adds the records once', async () => {
     const state = await previewed();
-    const importing = state.import();
+    const importing = state.import('merge');
     expect(state.isImporting).toBe(true);
-    await state.import();
+    await state.import('merge');
     await importing;
-    expect(commands.executeImport).toHaveBeenCalledExactlyOnceWith({ sessionId: 's1' });
+    expect(commands.executeImport).toHaveBeenCalledExactlyOnceWith({
+      sessionId: 's1',
+      mode: 'merge'
+    });
     expect(state.result).toEqual(result);
     expect(state.isImporting).toBe(false);
   });
 
   it('imports nothing before an archive is read', async () => {
-    await new ImportState().import();
+    await new ImportState().import('merge');
     expect(commands.executeImport).not.toHaveBeenCalled();
   });
 
   it('starts over, with the reason, when the import fails', async () => {
     commands.executeImport.mockRejectedValue(failure);
     const state = await previewed();
-    await state.import();
+    await state.import('merge');
     expect(state.error?.kind).toBe('database');
     expect(state.preview).toBeNull();
     expect(state.result).toBeNull();
@@ -145,7 +148,7 @@ describe('ImportState', () => {
       commands[command].mockRejectedValue(failure);
       const state = new ImportState();
       await state.read(path);
-      await state.import();
+      await state.import('merge');
       expect(log.error).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/: locked \(e-1\)$/));
     }
   );
@@ -161,7 +164,7 @@ describe('ImportState', () => {
 
   it('has no session left to end after an import', async () => {
     const state = await previewed();
-    await state.import();
+    await state.import('merge');
     await state.cancel();
     expect(state.result).toBeNull();
     expect(ended()).toEqual([]);
@@ -197,7 +200,7 @@ describe('ImportState', () => {
     const running = Promise.withResolvers<unknown>();
     commands.executeImport.mockReturnValue(running.promise);
     const state = await previewed();
-    const importing = state.import();
+    const importing = state.import('merge');
     await state.cancel();
     expect(ended()).toEqual([]);
     running.resolve(result);

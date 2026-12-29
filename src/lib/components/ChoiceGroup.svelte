@@ -6,7 +6,8 @@
     label: string;
     /** Name of the radio group, unique in the page */
     name: string;
-    value: T;
+    /** Null while nothing is chosen */
+    value: T | null;
     options: readonly { value: T; label: string; helper?: string }[];
     onSelect: (value: T) => void;
     disabled?: boolean;

@@ -32,6 +32,25 @@ pub struct ExportEntitySelection {
 }
 
 impl ExportEntitySelection {
+    /// Everything the user has.
+    pub const fn everything() -> Self {
+        Self {
+            include_railway_models: true,
+            include_collection_items: true,
+            include_sellers: true,
+            include_maintenance_logs: true,
+            include_dcc_roster: true,
+            include_orphaned_images: false,
+            include_track_inventory: true,
+            include_scenery_inventory: true,
+            include_spare_parts: true,
+            include_publications: true,
+            include_train_formations: true,
+            include_wishlists: true,
+            include_budget: true,
+        }
+    }
+
     /// Check if at least one entity type is selected
     pub fn is_valid(&self) -> bool {
         self.include_railway_models

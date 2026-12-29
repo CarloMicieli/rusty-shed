@@ -1,7 +1,7 @@
 use crate::backup::application::{
-    ExecuteImportUseCase, PreviewImportUseCase, ValidatePackageUseCase,
+    ExecuteImportUseCase, PreviewImportUseCase, ValidatePackageUseCase, save_safety_copy,
 };
-use crate::backup::domain::{ArchiveFormat, ImportSession, ImportState, ManifestDto};
+use crate::backup::domain::{ArchiveFormat, ImportMode, ImportSession, ImportState, ManifestDto};
 use crate::backup::infrastructure::{
     ArchiveExtractor, InfrastructurePackageManipulation, SqliteImportRepository,
 };
@@ -16,7 +16,7 @@ use crate::state::AppState;
 use std::path::PathBuf;
 use std::sync::Arc;
 use tauri::State;
-use tracing::info;
+use tracing::{info, warn};
 
 // ---------------------------------------------------------------------------
 // Inner (testable) implementations – take &AppState directly
@@ -142,6 +142,7 @@ pub async fn get_import_preview_inner(
     Ok(ImportPreviewResponse {
         session_id: args.session_id,
         total_records: preview.total_records,
+        current_records: preview.current_records,
         new_records: preview.new_records,
         duplicate_records: preview.duplicate_records,
         duplicate_details: preview.duplicate_details,
@@ -186,18 +187,22 @@ async fn run_execute_import_use_case(
     state: &AppState,
     session: &ImportSession,
     manifest: &ManifestDto,
+    mode: ImportMode,
 ) -> Result<crate::backup::domain::ImportResult, CommandError> {
     let repo = Arc::new(SqliteImportRepository::new(state.db_pool()));
     let use_case = ExecuteImportUseCase::new(repo);
     let media_dir = state.media_root();
 
     use_case
-        .execute(session, manifest, &session.source_path, media_dir)
+        .execute(session, manifest, &session.source_path, media_dir, mode)
         .await
         .map_err(CommandError::from)
 }
 
-fn map_import_result_response(result: crate::backup::domain::ImportResult) -> ImportResultResponse {
+fn map_import_result_response(
+    result: crate::backup::domain::ImportResult,
+    safety_copy: Option<PathBuf>,
+) -> ImportResultResponse {
     let clean =
         result.issues.is_empty() && result.warnings.is_empty() && result.images_failed.is_empty();
     ImportResultResponse {
@@ -220,6 +225,7 @@ fn map_import_result_response(result: crate::backup::domain::ImportResult) -> Im
         duration_ms: result.duration_ms,
         warnings: result.warnings,
         issues: result.issues,
+        safety_copy: safety_copy.map(|path| path.display().to_string()),
     }
 }
 
@@ -235,10 +241,10 @@ pub async fn execute_import_inner(
         .begin_import(&args.session_id)
         .map_err(|e| CommandError::unknown(e.to_string()))?;
 
-    match import_session(state, running.session()).await {
-        Ok(result) => {
+    match import_session(state, running.session(), args.mode).await {
+        Ok((result, safety_copy)) => {
             running.complete();
-            Ok(map_import_result_response(result))
+            Ok(map_import_result_response(result, safety_copy))
         }
         Err(error) => {
             running.fail(error.to_string());
@@ -250,21 +256,43 @@ pub async fn execute_import_inner(
 async fn import_session(
     state: &AppState,
     session: &ImportSession,
-) -> Result<crate::backup::domain::ImportResult, CommandError> {
+    mode: ImportMode,
+) -> Result<(crate::backup::domain::ImportResult, Option<PathBuf>), CommandError> {
     let manifest = resolve_manifest_for_session(session).await?;
-    let result = run_execute_import_use_case(state, session, &manifest).await?;
+    let safety_copy = match mode {
+        ImportMode::Merge => None,
+        // Without a copy nothing is replaced
+        ImportMode::Replace => Some(copy_current_data(state).await?),
+    };
+    let result = run_execute_import_use_case(state, session, &manifest, mode).await?;
     // The archive may come from somebody with another currency
-    sync_collection_currency(state).await?;
-    Ok(result)
+    match (sync_collection_currency(state).await, mode) {
+        // The data is already replaced, and the next start computes the total again
+        (Err(error), ImportMode::Replace) => {
+            warn!("Failed to update the total of the collection: {error}");
+        }
+        (outcome, _) => outcome?,
+    }
+    Ok((result, safety_copy))
+}
+
+async fn copy_current_data(state: &AppState) -> Result<PathBuf, CommandError> {
+    let mut session = state.read_session().await?;
+    let copy = save_safety_copy(&mut session, state.media_root(), chrono::Local::now())
+        .await
+        .map_err(|e| CommandError::unknown(format!("Failed to save a safety copy: {e}")))?;
+    info!("The current data was saved to {}", copy.display());
+    Ok(copy)
 }
 
 /// Execute the import operation.
 ///
 /// This command:
 /// 1. Loads the validated session and manifest
-/// 2. Checks for duplicates and skips them
-/// 3. Writes new records to the database
-/// 4. Returns import results with added/skipped counts
+/// 2. When replacing, saves a copy of the current data and deletes it
+/// 3. Checks for duplicates and skips them
+/// 4. Writes new records to the database
+/// 5. Returns import results with added/skipped counts
 #[tauri::command]
 #[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 pub async fn execute_import(
@@ -362,6 +390,7 @@ mod tests {
     fn execute_args(session_id: &str) -> ExecuteImportArgs {
         ExecuteImportArgs {
             session_id: session_id.to_string(),
+            mode: ImportMode::Merge,
         }
     }
 
@@ -399,9 +428,7 @@ mod tests {
     #[sqlx::test]
     async fn it_should_return_unknown_when_importing_a_missing_session(pool: SqlitePool) {
         let state = app_state(pool);
-        let args = ExecuteImportArgs {
-            session_id: "missing-session".to_string(),
-        };
+        let args = execute_args("missing-session");
 
         let result = execute_import_inner(&state, args).await;
         assert!(matches!(result, Err(CommandError::Unknown { .. })));
@@ -550,13 +577,15 @@ mod tests {
             execute_import_inner(
                 &state,
                 ExecuteImportArgs {
-                    session_id: ids[0].clone()
+                    session_id: ids[0].clone(),
+                    mode: ImportMode::Merge,
                 }
             ),
             execute_import_inner(
                 &state,
                 ExecuteImportArgs {
-                    session_id: ids[1].clone()
+                    session_id: ids[1].clone(),
+                    mode: ImportMode::Merge,
                 }
             ),
             watch

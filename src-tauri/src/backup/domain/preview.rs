@@ -44,6 +44,8 @@ pub struct DuplicateDetails {
 pub struct ImportPreview {
     /// Total records found in manifest
     pub total_records: RecordCounts,
+    /// Records of the user that are already here, without those that come with the app
+    pub current_records: RecordCounts,
     /// Records that will be imported (new)
     pub new_records: RecordCounts,
     /// Records that will be skipped (duplicates)
@@ -61,6 +63,7 @@ impl ImportPreview {
     pub fn new() -> Self {
         Self {
             total_records: RecordCounts::new(),
+            current_records: RecordCounts::new(),
             new_records: RecordCounts::new(),
             duplicate_records: RecordCounts::new(),
             duplicate_details: DuplicateDetails::default(),

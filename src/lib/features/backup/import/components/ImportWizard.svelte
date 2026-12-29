@@ -5,6 +5,7 @@
   import { getCollectionContext } from '#lib/features/collecting/index.ts';
   import { getWishlistContext } from '#lib/features/wishlists/index.ts';
   import * as m from '#lib/paraglide/messages.js';
+  import type { ImportMode } from '#lib/bindings.ts';
   import type { ImportState } from '../ImportState.svelte';
   import ImportDropZone from './ImportDropZone.svelte';
   import ImportPreview from './ImportPreview.svelte';
@@ -24,8 +25,8 @@
   // The backend would keep the archive open
   onDestroy(() => void importer.cancel());
 
-  async function handleConfirm() {
-    await importer.import();
+  async function handleConfirm(mode: ImportMode) {
+    await importer.import(mode);
     if (!importer.result) return;
     // The other pages load what they show when they open
     void collection.forceRefresh();

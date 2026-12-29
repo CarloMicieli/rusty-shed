@@ -117,11 +117,23 @@ export class WishlistState {
     return result.ok;
   }
 
+  /** An import that replaces the data removes lists without a change made here */
+  #forgetMissing() {
+    const ids = this.#wishlists.map(({ id }) => id);
+    for (const id of Object.keys(this.#itemsByWishlist)) {
+      if (!ids.includes(id)) delete this.#itemsByWishlist[id];
+    }
+    if (this.#activeWishlistId && !ids.includes(this.#activeWishlistId)) {
+      this.#activeWishlistId = null;
+    }
+  }
+
   /** Loads the wishlists, and again the items that were loaded: their models may have changed */
   async fetchWishlists() {
     this.#isLoading = true;
     try {
       if (!(await this.#loadWishlists())) return;
+      this.#forgetMissing();
       if (this.#activeWishlistId) {
         const loaded = Object.keys(this.#itemsByWishlist);
         await Promise.all(loaded.map((id) => this.loadWishlistItems(id)));

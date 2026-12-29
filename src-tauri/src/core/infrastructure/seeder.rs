@@ -21,6 +21,20 @@ pub async fn seed(pool: &SqlitePool, files: &SeedFiles) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// The ids of every record of the seed, in no order.
+pub fn seeded_ids(files: &SeedFiles) -> anyhow::Result<Vec<String>> {
+    let mut ids = Vec::new();
+    for file in SeedFile::ALL {
+        let mut reader = ReaderBuilder::new()
+            .flexible(true)
+            .from_reader(files.content(file).as_bytes());
+        for record in reader.records() {
+            ids.extend(record?.get(0).map(str::to_string));
+        }
+    }
+    Ok(ids)
+}
+
 /// Import one file of the seed. The files that it refers to must be there already.
 pub async fn seed_file(pool: &SqlitePool, files: &SeedFiles, file: SeedFile) -> anyhow::Result<()> {
     let content = files.content(file);

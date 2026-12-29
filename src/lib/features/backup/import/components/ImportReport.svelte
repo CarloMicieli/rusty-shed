@@ -50,6 +50,14 @@
     </div>
   </div>
 
+  {#if result.safetyCopy}
+    <section class="rounded-lg border border-border bg-card p-4 text-sm">
+      <h3 class="font-medium">{m.import_report_safety_copy_title()}</h3>
+      <p class="text-muted-foreground">{m.import_report_safety_copy_hint()}</p>
+      <p class="mt-2 break-all select-text">{result.safetyCopy}</p>
+    </section>
+  {/if}
+
   <ImportIssueList
     kind="error"
     title={m.import_report_issues_title()}

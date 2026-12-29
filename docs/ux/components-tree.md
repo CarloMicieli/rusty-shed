@@ -348,7 +348,7 @@ Both pages log services through the **LogMaintenanceDrawer** of the root layout.
     - **PageHeader**
     - **ImportWizard**  
       _Location:_ src/lib/features/backup/import/components/ImportWizard.svelte  
-      _Summary:_ The steps of an import, shared with the **ImportDrawer**: **ImportDropZone**, **ImportPreview**, **ImportReport**.
+      _Summary:_ The steps of an import, shared with the **ImportDrawer**: **ImportDropZone**, **ImportPreview**, **ImportReport**. With data in the app, the preview asks whether to merge or replace, and **ReplaceConfirmDialog** asks to type a keyword before replacing.
 
 ---
 
