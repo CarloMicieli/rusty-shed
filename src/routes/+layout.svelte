@@ -92,7 +92,6 @@
     ])
   );
 
-  $effect(() => drawers.followMenu());
   $effect(() => {
     const { error } = collectionState;
     if (error) untrack(() => toaster.error(getErrorMessage(error), { duration: 5000 }));
@@ -103,6 +102,12 @@
     void startup.start();
   });
 </script>
+
+<svelte:window
+  onkeydown={(event) => {
+    if (startup.phase === 'ready') drawers.handleShortcut(event);
+  }}
+/>
 
 {#if startup.phase === 'failed' && startup.databaseFailure}
   <DatabaseFailureView

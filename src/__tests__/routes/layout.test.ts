@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { createRawSnippet } from 'svelte';
 
 // ── Mocks ────────────────────────────────────────────────────
@@ -322,6 +322,18 @@ describe('routes/+layout.svelte', () => {
     expect(loadDueMaintenance).toHaveBeenCalledOnce();
     expect(reload.service).toHaveBeenCalledOnce();
     expect(reload.purchase).toHaveBeenCalledOnce();
+  });
+
+  it('opens a drawer with a shortcut, but not before the app is ready', async () => {
+    const pressShortcut = () => fireEvent.keyDown(window, { key: 'n', ctrlKey: true });
+    mockSuccessfulStartup();
+    render(Layout, { children: createChildrenSnippet() });
+    await pressShortcut();
+    expect(getGlobalDrawers().isPurchaseOpen).toBe(false);
+
+    await screen.findByTestId('layout-slot');
+    await pressShortcut();
+    expect(getGlobalDrawers().isPurchaseOpen).toBe(true);
   });
 
   it('leaves nothing of the loading screen above the application shell', async () => {

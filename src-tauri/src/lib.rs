@@ -73,8 +73,6 @@ use crate::wishlists::interface::command_handlers as wishlist_command_handlers;
 use specta_typescript::Typescript;
 use std::fs;
 use std::sync::Arc;
-#[cfg(not(target_os = "android"))]
-use tauri::Emitter;
 use tauri::Manager;
 use tauri_plugin_log::{Target, TargetKind};
 use tauri_specta::{Builder, collect_commands};
@@ -391,31 +389,6 @@ fn create_specta_builder() -> Builder<tauri::Wry> {
         ])
 }
 
-/// Registers the shortcuts which open a drawer from anywhere (desktop only).
-///
-/// A shortcut taken by another program, or by another instance of this one, is not available.
-/// The application starts without it.
-#[cfg(not(target_os = "android"))]
-fn register_global_shortcuts(app: &tauri::AppHandle) {
-    use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
-
-    for (shortcut, event_name) in [
-        ("CommandOrControl+N", "open-purchase-drawer"),
-        ("CommandOrControl+L", "open-maintenance-drawer"),
-    ] {
-        let registered =
-            app.global_shortcut()
-                .on_shortcut(shortcut, move |app, _shortcut, event| {
-                    if event.state == ShortcutState::Pressed {
-                        app.emit(event_name, ()).ok();
-                    }
-                });
-        if let Err(error) = registered {
-            tracing::warn!(shortcut, error = %error, "failed to register global shortcut");
-        }
-    }
-}
-
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     let builder = create_specta_builder();
@@ -536,27 +509,22 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
                 spawn_show_window_fallback(window);
             }
 
-            #[cfg(not(target_os = "android"))]
-            register_global_shortcuts(app.handle());
-
             Ok(())
         });
 
     // Desktop-only plugins
     #[cfg(not(target_os = "android"))]
     {
-        builder = builder
-            .plugin(tauri_plugin_global_shortcut::Builder::new().build())
-            .plugin(
-                // The window starts hidden and is shown by `show_main_window`; restoring
-                // visibility here would show it before the frontend has painted.
-                tauri_plugin_window_state::Builder::default()
-                    .with_state_flags(
-                        tauri_plugin_window_state::StateFlags::all()
-                            - tauri_plugin_window_state::StateFlags::VISIBLE,
-                    )
-                    .build(),
-            );
+        builder = builder.plugin(
+            // The window starts hidden and is shown by `show_main_window`; restoring
+            // visibility here would show it before the frontend has painted.
+            tauri_plugin_window_state::Builder::default()
+                .with_state_flags(
+                    tauri_plugin_window_state::StateFlags::all()
+                        - tauri_plugin_window_state::StateFlags::VISIBLE,
+                )
+                .build(),
+        );
     }
 
     // Only enable the bridge in debug mode for safety

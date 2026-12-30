@@ -80,12 +80,8 @@ RUSTY_SHED_DATA_DIR=.dev-data/agent-2 RUSTY_SHED_DEV_PORT=1430 \
   pnpm tauri dev --config '{"build":{"devUrl":"http://localhost:1430"}}'
 ```
 
-Some things are still shared between instances:
-
-- The Google Drive sign-in is kept in the keyring of the system, so an instance with its own folder
-  still backs up to, and restores from, the same account.
-- A global shortcut (Ctrl+N, Ctrl+L) can belong to one instance only. The others log a warning and
-  start without it.
+The Google Drive sign-in is still shared between instances, as it is kept in the keyring of the system.
+An instance with its own folder backs up to, and restores from, the same account.
 
 ## Build (production)
 

@@ -1,13 +1,12 @@
 import { createContext } from 'svelte';
-import { listenToMenu } from '#lib/services/app-shell.ts';
-import { log } from '#lib/tauri-logger.ts';
+import { isShortcut } from '#lib/platform.ts';
 
 /** What the global drawers save */
 export type Saved = 'purchase' | 'service';
 
 /**
  * The drawers that open from more than one page. The root layout has them. They don't close each
- * other: the native menu can open one above another that is being filled in.
+ * other: a shortcut can open one above another that is being filled in.
  */
 export class GlobalDrawers {
   #isPurchaseOpen = $state(false);
@@ -82,25 +81,20 @@ export class GlobalDrawers {
     for (const registered of this.#reloads) if (registered.saved === saved) registered.reload();
   }
 
-  /** Opens what the native menu asks for. Returns the function that stops listening. */
-  followMenu(): () => void {
-    let stopped = false;
-    let stop: (() => void) | undefined;
-
-    void listenToMenu({
-      onAddPurchase: () => this.addPurchase(),
-      onLogMaintenance: () => this.logMaintenance()
-    }).then((result) => {
-      if (!result.ok) log.warn(`The native menu opens no drawer: ${result.error.message}`);
-      else if (stopped) result.data();
-      else stop = result.data;
-    });
-
-    return () => {
-      stopped = true;
-      stop?.();
-    };
+  /** Opens the drawer of a shortcut. Only the focused window gets the keys. */
+  handleShortcut(event: KeyboardEvent): void {
+    if (event.defaultPrevented || event.repeat) return;
+    const open = shortcuts.find(({ key }) => isShortcut(event, key))?.open;
+    if (!open) return;
+    // The webview may have a use of its own for the keys
+    event.preventDefault();
+    open(this);
   }
 }
+
+const shortcuts: { key: string; open: (drawers: GlobalDrawers) => void }[] = [
+  { key: 'n', open: (drawers) => drawers.addPurchase() },
+  { key: 'l', open: (drawers) => drawers.logMaintenance() }
+];
 
 export const [getGlobalDrawers, setGlobalDrawers] = createContext<GlobalDrawers>();
