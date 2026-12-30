@@ -3,7 +3,7 @@
   import Pencil from '@lucide/svelte/icons/pencil';
   import Wallet from '@lucide/svelte/icons/wallet';
   import type { ExtraBudgetDto } from '#lib/bindings.ts';
-  import { Button, EmptyState, PageHeader, Skeleton } from '#lib/components/index.ts';
+  import { Button, EmptyState, HeaderAction, PageHeader, Skeleton } from '#lib/components/index.ts';
   import * as AlertDialog from '#lib/components/ui/alert-dialog/index.ts';
   import { BudgetYearState } from '#lib/features/budget/BudgetYearState.svelte.ts';
   import BudgetDrawer from '#lib/features/budget/components/BudgetDrawer.svelte';
@@ -69,27 +69,25 @@
 </svelte:head>
 
 <div class="mb-10 flex flex-col">
-  <div
-    class="-mx-4 -mt-4 border-b border-border bg-card/50 px-4 py-3 md:px-6 md:py-4 lg:-mx-8 lg:-mt-8"
-  >
+  <div class="-mx-8 -mt-8 border-b border-border bg-card/50 px-6 py-4 max-lg:hidden">
     <PageHeader
-      compact
       title={m.budget_title()}
       subtitle={m.app_nav_group_money()}
       description={m.budget_subtitle()}
     >
       {#snippet actions()}
         {#if hasBudget}
-          <Button variant="rusty" class="h-11 md:h-9" onclick={() => (budgetDrawerOpen = true)}>
-            <Pencil size={18} aria-hidden="true" />
-            {m.budget_edit()}
-          </Button>
+          <HeaderAction
+            label={m.budget_edit()}
+            icon={Pencil}
+            onclick={() => (budgetDrawerOpen = true)}
+          />
         {/if}
       {/snippet}
     </PageHeader>
   </div>
 
-  <div class="space-y-4 pt-4 md:pt-6">
+  <div class="space-y-4 lg:pt-6">
     {#if hasBudget || budget.year !== currentYear || budget.spendingYears.some((year) => year !== currentYear)}
       <div
         role="group"

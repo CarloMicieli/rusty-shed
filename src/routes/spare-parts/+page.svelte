@@ -4,7 +4,14 @@
   import Package from '@lucide/svelte/icons/package';
   import Plus from '@lucide/svelte/icons/plus';
   import type { SpareProductView, SparePurchaseView } from '#lib/bindings.ts';
-  import { Button, EmptyState, Input, PageHeader, Skeleton } from '#lib/components/index.ts';
+  import {
+    Button,
+    EmptyState,
+    HeaderAction,
+    Input,
+    PageHeader,
+    Skeleton
+  } from '#lib/components/index.ts';
   import ActionMenu from '#lib/components/ActionMenu.svelte';
   import * as AlertDialog from '#lib/components/ui/alert-dialog/index.ts';
   import { getDashboardContext } from '#lib/features/dashboard/index.ts';
@@ -135,11 +142,8 @@
 </svelte:head>
 
 <div class="mb-10 flex flex-col">
-  <div
-    class="-mx-4 -mt-4 border-b border-border bg-card/50 px-4 py-3 md:px-6 md:py-4 lg:-mx-8 lg:-mt-8"
-  >
+  <div class="-mx-8 -mt-8 border-b border-border bg-card/50 px-6 py-4 max-lg:hidden">
     <PageHeader
-      compact
       title={m.app_spare_parts()}
       subtitle={m.app_nav_group_workshop()}
       description={m.spare_parts_subtitle()}
@@ -147,10 +151,11 @@
       {#snippet actions()}
         {#if products && products.length > 0}
           <div class="flex items-center gap-1">
-            <Button variant="rusty" class="h-11 md:h-9" onclick={() => openPurchase()}>
-              <Plus size={18} aria-hidden="true" />
-              {m.track_inventory_detail_add_purchase()}
-            </Button>
+            <HeaderAction
+              label={m.track_inventory_detail_add_purchase()}
+              icon={Plus}
+              onclick={() => openPurchase()}
+            />
             <ActionMenu
               label={m.maintenance_more_actions()}
               actions={[
@@ -167,7 +172,7 @@
     </PageHeader>
   </div>
 
-  <div class="space-y-4 pt-4 md:pt-6">
+  <div class="space-y-4 lg:pt-6">
     {#if spareParts.error}
       <div
         class="space-y-4 rounded-lg border border-destructive/30 bg-destructive/10 p-8 text-center"

@@ -13,6 +13,7 @@
   import * as m from '#lib/paraglide/messages.js';
   import DisclosureSection from '#lib/components/DisclosureSection.svelte';
   import EmptyState from '#lib/components/EmptyState.svelte';
+  import HeaderAction from '#lib/components/HeaderAction.svelte';
   import PageHeader from '#lib/components/PageHeader.svelte';
   import * as AlertDialog from '#lib/components/ui/alert-dialog/index.ts';
   import { Button } from '#lib/components/ui/button/index.ts';
@@ -183,27 +184,25 @@
 </svelte:head>
 
 <div class="mb-10 flex flex-col">
-  <div
-    class="-mx-4 -mt-4 border-b border-border bg-card/50 px-4 py-3 md:px-6 md:py-4 lg:-mx-8 lg:-mt-8"
-  >
+  <div class="-mx-8 -mt-8 border-b border-border bg-card/50 px-6 py-4 max-lg:hidden">
     <PageHeader
-      compact
       title={m.wishlists_title()}
       subtitle={m.wishlists_subtitle()}
       description={m.wishlists_description()}
     >
       {#snippet actions()}
         {#if activeWishlist}
-          <Button variant="rusty" class="h-11 md:h-9" onclick={() => (showAddModelDrawer = true)}>
-            <Plus size={18} aria-hidden="true" />
-            {m.wishlist_add_model_button()}
-          </Button>
+          <HeaderAction
+            label={m.wishlist_add_model_button()}
+            icon={Plus}
+            onclick={() => (showAddModelDrawer = true)}
+          />
         {/if}
       {/snippet}
     </PageHeader>
   </div>
 
-  <div class="space-y-4 pt-4 md:pt-6">
+  <div class="space-y-4 lg:pt-6">
     {#if wishlists.length > 0}
       <WishlistTabs
         {wishlists}

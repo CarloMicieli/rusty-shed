@@ -10,7 +10,7 @@
     PublicationStatus,
     PublicationView
   } from '#lib/bindings.ts';
-  import { Button, EmptyState, PageHeader, Skeleton } from '#lib/components/index.ts';
+  import { Button, EmptyState, HeaderAction, PageHeader, Skeleton } from '#lib/components/index.ts';
   import * as AlertDialog from '#lib/components/ui/alert-dialog/index.ts';
   import { RenameInventoryDialog } from '#lib/features/accessories/index.ts';
   import { getPublicationsContext } from '#lib/features/publications/index.ts';
@@ -173,16 +173,12 @@
 
 <div class="mb-10 space-y-6">
   <PageHeader
-    compact
     title={m.app_publications()}
     subtitle={m.app_nav_group_library()}
     description={m.publications_subtitle()}
   >
     {#snippet actions()}
-      <Button variant="rusty" class="h-11 md:h-9" onclick={() => add()}>
-        <Plus size={18} aria-hidden="true" />
-        {m.publications_add()}
-      </Button>
+      <HeaderAction label={m.publications_add()} icon={Plus} onclick={() => add()} />
     {/snippet}
   </PageHeader>
 

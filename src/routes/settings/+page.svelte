@@ -93,18 +93,15 @@
 </svelte:head>
 
 <div class="mb-10 flex flex-col">
-  <div
-    class="-mx-4 -mt-4 border-b border-border bg-card/50 px-4 py-3 md:px-6 md:py-4 lg:-mx-8 lg:-mt-8"
-  >
+  <div class="-mx-8 -mt-8 border-b border-border bg-card/50 px-6 py-4 max-lg:hidden">
     <PageHeader
-      compact
       title={m.settings_heading()}
       subtitle={m.app_name()}
       description={m.settings_description()}
     />
   </div>
 
-  <div class="pt-4 md:pt-6">
+  <div class="lg:pt-6">
     <Tabs bind:value={activeTab} class="gap-4">
       <TabsList
         aria-label={m.settings_sections_label()}

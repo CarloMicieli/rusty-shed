@@ -22,12 +22,10 @@
   ];
 </script>
 
-<div
-  class="-mx-4 -mt-4 border-b border-border bg-card/50 px-4 pt-3 md:px-6 md:pt-4 lg:-mx-8 lg:-mt-8"
->
-  <PageHeader compact {title} subtitle={m.app_accessories()} {description} {actions} />
+<div class="-mx-4 -mt-4 border-b border-border bg-card/50 px-4 lg:-mx-8 lg:-mt-8 lg:px-6 lg:pt-4">
+  <PageHeader {title} subtitle={m.app_accessories()} {description} {actions} />
 
-  <nav aria-label={m.app_accessories()} class="mt-2 flex gap-2">
+  <nav aria-label={m.app_accessories()} class="flex gap-2 lg:mt-2">
     {#each tabs as { href, label } (href)}
       {const active = $derived(page.url.pathname === href)}
       <!-- eslint-disable svelte/no-navigation-without-resolve -- resolved above -->

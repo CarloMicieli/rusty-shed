@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import RefreshCw from '@lucide/svelte/icons/refresh-cw';
-  import { Button, PageHeader, Skeleton } from '#lib/components/index.ts';
+  import { Button, HeaderAction, PageHeader, Skeleton } from '#lib/components/index.ts';
   import FilterChip from '#lib/components/FilterChip.svelte';
   import DatabaseTablesList from '#lib/features/debug/components/DatabaseTablesList.svelte';
   import DebugSummary from '#lib/features/debug/components/DebugSummary.svelte';
@@ -22,30 +22,25 @@
 </svelte:head>
 
 <div class="mb-10 flex flex-col">
-  <div
-    class="-mx-4 -mt-4 border-b border-border bg-card/50 px-4 py-3 md:px-6 md:py-4 lg:-mx-8 lg:-mt-8"
-  >
+  <div class="-mx-8 -mt-8 border-b border-border bg-card/50 px-6 py-4 max-lg:hidden">
     <PageHeader
-      compact
       title={m.debug_heading()}
       subtitle={m.debug_subtitle()}
       description={m.debug_description()}
     >
       {#snippet actions()}
-        <Button
+        <HeaderAction
+          label={m.debug_refresh_all()}
+          icon={RefreshCw}
           variant="outline"
-          class="h-11 md:h-9"
-          onclick={() => void debug.load()}
           disabled={debug.statsLoading || debug.logsLoading}
-        >
-          <RefreshCw size={16} aria-hidden="true" />
-          {m.debug_refresh_all()}
-        </Button>
+          onclick={() => void debug.load()}
+        />
       {/snippet}
     </PageHeader>
   </div>
 
-  <div class="space-y-6 pt-6">
+  <div class="space-y-6 lg:pt-6">
     {#if !debug.statsLoading && !debug.statsError}
       <DebugSummary summary={debug.summary} />
     {/if}

@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import Plus from '@lucide/svelte/icons/plus';
   import type { LiveryView, PrototypeView, RollingStockCategory } from '#lib/bindings.ts';
-  import { Button, Input, PageHeader, Skeleton } from '#lib/components/index.ts';
+  import { Button, HeaderAction, Input, PageHeader, Skeleton } from '#lib/components/index.ts';
   import FilterChip from '#lib/components/FilterChip.svelte';
   import SearchableSelect from '#lib/components/SearchableSelect.svelte';
   import { getCategoryOptions, getSubcategoryOptions } from '#lib/utils/vehicle-options.ts';
@@ -110,20 +110,16 @@
 
 <div class="mb-10 space-y-6">
   <PageHeader
-    compact
     title={m.app_prototypes()}
     subtitle={m.app_nav_group_library()}
     description={m.prototypes_subtitle()}
   >
     {#snippet actions()}
-      <Button
-        variant="rusty"
-        class="h-11 md:h-9"
+      <HeaderAction
+        label={tab === 'prototypes' ? m.prototypes_add() : m.liveries_add()}
+        icon={Plus}
         onclick={() => (editing = { kind: tab, item: null })}
-      >
-        <Plus size={18} aria-hidden="true" />
-        {tab === 'prototypes' ? m.prototypes_add() : m.liveries_add()}
-      </Button>
+      />
     {/snippet}
   </PageHeader>
 

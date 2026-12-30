@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import Plus from '@lucide/svelte/icons/plus';
   import TrainTrack from '@lucide/svelte/icons/train-track';
-  import { Button, EmptyState, Input, Skeleton } from '#lib/components/index.ts';
+  import { Button, EmptyState, HeaderAction, Input, Skeleton } from '#lib/components/index.ts';
   import * as AlertDialog from '#lib/components/ui/alert-dialog/index.ts';
   import {
     AccessoriesHeader,
@@ -156,10 +156,11 @@
   >
     {#snippet actions()}
       {#if inventory}
-        <Button variant="rusty" class="h-11 md:h-9" onclick={() => openPurchase()}>
-          <Plus size={18} aria-hidden="true" />
-          {m.track_inventory_detail_add_purchase()}
-        </Button>
+        <HeaderAction
+          label={m.track_inventory_detail_add_purchase()}
+          icon={Plus}
+          onclick={() => openPurchase()}
+        />
       {/if}
     {/snippet}
   </AccessoriesHeader>

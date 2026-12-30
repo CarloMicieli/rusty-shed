@@ -113,9 +113,12 @@ describe('Navigation', () => {
       await browser.setWindowSize(390, 844);
       await browser.waitUntil(() => browser.execute(() => window.innerWidth === 390));
       await browser.waitUntil(isHeaderReachable);
+      // The bar has the title and the action, and the page starts with its content
+      await expect($('header h1')).toHaveElementProperty('textContent', 'Publications');
+      await expect($('main h1')).not.toBeExisting();
 
       const drawer = await openDialog(
-        '(//main//button[normalize-space()="Add publication"])[1]',
+        '//header//button[normalize-space()="Add publication"]',
         'Add publication'
       );
       await browser

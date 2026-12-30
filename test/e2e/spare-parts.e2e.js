@@ -70,7 +70,7 @@ describe('Spare parts', () => {
 
   async function replaceCouplers(pieces) {
     await goTo('/maintenance');
-    await press($('main button[aria-label="Log service"]'));
+    await press($('//main//div[div/h1]//button[normalize-space()="Log service"]'));
     await pick('loco-select', 'E2E 001');
     await $('#maintenance-type').selectByAttribute('value', 'COUPLER_CHANGE');
     await pick('spare-product', 'Close couplers');
@@ -87,7 +87,7 @@ describe('Spare parts', () => {
 
   it('refuses a service without a type', async () => {
     await goTo('/maintenance');
-    await press($('main button[aria-label="Log service"]'));
+    await press($('//main//div[div/h1]//button[normalize-space()="Log service"]'));
     await pick('loco-select', 'E2E 001');
     await press($('//button[normalize-space()="Log event"]'));
     await expect($('#maintenance-type')).toBeFocused();
