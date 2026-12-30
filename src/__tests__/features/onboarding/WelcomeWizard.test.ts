@@ -66,6 +66,7 @@ vi.mock('#lib/features/cloud-backup/CloudBackupState.svelte.ts', () => ({
 const mockIsMobilePlatform = vi.hoisted(() => vi.fn(() => false));
 vi.mock('#lib/platform.ts', () => ({ isMobilePlatform: mockIsMobilePlatform }));
 
+import { regionalManager } from '#lib/state/regional.svelte.ts';
 import WelcomeWizard from '#lib/features/onboarding/WelcomeWizard.svelte';
 
 const radio = (name: RegExp) => screen.getByRole('radio', { name });
@@ -82,6 +83,7 @@ describe('WelcomeWizard', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockIsMobilePlatform.mockReturnValue(false);
+    regionalManager.localCurrency = 'EUR';
     mocks.updateSettings.mockResolvedValue({ ok: true, data: mocks.settings });
     mocks.initDatabase.mockResolvedValue({ ok: true, data: null });
     mocks.applyLanguage.mockResolvedValue(undefined);
@@ -138,6 +140,28 @@ describe('WelcomeWizard', () => {
       expect.objectContaining({ favouriteScale: 'N', powerMethod: 'AC', measureUnit: 'Imperial' })
     );
     await waitFor(() => expect(screen.getByText('onboarding_step_3_title')).toHaveFocus());
+  });
+
+  it('suggests the currency of the region, and opens the database to save it', async () => {
+    regionalManager.localCurrency = 'CHF';
+    render(WelcomeWizard, { onComplete: vi.fn() });
+    await goToStep(2);
+    expect(mocks.updateSettings.mock.lastCall?.[0]).not.toHaveProperty('currency');
+    expect(radio(/CHF/)).toBeChecked();
+
+    await fireEvent.click(radio(/GBP/));
+    await fireEvent.click(button(/onboarding_continue/));
+    await screen.findByText('onboarding_step_3_title');
+    expect(mocks.initDatabase).toHaveBeenCalledOnce();
+    expect(mocks.updateSettings).toHaveBeenLastCalledWith(
+      expect.objectContaining({ currency: 'GBP' })
+    );
+  });
+
+  it('leaves the database closed when the currency stays the same', async () => {
+    render(WelcomeWizard, { onComplete: vi.fn() });
+    await goToStep(3);
+    expect(mocks.initDatabase).not.toHaveBeenCalled();
   });
 
   it('stays on the step and tells when the settings cannot be saved', async () => {

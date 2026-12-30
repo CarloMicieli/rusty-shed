@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { MeasureUnit, PowerMethod } from '#lib/bindings.ts';
   import * as m from '#lib/paraglide/messages.js';
-  import { scaleOptions } from '#lib/utils/enum-options.ts';
+  import { currencyOptions, scaleOptions } from '#lib/utils/enum-options.ts';
   import ChoiceGroup from '#lib/components/ChoiceGroup.svelte';
   import type { OnboardingConfig } from '../types';
 
@@ -56,4 +56,14 @@
     {disabled}
     class="grid-cols-2"
   />
+  <ChoiceGroup
+    label={m.currency_label()}
+    name="onboarding-currency"
+    value={config.currency}
+    options={currencyOptions()}
+    onSelect={(currency) => (config.currency = currency)}
+    {disabled}
+    class="grid-cols-2 sm:grid-cols-3"
+  />
+  <p class="text-xs text-muted-foreground">{m.onboarding_currency_hint()}</p>
 </div>
