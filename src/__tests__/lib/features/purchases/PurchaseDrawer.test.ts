@@ -326,9 +326,7 @@ describe('PurchaseDrawer', () => {
 
     await click('Save purchase');
     expect(await screen.findByText('Manufacturer is required')).toBeInTheDocument();
-    expect(screen.getByText('Decoders and spare parts need a seller')).toBeInTheDocument();
-    // It is above the form, with the other fields that the items share
-    await waitFor(() => expect(screen.getByLabelText('Seller')).toHaveFocus());
+    await waitFor(() => expect(screen.getByLabelText('Manufacturer *')).toHaveFocus());
     expect(screen.getByText('Price must be greater than zero')).toBeInTheDocument();
     expect(commands.recordPurchase).not.toHaveBeenCalled();
   });

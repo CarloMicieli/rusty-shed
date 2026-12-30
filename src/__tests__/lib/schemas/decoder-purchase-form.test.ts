@@ -14,6 +14,10 @@ describe('decoderPurchaseSchema', () => {
     expect(decoderPurchaseSchema.parse(valid)).toEqual(valid);
   });
 
+  it('accepts a purchase without a seller', () => {
+    expect(decoderPurchaseSchema.safeParse({ ...valid, sellerId: '' }).success).toBe(true);
+  });
+
   it.each([
     ['decoderId', ''],
     ['quantity', 0],
@@ -22,7 +26,6 @@ describe('decoderPurchaseSchema', () => {
     ['quantity', null],
     ['unitPrice', 0],
     ['unitPrice', null],
-    ['sellerId', ''],
     ['purchaseDate', '01/03/2026']
   ])('refuses %s when it is %j', (field, value) => {
     const { error } = decoderPurchaseSchema.safeParse({ ...valid, [field]: value });

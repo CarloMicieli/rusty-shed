@@ -166,7 +166,7 @@ impl RecordPurchase {
                         decoder_id,
                         quantity,
                         unit_price,
-                        seller_id: required(&seller_id)?,
+                        seller_id: seller_id.clone(),
                         purchase_date,
                     };
                     let id = AddDecoderPurchaseUseCase::execute(
@@ -237,7 +237,7 @@ impl RecordPurchase {
                     unit_price,
                 } => {
                     let details = SparePurchaseDetails {
-                        seller_id: required(&seller_id)?,
+                        seller_id: seller_id.clone(),
                         quantity,
                         unit_price,
                         purchase_date,
@@ -278,11 +278,4 @@ impl RecordPurchase {
         }
         FavouriteFrequentSeller::execute(unit_of_work, seller_id.as_ref()).await
     }
-}
-
-/// Decoders and spare parts always have a seller when they are bought.
-fn required(seller_id: &Option<SellerId>) -> Result<SellerId, DomainError> {
-    seller_id
-        .clone()
-        .ok_or_else(|| DomainError::validation_general("Decoders and spare parts need a seller"))
 }

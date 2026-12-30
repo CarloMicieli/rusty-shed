@@ -237,13 +237,11 @@
         label={m.track_purchase_field_seller()}
         options={sellerOptions(options.sellers)}
         bind:value={$form.sellerId}
-        placeholder={m.spare_parts_seller_placeholder()}
-        error={$errors.sellerId?.[0]}
+        emptyOption={{ value: '', label: m.track_purchase_field_no_seller() }}
         disabled={isSaving}
         onQuickAdd={() => (sellerOpen = true)}
         quickAddLabel={m.quick_add_drawer_title_seller()}
         isSearchable
-        required
       />
       <div class="space-y-1">
         <label

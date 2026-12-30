@@ -297,9 +297,9 @@ export const commands = {
 	/** Delete a spare product that was never bought nor used. */
 	deleteSpareProduct: (id: SpareProductId, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_spare_product", { id }, options),
 	/** Register a purchase, adding its pieces to the stock, and return its id. */
-	addSparePurchase: (input: NewSparePurchaseArgs, options?: InvokeOptions) => __TAURI_INVOKE<SparePurchaseId>("add_spare_purchase", { input }, options),
+	addSparePurchase: (input: NewSparePurchaseArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<SparePurchaseId>("add_spare_purchase", { input }, options),
 	/** Correct a purchase and the stock with it. */
-	updateSparePurchase: (input: UpdateSparePurchaseArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_spare_purchase", { input }, options),
+	updateSparePurchase: (input: UpdateSparePurchaseArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_spare_purchase", { input }, options),
 	/** Delete a purchase and take its pieces out of the stock. */
 	deleteSparePurchase: (input: DeleteSparePurchaseArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_spare_purchase", { input }, options),
 	/** Get every spare product with its stock. */
@@ -576,9 +576,9 @@ export const commands = {
 	/** A command handler to get all installable rolling stocks. */
 	getInstallableRollingStocks: (lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<InstallableRollingStockView_Serialize[]>("get_installable_rolling_stocks", { lang }, options),
 	/** Record a purchase of decoders, adding its units to the stock, and return its id. */
-	addDecoderPurchase: (args: DecoderPurchaseArgs, options?: InvokeOptions) => __TAURI_INVOKE<DecoderPurchaseId>("add_decoder_purchase", { args }, options),
+	addDecoderPurchase: (args: DecoderPurchaseArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<DecoderPurchaseId>("add_decoder_purchase", { args }, options),
 	/** Correct a purchase of decoders. */
-	updateDecoderPurchase: (purchaseId: DecoderPurchaseId, args: DecoderPurchaseArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_decoder_purchase", { purchaseId, args }, options),
+	updateDecoderPurchase: (purchaseId: DecoderPurchaseId, args: DecoderPurchaseArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_decoder_purchase", { purchaseId, args }, options),
 	/** Delete a purchase of decoders and take its units out of the stock. */
 	deleteDecoderPurchase: (purchaseId: DecoderPurchaseId, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_decoder_purchase", { purchaseId }, options),
 	/** Get the stock of the decoders that were bought. */
@@ -2711,12 +2711,25 @@ export type DecoderItemArgs = {
 };
 
 /**  The content of a decoder purchase. */
-export type DecoderPurchaseArgs = {
+export type DecoderPurchaseArgs = DecoderPurchaseArgs_Serialize | DecoderPurchaseArgs_Deserialize;
+
+/**  The content of a decoder purchase. */
+export type DecoderPurchaseArgs_Deserialize = {
 	decoderId: DecoderId,
 	quantity: number,
 	/**  Amount paid for each unit. */
 	unitPrice: MonetaryAmount,
-	sellerId: SellerId,
+	sellerId?: SellerId | null,
+	purchaseDate: string,
+};
+
+/**  The content of a decoder purchase. */
+export type DecoderPurchaseArgs_Serialize = {
+	decoderId: DecoderId,
+	quantity: number,
+	/**  Amount paid for each unit. */
+	unitPrice: MonetaryAmount,
+	sellerId: SellerId | null,
 	purchaseDate: string,
 };
 
@@ -4682,9 +4695,18 @@ export type NewSceneryInventoryArgs_Serialize = {
 };
 
 /**  Command argument to register a purchase. */
-export type NewSparePurchaseArgs = {
+export type NewSparePurchaseArgs = NewSparePurchaseArgs_Serialize | NewSparePurchaseArgs_Deserialize;
+
+/**  Command argument to register a purchase. */
+export type NewSparePurchaseArgs_Deserialize = {
 	spareProductId: SpareProductId,
-	purchase: SparePurchaseArgs,
+	purchase: SparePurchaseArgs_Deserialize,
+};
+
+/**  Command argument to register a purchase. */
+export type NewSparePurchaseArgs_Serialize = {
+	spareProductId: SpareProductId,
+	purchase: SparePurchaseArgs_Serialize,
 };
 
 /**  Command argument to create a new track inventory */
@@ -7517,8 +7539,21 @@ export type SpareProductView_Serialize = {
 };
 
 /**  Command argument with the content of a purchase. */
-export type SparePurchaseArgs = {
-	sellerId: SellerId,
+export type SparePurchaseArgs = SparePurchaseArgs_Serialize | SparePurchaseArgs_Deserialize;
+
+/**  Command argument with the content of a purchase. */
+export type SparePurchaseArgs_Deserialize = {
+	sellerId?: SellerId | null,
+	/**  Number of packages. */
+	quantity: number,
+	/**  Price of one package. */
+	unitPrice: MonetaryAmount,
+	purchaseDate: string,
+};
+
+/**  Command argument with the content of a purchase. */
+export type SparePurchaseArgs_Serialize = {
+	sellerId: SellerId | null,
 	/**  Number of packages. */
 	quantity: number,
 	/**  Price of one package. */
@@ -8489,10 +8524,20 @@ export type UpdateSpareProductArgs_Serialize = {
 };
 
 /**  Command argument to correct a purchase. */
-export type UpdateSparePurchaseArgs = {
+export type UpdateSparePurchaseArgs = UpdateSparePurchaseArgs_Serialize | UpdateSparePurchaseArgs_Deserialize;
+
+/**  Command argument to correct a purchase. */
+export type UpdateSparePurchaseArgs_Deserialize = {
 	spareProductId: SpareProductId,
 	purchaseId: SparePurchaseId,
-	purchase: SparePurchaseArgs,
+	purchase: SparePurchaseArgs_Deserialize,
+};
+
+/**  Command argument to correct a purchase. */
+export type UpdateSparePurchaseArgs_Serialize = {
+	spareProductId: SpareProductId,
+	purchaseId: SparePurchaseId,
+	purchase: SparePurchaseArgs_Serialize,
 };
 
 /**  Command argument to change a track product */

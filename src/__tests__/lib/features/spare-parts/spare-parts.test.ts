@@ -92,13 +92,17 @@ describe('spare parts forms', () => {
     });
   });
 
+  it('sends a purchase without a seller', () => {
+    const { data } = sparePurchaseSchema().safeParse({ ...purchase, sellerId: '' });
+    expect(toSparePurchaseArgs(data!)).toMatchObject({ sellerId: null });
+  });
+
   it.each([
     ['spareProductId', ''],
     ['quantity', 0],
     ['quantity', null],
     ['unitPrice', 0],
     ['unitPrice', null],
-    ['sellerId', ''],
     ['purchaseDate', '']
   ])('refuses a purchase with %s "%s"', (field, value) => {
     const { error } = sparePurchaseSchema().safeParse({ ...purchase, [field]: value });

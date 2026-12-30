@@ -41,7 +41,7 @@ fn product(name: &str, package_size: u32) -> SpareProductArgs {
 
 fn packages(quantity: u32) -> SparePurchaseArgs {
     SparePurchaseArgs {
-        seller_id: "trn:seller:shop".try_into().unwrap(),
+        seller_id: Some("trn:seller:shop".try_into().unwrap()),
         quantity,
         unit_price: MonetaryAmount::new(800, Currency::EUR),
         purchase_date: "2026-01-10".parse().unwrap(),

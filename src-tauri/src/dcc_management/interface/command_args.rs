@@ -91,7 +91,7 @@ pub struct DecoderPurchaseArgs {
     pub quantity: i64,
     /// Amount paid for each unit.
     pub unit_price: MonetaryAmount,
-    pub seller_id: SellerId,
+    pub seller_id: Option<SellerId>,
     #[garde(custom(validate_not_future_date))]
     pub purchase_date: NaiveDate,
 }

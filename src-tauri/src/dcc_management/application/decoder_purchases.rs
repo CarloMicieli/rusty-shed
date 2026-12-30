@@ -15,7 +15,7 @@ pub struct DecoderPurchaseInput {
     pub quantity: i64,
     /// Amount paid for each unit.
     pub unit_price: MonetaryAmount,
-    pub seller_id: SellerId,
+    pub seller_id: Option<SellerId>,
     pub purchase_date: NaiveDate,
 }
 
@@ -26,7 +26,7 @@ impl DecoderPurchaseInput {
             decoder_id: self.decoder_id,
             quantity: self.quantity,
             unit_price: self.unit_price,
-            seller_id: Some(self.seller_id),
+            seller_id: self.seller_id,
             purchase_date: self.purchase_date,
         };
         purchase.validate()?;

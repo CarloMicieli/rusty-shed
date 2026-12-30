@@ -3,7 +3,7 @@
   import { onMount } from 'svelte';
   import { getLocalTimeZone, today } from '@internationalized/date';
   import ShoppingCart from '@lucide/svelte/icons/shopping-cart';
-  import type { Currency, DecoderPurchaseView } from '#lib/bindings.ts';
+  import type { Currency, DecoderPurchaseView, SellerView } from '#lib/bindings.ts';
   import { DatePickerInput } from '#lib/components/index.ts';
   import {
     DrawerFooter,
@@ -12,9 +12,11 @@
     FormInput,
     FormCurrency,
     FormPrice,
-    FormSelect
+    FormSelect,
+    QuickAddShell
   } from '#lib/components/drawer/index.ts';
   import { createDrawerForm } from '#lib/components/drawer/createDrawerForm.svelte.ts';
+  import { QuickAddEntityForm, type QuickAddEntity } from '#lib/features/quick-add/index.ts';
   import { regionalManager } from '#lib/state/regional.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
   import {
@@ -48,7 +50,9 @@
   }
 
   let decoders = $state.raw<Option[]>([]);
-  let sellers = $state.raw<Option[]>([]);
+  let sellers = $state.raw<Pick<SellerView, 'id' | 'name' | 'isFavourite'>[]>([]);
+  let sellerOpen = $state(false);
+  let sellerDirty = $state(false);
   let isLoading = $state(true);
   let loadFailed = $state(false);
   let isSubmitting = $state(false);
@@ -71,7 +75,6 @@
         decoderId: messageFor('decoderId'),
         quantity: messageFor('quantity') ?? unitsInUse(values),
         unitPrice: messageFor('unitPrice'),
-        sellerId: messageFor('sellerId'),
         purchaseDate: messageFor('purchaseDate')
       };
     }
@@ -107,12 +110,25 @@
         .filter(Boolean)
         .join(' · ')
     }));
-    sellers = sellerOptions(allSellers.data);
+    sellers = allSellers.data;
   });
 
   function showLoadFailure(failure: NormalizedError) {
     loadFailed = true;
     error = getErrorMessage(failure);
+  }
+
+  function closeSeller() {
+    if (sellerDirty && !window.confirm(m.quick_add_dirty_discard_confirm())) return;
+    sellerOpen = false;
+    sellerDirty = false;
+  }
+
+  function handleSellerSaved({ id, name }: QuickAddEntity) {
+    sellers = [...sellers, { id, name, isFavourite: false }];
+    form.values.sellerId = id;
+    sellerOpen = false;
+    sellerDirty = false;
   }
 
   async function handleSubmit() {
@@ -127,7 +143,7 @@
       decoderId,
       quantity,
       unitPrice: { amount: unitPrice, currency },
-      sellerId,
+      sellerId: sellerId || null,
       purchaseDate
     });
     isSubmitting = false;
@@ -221,13 +237,13 @@
     <FormSelect
       id="decoder-purchase-seller"
       label={m.track_purchase_field_seller()}
-      options={sellers}
+      options={sellerOptions(sellers)}
       bind:value={form.values.sellerId}
-      placeholder={isLoading ? m.app_loading() : m.form_new_model_select_placeholder()}
-      error={form.errors.sellerId}
+      emptyOption={{ value: '', label: m.track_purchase_field_no_seller() }}
       disabled={isLoading || isSubmitting}
+      onQuickAdd={() => (sellerOpen = true)}
+      quickAddLabel={m.quick_add_drawer_title_seller()}
       isSearchable
-      required
     />
     <div class="space-y-1">
       <label
@@ -260,3 +276,19 @@
     />
   {/snippet}
 </DrawerShell>
+
+<QuickAddShell open={sellerOpen} title={m.quick_add_drawer_title_seller()} onDismiss={closeSeller}>
+  {#if sellerOpen}
+    <QuickAddEntityForm
+      target="seller"
+      existingNames={sellers.map(({ name }) => name)}
+      onSuccess={handleSellerSaved}
+      onCancel={closeSeller}
+      onDirtyChange={(dirty) => (sellerDirty = dirty)}
+    />
+  {/if}
+
+  {#snippet footer()}
+    <div class="text-xs text-muted-foreground">{m.quick_add_footer_hint()}</div>
+  {/snippet}
+</QuickAddShell>

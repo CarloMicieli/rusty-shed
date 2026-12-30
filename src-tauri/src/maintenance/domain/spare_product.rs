@@ -243,7 +243,7 @@ mod tests {
 
     fn packages(quantity: u32) -> SparePurchaseDetails {
         SparePurchaseDetails {
-            seller_id: "trn:seller:shop".try_into().expect("valid id"),
+            seller_id: Some("trn:seller:shop".try_into().expect("valid id")),
             quantity,
             unit_price: MonetaryAmount::new(800, Currency::EUR),
             purchase_date: date(),

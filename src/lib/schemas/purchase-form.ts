@@ -108,10 +108,6 @@ export function needsInventory(kind: PurchaseKind): kind is 'TRACK' | 'SCENERY' 
   return kind === 'TRACK' || kind === 'SCENERY';
 }
 
-export function needsSeller(kind: PurchaseKind): boolean {
-  return kind === 'DECODER' || kind === 'SPARE_PART';
-}
-
 export function itemAmount({ kind, price, quantity }: PurchaseItemForm): number {
   // Also zero for a price that can't be read
   return (price || 0) * (hasQuantity(kind) ? (quantity ?? 0) : 1);
@@ -161,12 +157,9 @@ export const purchaseSchema = z
     powerMethod: z.string(),
     items: z.array(purchaseItemSchema).min(1, { error: () => m.purchase_validation_empty_items() })
   })
-  .superRefine(({ sellerId, scale, powerMethod, items }, context) => {
+  .superRefine(({ scale, powerMethod, items }, context) => {
     const issue = (field: string, message: string) =>
       context.addIssue({ code: 'custom', path: [field], message });
-    if (!sellerId && items.some(({ kind }) => needsSeller(kind))) {
-      issue('sellerId', m.purchase_validation_seller());
-    }
     if (items.some(({ kind }) => kind === 'RAILWAY_MODEL')) {
       if (!scale) issue('scale', m.purchase_validation_scale());
       if (!powerMethod) issue('powerMethod', m.purchase_validation_power_method());

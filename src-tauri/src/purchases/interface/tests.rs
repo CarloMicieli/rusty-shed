@@ -228,34 +228,33 @@ async fn it_should_record_nothing_when_an_item_fails(pool: SqlitePool) {
     migrations = "./migrations",
     fixtures("../../../fixtures/test_purchases.sql")
 )]
-async fn it_should_need_a_seller_only_for_decoders_and_spare_parts(pool: SqlitePool) {
+async fn it_should_record_every_kind_of_item_without_a_seller(pool: SqlitePool) {
     let state = AppState::for_test(pool.clone());
-    let without_seller = |items| RecordPurchaseArgs {
-        seller_id: None,
-        ..purchase(items)
-    };
-
-    for item in [decoder("trn:decoder:acme:d-100"), spare_part()] {
-        let error = record_purchase_inner(&state, without_seller(vec![track(1), item])).await;
-        assert!(
-            matches!(error, Err(CommandError::ValidationError { .. })),
-            "{error:?}"
-        );
-    }
-    assert_eq!(
-        number(&pool, "SELECT COUNT(*) FROM track_purchases").await,
-        0
-    );
-
     let items = vec![
         PurchaseItemArgs::RailwayModel(Box::new(model())),
+        decoder("trn:decoder:acme:d-100"),
+        spare_part(),
         publication(),
         track(1),
         scenery(),
     ];
-    record_purchase_inner(&state, without_seller(items))
+    let args = RecordPurchaseArgs {
+        seller_id: None,
+        ..purchase(items)
+    };
+    record_purchase_inner(&state, args)
         .await
-        .expect("these need no seller");
+        .expect("the purchase should be recorded");
+
+    for table in ["decoder_purchases", "spare_purchases"] {
+        let sellers: Vec<Option<String>> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+            "SELECT seller_id FROM {table}"
+        )))
+        .fetch_all(&pool)
+        .await
+        .expect("the purchases should be read");
+        assert_eq!(sellers, [None]);
+    }
 }
 
 #[sqlx::test(

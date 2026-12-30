@@ -45,7 +45,7 @@ pub struct UpdateSpareProductArgs {
 #[serde(rename_all = "camelCase")]
 pub struct SparePurchaseArgs {
     #[garde(skip)]
-    pub seller_id: SellerId,
+    pub seller_id: Option<SellerId>,
     /// Number of packages.
     #[garde(range(min = 1, max = MAX_COUNT))]
     pub quantity: u32,
