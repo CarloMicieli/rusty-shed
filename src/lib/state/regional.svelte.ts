@@ -6,6 +6,7 @@
  * formatters for dates, currency amounts, and lengths.
  */
 
+import type { Currency } from '#lib/bindings.ts';
 import { settingsState } from './settings.svelte';
 import { getSystemLocale } from '#lib/services/settings.ts';
 import { log } from '#lib/tauri-logger.ts';
@@ -27,10 +28,32 @@ export function resolveLocale(language: string, systemLocale: string): string {
   }
 }
 
-class RegionalManager {
-  #systemLocale = $state('en-US');
+const CURRENCY_BY_REGION: Record<string, Currency> = {
+  US: 'USD',
+  GB: 'GBP',
+  JP: 'JPY',
+  CH: 'CHF',
+  LI: 'CHF'
+};
 
-  locale = $derived(resolveLocale(settingsState.settings.language, this.#systemLocale));
+/** The currency of the region in a locale such as `de-CH`, or the euro if it is not supported */
+export function currencyOfLocale(locale: string | null): Currency {
+  if (!locale) return 'EUR';
+  try {
+    return CURRENCY_BY_REGION[new Intl.Locale(locale).region ?? ''] ?? 'EUR';
+  } catch {
+    return 'EUR';
+  }
+}
+
+class RegionalManager {
+  /** Null until it is known */
+  #systemLocale = $state<string | null>(null);
+
+  locale = $derived(resolveLocale(settingsState.settings.language, this.#systemLocale ?? 'en-US'));
+
+  /** What the region of the system suggests, whatever the settings say */
+  localCurrency = $derived(currencyOfLocale(this.#systemLocale));
 
   // Derived directly from SettingsState — stay in sync automatically
   currency = $derived(settingsState.settings.currency);

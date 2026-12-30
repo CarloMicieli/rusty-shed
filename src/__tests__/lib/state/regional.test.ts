@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const commandMocks = vi.hoisted(() => ({ getLocale: vi.fn() }));
 vi.mock('#lib/bindings.ts', () => ({ commands: commandMocks }));
 
-import { regionalManager, resolveLocale } from '#lib/state/regional.svelte.ts';
+import { currencyOfLocale, regionalManager, resolveLocale } from '#lib/state/regional.svelte.ts';
 import { settingsState } from '#lib/state/settings.svelte.ts';
 import { InvalidInputError } from '#lib/utils/user-input.ts';
 
@@ -16,6 +16,20 @@ describe('resolveLocale', () => {
     ['it', 'not a locale', 'it']
   ])('combines language %s with system %s', (language, system, expected) => {
     expect(resolveLocale(language, system)).toBe(expected);
+  });
+});
+
+describe('currencyOfLocale', () => {
+  it.each([
+    ['de-CH', 'CHF'],
+    ['en-GB', 'GBP'],
+    ['it-IT', 'EUR'],
+    ['pl-PL', 'EUR'],
+    ['en', 'EUR'],
+    ['not a locale', 'EUR'],
+    [null, 'EUR']
+  ])('%s → %s', (locale, expected) => {
+    expect(currencyOfLocale(locale)).toBe(expected);
   });
 });
 

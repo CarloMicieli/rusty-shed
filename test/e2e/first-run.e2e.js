@@ -8,7 +8,12 @@ import { invoke, pressUntil, navLink, waitForBackend } from './support.js';
 const welcome = '//h1[normalize-space()="Welcome to Rusty Shed"]';
 
 /** What the test chooses. None of these is the value of a new installation. */
-const choices = { theme: 'steampunk-dark', favouriteScale: 'N', powerMethod: 'AC' };
+const choices = {
+  theme: 'steampunk-dark',
+  favouriteScale: 'N',
+  powerMethod: 'AC',
+  currency: 'CHF'
+};
 
 describe('First run', () => {
   let folder;
@@ -49,6 +54,7 @@ describe('First run', () => {
     await goOn('Your models');
     await choose('scale', choices.favouriteScale);
     await choose('power', choices.powerMethod);
+    await choose('currency', choices.currency);
 
     await goOn('Your collection');
     await expect(session.$('//button[contains(., "Import an archive")]')).toBeExisting();

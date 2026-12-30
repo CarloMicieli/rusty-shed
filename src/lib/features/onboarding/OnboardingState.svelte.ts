@@ -2,6 +2,7 @@ import type { UserSettings_Serialize } from '#lib/bindings.ts';
 import { initDatabase } from '#lib/services/app-shell.ts';
 import type { SafeResult } from '#lib/shared/domain/index.ts';
 import { logged } from '#lib/shared/services/index.ts';
+import { regionalManager } from '#lib/state/regional.svelte.ts';
 import { settingsState } from '#lib/state/settings.svelte.ts';
 import { SCALES } from '#lib/utils/enum-options.ts';
 import type { OnboardingConfig } from './types';
@@ -12,6 +13,7 @@ function toConfig(settings: UserSettings_Serialize): OnboardingConfig {
     language: settings.language,
     theme: settings.theme,
     measureUnit: settings.measureUnit,
+    currency: regionalManager.localCurrency,
     favouriteScale: SCALES.find((scale) => scale === settings.favouriteScale) ?? 'H0',
     powerMethod: settings.powerMethod
   };
@@ -34,10 +36,22 @@ export class OnboardingState {
   /** Saves the choices, and goes to the next step once they are saved */
   async continue(): Promise<SafeResult<unknown>> {
     this.#isBusy = true;
-    const result = await settingsState.update($state.snapshot(this.config));
+    const result = await this.#save();
     this.#isBusy = false;
     if (result.ok) this.#step = this.#step === 1 ? 2 : 3;
     return result;
+  }
+
+  async #save(): Promise<SafeResult<unknown>> {
+    const { currency, ...config } = $state.snapshot(this.config);
+    // The first step doesn't show the currency yet
+    if (this.#step === 1) return settingsState.update(config);
+    if (currency !== settingsState.settings.currency) {
+      // The currency can't change while there are purchases, and the database tells
+      const opened = await initDatabase();
+      if (!opened.ok) return opened;
+    }
+    return settingsState.update({ ...config, currency });
   }
 
   back(): void {
