@@ -21,7 +21,8 @@ const toaster = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock('#lib/bindings.ts', () => ({ commands }));
 vi.mock('#lib/toaster.ts', () => ({ toaster }));
 vi.mock('@tauri-apps/plugin-fs', () => ({
-  readFile: vi.fn(() => Promise.resolve(new Uint8Array([1])))
+  // How a JPEG starts
+  readFile: vi.fn(() => Promise.resolve(new Uint8Array([0xff, 0xd8, 0xff])))
 }));
 const openFile = vi.hoisted(() => vi.fn(() => Promise.resolve('/a/front.png')));
 vi.mock('@tauri-apps/plugin-dialog', () => ({ open: openFile }));
@@ -50,6 +51,7 @@ vi.mock('cropperjs', () => {
   };
 });
 
+import { readFile } from '@tauri-apps/plugin-fs';
 import { PublicationsState } from '#lib/features/publications/index.ts';
 import * as m from '#lib/paraglide/messages.js';
 import { makeBook, makeIssue, owned, wanted } from '../lib/features/publications/fixtures';
@@ -248,10 +250,14 @@ describe('routes/publications/+page.svelte', () => {
     });
 
     it('can be an original AVIF, shown through its preview', async () => {
+      const avif = [0, 0, 0, 16, ...'ftypavif'].map((byte) =>
+        typeof byte === 'string' ? byte.charCodeAt(0) : byte
+      );
+      vi.mocked(readFile).mockResolvedValueOnce(new Uint8Array(avif));
       openFile.mockResolvedValueOnce('/a/front.avif');
       commands.previewImage.mockResolvedValue('/previews/1.png');
       const form = await fillFormWithCover('Use original');
-      expect(commands.previewImage).toHaveBeenLastCalledWith({ kind: 'bytes', value: [1] });
+      expect(commands.previewImage).toHaveBeenLastCalledWith({ kind: 'bytes', value: avif });
       await waitFor(() =>
         expect(
           form.getAllByRole('img', { name: 'Front cover' })[0].querySelector('img')
@@ -262,7 +268,7 @@ describe('routes/publications/+page.svelte', () => {
         expect(commands.uploadImageBytes).toHaveBeenCalledExactlyOnceWith({
           image: { kind: 'publication', id: 'trn:publication:new' },
           fileName: 'front.avif',
-          fileData: [1]
+          fileData: avif
         })
       );
     });

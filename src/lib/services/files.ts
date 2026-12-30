@@ -1,20 +1,25 @@
 import { homeDir } from '@tauri-apps/api/path';
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
-import { open } from '@tauri-apps/plugin-dialog';
+import { open, type PickerMode } from '@tauri-apps/plugin-dialog';
 import type { SafeResult } from '#lib/shared/domain/index.ts';
 import { logged, safeCmd } from '#lib/shared/services/index.ts';
 
-/** Asks for a file, and returns its path. The data is null when the user cancels. */
+/**
+ * Asks for a file, and returns its path. The data is null when the user cancels. A phone shows its
+ * photos when `pickerMode` is `image`, whatever their format.
+ */
 export function chooseFile(
   filterName: string,
-  extensions: string[]
+  extensions: string[],
+  pickerMode?: PickerMode
 ): Promise<SafeResult<string | null>> {
   return safeCmd(async () =>
     open({
       multiple: false,
       // The dialog opens somewhere else when the home folder is not known
       defaultPath: await homeDir().catch(() => undefined),
-      filters: [{ name: filterName, extensions }]
+      filters: [{ name: filterName, extensions }],
+      pickerMode
     })
   );
 }

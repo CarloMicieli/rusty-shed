@@ -766,6 +766,7 @@
   "crop_flip_horizontal": "Spiegeln",
   "upload_error_corrupted": "Diese Bilddatei scheint beschädigt oder unvollständig zu sein. Bitte versuchen Sie es mit einer anderen Datei.",
   "upload_error_unsupported_format": "Nicht unterstütztes Bildformat. Bitte verwenden Sie nur JPEG-, PNG-, WebP- oder AVIF-Dateien.",
+  "upload_error_heic": "Fotos im HEIC-Format können nicht verwendet werden. Speichern Sie dieses als JPEG oder schalten Sie das hocheffiziente Format in den Kameraeinstellungen Ihres Telefons aus.",
   "delete_image": "Bild löschen",
   "deleting": "Wird gelöscht...",
   "confirm_delete_image_title": "Bild löschen",

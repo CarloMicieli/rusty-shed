@@ -26,7 +26,8 @@ vi.mock('#lib/state/global-drawers.svelte.ts', async (importOriginal) =>
 );
 vi.mock('#lib/toaster.ts', () => ({ toaster }));
 vi.mock('@tauri-apps/plugin-fs', () => ({
-  readFile: vi.fn(() => Promise.resolve(new Uint8Array([1])))
+  // How a JPEG starts
+  readFile: vi.fn(() => Promise.resolve(new Uint8Array([0xff, 0xd8, 0xff])))
 }));
 vi.mock('@tauri-apps/plugin-dialog', () => ({
   open: vi.fn(() => Promise.resolve('/a/photo.png'))

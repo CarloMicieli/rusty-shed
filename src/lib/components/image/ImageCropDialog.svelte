@@ -109,6 +109,10 @@
           ) => Cropper;
         }
 
+        // The dialog grows while it opens: measured too early, the frame would miss the edges
+        const opening = imageEl.closest('[role="dialog"]')?.getAnimations?.() ?? [];
+        await Promise.allSettled(opening.map(({ finished }) => finished));
+
         if (stale || !imageEl) return;
 
         const instance = new _cropperCtor(imageEl);
