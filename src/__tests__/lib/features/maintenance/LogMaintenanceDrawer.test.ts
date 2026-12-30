@@ -39,7 +39,7 @@ async function useCouplers(pieces: string) {
   });
 }
 
-const logButton = () => screen.getByRole('button', { name: 'Log Event' });
+const logButton = () => screen.getByRole('button', { name: 'Log event' });
 
 describe('LogMaintenanceDrawer', () => {
   beforeEach(() => {
@@ -71,7 +71,7 @@ describe('LogMaintenanceDrawer', () => {
         '/collection'
       );
       expect(document.querySelector('#loco-select')).not.toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: 'Log Event' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Log event' })).not.toBeInTheDocument();
     });
 
     it('still logs a service for the vehicle of a card', async () => {

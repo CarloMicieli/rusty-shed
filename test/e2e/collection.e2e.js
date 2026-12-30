@@ -95,7 +95,7 @@ describe('Collection', () => {
     const answer = (name) =>
       press($(`//*[@role="alertdialog"]//button[normalize-space()="${name}"]`));
     await goTo('/collection');
-    await pressUntil('//main//button[contains(., "Add Railway Model")]', () =>
+    await pressUntil('//main//button[contains(., "Add railway model")]', () =>
       $(form).isExisting()
     );
     await $(form).setValue('E2E-LOST');
@@ -205,15 +205,15 @@ describe('Collection', () => {
   });
 
   it('sells the model', async () => {
-    const sale = await openDialog('//main//button[normalize-space()="Sell Item"]', 'Sell Item');
+    const sale = await openDialog('//main//button[normalize-space()="Sell item"]', 'Sell item');
     await sale.$('input[aria-label="Sale Price"]').setValue('75.00');
-    await press(buttonIn(sale, 'Confirm Sale'));
+    await press(buttonIn(sale, 'Confirm sale'));
     await sale.waitForExist({ reverse: true });
 
     await browser.refresh();
     await expect($('main')).toHaveText(expect.stringContaining('€75.00'));
     await expect($('//main//*[normalize-space(text())="Sold"]')).toBeExisting();
-    await expect($('//main//button[normalize-space()="Sell Item"]')).not.toBeExisting();
+    await expect($('//main//button[normalize-space()="Sell item"]')).not.toBeExisting();
   });
 
   it('corrects the sale, and then undoes it', async () => {
@@ -227,7 +227,7 @@ describe('Collection', () => {
       $('[role="alertdialog"]').isExisting()
     );
     await confirm('Undo sale');
-    await expect($('//main//button[normalize-space()="Sell Item"]')).toBeExisting();
+    await expect($('//main//button[normalize-space()="Sell item"]')).toBeExisting();
     await expect($('//main//*[normalize-space(text())="Sold"]')).not.toBeExisting();
   });
 

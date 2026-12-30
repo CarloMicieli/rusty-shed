@@ -172,7 +172,7 @@ describe('routes/train-formations/+page.svelte', () => {
     commands.getTrainFormations.mockResolvedValue([]);
     commands.createTrainFormation.mockResolvedValue({ id: 'new' });
     await renderPage(FormationsPage);
-    await click('New Formation');
+    await click('New formation');
     await fireEvent.input(screen.getByLabelText(/Name/), { target: { value: '  Rapido  ' } });
     await fireEvent.input(screen.getByLabelText('Start Year'), { target: { value: '1975' } });
     await fireEvent.input(screen.getByLabelText('Origin'), { target: { value: ' Milano ' } });
@@ -196,7 +196,7 @@ describe('routes/train-formations/+page.svelte', () => {
       makeDetail({ id: 'tee', epoch: 'VI', start_year: null, end_year: null })
     );
     await renderPage(FormationsPage);
-    await chooseAction(/More actions: TEE/, 'Edit Formation');
+    await chooseAction(/More actions: TEE/, 'Edit formation');
     const year = await screen.findByLabelText('End Year');
     expect(screen.queryByText(/doesn't fit/)).not.toBeInTheDocument();
     await fireEvent.input(year, { target: { value: '1960' } });
@@ -208,7 +208,7 @@ describe('routes/train-formations/+page.svelte', () => {
   it('keeps the drawer open when the values are wrong or refused', async () => {
     commands.createTrainFormation.mockRejectedValue({ BusinessRule: { message: 'Name taken' } });
     await renderPage(FormationsPage);
-    await click('New Formation');
+    await click('New formation');
     await click('Save');
     expect(screen.getByText('Enter a name of up to 100 characters')).toBeInTheDocument();
     await fireEvent.input(screen.getByLabelText(/Name/), { target: { value: 'Local' } });
@@ -228,7 +228,7 @@ describe('routes/train-formations/+page.svelte', () => {
   it('keeps the notes when editing from the list', async () => {
     commands.updateTrainFormation.mockResolvedValue({});
     await renderPage(FormationsPage);
-    await chooseAction(/More actions: TEE/, 'Edit Formation');
+    await chooseAction(/More actions: TEE/, 'Edit formation');
     await fireEvent.input(await screen.findByLabelText(/Name/), { target: { value: 'TEE' } });
     await click('Save');
     await waitFor(() =>
@@ -244,10 +244,10 @@ describe('routes/train-formations/+page.svelte', () => {
     const slowAnswer = new Promise((resolve) => (answerFirst = resolve));
     commands.getTrainFormation.mockReturnValue(slowAnswer);
     await renderPage(FormationsPage);
-    await chooseAction(/More actions: TEE/, 'Edit Formation');
+    await chooseAction(/More actions: TEE/, 'Edit formation');
     await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument());
     commands.getTrainFormation.mockResolvedValue(makeDetail({ id: 'local', name: 'Local' }));
-    await chooseAction(/More actions: Local/, 'Edit Formation');
+    await chooseAction(/More actions: Local/, 'Edit formation');
     answerFirst(makeDetail({ id: 'tee', name: 'TEE Settebello' }));
     expect(await screen.findByLabelText(/Name/)).toHaveValue('Local');
     expect(toaster.error).not.toHaveBeenCalled();
@@ -363,7 +363,7 @@ describe('routes/train-formations/+page.svelte', () => {
   it('asks before deleting a formation', async () => {
     commands.deleteTrainFormation.mockResolvedValue(null);
     await renderPage(FormationsPage);
-    await chooseAction(/More actions: Local/, 'Delete Formation');
+    await chooseAction(/More actions: Local/, 'Delete formation');
     expect(commands.deleteTrainFormation).not.toHaveBeenCalled();
     commands.getTrainFormations.mockResolvedValue([makeSummary({ id: 'tee', name: 'TEE' })]);
     await fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
@@ -1261,7 +1261,7 @@ describe('routes/train-formations/[id]/+page.svelte', () => {
     commands.deleteTrainFormation.mockRejectedValueOnce({ DatabaseError: { message: 'Locked' } });
     await renderPage(FormationPage);
     const confirm = async () => {
-      await chooseAction('More actions', 'Delete Formation');
+      await chooseAction('More actions', 'Delete formation');
       await fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
     };
     await confirm();

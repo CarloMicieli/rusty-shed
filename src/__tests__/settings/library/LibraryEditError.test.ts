@@ -129,7 +129,7 @@ describe('Library save errors', () => {
 
   it('says that a new seller could not be created', async () => {
     render(LibraryHarness, { tab: 'sellers' });
-    await fireEvent.click(await screen.findByRole('button', { name: 'Add New' }));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Add new' }));
 
     await saveAs('New Shop', 'Save');
     await expectFailureInForm('New Shop');

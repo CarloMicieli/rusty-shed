@@ -16,7 +16,7 @@ import ExportArchiveSection from '#lib/features/backup/export/components/ExportA
 async function exportWith(result: unknown) {
   exporter.export.mockResolvedValue(result);
   render(ExportArchiveSection);
-  await fireEvent.click(screen.getByRole('button', { name: 'Export Data' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Export data' }));
   await waitFor(() => expect(exporter.export).toHaveBeenCalledOnce());
 }
 
@@ -54,6 +54,6 @@ describe('ExportArchiveSection', () => {
     exporter.isExporting = true;
     render(ExportArchiveSection);
     expect(screen.getByRole('button', { name: 'Exporting...' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Import Data' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Import data' })).toBeDisabled();
   });
 });

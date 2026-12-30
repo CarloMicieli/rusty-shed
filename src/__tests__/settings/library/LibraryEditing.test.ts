@@ -140,8 +140,8 @@ describe('editing the library', () => {
 
     commands.createRailwayCompany.mockResolvedValue(company('UP', 'US'));
     commands.getRailwayCompanies.mockResolvedValue([company('UP', 'US')]);
-    await user.click(screen.getByRole('button', { name: 'Add New' }));
-    let form = within(await screen.findByRole('dialog', { name: 'Add Railway Company' }));
+    await user.click(screen.getByRole('button', { name: 'Add new' }));
+    let form = within(await screen.findByRole('dialog', { name: 'Add railway company' }));
     expect(form.queryByLabelText('Website')).not.toBeInTheDocument();
     await user.type(form.getByLabelText('Name'), ' UP ');
     await user.click(form.getByLabelText('Country'));

@@ -9,7 +9,7 @@ import { settingsState } from '#lib/state/settings.svelte.ts';
 
 // Mock Paraglide messages
 vi.mock('#lib/paraglide/messages.js', () => ({
-  components_deleteConfirmTitle: () => 'Delete Model?',
+  components_deleteConfirmTitle: () => 'Delete model?',
   components_deleteConfirmMessage: ({ model }: { model: string }) =>
     `Are you sure you want to delete ${model}? This action cannot be undone.`,
   components_unknownManufacturer: () => 'Unknown',
@@ -28,7 +28,7 @@ vi.mock('#lib/paraglide/messages.js', () => ({
   railway_model_digital_features_label: () => 'Digital features',
   railway_model_sound_equipped_title: () => 'Sound equipped',
   railway_model_dcc_equipped_title: () => 'DCC equipped',
-  depot_era: () => 'Era',
+  depot_era: () => 'Epoch',
   railway_model_image_alt: () => 'Railway model image'
 }));
 

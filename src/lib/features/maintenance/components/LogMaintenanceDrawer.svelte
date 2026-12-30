@@ -303,7 +303,7 @@
           </div>
         {/if}
 
-        <!-- Add New Event section -->
+        <!-- Add new event section -->
         <div
           transition:slide={{ duration: 250 }}
           class="space-y-4 rounded-sm border-t-2 border-primary/30 bg-background/40 px-4 pt-4 pb-4"

@@ -38,7 +38,7 @@ async function renderDialog(
 }
 
 const price = () => screen.getByRole('textbox', { name: 'Sale Price' });
-const submit = () => screen.getByRole('button', { name: 'Confirm Sale' });
+const submit = () => screen.getByRole('button', { name: 'Confirm sale' });
 
 /** Types a price and leaves the field, which is when it is taken */
 async function enterPrice(value: string) {

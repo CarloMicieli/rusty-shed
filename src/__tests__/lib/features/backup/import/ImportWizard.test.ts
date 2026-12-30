@@ -63,7 +63,7 @@ function renderWizard() {
 }
 
 async function chooseArchive(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByRole('button', { name: 'Select File' }));
+  await user.click(screen.getByRole('button', { name: 'Select file' }));
 }
 
 describe('ImportWizard', () => {
@@ -94,11 +94,11 @@ describe('ImportWizard', () => {
     const { onFinish, user } = renderWizard();
     await chooseArchive(user);
 
-    const confirm = await screen.findByRole('button', { name: 'Confirm Import' });
+    const confirm = await screen.findByRole('button', { name: 'Confirm import' });
     expect(commandsSent()).toEqual(['analyze_import_package', 'get_import_preview']);
 
     await user.click(confirm);
-    expect(await screen.findByText('Import Complete')).toBeInTheDocument();
+    expect(await screen.findByText('Import complete')).toBeInTheDocument();
     await waitFor(() => expect(commandsSent()).toContain('get_collection'));
     expect(fetchWishlists).toHaveBeenCalledOnce();
     expect(onFinish).not.toHaveBeenCalled();
@@ -106,7 +106,7 @@ describe('ImportWizard', () => {
     await user.click(screen.getByRole('button', { name: 'Close' }));
     expect(onFinish).toHaveBeenCalledExactlyOnceWith(true);
     // Ready for another archive
-    expect(screen.getByRole('button', { name: 'Select File' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Select file' })).toBeInTheDocument();
   });
 
   it('imports in the way that is chosen when there is data', async () => {
@@ -120,7 +120,7 @@ describe('ImportWizard', () => {
 
     await user.type(dialog.getByRole('textbox'), 'REPLACE');
     await user.click(dialog.getByRole('button', { name: 'Replace my data' }));
-    expect(await screen.findByText('Import Complete')).toBeInTheDocument();
+    expect(await screen.findByText('Import complete')).toBeInTheDocument();
     expect(invoke.mock.calls.find(([command]) => command === 'execute_import')?.[1]).toEqual({
       args: { sessionId: 's1', mode: 'replace' }
     });
@@ -139,7 +139,7 @@ describe('ImportWizard', () => {
   it('ends the session when it is closed in another way', async () => {
     const { unmount, user } = renderWizard();
     await chooseArchive(user);
-    await screen.findByRole('button', { name: 'Confirm Import' });
+    await screen.findByRole('button', { name: 'Confirm import' });
     unmount();
     await waitFor(() => expect(commandsSent()).toContain('cancel_import_session'));
   });
@@ -152,7 +152,7 @@ describe('ImportWizard', () => {
     await chooseArchive(user);
 
     expect(await screen.findByText(/manifest\.json not found in archive/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Select File' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Select file' })).toBeInTheDocument();
     expect(commandsSent()).not.toContain('get_import_preview');
   });
 
@@ -162,10 +162,10 @@ describe('ImportWizard', () => {
     };
     const { onFinish, user } = renderWizard();
     await chooseArchive(user);
-    await user.click(await screen.findByRole('button', { name: 'Confirm Import' }));
+    await user.click(await screen.findByRole('button', { name: 'Confirm import' }));
 
     expect(await screen.findByText(/Import failed\. Please try again\./)).toBeInTheDocument();
-    expect(screen.queryByText('Import Complete')).not.toBeInTheDocument();
+    expect(screen.queryByText('Import complete')).not.toBeInTheDocument();
     expect(commandsSent()).not.toContain('get_collection');
     expect(onFinish).not.toHaveBeenCalled();
   });
@@ -174,8 +174,8 @@ describe('ImportWizard', () => {
     answers.execute_import = () => ({ ...result, status: 'failed', added: counts() });
     const { onFinish, user } = renderWizard();
     await chooseArchive(user);
-    await user.click(await screen.findByRole('button', { name: 'Confirm Import' }));
-    expect(await screen.findByText('Import Failed')).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Confirm import' }));
+    expect(await screen.findByText('Import failed')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Close' }));
     expect(onFinish).toHaveBeenCalledExactlyOnceWith(false);

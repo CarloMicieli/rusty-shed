@@ -57,11 +57,11 @@ describe('ModelGallery', () => {
 
   it('asks before deleting the image on screen', async () => {
     show();
-    await fireEvent.click(await screen.findByRole('button', { name: 'Delete Image' }));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Delete image' }));
     expect(commands.deleteRailwayModelImage).not.toHaveBeenCalled();
     const dialog = await screen.findByRole('alertdialog');
     const confirm = [...dialog.querySelectorAll('button')].find(
-      (button) => button.textContent?.trim() === 'Delete Image'
+      (button) => button.textContent?.trim() === 'Delete image'
     );
     await fireEvent.click(confirm!);
     await waitFor(() =>
@@ -83,13 +83,13 @@ describe('ModelGallery', () => {
   it('offers to add the first image', async () => {
     commands.getRailwayModelImages.mockResolvedValue([]);
     show();
-    expect(await screen.findByRole('button', { name: 'Upload Image' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Upload image' })).toBeInTheDocument();
   });
 
   it('only browses when it is not editable', async () => {
     show(false);
     await thumbnail(1);
-    for (const name of ['Add image', 'Delete Image', 'Preferred image']) {
+    for (const name of ['Add image', 'Delete image', 'Preferred image']) {
       expect(screen.queryByRole('button', { name })).toBeNull();
     }
   });

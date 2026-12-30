@@ -138,8 +138,8 @@ describe('PurchaseDrawer', () => {
 
   it('goes to the first wrong field, also in an item that is folded', async () => {
     await open();
-    await click('Add Another Item');
-    await click('Add Another Item');
+    await click('Add another item');
+    await click('Add another item');
     expect(screen.queryByLabelText('Manufacturer *')).toHaveAttribute(
       'id',
       'purchase-item-3-manufacturer'
@@ -158,7 +158,7 @@ describe('PurchaseDrawer', () => {
     await fillModel();
     await type('Price', '200.00');
 
-    await click('Add Another Item');
+    await click('Add another item');
     expect(items()).toHaveLength(2);
     // The first one shrinks to a summary
     expect(within(items()[0]).getByText('Roco 37858 Diesel')).toBeInTheDocument();
@@ -218,7 +218,7 @@ describe('PurchaseDrawer', () => {
     await lookUp('1');
     // The only model decides what is shared
     expect(screen.queryByText(/^Unlike the other models/)).not.toBeInTheDocument();
-    await click('Add Another Item');
+    await click('Add another item');
     await lookUp('2');
     expect(screen.getByText(/^Unlike the other models.* H0.*, DC\.$/)).toBeInTheDocument();
 
@@ -285,7 +285,7 @@ describe('PurchaseDrawer', () => {
     await type('Description *', '');
     await select('Product type *', 'Track');
     await select('Product type *', 'Railway model');
-    await click('Add Another Item');
+    await click('Add another item');
     await fireEvent.click(within(items()[1]).getByRole('button', { name: 'Remove item' }));
     await click('Cancel');
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
@@ -318,7 +318,7 @@ describe('PurchaseDrawer', () => {
 
   it('opens the items to correct', async () => {
     await open();
-    await click('Add Another Item');
+    await click('Add another item');
     await select('Product type *', 'Decoder');
     // Closed by hand
     await click(/2\. Decoder/);
@@ -373,7 +373,7 @@ describe('PurchaseDrawer', () => {
     expect(screen.queryByRole('button', { name: 'Bought' })).not.toBeInTheDocument();
     await fireEvent.click(screen.getByRole('button', { name: 'Steam' }));
 
-    await click('Add Another Item');
+    await click('Add another item');
     await select('Product type *', 'Publication');
     await fireEvent.click(screen.getByLabelText('Product *'));
     await screen.findByRole('button', { name: 'Diesel' });
@@ -398,7 +398,7 @@ describe('PurchaseDrawer', () => {
     await open();
     await select('Product type *', 'Track');
     await click('New inventory');
-    const dialog = within(await screen.findByRole('dialog', { name: /Create Track Inventory/i }));
+    const dialog = within(await screen.findByRole('dialog', { name: /Create track inventory/i }));
     await fireEvent.input(dialog.getAllByRole('textbox')[0], { target: { value: 'Attic' } });
     await fireEvent.click(dialog.getByRole('button', { name: /^Create/ }));
     expect(await dialog.findByText(/: An unexpected error occurred\.$/)).toBeInTheDocument();
@@ -412,7 +412,7 @@ describe('PurchaseDrawer', () => {
     await open();
     await select('Product type *', 'Track');
     await click('New inventory');
-    const dialog = await screen.findByRole('dialog', { name: /Create Track Inventory/i });
+    const dialog = await screen.findByRole('dialog', { name: /Create track inventory/i });
     await fireEvent.keyDown(within(dialog).getAllByRole('textbox')[0], { key: 'Escape' });
     await waitFor(() => expect(dialog).not.toBeInTheDocument());
     expect(onClose).not.toHaveBeenCalled();
@@ -469,10 +469,10 @@ describe('PurchaseDrawer', () => {
 
   it('chooses the manufacturer and the seller that were just added', async () => {
     await open();
-    await click('Add Manufacturer');
+    await click('Add manufacturer');
     await click('quick-form-success');
     await waitFor(() => expect(toaster.success).toHaveBeenCalledOnce());
-    await click('Add Seller');
+    await click('Add seller');
     await click('quick-form-success');
     await waitFor(() => expect(toaster.success).toHaveBeenCalledTimes(2));
 

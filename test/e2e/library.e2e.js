@@ -35,7 +35,7 @@ describe('Library', () => {
 
   it('shows a wrong website at its field', async () => {
     await press($('//main//button[@role="tab"][normalize-space()="Library"]'));
-    await pressUntil('//main//button[normalize-space()="Add New"]', () =>
+    await pressUntil('//main//button[normalize-space()="Add new"]', () =>
       $('#quick-add-name').isExisting()
     );
     await $('#quick-add-name').setValue('E2E Shop');
@@ -58,7 +58,7 @@ describe('Library', () => {
       // There are more manufacturers than fit in a page
       await $('main input[type="search"]').setValue(kind);
 
-      await save('//main//button[normalize-space()="Add New"]', created, 'Save', 'Germany');
+      await save('//main//button[normalize-space()="Add new"]', created, 'Save', 'Germany');
       await expect($(row(created))).toHaveElementProperty(
         'textContent',
         expect.stringContaining('DE')

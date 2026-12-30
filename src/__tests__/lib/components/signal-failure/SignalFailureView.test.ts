@@ -25,7 +25,7 @@ it('tells where a damaged database is, and how to restore a backup', async () =>
   expect(screen.getByText(failure.path)).toBeInTheDocument();
   expect(screen.getByText(failure.reason)).toBeInTheDocument();
   expect(screen.getAllByRole('listitem')).toHaveLength(4);
-  expect(screen.getByText(/Settings > Data Management, choose “Import Data”/)).toBeInTheDocument();
+  expect(screen.getByText(/Settings > Data Management, choose “Import data”/)).toBeInTheDocument();
 
   await fireEvent.click(screen.getByRole('button', { name: m.signal_failure_action_reset() }));
   expect(onReset).toHaveBeenCalledOnce();

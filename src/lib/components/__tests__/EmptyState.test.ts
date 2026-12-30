@@ -123,7 +123,7 @@ describe('EmptyState', () => {
           ctaIcon: Plus,
           title: 'No Formations',
           description: 'Create your first formation.',
-          ctaLabel: 'New Formation',
+          ctaLabel: 'New formation',
           onCta: vi.fn()
         }
       })
