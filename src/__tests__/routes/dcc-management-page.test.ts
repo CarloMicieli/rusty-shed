@@ -356,12 +356,21 @@ describe('routes/dcc-management/+page.svelte', () => {
     };
 
     it('does not offer a decoder that is out of stock', async () => {
-      answers.get_decoder_inventory = [makeStock('59020', 0, 3)];
+      answers.get_decoder_inventory = [makeStock('59020', 0, 3), makeStock('59029', 1)];
       await renderPage();
       await fireEvent.click(screen.getByRole('button', { name: 'Install decoder: E.656 300' }));
       expect(await screen.findByText('No decoder in stock fits this vehicle.')).toBeInTheDocument();
       await fireEvent.click(screen.getByRole('button', { name: 'Record purchase' }));
       expect(await screen.findByRole('heading', { name: 'Record purchase' })).toBeInTheDocument();
+    });
+
+    it('says that the stock is empty before a vehicle is chosen', async () => {
+      answers.get_decoder_inventory = [];
+      await renderPage();
+      await fireEvent.click(screen.getByRole('button', { name: 'Install decoder' }));
+      const drawer = within(await screen.findByRole('dialog'));
+      expect(await drawer.findByText('No decoders in stock')).toBeInTheDocument();
+      expect(drawer.queryByText('No decoder in stock fits this vehicle.')).not.toBeInTheDocument();
     });
 
     it('offers any decoder in stock when the socket is not known', async () => {
