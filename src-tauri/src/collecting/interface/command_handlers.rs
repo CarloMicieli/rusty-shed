@@ -230,6 +230,16 @@ pub async fn update_collection_item_inner(
         CollectionItemUpdateArgs::PurchaseDate { purchase_date } => {
             CollectionItemUpdate::PurchaseDate(purchase_date)
         }
+        CollectionItemUpdateArgs::Preorder {
+            deposit_amount,
+            total_amount,
+            currency,
+            expected_date,
+        } => CollectionItemUpdate::Preorder {
+            deposit: parse_price(&currency, deposit_amount)?,
+            total_price: parse_price(&currency, total_amount)?,
+            expected_date,
+        },
         CollectionItemUpdateArgs::AddedDate { added_date } => {
             CollectionItemUpdate::AddedDate(added_date)
         }
@@ -719,6 +729,70 @@ mod tests {
             matches!(result, Err(CommandError::ValidationError { .. })),
             "Expected ValidationError, got: {:?}",
             result
+        );
+    }
+
+    fn preorder_update(deposit_amount: i64) -> UpdateCollectionItemArgs {
+        UpdateCollectionItemArgs {
+            collection_item_id: "trn:collection-item:d20a1a95-1ae4-4970-9e87-b4c84676e730"
+                .to_string(),
+            update: CollectionItemUpdateArgs::Preorder {
+                deposit_amount,
+                total_amount: 30000,
+                currency: "CHF".to_string(),
+                expected_date: NaiveDate::from_ymd_opt(2030, 5, 1),
+            },
+        }
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_collection.sql")
+    )]
+    async fn it_should_change_the_terms_of_a_preorder(pool: SqlitePool) {
+        let state = app_state(pool);
+        let item_id = parse_collection_item_id(preorder_update(0).collection_item_id)
+            .expect("the id is valid");
+        let mut unit_of_work = state.unit_of_work().await.expect("a unit of work");
+        unit_of_work
+            .collections_repository()
+            .convert_to_preorder(&item_id, 2000, "EUR", 19900, "EUR", None)
+            .await
+            .expect("the item becomes a pre-order");
+        unit_of_work.commit().await.expect("commit");
+
+        update_collection_item_inner(&state, preorder_update(5000))
+            .await
+            .expect("the pre-order should change");
+        let too_high = update_collection_item_inner(&state, preorder_update(30001)).await;
+
+        assert!(
+            matches!(too_high, Err(CommandError::BusinessRule { .. })),
+            "{too_high:?}"
+        );
+        let collection = get_collection_inner(&state, Language::English)
+            .await
+            .expect("the collection should load");
+        let Some(PurchaseInfo::PreOrdered(preorder)) = &collection.items[0].purchase_info else {
+            panic!("the item should still be a pre-order");
+        };
+        assert_eq!(preorder.deposit, MonetaryAmount::new(5000, Currency::CHF));
+        assert_eq!(
+            preorder.total_price,
+            MonetaryAmount::new(30000, Currency::CHF)
+        );
+        assert_eq!(preorder.expected_date, NaiveDate::from_ymd_opt(2030, 5, 1));
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_collection.sql")
+    )]
+    async fn it_should_not_give_the_terms_of_a_preorder_to_a_purchase(pool: SqlitePool) {
+        let result = update_collection_item_inner(&app_state(pool), preorder_update(5000)).await;
+        assert!(
+            matches!(result, Err(CommandError::NotFound { .. })),
+            "{result:?}"
         );
     }
 
