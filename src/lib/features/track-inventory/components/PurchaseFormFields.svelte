@@ -11,7 +11,7 @@
   import { FormCurrency, FormPrice } from '#lib/components/drawer/index.ts';
   import { regionalManager } from '#lib/state/regional.svelte.ts';
   import SearchableSelect from '#lib/components/SearchableSelect.svelte';
-  import { sellerOptions } from '#lib/utils/favourite-options.ts';
+  import { SellerSelect } from '#lib/features/quick-add/index.ts';
 
   interface Props {
     products?: TrackProductView[];
@@ -167,25 +167,13 @@
   <FormCurrency id="purchase-currency" bind:value={priceCurrency} disabled={submitting} />
 
   <!-- ── Row 2: Seller (full width) ────────────────────────────────── -->
-  <div class="space-y-2">
-    <label
-      for="purchase-seller"
-      class="ml-1 text-[10px] font-bold tracking-[0.2em] text-muted-foreground uppercase"
-    >
-      {m.track_purchase_field_seller()}
-    </label>
-    <SearchableSelect
-      id="purchase-seller"
-      options={sellerOptions(sellers)}
-      bind:value={selectedSellerId}
-      emptyOption={{ value: '', label: m.track_purchase_field_no_seller() }}
-      icon={Store as unknown as Component<{
-        size?: number | undefined;
-        class?: string | undefined;
-      }>}
-      disabled={submitting}
-    />
-  </div>
+  <SellerSelect
+    id="purchase-seller"
+    {sellers}
+    bind:value={selectedSellerId}
+    icon={Store as unknown as Component<{ size?: number; class?: string }>}
+    disabled={submitting}
+  />
 
   <!-- ── Row 3: Purchase Date (full width) ─────────────────────── -->
   <div class="space-y-2">

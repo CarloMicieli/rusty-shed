@@ -25,6 +25,8 @@
   } from '#lib/bindings.ts';
   import { getCollectionContext } from '../CollectionState.svelte';
   import { SellerOptions } from './CollectionFormStates.svelte';
+  import { createSellerNamed } from '#lib/features/quick-add/index.ts';
+  import type { CreateOption } from '#lib/types/select-option.ts';
   import { sellerOptions } from '#lib/utils/favourite-options.ts';
 
   const collectionState = getCollectionContext();
@@ -178,6 +180,13 @@
     { value: '', label: m.collection_item_not_recorded() },
     ...sellerOptions(sellerChoice.sellers)
   ]);
+
+  const createSeller: CreateOption = async (name) => {
+    const result = await createSellerNamed(name);
+    if (!result.ok) return result;
+    void sellerChoice.load();
+    return { ok: true, value: result.seller.id };
+  };
 
   async function handleReceivePreorder() {
     if (isReceiving) return;
@@ -435,6 +444,7 @@
           displayLabel={seller?.name ?? m.collection_item_not_recorded()}
           options={sellerChoices}
           isSearchable
+          onCreate={createSeller}
           placeholder={m.collection_item_not_recorded()}
           onSave={(id) => saveOrThrow({ kind: 'seller', data: { seller_id: id || null } })}
         />

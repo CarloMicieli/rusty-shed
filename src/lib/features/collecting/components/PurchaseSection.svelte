@@ -10,7 +10,7 @@
   import { isDepositAboveTotal } from '../schemas/collection-form';
   import type { SellerView } from '#lib/bindings.ts';
   import type { PurchaseFormState } from '#lib/features/collecting/types/AddModelFormTypes.ts';
-  import { sellerOptions } from '#lib/utils/favourite-options.ts';
+  import { SellerSelect } from '#lib/features/quick-add/index.ts';
 
   interface Props {
     /** Purchase state bound two-way */
@@ -41,8 +41,6 @@
 
   const darkCurrencyInputClass =
     'border-border bg-background text-foreground placeholder:text-muted-foreground focus:border-primary/60 focus:ring-primary/30';
-
-  // Map sellers to FormSelect option shape
 
   // Purchase conditions
   const purchaseConditionOptions = [
@@ -112,14 +110,12 @@
     >
       <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
         <!-- Seller -->
-        <FormSelect
+        <SellerSelect
           id="seller"
           label="{m.add_model_seller()} {m.add_model_optional()}"
-          options={sellerOptions(sellers)}
+          {sellers}
           bind:value={purchase.sellerId}
-          placeholder="-- {m.add_model_seller()} --"
           onQuickAdd={onQuickAddSeller}
-          quickAddLabel={m.quick_add_drawer_title_seller()}
         />
 
         <!-- Purchase Type toggle -->

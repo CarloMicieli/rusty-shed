@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { FormCurrency, FormSelect } from '#lib/components/drawer/index.ts';
+  import { FormCurrency } from '#lib/components/drawer/index.ts';
   import * as m from '#lib/paraglide/messages.js';
   import * as Select from '#lib/components/ui/select/index.ts';
   import { CurrencyInput } from '#lib/components/index.ts';
@@ -7,7 +7,7 @@
   import { regionalManager } from '#lib/state/regional.svelte.ts';
   import { CalendarDate } from '@internationalized/date';
   import type { Currency, SellerView } from '#lib/bindings.ts';
-  import { sellerOptions } from '#lib/utils/favourite-options.ts';
+  import { SellerSelect } from '#lib/features/quick-add/index.ts';
 
   interface Props {
     priceAmount: number | null;
@@ -135,15 +135,12 @@
 </div>
 
 <!-- Seller (optional) -->
-<FormSelect
+<SellerSelect
   id="purchase-seller"
-  label={m.purchase_dialog_seller_label()}
-  options={sellerOptions(sellers)}
+  {sellers}
   bind:value={selectedSellerId}
-  emptyOption={{ value: '', label: m.purchase_dialog_seller_placeholder() }}
   error={sellersError}
   disabled={isSubmitting}
-  isSearchable
 />
 
 <!-- Condition inputs (2×2: Purchase + Model on row 1, Box spanning row 2) -->

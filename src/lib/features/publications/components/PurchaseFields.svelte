@@ -1,11 +1,10 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
-  import type { Currency } from '#lib/bindings.ts';
-  import { FormCurrency, FormPrice, FormSelect } from '#lib/components/drawer/index.ts';
+  import type { Currency, SellerView } from '#lib/bindings.ts';
+  import { FormCurrency, FormPrice } from '#lib/components/drawer/index.ts';
   import { regionalManager } from '#lib/state/regional.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
-  import { sellerOptions } from '#lib/utils/favourite-options.ts';
-  import type { SelectOption } from '#lib/types/select-option.ts';
+  import { SellerSelect } from '#lib/features/quick-add/index.ts';
   import { getPublicationsContext } from '../PublicationsState.svelte';
 
   interface Props {
@@ -34,13 +33,13 @@
 
   const id = $props.id();
   const publications = getPublicationsContext();
-  let sellers = $state.raw<SelectOption[]>(
-    untrack(() => (sellerId ? [{ value: sellerId, label: sellerName }] : []))
+  let sellers = $state.raw<Pick<SellerView, 'id' | 'name'>[]>(
+    untrack(() => (sellerId ? [{ id: sellerId, name: sellerName }] : []))
   );
 
   onMount(async () => {
     const result = await publications.loadSellers();
-    if (result.ok) sellers = sellerOptions(result.data);
+    if (result.ok) sellers = result.data;
     else onSellersFailed();
   });
 </script>
@@ -56,12 +55,4 @@
   required={isRequired}
 />
 <FormCurrency id={`${id}-currency`} bind:value={currency} {disabled} />
-<FormSelect
-  id={`${id}-seller`}
-  label={m.track_purchase_field_seller()}
-  options={sellers}
-  bind:value={sellerId}
-  emptyOption={{ value: '', label: m.track_purchase_field_no_seller() }}
-  {disabled}
-  isSearchable
-/>
+<SellerSelect id={`${id}-seller`} {sellers} bind:value={sellerId} {disabled} />

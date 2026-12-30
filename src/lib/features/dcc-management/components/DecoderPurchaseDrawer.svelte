@@ -16,7 +16,11 @@
     QuickAddShell
   } from '#lib/components/drawer/index.ts';
   import { createDrawerForm } from '#lib/components/drawer/createDrawerForm.svelte.ts';
-  import { QuickAddEntityForm, type QuickAddEntity } from '#lib/features/quick-add/index.ts';
+  import {
+    QuickAddEntityForm,
+    SellerSelect,
+    type QuickAddEntity
+  } from '#lib/features/quick-add/index.ts';
   import { regionalManager } from '#lib/state/regional.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
   import {
@@ -27,7 +31,6 @@
   import { toaster } from '#lib/toaster.ts';
   import type { DccManagementState } from '../DccManagementState.svelte';
   import { decoderLabel, interfaceLabel } from '../utils/digital-vehicles';
-  import { sellerOptions } from '#lib/utils/favourite-options.ts';
 
   interface Props {
     roster: DccManagementState;
@@ -234,16 +237,12 @@
       bind:value={form.values.currency}
       disabled={isSubmitting}
     />
-    <FormSelect
+    <SellerSelect
       id="decoder-purchase-seller"
-      label={m.track_purchase_field_seller()}
-      options={sellerOptions(sellers)}
+      {sellers}
       bind:value={form.values.sellerId}
-      emptyOption={{ value: '', label: m.track_purchase_field_no_seller() }}
       disabled={isLoading || isSubmitting}
       onQuickAdd={() => (sellerOpen = true)}
-      quickAddLabel={m.quick_add_drawer_title_seller()}
-      isSearchable
     />
     <div class="space-y-1">
       <label

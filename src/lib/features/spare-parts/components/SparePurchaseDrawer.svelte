@@ -18,7 +18,11 @@
     QuickAddShell
   } from '#lib/components/drawer/index.ts';
   import { PurchaseLoadingState } from '#lib/features/accessories/index.ts';
-  import { QuickAddEntityForm, type QuickAddEntity } from '#lib/features/quick-add/index.ts';
+  import {
+    QuickAddEntityForm,
+    SellerSelect,
+    type QuickAddEntity
+  } from '#lib/features/quick-add/index.ts';
   import { regionalManager } from '#lib/state/regional.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
   import {
@@ -33,7 +37,6 @@
   import { spareProductTitle, sparePartsErrorMessage } from '../utils/spare-parts';
   import { SparePurchaseOptions } from './SparePartsFormStates.svelte';
   import SpareProductDrawer from './SpareProductDrawer.svelte';
-  import { sellerOptions } from '#lib/utils/favourite-options.ts';
 
   interface Props {
     open?: boolean;
@@ -232,16 +235,12 @@
         </p>
       </div>
       <FormCurrency id="spare-purchase-currency" bind:value={$form.currency} disabled={isSaving} />
-      <FormSelect
+      <SellerSelect
         id="spare-purchase-seller"
-        label={m.track_purchase_field_seller()}
-        options={sellerOptions(options.sellers)}
+        sellers={options.sellers}
         bind:value={$form.sellerId}
-        emptyOption={{ value: '', label: m.track_purchase_field_no_seller() }}
         disabled={isSaving}
         onQuickAdd={() => (sellerOpen = true)}
-        quickAddLabel={m.quick_add_drawer_title_seller()}
-        isSearchable
       />
       <div class="space-y-1">
         <label

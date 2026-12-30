@@ -1,12 +1,13 @@
 <script lang="ts">
   import Search from '@lucide/svelte/icons/search';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
+  import Plus from '@lucide/svelte/icons/plus';
   import Check from '@lucide/svelte/icons/check';
   import type { Component, Snippet } from 'svelte';
   import * as Popover from '#lib/components/ui/popover/index.ts';
   import * as m from '#lib/paraglide/messages.js';
-  import type { SelectOption } from '#lib/types/select-option.ts';
-  import { searchOptions } from '#lib/utils/search-options.ts';
+  import type { CreateOption, SelectOption } from '#lib/types/select-option.ts';
+  import { hasOptionNamed, searchOptions } from '#lib/utils/search-options.ts';
   import { cn } from '#lib/utils.ts';
   import SelectOptionLabel from './SelectOptionLabel.svelte';
 
@@ -33,6 +34,8 @@
     trigger?: Snippet<[SelectOption | undefined]>;
     /** What the button next to the list does, which an empty list points to */
     addLabel?: string;
+    /** Lets the user add what was typed when no option has that name */
+    onCreate?: CreateOption;
     /** Classes of the list, such as its layer over a panel */
     contentClass?: string;
     'aria-invalid'?: 'true';
@@ -51,6 +54,7 @@
     item,
     trigger,
     addLabel,
+    onCreate,
     contentClass,
     'aria-invalid': ariaInvalid,
     'aria-describedby': ariaDescribedby
@@ -61,6 +65,8 @@
   let triggerRef = $state<HTMLButtonElement | null>(null);
   let searchInputEl = $state<HTMLInputElement | null>(null);
   let contentWidth = $state(240);
+  let isCreating = $state(false);
+  let createError = $state<string | null>(null);
 
   // Measure trigger width once the element is available so content can match it
   $effect(() => {
@@ -76,12 +82,17 @@
       setTimeout(() => searchInputEl?.focus(), 0);
     } else {
       filter = '';
+      createError = null;
     }
   });
 
   const allOptions: SelectOption[] = $derived(emptyOption ? [emptyOption, ...options] : options);
 
   const filtered: SelectOption[] = $derived(searchOptions(allOptions, filter));
+
+  const canCreate = $derived(
+    onCreate !== undefined && filter.trim() !== '' && !hasOptionNamed(options, filter)
+  );
 
   const selectedOption = $derived(allOptions.find((o) => o.value === value));
 
@@ -91,11 +102,28 @@
     open = false;
   }
 
-  /** Enter takes the first match of what was typed */
+  async function create() {
+    if (!onCreate || isCreating) return;
+    isCreating = true;
+    createError = null;
+    const result = await onCreate(filter.trim());
+    isCreating = false;
+    if (!result.ok) {
+      createError = result.message;
+      return;
+    }
+    value = result.value;
+    onSelect?.(result.value);
+    open = false;
+  }
+
+  /** Enter takes the first match of what was typed, or adds it when there is none */
   function handleSearchKeydown(event: KeyboardEvent) {
     if (event.key !== 'Enter' || event.isComposing) return;
     event.preventDefault();
-    if (filter.trim() !== '' && filtered.length > 0) select(filtered[0]);
+    if (filter.trim() === '') return;
+    if (filtered.length > 0) select(filtered[0]);
+    else if (canCreate) void create();
   }
 </script>
 
@@ -139,7 +167,7 @@
   <Popover.Content
     align="start"
     sideOffset={4}
-    style="width: {contentWidth}px;"
+    style="width: {contentWidth}px; min-width: min(15rem, calc(100vw - 2rem));"
     class={cn('rounded-sm border-border bg-card p-2 shadow-xl', contentClass)}
   >
     <!-- Filter input -->
@@ -153,14 +181,17 @@
         type="text"
         bind:value={filter}
         onkeydown={handleSearchKeydown}
-        placeholder={m.searchable_select_search_placeholder()}
+        oninput={() => (createError = null)}
+        placeholder={onCreate
+          ? m.searchable_select_search_or_create_placeholder()
+          : m.searchable_select_search_placeholder()}
         class="h-8 w-full rounded-sm border border-border bg-background pr-3 pl-7 text-xs text-foreground placeholder:text-muted-foreground focus:border-primary/60 focus:ring-1 focus:ring-primary focus:outline-none"
       />
     </div>
 
     <!-- Options list -->
     <div class="max-h-48 space-y-px overflow-y-auto">
-      {#if filtered.length === 0}
+      {#if filtered.length === 0 && !canCreate}
         <p class="px-2 py-3 text-center text-xs text-muted-foreground">
           {#if allOptions.length > 0}
             {m.app_search_no_results()}
@@ -204,5 +235,22 @@
         {/each}
       {/if}
     </div>
+
+    {#if canCreate}
+      <button
+        type="button"
+        class="mt-1 flex w-full items-center gap-2 rounded-sm border-t border-border px-3 py-2 text-left text-sm text-primary transition-colors hover:bg-primary/10 disabled:opacity-50"
+        disabled={isCreating}
+        onclick={() => void create()}
+      >
+        <Plus size={13} class="shrink-0" aria-hidden="true" />
+        <span class="min-w-0 wrap-anywhere">
+          {m.searchable_select_create({ name: filter.trim() })}
+        </span>
+      </button>
+      {#if createError}
+        <p class="px-3 pt-1 text-xs text-destructive" role="alert">{createError}</p>
+      {/if}
+    {/if}
   </Popover.Content>
 </Popover.Root>

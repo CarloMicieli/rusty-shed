@@ -21,8 +21,8 @@
    */
   import { autoUpdate, computePosition, flip, offset, shift } from '@floating-ui/dom';
   import * as m from '#lib/paraglide/messages.js';
-  import type { SelectOption } from '#lib/types/select-option.ts';
-  import { searchOptions } from '#lib/utils/search-options.ts';
+  import type { CreateOption, SelectOption } from '#lib/types/select-option.ts';
+  import { hasOptionNamed, searchOptions } from '#lib/utils/search-options.ts';
   import SelectOptionLabel from './SelectOptionLabel.svelte';
 
   interface InPlaceSelectEditProps {
@@ -34,6 +34,8 @@
     options: SelectOption[];
     /** Puts a search field above the options, for a long list. */
     isSearchable?: boolean;
+    /** Lets the user add what was typed in the search field. */
+    onCreate?: CreateOption;
     /** Placeholder shown when value is empty. */
     placeholder?: string;
     /** Called with the newly selected value when user picks an option. */
@@ -53,6 +55,7 @@
     displayLabel,
     options,
     isSearchable = false,
+    onCreate,
     placeholder,
     onSave,
     class: extraClass = '',
@@ -75,6 +78,9 @@
 
   const uid = $props.id();
   const shown = $derived(searchOptions(options, search));
+  const canCreate = $derived(
+    onCreate !== undefined && search.trim() !== '' && !hasOptionNamed(options, search)
+  );
   const shownValue = $derived(
     value ? displayLabel : (placeholder ?? m.edit_field_placeholder_empty())
   );
@@ -141,6 +147,16 @@
     }
   }
 
+  async function create() {
+    if (!onCreate || isSaving) return;
+    isSaving = true;
+    error = null;
+    const result = await onCreate(search.trim());
+    isSaving = false;
+    if (result.ok) await select(result.value);
+    else error = result.message;
+  }
+
   function handleTriggerKeydown(e: KeyboardEvent) {
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
@@ -164,6 +180,7 @@
       e.preventDefault();
       const opt = shown[focusedIndex];
       if (opt) void select(opt.value);
+      else if (canCreate) void create();
     }
   }
 
@@ -226,13 +243,15 @@
           aria-label={ariaLabel
             ? `${ariaLabel}: ${m.searchable_select_search_placeholder()}`
             : m.searchable_select_search_placeholder()}
-          placeholder={m.searchable_select_search_placeholder()}
+          placeholder={onCreate
+            ? m.searchable_select_search_or_create_placeholder()
+            : m.searchable_select_search_placeholder()}
           class="h-8 w-full rounded-sm border border-border bg-background px-2 text-xs text-foreground placeholder:text-muted-foreground focus:border-primary/60 focus:ring-1 focus:ring-primary focus:outline-none"
           oninput={() => (focusedIndex = 0)}
           onkeydown={handleListKeydown}
         />
       </div>
-      {#if shown.length === 0}
+      {#if shown.length === 0 && !canCreate}
         <p class="px-2 py-3 text-center text-xs text-muted-foreground">
           {options.length > 0 ? m.app_search_no_results() : m.searchable_select_empty()}
         </p>
@@ -277,6 +296,16 @@
         </li>
       {/each}
     </ul>
+    {#if canCreate}
+      <button
+        type="button"
+        class="w-full border-t border-border px-3 py-2 text-left text-sm wrap-anywhere text-primary transition-colors hover:bg-primary/10 disabled:opacity-50"
+        disabled={isSaving}
+        onclick={() => void create()}
+      >
+        {m.searchable_select_create({ name: search.trim() })}
+      </button>
+    {/if}
     {#if error}
       <p class="px-3 pb-1 text-xs text-destructive" role="alert">{error}</p>
     {/if}
