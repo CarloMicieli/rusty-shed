@@ -44,7 +44,7 @@
     onActivate?: () => void;
     /** Called when the user closes the picker (for cross-card coordination). */
     onDeactivate?: () => void;
-    /** Accessible label for the trigger element. */
+    /** What the field is called, for the button and its list. The button adds the value. */
     ariaLabel?: string;
   }
 
@@ -75,6 +75,9 @@
 
   const uid = $props.id();
   const shown = $derived(searchOptions(options, search));
+  const shownValue = $derived(
+    value ? displayLabel : (placeholder ?? m.edit_field_placeholder_empty())
+  );
   const optionId = (index: number) => `${uid}-option-${index}`;
 
   $effect(() => {
@@ -188,17 +191,17 @@
   class="group -mx-1 cursor-pointer rounded p-1 transition-colors duration-150 hover:border hover:border-dashed hover:border-primary/40 hover:bg-primary/15 {extraClass}"
   role="button"
   tabindex="0"
-  aria-label={ariaLabel}
+  aria-label={ariaLabel ? `${ariaLabel}: ${shownValue}` : undefined}
   aria-haspopup="listbox"
   aria-expanded={isOpen}
   onclick={open}
   onkeydown={handleTriggerKeydown}
 >
   {#if value}
-    <span class="text-sm text-foreground">{displayLabel}</span>
+    <span class="text-sm text-foreground">{shownValue}</span>
   {:else}
     <span class="text-sm text-muted-foreground italic">
-      {placeholder ?? m.edit_field_placeholder_empty()}
+      {shownValue}
     </span>
   {/if}
 </div>
@@ -220,7 +223,9 @@
           aria-expanded="true"
           aria-controls="{uid}-list"
           aria-activedescendant={shown.length > 0 ? optionId(focusedIndex) : undefined}
-          aria-label={m.searchable_select_search_placeholder()}
+          aria-label={ariaLabel
+            ? `${ariaLabel}: ${m.searchable_select_search_placeholder()}`
+            : m.searchable_select_search_placeholder()}
           placeholder={m.searchable_select_search_placeholder()}
           class="h-8 w-full rounded-sm border border-border bg-background px-2 text-xs text-foreground placeholder:text-muted-foreground focus:border-primary/60 focus:ring-1 focus:ring-primary focus:outline-none"
           oninput={() => (focusedIndex = 0)}
@@ -235,6 +240,8 @@
       bind:this={listEl}
       id="{uid}-list"
       role="listbox"
+      aria-label={ariaLabel}
+      aria-activedescendant={!isSearchable && shown.length > 0 ? optionId(focusedIndex) : undefined}
       tabindex="-1"
       class="max-h-48 overflow-y-auto py-1 outline-none"
       onkeydown={handleListKeydown}
