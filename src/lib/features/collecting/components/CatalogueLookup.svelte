@@ -42,7 +42,7 @@
 
   <p
     class={[
-      'min-w-0 flex-1 text-xs',
+      'min-w-0 flex-1 basis-full text-xs sm:basis-0',
       outcome?.status === 'error' ? 'text-destructive' : 'text-muted-foreground'
     ]}
     aria-live="polite"

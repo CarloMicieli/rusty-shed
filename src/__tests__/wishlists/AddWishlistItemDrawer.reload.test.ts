@@ -35,3 +35,25 @@ it('keeps what was typed when the wishlists are read again', async () => {
 
   expect(code).toHaveValue('60100');
 });
+
+it('closes without a question when only the open list was filled in', async () => {
+  const lists = [
+    { id: 'w1', name: 'Main', isDefault: true, count: 0, openCount: 0 },
+    { id: 'w2', name: 'Fair', isDefault: false, count: 0, openCount: 0 }
+  ];
+  commands.getWishlists.mockResolvedValue(lists);
+  commands.getWishlistById.mockResolvedValue({ ...lists[0], items: [] });
+  await getWishlistContext().fetchWishlists();
+  const onClose = vi.fn();
+  render(AddWishlistItemDrawer, {
+    open: true,
+    preselectedWishlistId: 'w2',
+    onClose,
+    onSaved: vi.fn()
+  });
+
+  await userEvent.click(screen.getByRole('button', { name: m.action_close() }));
+
+  expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+  expect(onClose).toHaveBeenCalledOnce();
+});

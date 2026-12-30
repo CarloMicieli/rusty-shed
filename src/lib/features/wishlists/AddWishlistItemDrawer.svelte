@@ -46,7 +46,7 @@
 
   function makeInitial(): WishlistFormValues {
     return {
-      wishlistId: defaultWishlist?.id ?? '',
+      wishlistId: preselectedWishlistId ?? defaultWishlist?.id ?? '',
       newListName: '',
       manufacturerId: null,
       productCode: '',
@@ -101,12 +101,6 @@
   $effect(() => {
     if (defaultWishlist && $form.wishlistId === '' && !$form.newListName) {
       reset({ data: makeInitial() });
-    }
-  });
-
-  $effect(() => {
-    if (open && preselectedWishlistId) {
-      $form.wishlistId = preselectedWishlistId;
     }
   });
 

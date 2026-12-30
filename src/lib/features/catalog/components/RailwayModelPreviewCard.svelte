@@ -291,7 +291,7 @@
     <Separator class="my-2.5 bg-border" />
 
     <div class="space-y-3">
-      <div class="grid grid-cols-1 gap-3 sm:grid-cols-[2fr_1fr_1fr]">
+      <div class="grid grid-cols-[2fr_1fr_1fr] gap-3">
         <div class="flex min-w-0 flex-col items-center gap-0.5 text-center">
           <span class="text-[10px] tracking-wider text-muted-foreground uppercase">
             {m.depot_category()}
@@ -315,7 +315,7 @@
       </div>
 
       {#if displayPurchaseDate || displayPrice}
-        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div class="grid grid-cols-2 gap-3">
           <div class="flex min-w-0 flex-col items-center gap-0.5 text-center">
             <span class="text-[10px] tracking-wider text-muted-foreground uppercase">
               {m.components_purchaseDate()}
