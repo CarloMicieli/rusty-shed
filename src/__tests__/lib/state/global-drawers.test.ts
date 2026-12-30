@@ -1,30 +1,19 @@
 import { render } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const events = vi.hoisted(() => ({
-  handlers: new Map<string, () => void>(),
-  stop: vi.fn(),
-  listen: vi.fn()
-}));
-vi.mock('@tauri-apps/api/event', () => ({ listen: events.listen }));
-vi.mock('#lib/tauri-logger.ts', () => ({ log: { warn: vi.fn(), error: vi.fn() } }));
-
 import MaintenancePage from '../../../routes/maintenance/+page.svelte';
 import { GlobalDrawers } from '#lib/state/global-drawers.svelte.ts';
-import { log } from '#lib/tauri-logger.ts';
 
-const settle = () => vi.advanceTimersByTimeAsync(0);
+function press(drawers: GlobalDrawers, key: string, init: KeyboardEventInit = {}) {
+  const event = new KeyboardEvent('keydown', { key, ctrlKey: true, cancelable: true, ...init });
+  drawers.handleShortcut(event);
+  return event;
+}
 
 describe('GlobalDrawers', () => {
   let drawers: GlobalDrawers;
 
   beforeEach(() => {
-    vi.clearAllMocks();
-    events.handlers.clear();
-    events.listen.mockImplementation(async (event: string, handler: () => void) => {
-      events.handlers.set(event, handler);
-      return events.stop;
-    });
     drawers = new GlobalDrawers();
   });
 
@@ -44,18 +33,25 @@ describe('GlobalDrawers', () => {
     expect(drawers.isWishlistItemOpen).toBe(false);
   });
 
-  it('opens what the native menu asks for, for no vehicle in particular', async () => {
+  it('opens the drawer of a shortcut, for no vehicle in particular', () => {
     drawers.logMaintenance('owned-1');
     drawers.closeMaintenance();
-    drawers.followMenu();
-    await settle();
 
-    events.handlers.get('open-purchase-drawer')?.();
+    expect(press(drawers, 'n').defaultPrevented).toBe(true);
     expect(drawers.isPurchaseOpen).toBe(true);
+    expect(drawers.isMaintenanceOpen).toBe(false);
 
-    events.handlers.get('open-maintenance-drawer')?.();
+    press(drawers, 'l');
     expect(drawers.isMaintenanceOpen).toBe(true);
     expect(drawers.vehicleId).toBeNull();
+  });
+
+  it('leaves the other keys alone', () => {
+    expect(press(drawers, 'n', { ctrlKey: false }).defaultPrevented).toBe(false);
+    expect(press(drawers, 'k').defaultPrevented).toBe(false);
+    press(drawers, 'n', { repeat: true });
+    expect(drawers.isPurchaseOpen).toBe(false);
+    expect(drawers.isMaintenanceOpen).toBe(false);
   });
 
   it('tells what was saved to whoever asked for it, until they stop', () => {
@@ -70,21 +66,6 @@ describe('GlobalDrawers', () => {
     expect(first).toHaveBeenCalledOnce();
     expect(second).toHaveBeenCalledTimes(2);
     expect(service).not.toHaveBeenCalled();
-  });
-
-  it.each([true, false])('stops listening, also before it started: %s', async (early) => {
-    const stop = drawers.followMenu();
-    if (!early) await settle();
-    stop();
-    await settle();
-    expect(events.stop).toHaveBeenCalledTimes(2);
-  });
-
-  it('goes on without the menu when it cannot listen to it', async () => {
-    events.listen.mockRejectedValue(new Error('no Tauri'));
-    drawers.followMenu()();
-    await settle();
-    expect(log.warn).toHaveBeenCalledOnce();
   });
 
   it('refuses a page outside the layout, instead of failing at the click', () => {

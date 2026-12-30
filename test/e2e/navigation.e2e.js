@@ -5,6 +5,7 @@ import path from 'node:path';
 import { openInstance } from './driver.js';
 import {
   buttonIn,
+  dialog,
   goTo,
   invoke,
   navLink,
@@ -35,6 +36,14 @@ describe('Navigation', () => {
   after(async () => {
     await invoke('update_settings', { input: { language: 'en' } });
     await browser.refresh();
+  });
+
+  it('opens a form with a shortcut', async () => {
+    await goTo('/dashboard');
+    await browser.keys(['Control', 'n']);
+    await dialog('Add purchase').waitForExist();
+    await browser.keys('Escape');
+    await dialog('Add purchase').waitForExist({ reverse: true });
   });
 
   it('opens a page of the More menu with the keyboard', async () => {

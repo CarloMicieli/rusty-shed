@@ -53,7 +53,6 @@ strum                        = "0.28.0"
 strum_macros                 = "0.28.0"
 tar                          = "0.4.47"
 tauri                        = { version = "2.13.1", features = ["protocol-asset", "image-png"] }
-tauri-plugin-global-shortcut = "2.4.1"
 tauri-plugin-dialog          = "2.9.0"
 tauri-plugin-fs              = "2.8.0"
 tauri-plugin-http            = "2.10.0"

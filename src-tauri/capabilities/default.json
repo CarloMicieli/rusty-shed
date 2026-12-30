@@ -8,7 +8,6 @@
     "core:path:default",
     "core:window:allow-close",
     "core:window:allow-destroy",
-    "global-shortcut:allow-register",
     "core:webview:allow-internal-toggle-devtools",
     "core:webview:allow-set-webview-zoom",
     "log:default",
