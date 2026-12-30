@@ -7,6 +7,8 @@ vi.mock('#lib/paraglide/messages.js', () => ({
   manufacturer_options_others: () => 'Others',
   drawer_section_model_info: () => 'Model Details',
   wishlist_modal_manufacturer: () => 'Manufacturer',
+  quick_add_drawer_title_manufacturer: () => 'New Manufacturer',
+  searchable_select_search_placeholder: () => 'Search…',
   wishlist_modal_manufacturer_placeholder: () => '— Select manufacturer —',
   wishlist_modal_product_code: () => 'Product Code',
   wishlist_modal_product_code_placeholder: () => 'e.g., 37858',
@@ -87,7 +89,7 @@ describe('ModelInfoSection', () => {
 
     render(ModelInfoSection, { props: { ...defaultProps, isLoading: false } });
     expect(screen.queryByText('Loading...')).toBeNull();
-    expect(screen.getByRole('combobox', { name: /manufacturer/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^manufacturer/i })).toBeInTheDocument();
   });
 
   // ── Scale display with ratio ─────────────────────────────────────────────────
@@ -160,12 +162,12 @@ describe('ModelInfoSection', () => {
     const user = userEvent.setup();
     render(ModelInfoSection, { props: defaultProps });
 
-    const trigger = screen.getByRole('combobox', { name: /manufacturer/i });
+    const trigger = screen.getByRole('button', { name: /^manufacturer/i });
     await user.click(trigger);
 
     await waitFor(() => {
-      expect(screen.getByRole('option', { name: 'Märklin' })).toBeInTheDocument();
-      expect(screen.getByRole('option', { name: 'Fleischmann' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Märklin' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Fleischmann' })).toBeInTheDocument();
     });
   });
 

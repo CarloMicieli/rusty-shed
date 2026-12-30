@@ -60,8 +60,8 @@ async function openWithModelCode() {
   render(Harness, { onSuccess });
   await waitFor(() => expect(commands.getManufacturers).toHaveBeenCalled());
 
-  await user.click(await screen.findByRole('combobox', { name: /manufacturer/i }));
-  await user.click(await screen.findByRole('option', { name: /ACME/ }));
+  await user.click(await screen.findByRole('button', { name: /^manufacturer/i }));
+  await user.click(await screen.findByRole('button', { name: /ACME/ }));
   await user.type(codeInput(), '1680');
   return { user, onSuccess };
 }
@@ -325,7 +325,7 @@ describe('AddCollectionItemDrawer catalogue lookup', () => {
     it('marks the manufacturer and moves the focus to it', async () => {
       const user = userEvent.setup();
       render(Harness, { onSuccess: vi.fn() });
-      const manufacturer = await screen.findByRole('combobox', { name: /manufacturer/i });
+      const manufacturer = await screen.findByRole('button', { name: /^manufacturer/i });
 
       await user.click(submit());
 

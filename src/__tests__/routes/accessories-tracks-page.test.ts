@@ -80,11 +80,8 @@ async function chooseAction(menu: string | RegExp, action: string) {
 }
 
 async function chooseManufacturer(dialog: ReturnType<typeof within>, name: string) {
-  await fireEvent.pointerDown(dialog.getByLabelText(/Manufacturer/), {
-    button: 0,
-    pointerType: 'mouse'
-  });
-  await fireEvent.pointerUp(await screen.findByRole('option', { name }));
+  await fireEvent.click(dialog.getByLabelText(/Manufacturer/));
+  await fireEvent.click(await screen.findByRole('button', { name }));
 }
 
 describe('routes/accessories/tracks/+page.svelte', () => {

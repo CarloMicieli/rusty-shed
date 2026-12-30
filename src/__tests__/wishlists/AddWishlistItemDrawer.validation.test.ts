@@ -59,7 +59,9 @@ describe('AddWishlistItemDrawer validation', () => {
 
     await user.click(screen.getByRole('button', { name: m.wishlist_modal_save() }));
 
-    const manufacturer = screen.getByRole('combobox', { name: m.wishlist_modal_manufacturer() });
+    const manufacturer = screen.getByRole('button', {
+      name: `${m.wishlist_modal_manufacturer()} *`
+    });
     await waitFor(() => expect(manufacturer).toHaveFocus());
   });
 

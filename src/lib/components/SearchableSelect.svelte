@@ -6,6 +6,7 @@
   import * as Popover from '#lib/components/ui/popover/index.ts';
   import * as m from '#lib/paraglide/messages.js';
   import type { SelectOption } from '#lib/types/select-option.ts';
+  import { searchOptions } from '#lib/utils/search-options.ts';
   import { cn } from '#lib/utils.ts';
   import SelectOptionLabel from './SelectOptionLabel.svelte';
 
@@ -77,13 +78,7 @@
 
   const allOptions: SelectOption[] = $derived(emptyOption ? [emptyOption, ...options] : options);
 
-  const filtered: SelectOption[] = $derived(
-    filter.trim() === ''
-      ? allOptions
-      : allOptions.filter((o) =>
-          `${o.label} ${o.detail ?? ''}`.toLowerCase().includes(filter.trim().toLowerCase())
-        )
-  );
+  const filtered: SelectOption[] = $derived(searchOptions(allOptions, filter));
 
   const selectedOption = $derived(allOptions.find((o) => o.value === value));
 
@@ -91,6 +86,13 @@
     value = opt.value;
     onSelect?.(opt.value);
     open = false;
+  }
+
+  /** Enter takes the first match of what was typed */
+  function handleSearchKeydown(event: KeyboardEvent) {
+    if (event.key !== 'Enter' || event.isComposing) return;
+    event.preventDefault();
+    if (filter.trim() !== '' && filtered.length > 0) select(filtered[0]);
   }
 </script>
 
@@ -147,6 +149,7 @@
         bind:this={searchInputEl}
         type="text"
         bind:value={filter}
+        onkeydown={handleSearchKeydown}
         placeholder={m.searchable_select_search_placeholder()}
         class="h-8 w-full rounded-sm border border-border bg-background pr-3 pl-7 text-xs text-foreground placeholder:text-muted-foreground focus:border-primary/60 focus:ring-1 focus:ring-primary focus:outline-none"
       />

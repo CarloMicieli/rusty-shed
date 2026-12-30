@@ -79,6 +79,7 @@
       options={manufacturerOptions(manufacturers)}
       bind:value={manufacturerId}
       placeholder={m.wishlist_modal_manufacturer_placeholder()}
+      isSearchable
       error={errors.manufacturerId}
       disabled={submitting}
       required

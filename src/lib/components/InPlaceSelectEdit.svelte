@@ -21,6 +21,7 @@
    */
   import * as m from '#lib/paraglide/messages.js';
   import type { SelectOption } from '#lib/types/select-option.ts';
+  import { searchOptions } from '#lib/utils/search-options.ts';
   import SelectOptionLabel from './SelectOptionLabel.svelte';
 
   interface InPlaceSelectEditProps {
@@ -30,6 +31,8 @@
     displayLabel: string;
     /** Available options. */
     options: SelectOption[];
+    /** Puts a search field above the options, for a long list. */
+    isSearchable?: boolean;
     /** Placeholder shown when value is empty. */
     placeholder?: string;
     /** Called with the newly selected value when user picks an option. */
@@ -48,6 +51,7 @@
     value,
     displayLabel,
     options,
+    isSearchable = false,
     placeholder,
     onSave,
     class: extraClass = '',
@@ -64,17 +68,29 @@
   let panelLeft = $state(0);
 
   let triggerEl = $state<HTMLDivElement | null>(null);
+  let panelEl = $state<HTMLDivElement | null>(null);
   let listEl = $state<HTMLUListElement | null>(null);
+  let searchEl = $state<HTMLInputElement | null>(null);
+  let search = $state('');
+
+  const uid = $props.id();
+  const shown = $derived(searchOptions(options, search));
+  const optionId = (index: number) => `${uid}-option-${index}`;
 
   $effect(() => {
-    if (isOpen && listEl) {
-      listEl.focus();
-    }
+    if (isOpen) (searchEl ?? listEl)?.focus();
+  });
+
+  // The option reached with the keyboard stays in sight
+  $effect(() => {
+    if (!isOpen) return;
+    document.getElementById(optionId(focusedIndex))?.scrollIntoView?.({ block: 'nearest' });
   });
 
   function open() {
     if (isSaving) return;
     error = null;
+    search = '';
     focusedIndex = options.findIndex((o) => o.value === value);
     if (focusedIndex < 0) focusedIndex = 0;
     // Compute position from trigger's viewport rect so the panel renders
@@ -115,19 +131,20 @@
   }
 
   function handleListKeydown(e: KeyboardEvent) {
+    if (e.isComposing) return;
     if (e.key === 'Escape') {
       e.preventDefault();
       close();
       triggerEl?.focus();
     } else if (e.key === 'ArrowDown') {
       e.preventDefault();
-      focusedIndex = (focusedIndex + 1) % options.length;
+      focusedIndex = (focusedIndex + 1) % Math.max(shown.length, 1);
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
-      focusedIndex = (focusedIndex - 1 + options.length) % options.length;
+      focusedIndex = (focusedIndex - 1 + shown.length) % Math.max(shown.length, 1);
     } else if (e.key === 'Enter') {
       e.preventDefault();
-      const opt = options[focusedIndex];
+      const opt = shown[focusedIndex];
       if (opt) void select(opt.value);
     }
   }
@@ -137,8 +154,8 @@
       isOpen &&
       triggerEl &&
       !triggerEl.contains(e.target as Node) &&
-      listEl &&
-      !listEl.contains(e.target as Node)
+      panelEl &&
+      !panelEl.contains(e.target as Node)
     ) {
       close();
     }
@@ -174,18 +191,41 @@
 <!-- Floating panel: position:fixed so it never affects document flow or container size -->
 {#if isOpen}
   <div
+    bind:this={panelEl}
     class="fixed z-50 max-w-[13.5rem] min-w-[10rem] overflow-hidden rounded-lg border border-border bg-card shadow-xl"
     style="top: {panelTop}px; left: max(0.5rem, min({panelLeft}px, calc(100vw - 14rem)));"
   >
+    {#if isSearchable}
+      <div class="border-b border-border p-2">
+        <input
+          bind:this={searchEl}
+          bind:value={search}
+          type="text"
+          role="combobox"
+          aria-expanded="true"
+          aria-controls="{uid}-list"
+          aria-activedescendant={shown.length > 0 ? optionId(focusedIndex) : undefined}
+          aria-label={m.searchable_select_search_placeholder()}
+          placeholder={m.searchable_select_search_placeholder()}
+          class="h-8 w-full rounded-sm border border-border bg-background px-2 text-xs text-foreground placeholder:text-muted-foreground focus:border-primary/60 focus:ring-1 focus:ring-primary focus:outline-none"
+          oninput={() => (focusedIndex = 0)}
+          onkeydown={handleListKeydown}
+        />
+      </div>
+      {#if shown.length === 0}
+        <p class="py-3 text-center text-xs text-muted-foreground">{m.app_search_no_results()}</p>
+      {/if}
+    {/if}
     <ul
       bind:this={listEl}
+      id="{uid}-list"
       role="listbox"
       tabindex="-1"
       class="max-h-48 overflow-y-auto py-1 outline-none"
       onkeydown={handleListKeydown}
     >
-      {#each options as option, i (option.value)}
-        {#if option.group && option.group !== options[i - 1]?.group}
+      {#each shown as option, i (option.value)}
+        {#if option.group && option.group !== shown[i - 1]?.group}
           <li
             role="presentation"
             class="px-3 pt-2 pb-1 text-left text-[10px] font-bold text-muted-foreground uppercase"
@@ -194,6 +234,7 @@
           </li>
         {/if}
         <li
+          id={optionId(i)}
           role="option"
           aria-selected={option.value === value}
           class="flex cursor-pointer items-center px-3 py-1.5 text-sm transition-colors
