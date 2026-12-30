@@ -29,7 +29,7 @@ describe('Log service without vehicles', () => {
 
   it('leads to the collection', async () => {
     await goTo('/dashboard');
-    await press($('//main//button[normalize-space()="Log Maintenance"]'));
+    await press($('//main//button[normalize-space()="Log maintenance"]'));
     await press($('//*[@role="dialog"]//a[normalize-space()="Go to the collection"]'));
     await browser.waitUntil(async () => new URL(await browser.getUrl()).pathname === '/collection');
     await expect($('[role="dialog"]')).not.toBeExisting();
@@ -57,14 +57,14 @@ describe('Spare parts', () => {
     await press(buttonIn(product, 'Save'));
     await expectStock(0);
 
-    await press($('//main//button[normalize-space()="Add Purchase"]'));
+    await press($('//main//button[normalize-space()="Add purchase"]'));
     const purchase = dialog('Add spare parts purchase');
     await pick('spare-purchase-product', 'Close couplers');
     await $('#spare-purchase-quantity').setValue('2');
     await $('#spare-purchase-price').setValue('8.00');
     await pick('spare-purchase-seller', 'E2E Shop');
     await expect(purchase).toHaveText(expect.stringContaining('€16.00'));
-    await press(buttonIn(purchase, 'Add Purchase'));
+    await press(buttonIn(purchase, 'Add purchase'));
     await expectStock(100);
   });
 
@@ -79,7 +79,7 @@ describe('Spare parts', () => {
 
   it('takes the pieces used by a service out of the stock', async () => {
     await replaceCouplers(4);
-    await press($('//button[normalize-space()="Log Event"]'));
+    await press($('//button[normalize-space()="Log event"]'));
     await $('#loco-select').waitForExist({ reverse: true });
     await goTo('/spare-parts');
     await expectStock(96);
@@ -89,7 +89,7 @@ describe('Spare parts', () => {
     await goTo('/maintenance');
     await press($('main button[aria-label="Log service"]'));
     await pick('loco-select', 'E2E 001');
-    await press($('//button[normalize-space()="Log Event"]'));
+    await press($('//button[normalize-space()="Log event"]'));
     await expect($('#maintenance-type')).toBeFocused();
     await expect($('#maintenance-type-error')).toBeDisplayedInViewport();
     await browser.refresh();
@@ -100,7 +100,7 @@ describe('Spare parts', () => {
     await expect($('#spare-pieces-error')).toHaveText(
       'Not enough in stock: 96 available, 1 more needed'
     );
-    await expect($('//button[normalize-space()="Log Event"]')).toBeDisabled();
+    await expect($('//button[normalize-space()="Log event"]')).toBeDisabled();
     await browser.refresh();
     await goTo('/spare-parts');
     await expectStock(96);

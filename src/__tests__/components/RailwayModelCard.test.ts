@@ -88,7 +88,7 @@ vi.mock('#lib/paraglide/messages.js', async (importOriginal) => ({
   model_detail_coupler_wires: () => 'Wires',
   common_close: () => 'Close',
   rolling_stock_list: () => 'Rolling Stock List',
-  upload_image: () => 'Upload Image',
+  upload_image: () => 'Upload image',
   replace_image: () => 'Change Image',
   no_additional_details: () => 'No additional details',
   drag_drop_image_here: () => 'Drag and drop an image here',
@@ -102,7 +102,7 @@ vi.mock('#lib/paraglide/messages.js', async (importOriginal) => ({
   specs_drawer_field_coupling_socket: () => 'Coupling Socket',
   railway_model_field_description: () => 'Description',
   railway_model_field_scale: () => 'Scale',
-  railway_model_field_era: () => 'Era',
+  railway_model_field_era: () => 'Epoch',
   railway_model_field_category: () => 'Category',
   railway_model_field_delivery_date: () => 'Delivery Date',
   collection_filter_status_active: () => 'In Collection',
@@ -137,8 +137,8 @@ vi.mock('#lib/paraglide/messages.js', async (importOriginal) => ({
   upload_error_unknown: () => 'Unknown upload error',
   upload_error_unsupported_format: () => 'Unsupported image format',
   error_image_too_large: () => 'Image file is too large. Maximum size is {maxSize} MB.',
-  rolling_stock_add_cta: () => 'Add Rolling Stock',
-  rolling_stock_add_more: () => '+ Add Rolling Stock',
+  rolling_stock_add_cta: () => 'Add rolling stock',
+  rolling_stock_add_more: () => '+ Add rolling stock',
   crop_dialog_title: () => 'Crop Image',
   crop_cancel: () => 'Cancel',
   crop_confirm: () => 'Confirm',
@@ -151,18 +151,18 @@ vi.mock('#lib/paraglide/messages.js', async (importOriginal) => ({
   uploading: () => 'Uploading...',
   railway_model_image_alt: () => 'Railway model image',
   railway_model_no_image: () => 'No image available',
-  rolling_stock_edit_specs_button: () => 'Edit Specs',
+  rolling_stock_edit_specs_button: () => 'Edit specs',
   rolling_stock_delete_button: () => 'Delete rolling stock',
   rolling_stock_delete_confirm_title: () => 'Delete rolling stock?',
   rolling_stock_delete_confirm_message: () =>
     'Are you sure you want to delete this rolling stock? This action cannot be undone.',
   rolling_stock_delete_loading: () => 'Deleting...',
   common_cancel: () => 'Cancel',
-  delete_image: () => 'Delete Image',
+  delete_image: () => 'Delete image',
   image_file_filter: () => 'Images',
   delete_image_error: () => 'Could not delete the image',
   image_deleted: () => 'Image deleted successfully',
-  confirm_delete_image_title: () => 'Delete Image',
+  confirm_delete_image_title: () => 'Delete image',
   confirm_delete_image_description: () => 'This action cannot be undone.',
   common_delete: () => 'Delete',
   error_required: () => 'Required',
@@ -416,9 +416,9 @@ describe('RailwayModelCard', () => {
         props: { model: mockModelSingleUnit, editable: true }
       });
 
-      // Find and click the Upload Image button
+      // Find and click the Upload image button
       const uploadButton = Array.from(container.querySelectorAll('button')).find((btn) =>
-        (btn as HTMLButtonElement).textContent?.includes('Upload Image')
+        (btn as HTMLButtonElement).textContent?.includes('Upload image')
       );
       expect(uploadButton).toBeTruthy();
 
@@ -581,12 +581,12 @@ describe('RailwayModelCard', () => {
 
     async function openConfirmation() {
       render(RailwayModelCard, { props: { model: _mockModelMultiUnit, editable: true } });
-      await fireEvent.click(await screen.findByRole('button', { name: 'Delete Image' }));
+      await fireEvent.click(await screen.findByRole('button', { name: 'Delete image' }));
       await screen.findByText('This action cannot be undone.');
     }
 
     function confirmButton() {
-      return screen.getAllByRole('button', { name: 'Delete Image' }).at(-1)!;
+      return screen.getAllByRole('button', { name: 'Delete image' }).at(-1)!;
     }
 
     it('deletes the image once confirmed', async () => {
@@ -600,7 +600,7 @@ describe('RailwayModelCard', () => {
         modelId: _mockModelMultiUnit.id,
         imageId: photo.id
       });
-      expect(await screen.findByRole('button', { name: 'Upload Image' })).toBeInTheDocument();
+      expect(await screen.findByRole('button', { name: 'Upload image' })).toBeInTheDocument();
     });
 
     it('keeps the image when the confirmation is cancelled', async () => {

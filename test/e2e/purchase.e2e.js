@@ -50,12 +50,12 @@ describe('Mixed purchase', () => {
     await press(drawer.$('.//button[normalize-space()="IV"]'));
     await $('#purchase-item-1-price').setValue('100.00');
 
-    await press(buttonIn(drawer, 'Add Another Item'));
+    await press(buttonIn(drawer, 'Add another item'));
     await select('purchase-item-2-kind', 'Publication');
     await pick('purchase-item-2-product', 'E2E Steam');
     await $('#purchase-item-2-price').setValue('15.00');
 
-    await press(buttonIn(drawer, 'Add Another Item'));
+    await press(buttonIn(drawer, 'Add another item'));
     await select('purchase-item-3-kind', 'Decoder');
     await pick('purchase-item-3-product', decoder);
     await $('#purchase-item-3-quantity').setValue('2');

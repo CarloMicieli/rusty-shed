@@ -244,7 +244,7 @@
   {:else}
     <form bind:this={formElement} class="contents" onsubmit={(e) => e.preventDefault()}>
       <div class="space-y-6">
-        <!-- Section 1: Choose or Create Wishlist -->
+        <!-- Section 1: Choose or create wishlist -->
         <WishlistPickerSection
           bind:wishlistId={$form.wishlistId}
           bind:newListName={$form.newListName}

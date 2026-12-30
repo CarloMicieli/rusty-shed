@@ -40,8 +40,8 @@ describe('Train formations', () => {
   it('creates a formation with two vehicles', async () => {
     await goTo('/train-formations');
     const drawer = await openDialog(
-      '//main//button[contains(., "New Formation")]',
-      'New Formation'
+      '//main//button[contains(., "New formation")]',
+      'New formation'
     );
     await $('#formation-name').setValue('E2E Express');
     await press(buttonIn(drawer, 'Save'));
@@ -134,7 +134,7 @@ describe('Train formations', () => {
     await expect($(listed)).toBeExisting();
     await chooseAction(
       '//main//button[@aria-label="More actions: E2E Express"]',
-      'Delete Formation'
+      'Delete formation'
     );
     await confirm('Delete');
     await expect($(listed)).not.toBeExisting();

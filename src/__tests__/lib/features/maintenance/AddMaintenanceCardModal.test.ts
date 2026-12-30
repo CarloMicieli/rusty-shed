@@ -48,9 +48,9 @@ function renderModal() {
   return { onClose, user: userEvent.setup() };
 }
 
-const vehicles = () => screen.findByRole('button', { name: 'Select Rolling Stock' });
+const vehicles = () => screen.findByRole('button', { name: 'Select rolling stock' });
 const option = (name: string) => screen.findByRole('button', { name });
-const submit = () => screen.getByRole('button', { name: 'Create Card' });
+const submit = () => screen.getByRole('button', { name: 'Create card' });
 
 describe('AddMaintenanceCardModal', () => {
   beforeEach(() => {
@@ -130,9 +130,9 @@ describe('AddMaintenanceCardModal', () => {
       'href',
       '/collection'
     );
-    expect(screen.queryByRole('button', { name: 'Select Rolling Stock' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Select rolling stock' })).not.toBeInTheDocument();
     expect(screen.queryByText('Please select a rolling stock')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Create Card' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Create card' })).not.toBeInTheDocument();
   });
 
   it('says so when the vehicles cannot be loaded', async () => {

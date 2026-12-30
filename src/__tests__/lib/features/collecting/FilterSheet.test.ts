@@ -60,11 +60,11 @@ describe('FilterSheet', () => {
   it('clears the filters, and only when there are some', async () => {
     const props = makeProps();
     render(FilterSheet, { props });
-    await fireEvent.click(await screen.findByRole('button', { name: 'Clear All' }));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Clear all' }));
     expect(props.onClear).toHaveBeenCalledOnce();
 
     cleanup();
     render(FilterSheet, { props: makeProps(false) });
-    expect(await screen.findByRole('button', { name: 'Clear All' })).toBeDisabled();
+    expect(await screen.findByRole('button', { name: 'Clear all' })).toBeDisabled();
   });
 });

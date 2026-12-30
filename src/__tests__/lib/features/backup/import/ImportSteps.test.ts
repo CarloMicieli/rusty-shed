@@ -79,10 +79,10 @@ describe('ImportPreview', () => {
   it('shows new and duplicate records, and repeated warnings', () => {
     render(ImportPreview, { props: { preview } });
 
-    expect(screen.getByRole('heading', { name: 'New Records' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'New records' })).toBeInTheDocument();
     expect(screen.getByText('ACME 60100')).toBeInTheDocument();
     expect(screen.getAllByText('Image not found')).toHaveLength(2);
-    expect(screen.getByRole('button', { name: 'Confirm Import' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Confirm import' })).toBeEnabled();
   });
 
   it('lists the models that share a product code apart from the other warnings', () => {
@@ -104,7 +104,7 @@ describe('ImportPreview', () => {
     expect(screen.getByText('ACME 51050: Coach / Van')).toBeInTheDocument();
     expect(screen.queryByText('raw')).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: /^Warnings/ })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Confirm Import' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Confirm import' })).toBeEnabled();
   });
 
   it('has nothing to ask when there is no data', async () => {
@@ -112,7 +112,7 @@ describe('ImportPreview', () => {
     render(ImportPreview, { props: { preview, onConfirm } });
 
     expect(screen.queryByRole('radio')).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Confirm Import' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm import' }));
     expect(onConfirm).toHaveBeenCalledExactlyOnceWith('merge');
   });
 
@@ -130,10 +130,10 @@ describe('ImportPreview', () => {
     it('does not import until the user chooses what to do with it', async () => {
       const { onConfirm, user } = setup();
       for (const radio of screen.getAllByRole('radio')) expect(radio).not.toBeChecked();
-      expect(screen.getByRole('button', { name: 'Confirm Import' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Confirm import' })).toBeDisabled();
 
       await user.click(screen.getByRole('radio', { name: /^Merge/ }));
-      await user.click(screen.getByRole('button', { name: 'Confirm Import' }));
+      await user.click(screen.getByRole('button', { name: 'Confirm import' }));
       expect(onConfirm).toHaveBeenCalledExactlyOnceWith('merge');
     });
 
@@ -170,7 +170,7 @@ describe('ImportPreview', () => {
     });
 
     expect(screen.getByText('Bad scale')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Confirm Import' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Confirm import' })).toBeDisabled();
   });
 });
 
@@ -214,7 +214,7 @@ describe('ImportReport', () => {
       }
     });
 
-    expect(screen.getByRole('heading', { name: 'Import Complete' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Import complete' })).toBeInTheDocument();
     expect(screen.getByText('5')).toBeInTheDocument();
     expect(screen.getByText('a.png')).toBeInTheDocument();
   });

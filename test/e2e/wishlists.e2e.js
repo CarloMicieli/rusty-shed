@@ -30,13 +30,13 @@ describe('Wishlists', () => {
   it('creates a list and adds a model to it', async () => {
     await goTo('/wishlists');
     // The page reads its lists once more when it opens, and the click may be lost meanwhile
-    await pressUntil('//main//button[normalize-space()="Create new List"]', () =>
+    await pressUntil('//main//button[normalize-space()="Create new list"]', () =>
       $(`${lists}[@aria-pressed="true"][contains(., "My Wish List (1)")]`).isExisting()
     );
 
     const drawer = await openDialog(
-      '//main//button[normalize-space()="Add Railway Model"]',
-      'Add Item to Wishlist'
+      '(//main//button[normalize-space()="Add railway model"])[1]',
+      'Add item to wishlist'
     );
     await pick('model-info-manufacturer', manufacturer.name);
     await fill({
@@ -102,11 +102,11 @@ describe('Wishlists', () => {
 
   it('moves a purchased model to the collection', async () => {
     const purchase = await openDialog(
-      '//main//button[normalize-space()="Record Purchase"]',
-      'Record Purchase'
+      '//main//button[normalize-space()="Record purchase"]',
+      'Record purchase'
     );
     await $('#purchase-price').setValue('85.00');
-    await press(buttonIn(purchase, 'Record Purchase'));
+    await press(buttonIn(purchase, 'Record purchase'));
     await purchase.waitForExist({ reverse: true });
 
     await goTo('/wishlists');
