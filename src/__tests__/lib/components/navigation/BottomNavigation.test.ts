@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import BottomNavigation from '#lib/components/BottomNavigation.svelte';
+import { settingsState } from '#lib/state/settings.svelte.ts';
 
 const mockFetchWishlists = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
 
@@ -65,6 +66,7 @@ describe('BottomNavigation', () => {
   beforeEach(() => {
     cleanup();
     vi.clearAllMocks();
+    settingsState.settings.developerMode = false;
   });
 
   it('renders 5 slots on mobile (3 primary + Add and More buttons)', () => {
@@ -152,12 +154,19 @@ describe('BottomNavigation', () => {
     expect(wrapper?.classList.contains('lg:hidden')).toBe(true);
   });
 
-  it('offers debug in the More menu, as phones have no sidebar', async () => {
+  it('offers debug in the More menu in developer mode only', async () => {
     render(BottomNavigation);
 
     await fireEvent.click(screen.getByRole('button', { name: 'Open more features menu' }));
+    expect(screen.queryByRole('link', { name: 'Debug' })).not.toBeInTheDocument();
 
-    expect(screen.getByRole('link', { name: 'Debug' })).toHaveAttribute('href', '/debug');
+    settingsState.settings.developerMode = true;
+    expect(await screen.findByRole('link', { name: 'Debug' })).toHaveAttribute('href', '/debug');
+
+    settingsState.settings.developerMode = false;
+    await waitFor(() =>
+      expect(screen.queryByRole('link', { name: 'Debug' })).not.toBeInTheDocument()
+    );
   });
 
   it('offers finance and settings in the More menu', async () => {

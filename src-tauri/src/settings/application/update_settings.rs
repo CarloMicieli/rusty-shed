@@ -17,6 +17,7 @@ pub struct UpdateSettingsInput {
     pub theme: Option<AppTheme>,
     pub has_completed_onboarding: Option<bool>,
     pub catalogue_base_url: Option<String>,
+    pub developer_mode: Option<bool>,
 }
 
 /// Update user settings (partial update supported)
@@ -76,6 +77,9 @@ fn apply_optional_updates(
     if let Some(catalogue_base_url) = input.catalogue_base_url {
         current.set_catalogue_base_url(&catalogue_base_url)?;
     }
+    if let Some(developer_mode) = input.developer_mode {
+        current.developer_mode = developer_mode;
+    }
 
     Ok(())
 }
@@ -106,6 +110,7 @@ mod tests {
             theme: Some(AppTheme::System),
             has_completed_onboarding: Some(true),
             catalogue_base_url: Some("https://example.com/models/".to_string()),
+            developer_mode: Some(true),
         };
 
         let updated = apply_settings_update(current, input).expect("update should succeed");
@@ -117,6 +122,7 @@ mod tests {
         assert_eq!(updated.theme, AppTheme::System);
         assert!(updated.has_completed_onboarding);
         assert_eq!(updated.catalogue_base_url, "https://example.com/models");
+        assert!(updated.developer_mode);
     }
 
     #[test]
@@ -204,6 +210,7 @@ mod tests {
         let existing = UserSettings {
             currency: "CHF".to_string(),
             language: Language::Italian,
+            developer_mode: true,
             ..UserSettings::default()
         };
 
@@ -212,5 +219,6 @@ mod tests {
 
         assert_eq!(updated.currency, "CHF");
         assert_eq!(updated.language, Language::Italian);
+        assert!(updated.developer_mode);
     }
 }

@@ -76,6 +76,22 @@ describe('Library', () => {
     });
   }
 
+  it('shows debug in the navigation once the developer mode is saved', async () => {
+    const debug = () => $(navLink('/debug'));
+    const toggleAndSave = async () => {
+      await press($('//label[.//*[normalize-space(text())="Developer mode"]]'));
+      await press($('//main//button[normalize-space()="Save"]'));
+    };
+    await press($('//main//button[@role="tab"][normalize-space()="Preferences"]'));
+    await expect(debug()).not.toBeExisting();
+
+    await toggleAndSave();
+    await expect(debug()).toBeExisting();
+
+    await toggleAndSave();
+    await expect(debug()).not.toBeExisting();
+  });
+
   it('asks before leaving the settings with changes', async () => {
     const path = async () => new URL(await browser.getUrl()).pathname;
     const leave = () => press($(navLink('/collection')));

@@ -31,7 +31,8 @@ export const settingsSchema = z.object({
     .string()
     .trim()
     .max(500, { error: () => m.settings_catalogue_url_invalid() })
-    .refine(isCatalogueUrl, { error: () => m.settings_catalogue_url_invalid() })
+    .refine(isCatalogueUrl, { error: () => m.settings_catalogue_url_invalid() }),
+  developerMode: z.boolean()
 });
 
 export type SettingsFormData = z.infer<typeof settingsSchema>;

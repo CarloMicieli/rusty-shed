@@ -59,6 +59,9 @@ pub struct UserSettings {
 
     /// Base URL of the online railway model catalogue, without a trailing slash
     pub catalogue_base_url: String,
+
+    /// Shows the tools for developers, such as the debug page, in the navigation
+    pub developer_mode: bool,
 }
 
 impl Default for UserSettings {
@@ -72,6 +75,7 @@ impl Default for UserSettings {
             power_method: PowerMethod::DC,
             has_completed_onboarding: false,
             catalogue_base_url: DEFAULT_CATALOGUE_BASE_URL.to_string(),
+            developer_mode: false,
         }
     }
 }
@@ -167,6 +171,7 @@ mod tests {
         assert_eq!(settings.favourite_scale, "");
         assert_eq!(settings.power_method, PowerMethod::DC);
         assert!(!settings.has_completed_onboarding);
+        assert!(!settings.developer_mode);
         assert_eq!(settings.catalogue_base_url, DEFAULT_CATALOGUE_BASE_URL);
     }
 

@@ -8504,6 +8504,7 @@ export type UpdateSettingsInput_Deserialize = {
 	theme?: AppTheme | null,
 	hasCompletedOnboarding?: boolean | null,
 	catalogueBaseUrl?: string | null,
+	developerMode?: boolean | null,
 };
 
 /**  Input for partial settings updates */
@@ -8516,6 +8517,7 @@ export type UpdateSettingsInput_Serialize = {
 	theme: AppTheme | null,
 	hasCompletedOnboarding: boolean | null,
 	catalogueBaseUrl: string | null,
+	developerMode: boolean | null,
 };
 
 /**  Command argument to change a spare product. */
@@ -8766,6 +8768,8 @@ export type UserSettings_Deserialize = {
 	has_completed_onboarding?: boolean,
 	/**  Base URL of the online railway model catalogue, without a trailing slash */
 	catalogueBaseUrl?: string,
+	/**  Shows the tools for developers, such as the debug page, in the navigation */
+	developerMode?: boolean,
 } & ({
 	/**  Preferred power method for model railways */
 	powerMethod?: PowerMethod,
@@ -8792,6 +8796,8 @@ export type UserSettings_Serialize = {
 	has_completed_onboarding: boolean,
 	/**  Base URL of the online railway model catalogue, without a trailing slash */
 	catalogueBaseUrl: string,
+	/**  Shows the tools for developers, such as the debug page, in the navigation */
+	developerMode: boolean,
 };
 
 /**

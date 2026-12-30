@@ -129,7 +129,8 @@ const baseSettings: UserSettings_Serialize = {
   language: 'en',
   theme: 'steampunk-dark',
   has_completed_onboarding: false,
-  catalogueBaseUrl: 'https://example.com/models'
+  catalogueBaseUrl: 'https://example.com/models',
+  developerMode: false
 };
 
 describe('SettingsForm.svelte', () => {
@@ -166,6 +167,7 @@ describe('SettingsForm.svelte', () => {
         language: 'en',
         theme: 'steampunk-dark',
         catalogueBaseUrl: 'https://example.com/models',
+        developerMode: false,
         currency: 'USD'
       });
     });
@@ -215,6 +217,18 @@ describe('SettingsForm.svelte', () => {
 
     expect(mockSuperFormState.getSnapshot().catalogueBaseUrl).toBe(DEFAULT_CATALOGUE_BASE_URL);
     expect(restore).toBeDisabled();
+  });
+
+  it('turns the developer mode on', async () => {
+    render(SettingsForm, { settings: baseSettings, onsubmit: vi.fn() });
+    const developerMode = screen.getByRole('checkbox', {
+      name: m.settings_developer_mode_label()
+    });
+    expect(developerMode).not.toBeChecked();
+    expect(developerMode).toHaveAccessibleDescription(m.settings_developer_mode_hint());
+
+    await fireEvent.click(developerMode);
+    expect(mockSuperFormState.getSnapshot().developerMode).toBe(true);
   });
 
   it('shows what is wrong with the address of the catalogue', () => {

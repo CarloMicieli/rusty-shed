@@ -374,7 +374,7 @@ Both pages log services through the **LogMaintenanceDrawer** of the root layout.
 
 - **Debug Page**
   - **Location:** src/routes/debug/+page.svelte
-  - **Summary:** Developer view with database totals, a searchable log filtered by level (newest first, copyable) and per-table row counts and sizes. Reached from the sidebar footer, or from More on phones.
+  - **Summary:** Developer view with database totals, a searchable log filtered by level (newest first, copyable) and per-table row counts and sizes. Reached from the sidebar footer, or from More on phones, when the developer mode is on in the settings.
   - **Children:**
     - **DebugSummary**
     - **LogViewer**

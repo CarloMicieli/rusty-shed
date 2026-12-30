@@ -17,7 +17,8 @@ it('keeps the changes until the page says that they are saved', async () => {
       language: 'en',
       theme: 'steampunk-dark',
       has_completed_onboarding: false,
-      catalogueBaseUrl: 'https://example.com/models'
+      catalogueBaseUrl: 'https://example.com/models',
+      developerMode: false
     },
     onsubmit
   });
