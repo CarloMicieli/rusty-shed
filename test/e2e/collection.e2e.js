@@ -134,13 +134,74 @@ describe('Collection', () => {
     await press($('//main//button[@aria-label="Table view"]'));
   });
 
-  it('sells the model', async () => {
+  it('opens the menu of a condition where there is room for it', async () => {
     await pressUntil('//main//tr//button[contains(., "Collected locomotive")]', () =>
       $('main aside').isExisting()
     );
     await pressUntil('//main//aside//button[normalize-space()="Open model"]', async () =>
       /^\/collection\/.+/.test(new URL(await browser.getUrl()).pathname)
     );
+    const width = () => browser.execute(() => window.innerWidth);
+    await browser.setWindowSize(390, 667);
+    await browser.waitUntil(async () => (await width()) === 390);
+
+    try {
+      const field = $('//main//dt[normalize-space()="Box Condition"]/..//*[@role="button"]');
+      await field.waitForExist();
+      // Just above the navigation bar, once the page has stopped growing
+      let settled = 0;
+      await browser.waitUntil(async () => {
+        const distance = await browser.execute(
+          (element) => {
+            let page = element.parentElement;
+            while (!/auto|scroll/.test(getComputedStyle(page).overflowY)) page = page.parentElement;
+            const bar = document.getElementById('bottom-navigation').getBoundingClientRect();
+            const toScroll = element.getBoundingClientRect().bottom - bar.top + 8;
+            page.scrollBy(0, toScroll);
+            return Math.abs(toScroll);
+          },
+          await field
+        );
+        settled = distance < 2 ? settled + 1 : 0;
+        return settled === 3;
+      });
+      await browser.execute((element) => element.click(), await field);
+      await $('[role="listbox"]').waitForExist();
+
+      const measure = async () =>
+        browser.execute(
+          (element) => {
+            const box = (target) => {
+              const { top, bottom } = target.getBoundingClientRect();
+              return { top: Math.round(top), bottom: Math.round(bottom) };
+            };
+            return {
+              menu: box(document.querySelector('[role="listbox"]')),
+              field: box(element),
+              bar: box(document.getElementById('bottom-navigation'))
+            };
+          },
+          await field
+        );
+      await browser
+        .waitUntil(async () => {
+          const { menu, field, bar } = await measure();
+          const isFieldInSight = field.bottom <= bar.top && bar.top - field.bottom < 40;
+          return (
+            isFieldInSight && menu.top >= 0 && menu.bottom > menu.top && menu.bottom <= field.top
+          );
+        })
+        .catch(async () => {
+          throw new Error(`The menu is not above its field: ${JSON.stringify(await measure())}`);
+        });
+      await browser.keys('Escape');
+    } finally {
+      await browser.setWindowSize(1024, 768);
+      await browser.waitUntil(async () => (await width()) === 1024);
+    }
+  });
+
+  it('sells the model', async () => {
     const sale = await openDialog('//main//button[normalize-space()="Sell Item"]', 'Sell Item');
     await sale.$('input[aria-label="Sale Price"]').setValue('75.00');
     await press(buttonIn(sale, 'Confirm Sale'));

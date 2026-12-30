@@ -19,6 +19,7 @@
    * />
    * ```
    */
+  import { autoUpdate, computePosition, flip, offset, shift } from '@floating-ui/dom';
   import * as m from '#lib/paraglide/messages.js';
   import type { SelectOption } from '#lib/types/select-option.ts';
   import { searchOptions } from '#lib/utils/search-options.ts';
@@ -64,8 +65,7 @@
   let isSaving = $state(false);
   let error = $state<string | null>(null);
   let focusedIndex = $state(0);
-  let panelTop = $state(0);
-  let panelLeft = $state(0);
+  let position = $state({ x: 0, y: 0 });
 
   let triggerEl = $state<HTMLDivElement | null>(null);
   let panelEl = $state<HTMLDivElement | null>(null);
@@ -81,6 +81,28 @@
     if (isOpen) (searchEl ?? listEl)?.focus();
   });
 
+  // Below the field, or above it when there is no room, also while the page scrolls
+  $effect(() => {
+    if (!isOpen || !triggerEl || !panelEl) return;
+    const [trigger, panel] = [triggerEl, panelEl];
+    let isCurrent = true;
+    const stop = autoUpdate(trigger, panel, async () => {
+      // Hidden in a wide window, where it has no height
+      const navigation = document.getElementById('bottom-navigation');
+      const padding = { top: 8, left: 8, right: 8, bottom: 8 + (navigation?.offsetHeight ?? 0) };
+      const { x, y } = await computePosition(trigger, panel, {
+        strategy: 'fixed',
+        placement: 'bottom-start',
+        middleware: [offset(4), flip({ padding }), shift({ padding })]
+      });
+      if (isCurrent) position = { x, y };
+    });
+    return () => {
+      isCurrent = false;
+      stop();
+    };
+  });
+
   // The option reached with the keyboard stays in sight
   $effect(() => {
     if (!isOpen) return;
@@ -93,13 +115,6 @@
     search = '';
     focusedIndex = options.findIndex((o) => o.value === value);
     if (focusedIndex < 0) focusedIndex = 0;
-    // Compute position from trigger's viewport rect so the panel renders
-    // via position:fixed — completely outside the document flow.
-    if (triggerEl) {
-      const rect = triggerEl.getBoundingClientRect();
-      panelTop = rect.bottom + 4;
-      panelLeft = rect.left;
-    }
     isOpen = true;
     onActivate?.();
   }
@@ -193,7 +208,7 @@
   <div
     bind:this={panelEl}
     class="fixed z-50 max-w-[13.5rem] min-w-[10rem] overflow-hidden rounded-lg border border-border bg-card shadow-xl"
-    style="top: {panelTop}px; left: max(0.5rem, min({panelLeft}px, calc(100vw - 14rem)));"
+    style="top: {position.y}px; left: {position.x}px;"
   >
     {#if isSearchable}
       <div class="border-b border-border p-2">
