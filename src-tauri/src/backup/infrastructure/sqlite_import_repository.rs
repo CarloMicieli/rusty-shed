@@ -5,9 +5,9 @@ use crate::backup::application::ports::{
     AllDuplicates, ImportRepository, ImportedRecords, PersistResult,
 };
 use crate::backup::domain::{
-    BackupError, CollectionItemRecord, DataContainerDto, ImageFailure, ImportIssueReason,
-    ImportRecordType, LocalizedTextRecord, MaintenanceCardRecord, MoneyRecord, PurchaseRecord,
-    RailwayModelRecord, RecordCounts, SpareProductRecord,
+    BackupError, BudgetYearRecord, CollectionItemRecord, DataContainerDto, ImageFailure,
+    ImportIssueReason, ImportRecordType, LocalizedTextRecord, MaintenanceCardRecord, MoneyRecord,
+    PurchaseRecord, RailwayModelRecord, RecordCounts, SpareProductRecord,
 };
 use crate::backup::infrastructure::ArchiveExtractor;
 use crate::backup::infrastructure::DuplicateChecker;
@@ -2319,6 +2319,9 @@ impl SqliteImportRepository {
         if exists {
             return Ok(0);
         }
+        let last_reset_year = budget
+            .last_reset_year
+            .unwrap_or_else(|| chrono::Local::now().year());
         let result = sqlx::query(
             "INSERT INTO budget_config (id, mode, base_amount, currency, last_reset_year) \
              VALUES (1, ?, ?, ?, ?)",
@@ -2326,15 +2329,47 @@ impl SqliteImportRepository {
         .bind(&budget.mode)
         .bind(budget.base_amount.amount as i64)
         .bind(&budget.base_amount.currency)
-        .bind(
-            budget
-                .last_reset_year
-                .unwrap_or_else(|| chrono::Local::now().year()),
-        )
+        .bind(last_reset_year)
         .execute(&mut **tx)
         .await;
-        let saved = log.saved(ImportRecordType::Budget, &budget.mode, result)?;
-        Ok(u32::from(saved))
+        if !log.saved(ImportRecordType::Budget, &budget.mode, result)? {
+            return Ok(0);
+        }
+
+        let years = if budget.years.is_empty() {
+            // The first year that needs one, as in the databases of the older versions
+            let first_extra = data.extra_budgets.iter().map(|extra| extra.year).min();
+            vec![BudgetYearRecord {
+                first_year: first_extra.map_or(last_reset_year, |year| year.min(last_reset_year)),
+                mode: budget.mode.clone(),
+                base_amount: budget.base_amount.clone(),
+            }]
+        } else {
+            budget.years.clone()
+        };
+        // Those of a budget that is gone may still be here
+        sqlx::query("DELETE FROM budget_years")
+            .execute(&mut **tx)
+            .await
+            .map_err(|e| BackupError::DatabaseError(e.to_string()))?;
+        for year in years {
+            let result = sqlx::query(
+                "INSERT INTO budget_years (first_year, mode, base_amount, currency) \
+                 VALUES (?, ?, ?, ?)",
+            )
+            .bind(year.first_year)
+            .bind(&year.mode)
+            .bind(year.base_amount.amount as i64)
+            .bind(&year.base_amount.currency)
+            .execute(&mut **tx)
+            .await;
+            log.saved(
+                ImportRecordType::Budget,
+                &year.first_year.to_string(),
+                result,
+            )?;
+        }
+        Ok(1)
     }
 
     async fn persist_extra_budgets(

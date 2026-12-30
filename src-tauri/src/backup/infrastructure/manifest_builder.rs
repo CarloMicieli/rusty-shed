@@ -1675,10 +1675,27 @@ async fn export_budget_if_needed(
             .await
             .map_err(db_error)?;
     if let Some((mode, amount, currency, last_reset_year)) = budget {
+        let years: Vec<(i32, String, i64, String)> = sqlx::query_as(
+            "SELECT first_year, mode, base_amount, currency FROM budget_years ORDER BY first_year",
+        )
+        .fetch_all(pool)
+        .await
+        .map_err(db_error)?;
+        let years: Vec<Value> = years
+            .into_iter()
+            .map(|(first_year, mode, amount, currency)| {
+                json!({
+                    "firstYear": first_year,
+                    "mode": mode,
+                    "baseAmount": { "amount": amount, "currency": currency },
+                })
+            })
+            .collect();
         data["budget"] = json!({
             "mode": mode,
             "baseAmount": { "amount": amount, "currency": currency },
             "lastResetYear": last_reset_year,
+            "years": years,
         });
     }
 

@@ -90,8 +90,7 @@
   </div>
 
   <div class="space-y-4 pt-4 md:pt-6">
-    <!-- Without a budget only the spending of this year is known -->
-    {#if hasBudget || budget.year !== currentYear}
+    {#if hasBudget || budget.year !== currentYear || budget.spendingYears.some((year) => year !== currentYear)}
       <div
         role="group"
         aria-label={m.budget_history_year_label()}
@@ -180,10 +179,16 @@
               currency={data.currency}
             />
           </div>
-          <Button variant="rusty" class="h-11 md:h-9" onclick={() => (budgetDrawerOpen = true)}>
-            <Wallet size={18} aria-hidden="true" />
-            {m.dashboard_chart_budget_set_cta()}
-          </Button>
+          {#if data.config}
+            <p class="text-sm text-muted-foreground">
+              {m.budget_none_in_year({ year: String(data.year) })}
+            </p>
+          {:else}
+            <Button variant="rusty" class="h-11 md:h-9" onclick={() => (budgetDrawerOpen = true)}>
+              <Wallet size={18} aria-hidden="true" />
+              {m.dashboard_chart_budget_set_cta()}
+            </Button>
+          {/if}
         </div>
       {/if}
 
@@ -191,12 +196,12 @@
         <h2 id="budget-months" class="text-xl font-semibold">{m.budget_months_title()}</h2>
         <p class="mb-2 max-w-prose text-sm text-muted-foreground">
           {m.budget_note_currency({ currency: data.currency })}
-          {#if data.config}{m.budget_note_rollover()}{/if}
+          {#if wholeYear}{m.budget_note_rollover()}{/if}
         </p>
         <MonthTable budgetYear={data} {currentMonth} />
       </section>
 
-      {#if data.config}
+      {#if wholeYear}
         <div class="pt-4">
           <ExtraBudgetList
             extras={data.extras}

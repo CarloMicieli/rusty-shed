@@ -14,6 +14,8 @@ pub enum BudgetEvent {
     /// Budget configuration was created or updated.
     BudgetConfigured {
         config_id: BudgetConfigId,
+        /// The budget is for this year and those after it
+        first_year: i32,
         mode: BudgetMode,
         base_amount: MonetaryAmount,
         last_reset_year: crate::core::domain::calendar::Year,
@@ -75,6 +77,7 @@ mod tests {
 
         let configured = BudgetEvent::BudgetConfigured {
             config_id: BudgetConfigId::singleton(),
+            first_year: 2026,
             mode: BudgetMode::Monthly,
             base_amount: MonetaryAmount::new(100_000, Currency::EUR),
             last_reset_year: year,

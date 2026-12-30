@@ -37,6 +37,7 @@ impl<'conn> SqliteBudgetRepository<'conn> {
     ) -> Result<(), DomainError> {
         let BudgetEvent::BudgetConfigured {
             config_id,
+            first_year,
             mode,
             base_amount,
             last_reset_year,
@@ -66,6 +67,14 @@ impl<'conn> SqliteBudgetRepository<'conn> {
             &created_at.to_rfc3339(),
             &timestamp.to_rfc3339(),
             version,
+        )
+        .await?;
+        database::save_budget_year(
+            self.executor,
+            *first_year,
+            mode_str,
+            base_amount.amount,
+            base_amount.currency.to_code(),
         )
         .await
     }
@@ -200,14 +209,13 @@ impl<'conn> BudgetRepository for SqliteBudgetRepository<'conn> {
     }
 
     async fn get_config(&mut self) -> Result<Option<BudgetConfiguration>, DomainError> {
-        let row = database::get_budget_config(self.executor).await?;
-
-        match row {
-            Some(r) => Ok(Some(
-                row_to_budget_config(r).map_err(|e| DomainError::validation(e.to_string()))?,
-            )),
-            None => Ok(None),
-        }
+        let Some(row) = database::get_budget_config(self.executor).await? else {
+            return Ok(None);
+        };
+        let years = database::get_budget_years(self.executor).await?;
+        row_to_budget_config(row, years)
+            .map(Some)
+            .map_err(DomainError::validation)
     }
 
     async fn get_extra_budgets(&mut self, year: i32) -> Result<Vec<ExtraBudgetEntry>, DomainError> {
@@ -283,10 +291,10 @@ impl BudgetUowExt for SqliteUnitOfWork {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::budget::domain::{BudgetMode, ExtraBudgetEntry};
+    use crate::budget::domain::{BudgetFromYear, BudgetMode, ExtraBudgetEntry};
     use crate::core::domain::calendar::{Month, Year};
     use crate::core::domain::{Currency, MonetaryAmount};
-    use chrono::Local;
+    use chrono::{Datelike, Local};
     use pretty_assertions::assert_eq;
 
     #[sqlx::test(migrations = "./migrations")]
@@ -329,6 +337,14 @@ mod tests {
             assert_eq!(loaded.mode, BudgetMode::Monthly);
             assert_eq!(loaded.base_amount.amount, 120_000);
             assert_eq!(loaded.base_amount.currency, Currency::EUR);
+            assert_eq!(
+                loaded.years,
+                [BudgetFromYear {
+                    first_year: Local::now().year(),
+                    mode: BudgetMode::Monthly,
+                    base_amount: MonetaryAmount::new(120_000, Currency::EUR),
+                }]
+            );
         }
 
         uow.commit().await.expect("commit should succeed");

@@ -114,6 +114,19 @@ pub struct BudgetRecord {
     /// When the annual reset was last performed
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_reset_year: Option<i32>,
+    /// The budgets the years had. Archives of older versions don't have them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub years: Vec<BudgetYearRecord>,
+}
+
+/// The spending limit from one year on, until the next one.
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct BudgetYearRecord {
+    pub first_year: i32,
+    /// `YEARLY` or `MONTHLY`
+    pub mode: String,
+    pub base_amount: MoneyRecord,
 }
 
 /// An amount added to the budget of a month.

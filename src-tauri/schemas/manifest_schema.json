@@ -363,6 +363,23 @@
           "minimum": 1900,
           "maximum": 2999,
           "description": "Year the annual reset was last performed"
+        },
+        "years": {
+          "type": "array",
+          "description": "Budgets the years had. The years before the first one had none",
+          "items": {
+            "type": "object",
+            "required": ["firstYear", "mode", "baseAmount"],
+            "properties": {
+              "firstYear": {
+                "type": "integer",
+                "description": "The budget is for this year and those after it, until the next one"
+              },
+              "mode": { "type": "string", "enum": ["YEARLY", "MONTHLY"] },
+              "baseAmount": { "$ref": "#/$defs/Money" }
+            },
+            "additionalProperties": false
+          }
         }
       },
       "additionalProperties": false

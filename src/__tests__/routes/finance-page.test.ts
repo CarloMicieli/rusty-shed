@@ -230,6 +230,32 @@ describe('routes/finance/+page.svelte', () => {
     expect(screen.queryByRole('button', { name: String(year - 1) })).not.toBeInTheDocument();
   });
 
+  it('shows only the spending of a year before the budget', async () => {
+    await renderPage();
+    commands.getBudgetBootstrap.mockResolvedValue({
+      ...makeBootstrap(null, [], [4200]),
+      config: makeConfig()
+    });
+    await click(String(year - 1));
+    await screen.findByRole('heading', { name: `Spent in ${year - 1}` });
+
+    expect(card(`Spent in ${year - 1}`)).toHaveTextContent('€42.00');
+    expect(screen.getByText(`There was no budget in ${year - 1}.`)).toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: 'Remaining' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add Extra Budget' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Set up budget' })).not.toBeInTheDocument();
+  });
+
+  it('opens the other years without a budget too', async () => {
+    commands.getBudgetBootstrap.mockResolvedValue({
+      ...makeBootstrap(null, [], [4200]),
+      spendingYears: [year, year - 7]
+    });
+    await renderPage();
+    await click(String(year - 7));
+    expect(await screen.findByRole('heading', { name: `Spent in ${year - 7}` })).toBeVisible();
+  });
+
   it('edits the budget from its current values and shows the new numbers', async () => {
     await renderPage();
     await click('Edit budget');

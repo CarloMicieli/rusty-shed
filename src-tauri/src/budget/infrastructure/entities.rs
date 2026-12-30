@@ -11,6 +11,15 @@ pub struct BudgetConfigRow {
     pub version: i32,
 }
 
+/// Database row type for budget_years table.
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct BudgetYearRow {
+    pub first_year: i32,
+    pub mode: String, // TEXT enum: "YEARLY" or "MONTHLY"
+    pub base_amount: i64,
+    pub currency: String,
+}
+
 /// Database row type for extra_budgets table.
 #[derive(Debug, Clone, sqlx::FromRow)]
 pub struct ExtraBudgetRow {

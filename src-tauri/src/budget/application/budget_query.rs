@@ -26,8 +26,10 @@ pub struct BudgetBootstrapData {
     /// - 12-month monthly spending points (always populated, using user currency if no budget configured)
     /// - 5-year quarterly activity points (always populated, using user currency if no budget configured)
     pub dashboard_summary: BudgetDashboardSummary,
-    /// The monthly budget records
-    pub monthly_records: Option<Vec<MonthlyBudgetRecord>>,
+    /// What the budget of the requested year was, or `None` if it had none
+    pub yearly_budget: Option<i64>,
+    /// The months of the requested year. Without a budget they have only what was spent.
+    pub monthly_records: Vec<MonthlyBudgetRecord>,
     /// The years with purchases, newest first
     pub spending_years: Vec<i32>,
 }
@@ -77,32 +79,29 @@ where
     let today = Local::now().date_naive();
     let current_year = today.year();
 
-    let monthly_records = if let Some(config) = config.as_ref() {
-        Some(get_monthly_budget_records_for_config(unit_of_work, year, config).await?)
-    } else {
-        None
-    };
+    let (currency, currency_code) = resolve_dashboard_currency(config.as_ref(), user_currency);
+    let budget = config
+        .as_ref()
+        .and_then(|config| config.for_year(year.value()));
+    let monthly_records =
+        get_monthly_records(unit_of_work, year, budget.as_ref(), currency).await?;
 
     let dashboard_summary = get_budget_dashboard_with_context(
         unit_of_work,
         today,
         user_currency,
         config.as_ref(),
-        if year.value() == current_year {
-            monthly_records.as_deref()
-        } else {
-            None
-        },
+        (year.value() == current_year).then_some(monthly_records.as_slice()),
     )
     .await?;
 
-    let (_, currency_code) = resolve_dashboard_currency(config.as_ref(), user_currency);
     let spending_years = unit_of_work
         .budget_repo()
         .get_spending_years(currency_code)
         .await?;
 
     Ok(BudgetBootstrapData {
+        yearly_budget: budget.map(|budget| budget.yearly_amount()),
         config,
         dashboard_summary,
         monthly_records,
@@ -121,26 +120,28 @@ where
     repo.get_config().await
 }
 
-async fn get_monthly_budget_records_for_config<U>(
+/// The months of a year, against the budget the year had, if any
+async fn get_monthly_records<U>(
     unit_of_work: &mut U,
     year: Year,
-    config: &BudgetConfiguration,
+    budget: Option<&BudgetConfiguration>,
+    currency: Currency,
 ) -> Result<Vec<MonthlyBudgetRecord>, DomainError>
 where
     U: BudgetUowExt + Send,
 {
-    let monthly_spending = get_monthly_spending_totals(
-        unit_of_work,
-        year.value(),
-        config.base_amount.currency.to_code(),
-    )
-    .await?;
-    let extra_totals =
-        get_extra_budget_totals(unit_of_work, year.value(), config.base_amount.currency).await?;
+    let monthly_spending =
+        get_monthly_spending_totals(unit_of_work, year.value(), currency.to_code()).await?;
+    // There is nothing to add them to without a budget
+    let extra_totals = match budget {
+        Some(_) => get_extra_budget_totals(unit_of_work, year.value(), currency).await?,
+        None => [0; 12],
+    };
 
     Ok(build_monthly_budget_records(
         year,
-        config,
+        budget,
+        currency,
         monthly_spending,
         extra_totals,
     ))
@@ -202,7 +203,8 @@ where
 
 fn build_monthly_budget_records(
     year: Year,
-    config: &BudgetConfiguration,
+    budget: Option<&BudgetConfiguration>,
+    currency: Currency,
     monthly_spending: [Spending; 12],
     extra_totals: [i64; 12],
 ) -> Vec<MonthlyBudgetRecord> {
@@ -217,7 +219,7 @@ fn build_monthly_budget_records(
         let spending = monthly_spending[index];
         let actual_spend = spending.total();
         let extra = extra_totals[index];
-        let base_budget = config.amount_for_month(month);
+        let base_budget = budget.map_or(0, |budget| budget.amount_for_month(month));
 
         let status = if year.value() > current_year
             || (year.value() == current_year && month > current_month)
@@ -246,7 +248,7 @@ fn build_monthly_budget_records(
             rollover_in: rollover,
             rollover_out,
             status,
-            currency: config.base_amount.currency,
+            currency,
         });
 
         rollover = rollover_out;
@@ -419,27 +421,20 @@ where
         .await?
     };
 
-    let owned_current_year_records = if current_year_records.is_none() {
-        match config {
-            Some(config) => Some(
-                get_monthly_budget_records_for_config(
-                    unit_of_work,
-                    Year::try_from(current_year)
-                        .map_err(|e| DomainError::validation(e.to_string()))?,
-                    config,
-                )
-                .await?,
-            ),
-            None => None,
+    let budget = config.and_then(|config| config.for_year(current_year));
+    let owned_current_year_records = match &budget {
+        Some(budget) if current_year_records.is_none() => {
+            let year =
+                Year::try_from(current_year).map_err(|e| DomainError::validation(e.to_string()))?;
+            Some(get_monthly_records(unit_of_work, year, Some(budget), currency).await?)
         }
-    } else {
-        None
+        _ => None,
     };
 
     let current_year_records = current_year_records.or(owned_current_year_records.as_deref());
 
     let (remaining_amount, remaining_percentage, total_available, monthly_goal) =
-        if let (Some(config), Some(records)) = (config, current_year_records) {
+        if let (Some(budget), Some(records)) = (&budget, current_year_records) {
             let current_record = records
                 .iter()
                 .find(|record| record.month == current_month)
@@ -454,7 +449,7 @@ where
                 Some(current_record.remaining()),
                 Some(current_record.remaining_percentage()),
                 Some(current_record.available()),
-                Some(config.amount_for_month(current_month)),
+                Some(budget.amount_for_month(current_month)),
             )
         } else {
             (None, None, None, None)
@@ -518,7 +513,8 @@ mod tests {
         let config = get_budget_config(unit_of_work)
             .await?
             .expect("a budget is configured");
-        get_monthly_budget_records_for_config(unit_of_work, year, &config).await
+        let currency = config.base_amount.currency;
+        get_monthly_records(unit_of_work, year, Some(&config), currency).await
     }
 
     fn mock_spending_years() -> MockBudgetRepository {
@@ -586,12 +582,18 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn it_should_return_bootstrap_without_monthly_records_when_no_config() {
+    async fn it_should_return_only_the_spending_when_no_config() {
         let mut mock_get_config = MockBudgetRepository::new();
         mock_get_config
             .expect_get_config()
             .once()
             .returning(|| Ok(None));
+
+        let mut mock_spending = MockBudgetRepository::new();
+        mock_spending
+            .expect_get_monthly_spending()
+            .once()
+            .returning(|_, _| Ok(vec![(2, Spending::new(700, 0, 0))]));
 
         let mut mock_dashboard_spending = MockBudgetRepository::new();
         mock_dashboard_spending
@@ -601,6 +603,7 @@ mod tests {
 
         let mut uow = FakeBudgetUow::new()
             .with_repo(mock_get_config)
+            .with_repo(mock_spending)
             .with_repo(mock_dashboard_spending)
             .with_repo(mock_spending_years());
 
@@ -610,7 +613,9 @@ mod tests {
             .expect("bootstrap query should succeed");
 
         assert!(result.config.is_none());
-        assert!(result.monthly_records.is_none());
+        assert_eq!(result.yearly_budget, None);
+        assert_eq!(result.monthly_records.len(), 12);
+        assert_eq!(result.monthly_records[1].actual_spend, 700);
         assert_eq!(result.dashboard_summary.monthly_spending.len(), 12);
     }
 
@@ -957,13 +962,15 @@ mod tests {
             .expect("expected bootstrap query to succeed");
 
         assert!(result.config.is_some());
-        assert!(result.monthly_records.is_some());
+        assert_eq!(result.yearly_budget, Some(1_200_000));
+        assert_eq!(result.monthly_records.len(), 12);
         assert_eq!(result.dashboard_summary.monthly_spending.len(), 12);
     }
 
     #[tokio::test]
     async fn it_should_fetch_current_year_records_separately_when_bootstrap_year_is_not_current() {
-        let config = sample_budget_config();
+        let mut config = sample_budget_config();
+        config.years[0].first_year -= 1;
 
         let mut mock_get_config = MockBudgetRepository::new();
         mock_get_config
@@ -1033,7 +1040,8 @@ mod tests {
             .expect("expected bootstrap query to succeed");
 
         assert!(result.config.is_some());
-        assert!(matches!(result.monthly_records, Some(records) if records.len() == 12));
+        assert_eq!(result.monthly_records.len(), 12);
+        assert_eq!(result.yearly_budget, Some(1_200_000));
         assert_eq!(result.spending_years, [2025, 2005]);
     }
 
@@ -1059,8 +1067,9 @@ mod tests {
             let user_currency = "USD";
 
             let amount = MonetaryAmount::new(1000, Currency::USD);
-            let config =
+            let mut config =
                 BudgetConfiguration::new(BudgetMode::Monthly, amount).expect("test: valid config");
+            config.years[0].first_year = 2026;
 
             let records = vec![MonthlyBudgetRecord {
                 month: 4,
@@ -1106,8 +1115,9 @@ mod tests {
             let today = NaiveDate::from_ymd_opt(2026, 12, 1).unwrap(); // December
 
             let amount = MonetaryAmount::new(1000, Currency::USD);
-            let config =
+            let mut config =
                 BudgetConfiguration::new(BudgetMode::Monthly, amount).expect("test: valid config");
+            config.years[0].first_year = 2026;
             let records = vec![]; // Empty records will fail the find() for month 12
 
             let result = get_budget_dashboard_with_context(
@@ -1146,7 +1156,8 @@ mod tests {
 
             let records = build_monthly_budget_records(
                 Year::try_from(2025).unwrap(),
-                &config,
+                Some(&config),
+                Currency::EUR,
                 spending,
                 [0; 12],
             );

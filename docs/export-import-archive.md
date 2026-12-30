@@ -108,7 +108,7 @@ The relevant entity groups are:
 - `collectionItems`: owned collection records, condition, notes, and purchase/sale information. Their `image` is only in archives made before models had `images`.
 - `ownedRollingStocks`: physical rolling-stock instances owned by a collection item.
 - `sellers`: shops or private sellers and optional addresses. `isFavourite` is `true` for a favourite and `false` when the user removed the seller from the favourites, so that it isn't added again automatically; without it, nothing was decided yet. On import, a seller that is already in the app takes the value only when nothing was decided there. Versions of the application from before `isFavourite` refuse an archive that has it. Optional: archives made before it existed still import.
-- `budget`: the spending limit, and `extraBudgets`: the amounts added to single months.
+- `budget`: the spending limit, with the ones that the years had in `years`, and `extraBudgets`: the amounts added to single months.
 - `maintenanceCards` and their nested `events`: service history for collection items.
 - `trackProducts` and `trackInventories`: track catalogue products and their images, inventory quantities, and purchases.
 - `sceneryProducts` and `sceneryInventories`: scenery products and their images, inventory quantities, and purchases. Every product states its `scale`, with `NEUTRAL` for products that fit every scale.

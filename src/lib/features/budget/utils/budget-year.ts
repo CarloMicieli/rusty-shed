@@ -19,7 +19,7 @@ export interface BudgetMonth {
   spareParts: number;
   /** The part of `spent` that went on publications */
   publications: number;
-  /** Null when no budget is set */
+  /** Null when the year has no budget */
   budget: {
     available: number;
     remaining: number;
@@ -32,7 +32,10 @@ export interface BudgetMonth {
 export interface BudgetYear {
   year: number;
   currency: Currency;
+  /** The current budget: the one of an older year may have been another */
   config: BudgetConfigDto | null;
+  /** Without the extras. Null for a year before the first budget. */
+  yearlyBudget: number | null;
   months: BudgetMonth[];
   extras: ExtraBudgetDto[];
   /** Every year with purchases, not only this one */
@@ -56,38 +59,31 @@ export interface BudgetTotal {
 
 export function toBudgetYear(
   year: number,
-  { config, dashboardSummary, monthlyRecords, spendingYears }: BudgetBootstrapDto,
+  { config, dashboardSummary, yearlyBudget, monthlyRecords, spendingYears }: BudgetBootstrapDto,
   extras: ExtraBudgetDto[]
 ): BudgetYear {
-  const months: BudgetMonth[] = config
-    ? (monthlyRecords ?? []).map((record) => ({
-        month: record.month,
-        spent: record.actualSpend,
-        accessories: record.accessoriesSpend,
-        decoders: record.decodersSpend,
-        spareParts: record.sparePartsSpend,
-        publications: record.publicationsSpend,
-        budget: {
-          available: record.available,
-          remaining: record.remaining,
-          extra: record.extraBudget,
-          carriedOver: record.rolloverIn
-        }
-      }))
-    : dashboardSummary.monthlySpending.map((point) => ({
-        month: point.month,
-        spent: point.amount,
-        accessories: point.accessoriesAmount,
-        decoders: point.decodersAmount,
-        spareParts: point.sparePartsAmount,
-        publications: point.publicationsAmount,
-        budget: null
-      }));
   return {
     year,
     currency: config?.currency ?? dashboardSummary.currency,
     config: config ?? null,
-    months,
+    yearlyBudget: yearlyBudget ?? null,
+    months: monthlyRecords.map((record) => ({
+      month: record.month,
+      spent: record.actualSpend,
+      accessories: record.accessoriesSpend,
+      decoders: record.decodersSpend,
+      spareParts: record.sparePartsSpend,
+      publications: record.publicationsSpend,
+      budget:
+        typeof yearlyBudget === 'number'
+          ? {
+              available: record.available,
+              remaining: record.remaining,
+              extra: record.extraBudget,
+              carriedOver: record.rolloverIn
+            }
+          : null
+    })),
     extras,
     spendingYears
   };
@@ -121,12 +117,12 @@ export function publicationsInYear({ months }: BudgetYear): number {
   return months.reduce((total, { publications }) => total + publications, 0);
 }
 
-/** The whole year against its budget, or null when no budget is set */
+/** The whole year against its budget, or null when it has none */
 export function yearTotal(budgetYear: BudgetYear): BudgetTotal | null {
-  if (!budgetYear.config) return null;
+  if (budgetYear.yearlyBudget === null) return null;
   const spent = spentInYear(budgetYear);
   const extra = budgetYear.months.reduce((total, month) => total + (month.budget?.extra ?? 0), 0);
-  const budget = budgetYear.config.yearlyAmount + extra;
+  const budget = budgetYear.yearlyBudget + extra;
   return {
     spent,
     accessories: accessoriesInYear(budgetYear),
