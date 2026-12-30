@@ -1800,6 +1800,7 @@
   "publications_purchase_edit": "Edit purchase",
   "publications_purchase_remove": "Remove purchase",
   "publications_purchase_price": "Price",
+  "publications_purchase_hint": "Optional. With a price, it counts in Finance from the day you acquired it.",
   "publications_purchase_remove_confirm": "The price, seller and date of {title} will be lost, and it will no longer count in your spending.",
   "publications_error_remove_purchase": "Could not remove the purchase",
   "publications_remove_purchase_confirm_message": "{title} stays among your publications, but its purchase, date and notes will be lost.",

@@ -88,7 +88,11 @@ describe('PublicationsState', () => {
     ['set_publication_purchase', (state: PublicationsState) => state.setPurchase('1', null)],
     ['delete_publication', (state: PublicationsState) => state.delete('1')],
     ['rename_magazine_series', (state: PublicationsState) => state.renameSeries('1', 'New')],
-    ['create_publication', (state: PublicationsState) => state.create(args, null, null)]
+    [
+      'create_publication',
+      (state: PublicationsState) =>
+        state.create({ publication: args, ownership: null, purchase: null }, null)
+    ]
   ])('loads again after %s, and returns its failure', async (command, change) => {
     const state = new PublicationsState();
     expect((await change(state)).ok).toBe(true);
@@ -117,7 +121,9 @@ describe('PublicationsState', () => {
     answers.create_publication = () => 'new';
     answers.upload_image_bytes = () => Promise.reject(refusal);
     const cover = { fileName: 'front.jpg', fileData: [7] };
-    expect(await state.create(args, null, cover)).toEqual({
+    expect(
+      await state.create({ publication: args, ownership: null, purchase: null }, cover)
+    ).toEqual({
       ok: true,
       data: { id: 'new', isComplete: false }
     });

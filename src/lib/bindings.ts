@@ -2404,12 +2404,16 @@ export type CreatePublicationArgs_Deserialize = {
 	publication: PublicationArgs_Deserialize,
 	/**  `None` when it is neither owned nor wanted. */
 	ownership?: Ownership_Deserialize | null,
+	/**  What was paid for an owned one, if it is known. */
+	purchase?: PublicationPurchase_Deserialize | null,
 };
 
 export type CreatePublicationArgs_Serialize = {
 	publication: PublicationArgs_Serialize,
 	/**  `None` when it is neither owned nor wanted. */
 	ownership: Ownership_Serialize | null,
+	/**  What was paid for an owned one, if it is known. */
+	purchase: PublicationPurchase_Serialize | null,
 };
 
 /**  Arguments for creating a new railway model (transport from IPC to application). */

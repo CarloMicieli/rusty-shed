@@ -1800,6 +1800,7 @@
   "publications_purchase_edit": "Modifier l'achat",
   "publications_purchase_remove": "Supprimer l'achat",
   "publications_purchase_price": "Prix",
+  "publications_purchase_hint": "Facultatif. Avec un prix, elle compte dans Finance à partir de la date d'acquisition.",
   "publications_purchase_remove_confirm": "Le prix, le vendeur et la date de {title} seront perdus, et l'achat ne comptera plus dans vos dépenses.",
   "publications_error_remove_purchase": "Impossible de supprimer l'achat",
   "publications_remove_purchase_confirm_message": "{title} reste parmi vos publications, mais son achat, sa date et ses notes seront perdus.",

@@ -42,12 +42,16 @@ pub enum PublicationDetailsArgs {
     Magazine(MagazineIssueArgs),
 }
 
-#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[derive(Debug, Clone, Deserialize, specta::Type, Validate)]
+#[garde(allow_unvalidated)]
 #[serde(rename_all = "camelCase")]
 pub struct CreatePublicationArgs {
     pub publication: PublicationArgs,
     /// `None` when it is neither owned nor wanted.
     pub ownership: Option<Ownership>,
+    /// What was paid for an owned one, if it is known.
+    #[garde(dive)]
+    pub purchase: Option<PublicationPurchase>,
 }
 
 #[derive(Debug, Clone, Deserialize, specta::Type)]
