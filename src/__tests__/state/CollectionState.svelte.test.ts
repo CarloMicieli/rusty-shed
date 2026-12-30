@@ -8,7 +8,7 @@ vi.mock('@tauri-apps/api/core', () => ({
 
 import { invoke } from '@tauri-apps/api/core';
 import { createCollectionState } from '#lib/features/collecting/CollectionState.svelte.ts';
-import type { CollectionView, Scale } from '#lib/bindings.ts';
+import type { AddRailwayModelToCollectionArgs, CollectionView, Scale } from '#lib/bindings.ts';
 const mockInvoke = vi.mocked(invoke);
 type CollectionItem = CollectionView['items'][number];
 type OwnedRollingStock = CollectionItem['rollingStocks'][number];
@@ -99,6 +99,34 @@ function later() {
   mockInvoke.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
   return (value: unknown) => answer(value);
 }
+
+const newModel: AddRailwayModelToCollectionArgs = {
+  railwayModel: {
+    manufacturerId: 'mfr-1',
+    productCode: 'PC-001',
+    description: { en: 'Test model' },
+    category: 'LOCOMOTIVE',
+    scale: 'H0',
+    epoch: 'IV',
+    powerMethod: 'DC',
+    rollingStocks: []
+  },
+  priceAmount: Number(0),
+  priceCurrency: 'EUR',
+  sellerId: null,
+  addedDate: '2026-01-01',
+  purchaseDate: '2026-01-01',
+  purchaseCondition: null,
+  modelCondition: null,
+  boxCondition: null,
+  notes: null,
+  purchaseType: 'STANDARD',
+  depositAmount: null,
+  depositCurrency: null,
+  preorderTotalAmount: null,
+  preorderTotalCurrency: null,
+  expectedDate: null
+};
 
 describe('CollectionState', () => {
   beforeEach(() => {
@@ -557,33 +585,7 @@ describe('CollectionState', () => {
       mockInvoke.mockResolvedValueOnce(collection); // get_collection
 
       const state = createCollectionState();
-      const result = await state.addRailwayModel({
-        railwayModel: {
-          manufacturerId: 'mfr-1',
-          productCode: 'PC-001',
-          description: { en: 'Test model' },
-          category: 'LOCOMOTIVE',
-          scale: 'H0',
-          epoch: 'IV',
-          powerMethod: 'DC',
-          rollingStocks: []
-        },
-        priceAmount: Number(0),
-        priceCurrency: 'EUR',
-        sellerId: null,
-        addedDate: '2026-01-01',
-        purchaseDate: '2026-01-01',
-        purchaseCondition: null,
-        modelCondition: null,
-        boxCondition: null,
-        notes: null,
-        purchaseType: 'STANDARD',
-        depositAmount: null,
-        depositCurrency: null,
-        preorderTotalAmount: null,
-        preorderTotalCurrency: null,
-        expectedDate: null
-      });
+      const result = await state.addRailwayModel(newModel);
 
       expect(result).toEqual({
         ok: true,
@@ -596,33 +598,7 @@ describe('CollectionState', () => {
       mockInvoke.mockRejectedValueOnce({ DatabaseError: 'Insert failed' });
 
       const state = createCollectionState();
-      const result = await state.addRailwayModel({
-        railwayModel: {
-          manufacturerId: 'mfr-1',
-          productCode: 'PC-001',
-          description: { en: 'Test model' },
-          category: 'LOCOMOTIVE',
-          scale: 'H0',
-          epoch: 'IV',
-          powerMethod: 'DC',
-          rollingStocks: []
-        },
-        priceAmount: Number(0),
-        priceCurrency: 'EUR',
-        sellerId: null,
-        addedDate: '2026-01-01',
-        purchaseDate: '2026-01-01',
-        purchaseCondition: null,
-        modelCondition: null,
-        boxCondition: null,
-        notes: null,
-        purchaseType: 'STANDARD',
-        depositAmount: null,
-        depositCurrency: null,
-        preorderTotalAmount: null,
-        preorderTotalCurrency: null,
-        expectedDate: null
-      });
+      const result = await state.addRailwayModel(newModel);
 
       expect(result).toMatchObject({ ok: false, error: { message: 'Insert failed' } });
       expect(commandNames()).toEqual(['add_railway_model_to_collection']);
@@ -739,6 +715,21 @@ describe('CollectionState', () => {
       expect(shownIds(state)).toEqual(['pre-1', 'sold-1']);
       expect(state.hasActiveFilters).toBe(false);
       expect(state.activeFilterCount).toBe(0);
+    });
+
+    it.each([
+      { purchaseType: 'PREORDER', added: makePreorderedItem('new'), chosen: [] },
+      { purchaseType: 'STANDARD', added: makeItem('new'), chosen: ['active', 'sold'] as const }
+    ] as const)('shows a new model: $purchaseType', async ({ purchaseType, added, chosen }) => {
+      const state = await loadState([makeItem('active-1')]);
+      flushSync(() => chosen.forEach((status) => state.toggleStatus(status)));
+
+      mockInvoke.mockResolvedValueOnce({ modelAlreadyExisted: false, filledDetails: [] });
+      mockInvoke.mockResolvedValueOnce(
+        makeCollection([makeItem('active-1'), added] as CollectionView['items'])
+      );
+      await state.addRailwayModel({ ...newModel, purchaseType });
+      expect(shownIds(state)).toEqual(['active-1', 'new']);
     });
 
     it('leaves deleted models out of the list, counts and options', async () => {
