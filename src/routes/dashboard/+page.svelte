@@ -104,16 +104,14 @@
   </Card>
 {:else}
   <div class="flex w-full max-w-none flex-col">
-    <div
-      class="-mx-4 -mt-4 mb-6 border-b border-border bg-card/50 px-6 py-4 lg:-mx-8 lg:-mt-8 lg:mb-8"
-    >
+    <div class="-mx-8 -mt-8 mb-8 border-b border-border bg-card/50 px-6 py-4 max-lg:hidden">
       <PageHeader
         title={m.dashboard_title()}
         subtitle={m.dashboard_subtitle()}
         description={m.dashboard_description()}
       />
       <!-- Smaller screens have these under Add in the bottom bar -->
-      <div class="mt-4 hidden flex-wrap gap-2 lg:flex">
+      <div class="mt-4 flex flex-wrap gap-2">
         <Button onclick={() => drawers.addPurchase()}>
           <ShoppingBag aria-hidden="true" />
           {m.purchase_add()}

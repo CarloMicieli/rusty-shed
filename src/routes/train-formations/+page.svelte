@@ -10,7 +10,14 @@
     TrainFormationDetail,
     TrainFormationSummary
   } from '#lib/bindings.ts';
-  import { Button, EmptyState, Input, PageHeader, Skeleton } from '#lib/components/index.ts';
+  import {
+    Button,
+    EmptyState,
+    HeaderAction,
+    Input,
+    PageHeader,
+    Skeleton
+  } from '#lib/components/index.ts';
   import CategoriesDrawer from '#lib/features/train-formations/components/CategoriesDrawer.svelte';
   import ConfirmDeleteDialog from '#lib/features/train-formations/components/ConfirmDeleteDialog.svelte';
   import DuplicateFormationDialog from '#lib/features/train-formations/components/DuplicateFormationDialog.svelte';
@@ -104,42 +111,31 @@
 </svelte:head>
 
 <div class="mb-10 flex flex-col">
-  <div
-    class="-mx-4 -mt-4 border-b border-border bg-card/50 px-4 py-3 md:px-6 md:py-4 lg:-mx-8 lg:-mt-8"
-  >
+  <div class="-mx-8 -mt-8 border-b border-border bg-card/50 px-6 py-4 max-lg:hidden">
     <PageHeader
-      compact
       title={m.formations_page_title()}
       subtitle={m.app_nav_group_layout()}
       description={m.formations_description()}
     >
       {#snippet actions()}
-        <Button
+        <HeaderAction
+          label={m.formations_categories()}
+          icon={Tags}
           variant="outline"
-          class="h-11 md:h-9"
-          aria-label={m.formations_categories()}
           onclick={() => (isManagingCategories = true)}
-        >
-          <Tags size={18} aria-hidden="true" />
-          <span class="hidden md:inline">{m.formations_categories()}</span>
-        </Button>
+        />
         {#if formations.summaries.length > 0}
-          <Button
-            variant="rusty"
-            class="h-11 md:h-9"
-            aria-label={m.formations_new_formation()}
+          <HeaderAction
+            label={m.formations_new_formation()}
+            icon={Plus}
             onclick={() => (drawer = { formation: null })}
-          >
-            <Plus size={18} aria-hidden="true" />
-            <span class="md:hidden">{m.formations_new_short()}</span>
-            <span class="hidden md:inline">{m.formations_new_formation()}</span>
-          </Button>
+          />
         {/if}
       {/snippet}
     </PageHeader>
   </div>
 
-  <div class="space-y-4 pt-4 md:pt-6">
+  <div class="space-y-4 lg:pt-6">
     {#if formations.error}
       <div
         class="space-y-4 rounded-lg border border-destructive/30 bg-destructive/10 p-8 text-center"

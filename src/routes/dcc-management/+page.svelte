@@ -4,7 +4,7 @@
   import Microchip from '@lucide/svelte/icons/microchip';
   import ShoppingCart from '@lucide/svelte/icons/shopping-cart';
   import type { DecoderPurchaseView } from '#lib/bindings.ts';
-  import { Button, Input, PageHeader, Skeleton } from '#lib/components/index.ts';
+  import { Button, HeaderAction, Input, PageHeader, Skeleton } from '#lib/components/index.ts';
   import EmptyState from '#lib/components/EmptyState.svelte';
   import * as AlertDialog from '#lib/components/ui/alert-dialog/index.ts';
   import { Tabs, TabsContent, TabsList, TabsTrigger } from '#lib/components/ui/tabs/index.ts';
@@ -118,11 +118,8 @@
 </svelte:head>
 
 <div class="mb-10 flex flex-col">
-  <div
-    class="-mx-4 -mt-4 border-b border-border bg-card/50 px-4 py-3 md:px-6 md:py-4 lg:-mx-8 lg:-mt-8"
-  >
+  <div class="-mx-8 -mt-8 border-b border-border bg-card/50 px-6 py-4 max-lg:hidden">
     <PageHeader
-      compact
       title={m.dcc_management_title()}
       subtitle={m.app_nav_group_workshop()}
       description={m.dcc_management_subtitle()}
@@ -130,28 +127,24 @@
       {#snippet actions()}
         {#if tab === 'decoders'}
           {#if roster.hasLoaded && roster.purchases.length > 0}
-            <Button variant="rusty" class="h-11 md:h-9" onclick={recordPurchase}>
-              <ShoppingCart size={18} aria-hidden="true" />
-              {m.decoder_purchase_record()}
-            </Button>
+            <HeaderAction
+              label={m.decoder_purchase_record()}
+              icon={ShoppingCart}
+              onclick={recordPurchase}
+            />
           {/if}
         {:else if !roster.isEmpty && roster.candidates.length > 0}
-          <Button
-            variant="rusty"
-            class="h-11 md:h-9"
-            aria-label={m.dcc_management_install_decoder()}
+          <HeaderAction
+            label={m.dcc_management_install_decoder()}
+            icon={Cpu}
             onclick={() => (drawer = { vehicle: null })}
-          >
-            <Cpu size={18} aria-hidden="true" />
-            <span class="md:hidden">{m.dcc_management_install()}</span>
-            <span class="hidden md:inline">{m.dcc_management_install_decoder()}</span>
-          </Button>
+          />
         {/if}
       {/snippet}
     </PageHeader>
   </div>
 
-  <div class="space-y-4 pt-6">
+  <div class="space-y-4 lg:pt-6">
     {#if roster.error}
       <div
         class="space-y-4 rounded-lg border border-destructive/30 bg-destructive/10 p-8 text-center"

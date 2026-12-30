@@ -39,18 +39,15 @@
 </svelte:head>
 
 <div class="mb-10 flex flex-col">
-  <div
-    class="-mx-4 -mt-4 border-b border-border bg-card/50 px-4 py-3 md:px-6 md:py-4 lg:-mx-8 lg:-mt-8"
-  >
+  <div class="-mx-8 -mt-8 border-b border-border bg-card/50 px-6 py-4 max-lg:hidden">
     <PageHeader
-      compact
       title={m.depot_title()}
       subtitle={m.app_nav_group_workshop()}
       description={m.depot_subtitle()}
     />
   </div>
 
-  <div class="space-y-4 pt-6">
+  <div class="space-y-4 lg:pt-6">
     {#if depot.error}
       <div
         class="space-y-4 rounded-lg border border-destructive/30 bg-destructive/10 p-8 text-center"

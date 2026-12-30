@@ -6,6 +6,7 @@
   import LogoSprite from '#lib/components/LogoSprite.svelte';
   import SidebarNavigation from '#lib/components/SidebarNavigation.svelte';
   import BottomNavigation from '#lib/components/BottomNavigation.svelte';
+  import PageBar from '#lib/components/PageBar.svelte';
   import DatabaseFailureView from '#lib/components/signal-failure/DatabaseFailureView.svelte';
   import SignalFailureView from '#lib/components/signal-failure/SignalFailureView.svelte';
   import TrainFront from '@lucide/svelte/icons/train-front';
@@ -173,15 +174,12 @@
         <div class="relative flex h-full min-w-0 flex-1 flex-col overflow-hidden">
           <!-- Header. In small windows below the z-40 backdrops, so that drawers cover it. -->
           <header class="sticky top-0 z-35 lg:z-50" data-tauri-drag-region>
-            <div class="flex items-center justify-between p-4" style="pointer-events: auto;">
-              <!-- Mobile: Logo / Brand (Visible only when sidebar is hidden) -->
-              <div class="flex items-center gap-2 lg:hidden">
-                <TrainFront class="text-primary" size={24} />
-                <span class="text-sm font-bold tracking-widest uppercase">{m.app_name()}</span>
-              </div>
-
-              <!-- Right Actions -->
-              <div class="ml-auto flex items-center gap-4">
+            <div
+              class="flex h-14 items-center gap-1 px-4 lg:h-auto lg:py-4"
+              style="pointer-events: auto;"
+            >
+              <PageBar />
+              <div class="ml-auto">
                 <SearchBar />
               </div>
             </div>

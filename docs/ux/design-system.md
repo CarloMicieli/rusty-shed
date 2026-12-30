@@ -861,6 +861,7 @@ Sidebar and header are one raised, L-shaped surface. The page sits in a well bel
 - Both use `--sidebar` with no border or colour change between them. In every theme it must differ from `--background`; in dark it is the lighter of the two.
 - The page area (`<main>`) uses `.shell-well`, which draws the rounded inner corner, the edge line and the shadow over the page. Do not add borders or shadows to the sidebar or header.
 - On mobile there is no sidebar, so the well has square corners and a shadow below the header only.
+- Below `lg` the header is one compact bar (`PageBar`) with the title of the page, its actions and the search. Give a page its title and actions with `PageHeader`, and use `HeaderAction` for the buttons, which become icons there.
 - Tokens: `--shell-radius`, `--shell-edge`, `--shell-shadow-contact`, `--shell-shadow-ambient`. `--shell-radius` is in `layout.css`; the colours are in each theme file.
 
 #### Navigation Patterns by Platform

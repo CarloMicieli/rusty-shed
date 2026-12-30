@@ -36,7 +36,7 @@ Shown by the root layout in place of the app until the welcome is completed.
   - **Children:**
     - **PageHeader**  
       _Location:_ src/lib/components/PageHeader.svelte  
-      _Summary:_ Renders the dashboard's main header.
+      _Summary:_ The section, title, description and actions of a page. In small windows only the title and the actions are shown, in the **PageBar** (src/lib/components/PageBar.svelte) of the layout, with the icons of the **HeaderAction**s.
     - **SpendingChart**  
       _Location:_ src/lib/features/dashboard/components/SpendingChart.svelte  
       _Summary:_ The spending of each month of this year, linking to Finance.

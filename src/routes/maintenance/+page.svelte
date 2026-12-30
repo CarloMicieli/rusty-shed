@@ -4,7 +4,7 @@
   import Wrench from '@lucide/svelte/icons/wrench';
   import { getGlobalDrawers } from '#lib/state/global-drawers.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
-  import { Button, PageHeader, Skeleton } from '#lib/components/index.ts';
+  import { Button, HeaderAction, PageHeader, Skeleton } from '#lib/components/index.ts';
   import ActionMenu from '#lib/components/ActionMenu.svelte';
   import { getCollectionContext } from '#lib/features/collecting/index.ts';
   import MaintenanceState, {
@@ -40,11 +40,8 @@
 </svelte:head>
 
 <div class="mb-10 flex flex-col">
-  <div
-    class="-mx-4 -mt-4 border-b border-border bg-card/50 px-4 py-3 md:px-6 md:py-4 lg:-mx-8 lg:-mt-8"
-  >
+  <div class="-mx-8 -mt-8 border-b border-border bg-card/50 px-6 py-4 max-lg:hidden">
     <PageHeader
-      compact
       title={m.maintenance_title()}
       subtitle={m.app_nav_group_workshop()}
       description={m.maintenance_subtitle()}
@@ -52,17 +49,11 @@
       {#snippet actions()}
         {#if hasEntries}
           <div class="flex items-center gap-1">
-            <Button
-              variant="rusty"
-              class="h-11 md:h-9"
-              aria-label={m.collection_panel_log_service()}
+            <HeaderAction
+              label={m.collection_panel_log_service()}
+              icon={Wrench}
               onclick={() => drawers.logMaintenance()}
-            >
-              <Wrench size={18} aria-hidden="true" />
-              <!-- The full label leaves no room for the menu on phones in some languages -->
-              <span class="md:hidden">{m.home_log_service()}</span>
-              <span class="hidden md:inline">{m.collection_panel_log_service()}</span>
-            </Button>
+            />
             <ActionMenu
               label={m.maintenance_more_actions()}
               actions={[
@@ -79,7 +70,7 @@
     </PageHeader>
   </div>
 
-  <div class="pt-6">
+  <div class="lg:pt-6">
     {#if isLoading}
       <div class="space-y-3" role="status" aria-label={m.maintenance_loading()}>
         {#each { length: 4 }, i (i)}

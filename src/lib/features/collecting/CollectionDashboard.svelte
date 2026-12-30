@@ -1,5 +1,6 @@
 <script lang="ts">
   import Eraser from '@lucide/svelte/icons/eraser';
+  import Plus from '@lucide/svelte/icons/plus';
   import TrainFront from '@lucide/svelte/icons/train-front';
   import X from '@lucide/svelte/icons/x';
   import LayoutGrid from '@lucide/svelte/icons/layout-grid';
@@ -13,6 +14,7 @@
   import { getCollectionContext, availableScales } from './CollectionState.svelte';
   import type { StatusFilter } from './CollectionState.svelte';
   import { Button, Badge, Input } from '#lib/components/index.ts';
+  import HeaderAction from '#lib/components/HeaderAction.svelte';
   import PageHeader from '#lib/components/PageHeader.svelte';
 
   const collectionService = getCollectionContext();
@@ -254,7 +256,7 @@
 
 <div class="mb-10 flex flex-col">
   <!-- Page Header -->
-  <div class="-mx-4 -mt-4 border-b border-border bg-card/50 px-6 py-4 sm:px-6 lg:-mx-8 lg:-mt-8">
+  <div class="-mx-8 -mt-8 border-b border-border bg-card/50 px-6 py-4 max-lg:hidden">
     <PageHeader
       title={m.collection_title()}
       subtitle={m.collection_subtitle()}
@@ -262,21 +264,20 @@
     >
       {#snippet actions()}
         {#if !isCollectionEmpty}
-          <Button
-            variant="rusty"
-            onclick={ui.startCreate}
+          <HeaderAction
+            label={m.collection_add_model()}
+            icon={TrainFront}
+            compactIcon={Plus}
             size="sm"
-            class="shadow-lg shadow-amber-500/10"
-          >
-            <TrainFront size={18} />
-            {m.collection_add_model()}
-          </Button>
+            class="lg:shadow-lg lg:shadow-amber-500/10"
+            onclick={ui.startCreate}
+          />
         {/if}
       {/snippet}
     </PageHeader>
   </div>
 
-  <div class="space-y-4 pt-6">
+  <div class="space-y-4 lg:pt-6">
     {#if !isCollectionEmpty}
       <div class="flex flex-wrap gap-2">
         <Input
