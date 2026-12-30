@@ -16,6 +16,7 @@
   import { railwayCompanyLogos } from '#lib/state/railway-company-logos.svelte.ts';
   import { localeState } from '#lib/state/locale.svelte.ts';
   import { guardWindowClose, holdNavigation } from '#lib/navigation-guard.ts';
+  import { handleBackButton } from '#lib/back-button.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { generateErrorId } from '#lib/services/error-id.ts';
   import {
@@ -97,6 +98,7 @@
     if (error) untrack(() => toaster.error(getErrorMessage(error), { duration: 5000 }));
   });
   $effect(() => guardWindowClose());
+  $effect(() => handleBackButton());
 
   onMount(() => {
     void startup.start();

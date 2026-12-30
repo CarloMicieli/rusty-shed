@@ -21,10 +21,6 @@ vi.mock('$app/paths', () => ({
   resolve: (path: string) => (path.startsWith('/') ? path : `/${path}`)
 }));
 
-vi.mock('#lib/components/ui/sheet/index.ts', async () => ({
-  Sheet: (await import('../../../stubs/SheetStub.svelte')).default
-}));
-
 const mockSecondaryItems: NavigationItem[] = [
   {
     id: 'maintenance',
@@ -113,7 +109,7 @@ describe('MoreMenu', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('closes when sheet emits open=false and ignores open=true', async () => {
+  it('has a title and a button that closes it', async () => {
     const onClose = vi.fn();
 
     render(MoreMenu, {
@@ -124,10 +120,10 @@ describe('MoreMenu', () => {
       }
     });
 
-    await fireEvent.click(screen.getByTestId('sheet-open'));
+    expect(screen.getByRole('dialog', { name: 'More' })).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
 
-    await fireEvent.click(screen.getByTestId('sheet-close'));
+    await fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 });
