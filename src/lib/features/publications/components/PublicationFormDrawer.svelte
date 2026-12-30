@@ -19,9 +19,11 @@
     publicationSchema,
     toOwnership,
     toPublicationArgs,
+    toPurchase,
     type PublicationForm
   } from '../schemas/publication-forms';
   import { getErrorMessage, type NormalizedError } from '#lib/shared/domain/index.ts';
+  import { purchaseFailureMessage } from '#lib/services/purchase-errors.ts';
   import { toaster } from '#lib/toaster.ts';
   import { localeState } from '#lib/state/locale.svelte.ts';
   import { focusFirstError } from '#lib/utils/first-error.ts';
@@ -32,6 +34,7 @@
   import CoverPicker from './CoverPicker.svelte';
   import OwnershipFields from './OwnershipFields.svelte';
   import PeriodFields from './PeriodFields.svelte';
+  import PurchaseFields from './PurchaseFields.svelte';
 
   interface Props {
     open?: boolean;
@@ -97,7 +100,10 @@
         ? m.publications_error_duplicate_isbn()
         : m.publications_error_duplicate_issue();
     }
-    return `${m.publications_error_save()}: ${getErrorMessage(failure)}`;
+    return purchaseFailureMessage(
+      failure,
+      `${m.publications_error_save()}: ${getErrorMessage(failure)}`
+    );
   }
 
   async function update(id: string, args: PublicationArgs) {
@@ -119,7 +125,14 @@
       const args = toPublicationArgs(result.data);
       const saved = publication
         ? await update(publication.id, args)
-        : await publications.create(args, toOwnership(result.data), cover);
+        : await publications.create(
+            {
+              publication: args,
+              ownership: toOwnership(result.data),
+              purchase: toPurchase(result.data)
+            },
+            cover
+          );
       if (!saved.ok) {
         error = failureMessage(saved.error);
         return;
@@ -316,8 +329,27 @@
             status={$form.status}
             bind:acquiredAt={$form.acquiredAt}
             bind:notes={$form.notes}
+            acquiredError={$errors.acquiredAt?.[0]}
             disabled={isSaving}
           />
+        {/if}
+        {#if $form.status === 'OWNED'}
+          <section class="space-y-4" aria-labelledby="publication-purchase-title">
+            <div>
+              <h3 id="publication-purchase-title" class="text-sm text-muted-foreground">
+                {m.publications_purchase()}
+              </h3>
+              <p class="text-xs text-muted-foreground">{m.publications_purchase_hint()}</p>
+            </div>
+            <PurchaseFields
+              bind:price={$form.price}
+              bind:currency={$form.currency}
+              bind:sellerId={$form.sellerId}
+              priceError={$errors.price?.[0]}
+              disabled={isSaving}
+              onSellersFailed={() => (error = m.scenery_error_load_form())}
+            />
+          </section>
         {/if}
       </div>
     {/if}

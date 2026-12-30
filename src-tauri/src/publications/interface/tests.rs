@@ -68,6 +68,7 @@ async fn add(
     let args = CreatePublicationArgs {
         publication,
         ownership,
+        purchase: None,
     };
     create_publication_inner(state, args).await
 }
@@ -370,6 +371,33 @@ async fn it_should_keep_the_acquisition_date_of_an_owned_publication(pool: Sqlit
     buy(&state, &id, purchase(1_500)).await.unwrap();
 
     assert_eq!(find(&state, &id).await.ownership, Some(owned));
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn it_should_add_a_publication_with_its_purchase(pool: SqlitePool) {
+    let state = AppState::for_test(pool);
+    let args = |ownership, amount| CreatePublicationArgs {
+        publication: book("Steam", None),
+        ownership,
+        purchase: Some(purchase(amount)),
+    };
+    let owned = Some(Ownership {
+        status: PublicationStatus::Owned,
+        acquired_at: None,
+        notes: None,
+    });
+
+    for refused in [args(wanted(), 1_500), args(owned.clone(), 0)] {
+        assert!(create_publication_inner(&state, refused).await.is_err());
+    }
+    assert_eq!(get_publications_inner(&state).await.unwrap().len(), 0);
+
+    let id = create_publication_inner(&state, args(owned, 1_500))
+        .await
+        .unwrap();
+    let saved = find(&state, &id).await.purchase.expect("purchase");
+    assert_eq!(saved.price, purchase(1_500).price);
+    assert_eq!(saved.purchase_date, purchase(1_500).purchase_date);
 }
 
 #[sqlx::test(migrations = "./migrations")]

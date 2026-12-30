@@ -1,5 +1,6 @@
 import {
   commands,
+  type CreatePublicationArgs,
   type MagazineSeriesView,
   type Ownership,
   type PublicationArgs,
@@ -34,11 +35,8 @@ export function getLibrary(): Promise<SafeResult<Library>> {
 }
 
 /** Returns the id of the new publication */
-export function createPublication(
-  publication: PublicationArgs,
-  ownership: Ownership | null
-): Promise<SafeResult<string>> {
-  return safeCmd(() => commands.createPublication({ publication, ownership }));
+export function createPublication(publication: CreatePublicationArgs): Promise<SafeResult<string>> {
+  return safeCmd(() => commands.createPublication(publication));
 }
 
 export function uploadCover(

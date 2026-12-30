@@ -1,5 +1,6 @@
 import { createContext } from 'svelte';
 import type {
+  CreatePublicationArgs,
   MagazineSeriesView,
   Ownership,
   PublicationArgs,
@@ -100,13 +101,12 @@ export class PublicationsState {
 
   /** `isComplete` is false when only the cover could not be saved: the publication is kept */
   async create(
-    publication: PublicationArgs,
-    ownership: Ownership | null,
+    publication: CreatePublicationArgs,
     cover: service.CoverFile | null
   ): Promise<SafeResult<{ id: string; isComplete: boolean }>> {
     const created = await logged(
       '[Publications] Failed to create',
-      service.createPublication(publication, ownership)
+      service.createPublication(publication)
     );
     if (!created.ok) return created;
 

@@ -1800,6 +1800,7 @@
   "publications_purchase_edit": "Kauf bearbeiten",
   "publications_purchase_remove": "Kauf entfernen",
   "publications_purchase_price": "Preis",
+  "publications_purchase_hint": "Optional. Mit einem Preis zählt sie ab dem Erwerbsdatum zu den Finanzen.",
   "publications_purchase_remove_confirm": "Preis, Verkäufer und Datum von {title} gehen verloren, und der Kauf zählt nicht mehr zu deinen Ausgaben.",
   "publications_error_remove_purchase": "Der Kauf konnte nicht entfernt werden",
   "publications_remove_purchase_confirm_message": "{title} bleibt bei deinen Publikationen, aber Kauf, Datum und Notizen gehen verloren.",

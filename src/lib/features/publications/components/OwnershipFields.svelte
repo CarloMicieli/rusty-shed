@@ -8,10 +8,17 @@
     status: PublicationStatus;
     acquiredAt: string | null;
     notes: string;
+    acquiredError?: string;
     disabled?: boolean;
   }
 
-  let { status, acquiredAt = $bindable(), notes = $bindable(), disabled = false }: Props = $props();
+  let {
+    status,
+    acquiredAt = $bindable(),
+    notes = $bindable(),
+    acquiredError,
+    disabled = false
+  }: Props = $props();
 
   const id = $props.id();
   const labelClass = 'text-[10px] font-bold text-muted-foreground uppercase';
@@ -28,6 +35,8 @@
           align="start"
           placeholder={m.publications_acquired_placeholder()}
           bind:value={acquiredAt}
+          aria-invalid={acquiredError ? 'true' : undefined}
+          aria-describedby={acquiredError ? `${id}-acquired-error` : undefined}
           {disabled}
         />
         {#if acquiredAt}
@@ -44,6 +53,9 @@
           </Button>
         {/if}
       </div>
+      {#if acquiredError}<p id={`${id}-acquired-error`} class="text-xs text-destructive">
+          {acquiredError}
+        </p>{/if}
     </div>
   {/if}
   <div class="space-y-1">

@@ -3,6 +3,7 @@ import {
   publicationForm,
   publicationSchema,
   toOwnership,
+  toPurchase,
   toPublicationArgs,
   type PublicationForm
 } from '#lib/features/publications/schemas/publication-forms.ts';
@@ -87,5 +88,21 @@ describe('publication form', () => {
     });
     expect(toOwnership({ status: 'WANTED', ...values })?.acquiredAt).toBeNull();
     expect(toOwnership({ status: 'NONE', ...values })).toBeNull();
+  });
+
+  it('needs a price and a day for the purchase of what is owned', () => {
+    const owned = { ...book, status: 'OWNED' as const, sellerId: 'trn:seller:shop' };
+    expect(failingPaths(owned)).toEqual(['price', 'acquiredAt']);
+    expect(failingPaths({ ...owned, status: 'WANTED' })).toEqual([]);
+    expect(toPurchase({ ...owned, price: 900 })).toBeNull();
+
+    const bought = { ...owned, price: 900, currency: 'USD' as const, acquiredAt: '2025-01-31' };
+    expect(failingPaths(bought)).toEqual([]);
+    expect(toPurchase(bought)).toEqual({
+      price: { amount: 900, currency: 'USD' },
+      sellerId: 'trn:seller:shop',
+      purchaseDate: '2025-01-31'
+    });
+    expect(toPurchase({ ...bought, status: 'WANTED' })).toBeNull();
   });
 });

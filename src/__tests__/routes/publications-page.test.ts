@@ -181,10 +181,38 @@ describe('routes/publications/+page.svelte', () => {
             edition: null
           }
         },
-        ownership: { status: 'OWNED', acquiredAt: null, notes: null }
+        ownership: { status: 'OWNED', acquiredAt: null, notes: null },
+        purchase: null
       })
     );
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('adds an owned book together with what was paid for it', async () => {
+    await renderPage();
+    await click('Add publication');
+    const form = within(await screen.findByRole('dialog', { name: 'Add publication' }));
+    await type(form.getByLabelText('Title *'), 'Diesel');
+    await type(form.getByLabelText('Author 1'), 'First');
+    await type(form.getByLabelText('Publisher *'), 'Ian Allan');
+    await type(form.getByLabelText('Price'), '12.50');
+    await fireEvent.blur(form.getByLabelText('Price'));
+    await fireEvent.click(form.getByRole('button', { name: 'Save' }));
+    expect(await form.findByText('Choose a purchase date')).toBeInTheDocument();
+    expect(commands.createPublication).not.toHaveBeenCalled();
+
+    // Only what is owned has been paid
+    await fireEvent.click(form.getByRole('button', { name: 'Wanted' }));
+    expect(form.queryByLabelText('Price')).not.toBeInTheDocument();
+    await fireEvent.click(form.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(commands.createPublication).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          ownership: { status: 'WANTED', acquiredAt: null, notes: null },
+          purchase: null
+        })
+      )
+    );
   });
 
   describe('cover of a new publication', () => {
@@ -389,7 +417,8 @@ describe('routes/publications/+page.svelte', () => {
             period: { kind: 'month', year: 2025, month: 2 }
           }
         },
-        ownership: wanted
+        ownership: wanted,
+        purchase: null
       })
     );
   });

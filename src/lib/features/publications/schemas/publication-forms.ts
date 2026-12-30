@@ -1,8 +1,15 @@
 import { z } from 'zod';
-import type { Ownership, Publication, PublicationArgs, PublicationPeriod } from '#lib/bindings.ts';
+import type {
+  Ownership,
+  Publication,
+  PublicationArgs,
+  PublicationPeriod,
+  PublicationPurchase
+} from '#lib/bindings.ts';
 import { toIsbn13 } from '../utils/isbn';
 import * as m from '#lib/paraglide/messages.js';
-import { purchaseDateSchema } from '#lib/schemas/common.ts';
+import { currencySchema, purchaseDateSchema } from '#lib/schemas/common.ts';
+import { preferredCurrency } from '#lib/utils/preferred-currency.ts';
 
 const MAX_PAGES = 2_147_483_647;
 
@@ -29,7 +36,11 @@ export function publicationSchema() {
       /** Used for new publications only */
       status: z.enum(['OWNED', 'WANTED', 'NONE']),
       acquiredAt: z.string().nullable().default(null),
-      notes: z.string()
+      notes: z.string(),
+      /** What was paid for an owned one, in minor units. It has no purchase without a price. */
+      price: z.number().nullable().default(null),
+      currency: currencySchema,
+      sellerId: z.string()
     })
     .superRefine((form, context) => {
       const check = (valid: boolean, field: keyof typeof form, message: string) => {
@@ -43,6 +54,16 @@ export function publicationSchema() {
         'pages',
         m.publications_validation_pages()
       );
+      // Without a price there is nowhere to keep the seller
+      if (form.status === 'OWNED' && (form.price !== null || form.sellerId)) {
+        const purchase = publicationPurchaseSchema().safeParse({
+          price: form.price,
+          purchaseDate: form.acquiredAt ?? ''
+        });
+        for (const { path, message } of purchase.error?.issues ?? []) {
+          check(false, path[0] === 'price' ? 'price' : 'acquiredAt', message);
+        }
+      }
       if (form.type === 'BOOK') {
         check(form.title.trim() !== '', 'title', m.publications_validation_title());
         check(
@@ -121,7 +142,10 @@ export function publicationForm(
     quarter: '',
     status: 'OWNED',
     acquiredAt: null,
-    notes: ''
+    notes: '',
+    price: null,
+    currency: preferredCurrency(),
+    sellerId: ''
   };
   if (!publication) return { ...empty, ...defaults };
 
@@ -193,6 +217,16 @@ export function toOwnership({
     // What is only wanted has no date
     acquiredAt: status === 'OWNED' ? acquiredAt : null,
     notes: notes.trim() || null
+  };
+}
+
+/** What was paid for a new publication, on the day it was acquired */
+export function toPurchase(form: PublicationForm): PublicationPurchase | null {
+  if (form.status !== 'OWNED' || form.price === null || !form.acquiredAt) return null;
+  return {
+    price: { amount: form.price, currency: form.currency },
+    sellerId: form.sellerId || null,
+    purchaseDate: form.acquiredAt
   };
 }
 
