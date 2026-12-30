@@ -8,6 +8,7 @@
   import * as m from '#lib/paraglide/messages.js';
   import { Badge } from '#lib/components/ui/badge/index.ts';
   import { appState } from '#lib/state/app.svelte.ts';
+  import { settingsState } from '#lib/state/settings.svelte.ts';
   import { getWishlistContext } from '#lib/features/wishlists/index.ts';
   import { NAVIGATION_GROUPS, SIDEBAR_MORE_ITEMS, SIDEBAR_SHORT_GROUPS } from './navigation/config';
   import { isActive, isMoreButtonActive } from './navigation/utils';
@@ -178,25 +179,27 @@
         </a>
       </div>
 
-      <!-- Debug link -->
-      <div class="relative overflow-hidden">
-        {#if pathname === '/debug'}
-          <div class="absolute inset-y-0 left-0 w-[2px] bg-sidebar-primary"></div>
-        {/if}
-        <a
-          href={resolve('debug')}
-          class="flex min-h-10 w-full items-center rounded-lg py-2 text-sm font-medium transition-colors {collapsed
-            ? 'justify-center px-2'
-            : 'justify-start gap-3 px-4'} {navLinkClass(pathname === '/debug')}"
-          aria-current={pathname === '/debug' ? 'page' : undefined}
-          title={collapsed ? m.app_debug() : undefined}
-        >
-          <Bug size={20} class="shrink-0" />
-          {#if !collapsed}
-            <span class="tracking-wide">{m.app_debug()}</span>
+      <!-- Debug link, for developers -->
+      {#if settingsState.settings.developerMode}
+        <div class="relative overflow-hidden">
+          {#if pathname === '/debug'}
+            <div class="absolute inset-y-0 left-0 w-[2px] bg-sidebar-primary"></div>
           {/if}
-        </a>
-      </div>
+          <a
+            href={resolve('debug')}
+            class="flex min-h-10 w-full items-center rounded-lg py-2 text-sm font-medium transition-colors {collapsed
+              ? 'justify-center px-2'
+              : 'justify-start gap-3 px-4'} {navLinkClass(pathname === '/debug')}"
+            aria-current={pathname === '/debug' ? 'page' : undefined}
+            title={collapsed ? m.app_debug() : undefined}
+          >
+            <Bug size={20} class="shrink-0" />
+            {#if !collapsed}
+              <span class="tracking-wide">{m.app_debug()}</span>
+            {/if}
+          </a>
+        </div>
+      {/if}
 
       {#if !collapsed}
         <div

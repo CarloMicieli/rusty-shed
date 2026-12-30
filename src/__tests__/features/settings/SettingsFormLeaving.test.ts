@@ -26,7 +26,8 @@ function setup(onsubmit = vi.fn().mockResolvedValue(true)) {
       language: 'en',
       theme: 'steampunk-dark',
       has_completed_onboarding: false,
-      catalogueBaseUrl: saved
+      catalogueBaseUrl: saved,
+      developerMode: false
     },
     onsubmit
   });

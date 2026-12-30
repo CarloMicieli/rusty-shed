@@ -6,6 +6,7 @@
   import { page } from '$app/state';
   import { resolve } from '$app/paths';
   import { getGlobalDrawers } from '#lib/state/global-drawers.svelte.ts';
+  import { settingsState } from '#lib/state/settings.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { Badge } from '#lib/components/ui/badge/index.ts';
   import { getWishlistContext } from '#lib/features/wishlists/index.ts';
@@ -26,7 +27,7 @@
   const trailingItems = PRIMARY_ITEMS.slice(2);
 
   // The sidebar footer holds Settings and Debug on desktop; on mobile this menu is the only way in
-  const moreItems: NavigationItem[] = [
+  const moreItems = $derived<NavigationItem[]>([
     ...SECONDARY_ITEMS,
     {
       id: 'settings',
@@ -36,14 +37,18 @@
       isPrimary: false,
       usePrefixMatch: true
     },
-    {
-      id: 'debug',
-      label: () => m.app_debug(),
-      icon: Bug,
-      href: '/debug',
-      isPrimary: false
-    }
-  ];
+    ...(settingsState.settings.developerMode
+      ? [
+          {
+            id: 'debug',
+            label: () => m.app_debug(),
+            icon: Bug,
+            href: '/debug',
+            isPrimary: false
+          }
+        ]
+      : [])
+  ]);
 
   let addMenuOpen = $state(false);
   let moreMenuOpen = $state(false);

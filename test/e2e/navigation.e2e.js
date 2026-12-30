@@ -34,7 +34,7 @@ describe('Navigation', () => {
   });
 
   after(async () => {
-    await invoke('update_settings', { input: { language: 'en' } });
+    await invoke('update_settings', { input: { language: 'en', developerMode: false } });
     await browser.refresh();
   });
 
@@ -130,10 +130,26 @@ describe('Navigation', () => {
     });
   });
 
+  it('has a sidebar without a scrollbar when debug is not in it', async () => {
+    await invoke('update_settings', { input: { language: 'en', developerMode: false } });
+    await browser.refresh();
+    await $(sidebarMore).waitForExist();
+    await expect($(navLink('/debug'))).not.toBeExisting();
+    expect(await measureSidebar()).toMatchObject({ overflow: 0, isExpanded: true });
+
+    await press($('nav:has(h1) button:not([aria-haspopup])'));
+    await browser.waitUntil(async () => !(await measureSidebar()).isExpanded);
+    // Without debug there is room for every page
+    await $(sidebarMore).waitForExist({ reverse: true });
+    await expect($(navLink('/prototypes'))).toBeExisting();
+    expect(await measureSidebar()).toMatchObject({ overflow: 0 });
+  });
+
+  // In developer mode, as debug takes some of the space
   const languages = { en: 'More', it: 'Altro', de: 'Mehr', fr: 'Plus' };
   for (const [language, more] of Object.entries(languages)) {
     it(`has a sidebar without a scrollbar (${language})`, async () => {
-      await invoke('update_settings', { input: { language } });
+      await invoke('update_settings', { input: { language, developerMode: true } });
       await browser.refresh();
       await $(sidebarMore).waitForExist();
       // WebDriver finds no visible text in the button, although it is there

@@ -2,6 +2,7 @@ import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import SidebarNavigation from '#lib/components/SidebarNavigation.svelte';
+import { settingsState } from '#lib/state/settings.svelte.ts';
 
 // Mock $app/state
 const route = vi.hoisted(() => ({ pathname: '/dashboard' }));
@@ -85,9 +86,10 @@ vi.mock('#lib/state/app.svelte.ts', () => ({
 describe('SidebarNavigation', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    settingsState.settings.developerMode = false;
   });
 
-  it('renders all 12 desktop navigation entries including settings and debug', () => {
+  it('renders all the desktop navigation entries including settings', () => {
     render(SidebarNavigation);
 
     // Check for all navigation entries rendered in the sidebar.
@@ -101,8 +103,23 @@ describe('SidebarNavigation', () => {
     expect(screen.getByText('Accessories')).toBeTruthy();
     expect(screen.getByText('Train Formations')).toBeTruthy();
     expect(screen.getByText('Settings')).toBeTruthy();
-    expect(screen.getByText('Debug')).toBeTruthy();
   });
+
+  it.each([false, true])(
+    'shows debug in developer mode only (collapsed: %s)',
+    async (collapsed) => {
+      render(SidebarNavigation, { props: { collapsed } });
+      expect(screen.queryByRole('link', { name: 'Debug' })).not.toBeInTheDocument();
+
+      settingsState.settings.developerMode = true;
+      expect(await screen.findByRole('link', { name: 'Debug' })).toHaveAttribute('href', '/debug');
+
+      settingsState.settings.developerMode = false;
+      await waitFor(() =>
+        expect(screen.queryByRole('link', { name: 'Debug' })).not.toBeInTheDocument()
+      );
+    }
+  );
 
   it('counts in a badge the models still to buy', () => {
     lists.defaultWishlist = { count: 3, openCount: 2 };
@@ -152,7 +169,6 @@ describe('SidebarNavigation', () => {
     expect(screen.getByText('Digital (DCC)')).toBeTruthy();
     expect(screen.getByText('Accessories')).toBeTruthy();
     expect(screen.getByText('Train Formations')).toBeTruthy();
-    expect(screen.getByText('Debug')).toBeTruthy();
   });
 
   it('renders nav with correct base classes', () => {

@@ -66,7 +66,8 @@
       powerMethod: settingsSnapshot.powerMethod,
       language: settingsSnapshot.language,
       theme: settingsSnapshot.theme,
-      catalogueBaseUrl: settingsSnapshot.catalogueBaseUrl
+      catalogueBaseUrl: settingsSnapshot.catalogueBaseUrl,
+      developerMode: settingsSnapshot.developerMode
     },
     {
       SPA: true,
@@ -346,6 +347,38 @@
         <p id="catalogue-url-error" class="text-xs text-destructive">{$errors.catalogueBaseUrl}</p>
       {/if}
     </div>
+  </section>
+
+  <section
+    aria-labelledby="settings-advanced"
+    class="rounded-lg border border-border bg-card p-4 md:p-6"
+  >
+    <h2 id="settings-advanced" class="text-xl font-semibold">{m.settings_advanced_title()}</h2>
+
+    <label
+      class={[
+        'mt-4 flex cursor-pointer gap-3 rounded-lg border p-3 transition-colors has-focus-visible:ring-2 has-focus-visible:ring-ring',
+        $form.developerMode
+          ? 'border-primary bg-primary/15'
+          : 'border-border hover:border-primary/50'
+      ]}
+    >
+      <input
+        class="mt-0.5 size-4 shrink-0 accent-primary outline-none"
+        type="checkbox"
+        aria-labelledby="developer-mode-label"
+        aria-describedby="developer-mode-hint"
+        bind:checked={$form.developerMode}
+      />
+      <span>
+        <span id="developer-mode-label" class="block text-sm font-medium">
+          {m.settings_developer_mode_label()}
+        </span>
+        <span id="developer-mode-hint" class="block text-xs text-muted-foreground">
+          {m.settings_developer_mode_hint()}
+        </span>
+      </span>
+    </label>
   </section>
 
   <!-- With changes it stays in view; the padding of the page keeps it above the bottom navigation -->

@@ -23,7 +23,8 @@ export class SettingsState {
     favouriteScale: '',
     powerMethod: 'DC',
     has_completed_onboarding: false,
-    catalogueBaseUrl: ''
+    catalogueBaseUrl: '',
+    developerMode: false
   });
 
   /** Where the models are read from, unless the user chose another address */

@@ -10,7 +10,8 @@ describe('settingsSchema', () => {
     favouriteScale: 'H0',
     powerMethod: 'DC',
     language: 'en',
-    catalogueBaseUrl: 'https://example.com/models'
+    catalogueBaseUrl: 'https://example.com/models',
+    developerMode: false
   };
 
   describe('catalogueBaseUrl field', () => {
