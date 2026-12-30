@@ -3,23 +3,22 @@ import type {
   CatalogueModelView_Serialize,
   CatalogueRollingStockView_Serialize,
   Language,
-  LocalizedText_Serialize,
   PrototypeSelection_Deserialize,
   RollingStockInput_Deserialize
 } from '#lib/bindings.ts';
 import type {
   AddModelFormState,
-  CatalogueExtras,
   RollingStockFormEntry
 } from '#lib/features/collecting/types/AddModelFormTypes.ts';
 import { getLocale } from '#lib/paraglide/runtime.js';
 import * as m from '#lib/paraglide/messages.js';
-import { isDescriptionTooLong, LANGUAGES, localizedText } from '#lib/utils/localized-text.ts';
+import type { CatalogueExtras, CatalogueModel } from '#lib/utils/catalogue-extras.ts';
+import { rollingStockEntrySchema } from '../schemas/collection-form';
 
 /** Maps a model of the catalogue to the form fields it fills in, which leave out the purchase. */
 export function toFormFields(
   model: CatalogueModelView_Serialize
-): Omit<AddModelFormState, 'purchase'> {
+): Omit<AddModelFormState, 'purchase' | 'catalogue'> & { catalogue: CatalogueExtras } {
   return {
     manufacturerId: model.manufacturerId,
     productCode: model.productCode,
@@ -121,29 +120,17 @@ function toPrototypeSelection(
   return { kind: 'described', ...newPrototype, category, language };
 }
 
-/** Returns what the catalogue says of the model in the form, unless it is of another model. */
-export function catalogueExtrasFor(form: AddModelFormState): CatalogueExtras | null {
-  const { catalogue } = form;
-  return catalogue?.manufacturerId === form.manufacturerId &&
-    catalogue?.productCode === form.productCode.trim()
-    ? catalogue
-    : null;
-}
-
-/**
- * The description in every language that is known. What the user typed is in the language in use;
- * a text of the catalogue left as it was stays in its own. The texts in the other languages are
- * left out when they are too long: they would have the model refused, and the form doesn't show them.
- */
-export function descriptionTexts(form: AddModelFormState): LocalizedText_Serialize {
-  const catalogue = catalogueExtrasFor(form);
-  const text = form.description.trim();
-  const texts = localizedText(catalogue?.descriptions);
-  for (const language of LANGUAGES) {
-    if (isDescriptionTooLong(texts[language] ?? '')) texts[language] = null;
-  }
-  if (catalogue && text === catalogue.description.trim()) return texts;
-  return { ...texts, [getLocale()]: text };
+/** What is saved of a model for the forms that don't show its vehicles: only the complete ones */
+export function toCatalogueModel(model: CatalogueModelView_Serialize): CatalogueModel {
+  const { rollingStocks, catalogue } = toFormFields(model);
+  const complete = rollingStocks.filter(
+    (entry) => rollingStockEntrySchema.safeParse(entry).success
+  );
+  return {
+    ...catalogue,
+    rollingStocks: complete.map(toRollingStockInput),
+    incompleteCount: rollingStocks.length - complete.length
+  };
 }
 
 function isLookupError(error: unknown): error is CatalogueLookupError {

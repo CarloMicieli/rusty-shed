@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { catalogueModel } from '../../../collection/catalogue-fixture';
 import { makeBook, owned } from '../publications/fixtures';
 
 const commands = vi.hoisted(() => ({
@@ -16,6 +17,7 @@ const commands = vi.hoisted(() => ({
   getSceneryKitProducts: vi.fn(),
   getSpareProducts: vi.fn(),
   createSpareProduct: vi.fn(),
+  lookupCatalogueModel: vi.fn(),
   recordPurchase: vi.fn()
 }));
 const toaster = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
@@ -29,6 +31,7 @@ vi.mock('#lib/features/quick-add/QuickAddEntityForm.svelte', async () => ({
   default: (await import('../../../stubs/QuickAddEntityFormStub.svelte')).default
 }));
 
+import type { RecordPurchaseArgs_Deserialize } from '#lib/bindings.ts';
 import Harness from './PurchaseDrawerHarness.svelte';
 
 const spareProduct = {
@@ -175,10 +178,12 @@ describe('PurchaseDrawer', () => {
         items: [
           expect.objectContaining({
             type: 'RAILWAY_MODEL',
-            manufacturerId: 'trn:manufacturer:roco',
-            scale: 'H0',
-            epoch: 'IV',
-            powerMethod: 'DC',
+            railwayModel: expect.objectContaining({
+              manufacturerId: 'trn:manufacturer:roco',
+              scale: 'H0',
+              epoch: 'IV',
+              powerMethod: 'DC'
+            }) as unknown,
             priceAmount: 20000
           }),
           {
@@ -190,6 +195,43 @@ describe('PurchaseDrawer', () => {
         ]
       })
     );
+  });
+
+  it('fills in models from the catalogue, each with its own scale and its vehicles', async () => {
+    commands.lookupCatalogueModel.mockImplementation(({ productCode }: { productCode: string }) =>
+      Promise.resolve({
+        ...catalogueModel,
+        manufacturerId: 'trn:manufacturer:roco',
+        productCode,
+        scale: productCode === '1' ? 'N' : 'H0'
+      })
+    );
+    const lookUp = async (code: string) => {
+      await pick('Manufacturer *', 'Roco');
+      await type('Product Code *', code);
+      await click('Look up in catalogue');
+      await screen.findByText('Vehicles that come with the model: 1');
+    };
+    await open();
+    expect(screen.getByText(/saved without its vehicles/)).toBeInTheDocument();
+
+    await lookUp('1');
+    // The only model decides what is shared
+    expect(screen.queryByText(/^Unlike the other models/)).not.toBeInTheDocument();
+    await click('Add Another Item');
+    await lookUp('2');
+    expect(screen.getByText(/^Unlike the other models.* H0.*, DC\.$/)).toBeInTheDocument();
+
+    await click('Save purchase');
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    const [[args]] = commands.recordPurchase.mock.calls as [[RecordPurchaseArgs_Deserialize]];
+    const models = args.items.map((item) =>
+      item.type === 'RAILWAY_MODEL' ? item.railwayModel : null
+    );
+    expect(models).toMatchObject([
+      { productCode: '1', scale: 'N', rollingStocks: [{ rollingStockType: 'POWER_CAR' }] },
+      { productCode: '2', scale: 'H0', rollingStocks: [{ rollingStockType: 'POWER_CAR' }] }
+    ]);
   });
 
   it('sends another currency, and keeps the form when there is no exchange rate', async () => {
@@ -445,7 +487,13 @@ describe('PurchaseDrawer', () => {
       expect(commands.recordPurchase).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({
           sellerId: 'trn:seller:new-party',
-          items: [expect.objectContaining({ manufacturerId: 'trn:manufacturer:new-maker' })]
+          items: [
+            expect.objectContaining({
+              railwayModel: expect.objectContaining({
+                manufacturerId: 'trn:manufacturer:new-maker'
+              }) as unknown
+            })
+          ]
         })
       )
     );

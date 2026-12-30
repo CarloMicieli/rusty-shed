@@ -2,11 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { catalogueDetails, catalogueModel } from '../../../collection/catalogue-fixture';
 import { e656 } from '../prototypes/fixtures';
 import type { AddModelFormState } from '#lib/features/collecting/types/AddModelFormTypes.ts';
-import {
-  catalogueExtrasFor,
-  descriptionTexts,
-  toFormFields
-} from '#lib/features/collecting/utils/catalogueMapper.ts';
+import { catalogueExtrasFor, descriptionTexts } from '#lib/utils/catalogue-extras.ts';
+import { toCatalogueModel, toFormFields } from '#lib/features/collecting/utils/catalogueMapper.ts';
 import { summarizeDetails } from '#lib/features/collecting/utils/rollingStockDetailsSummary.ts';
 import * as m from '#lib/paraglide/messages.js';
 import {
@@ -16,6 +13,17 @@ import {
 
 const formOf = (overrides: Partial<AddModelFormState> = {}) =>
   ({ ...toFormFields(catalogueModel), ...overrides }) as AddModelFormState;
+
+describe('toCatalogueModel', () => {
+  it('leaves out the vehicles that the user would have to complete', () => {
+    const [vehicle] = catalogueModel.rollingStocks;
+    const incomplete = { ...vehicle, prototype: null, category: null, subcategory: null };
+    const model = toCatalogueModel({ ...catalogueModel, rollingStocks: [vehicle, incomplete] });
+
+    expect(model.rollingStocks).toHaveLength(1);
+    expect(model.incompleteCount).toBe(1);
+  });
+});
 
 describe('toFormFields', () => {
   it('leaves the category for the user to choose when it is unknown', () => {

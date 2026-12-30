@@ -286,7 +286,7 @@ describe('AddWishlistItemDrawer', () => {
         railwayModel: expect.objectContaining({
           manufacturerId: 'man-1',
           productCode: 'PC-123',
-          description: { en: 'Freight Wagon' }
+          description: expect.objectContaining({ en: 'Freight Wagon' }) as unknown
         }),
         desiredPriceAmount: 199.99,
         desiredPriceCurrency: 'EUR'

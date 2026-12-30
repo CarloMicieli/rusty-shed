@@ -11,9 +11,13 @@ const mockWishlistService = vi.hoisted(() => ({
   addRailwayModelToWishlist: vi.fn()
 }));
 
+const commands = vi.hoisted(() => ({
+  getManufacturers: vi.fn(),
+  lookupCatalogueModel: vi.fn()
+}));
 vi.mock('#lib/bindings.ts', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  commands: { getManufacturers: vi.fn().mockResolvedValue([]) }
+  commands
 }));
 
 vi.mock('#lib/features/wishlists/WishlistState.svelte.ts', () => ({
@@ -28,10 +32,14 @@ vi.mock('#lib/components/drawer/EpochPicker.svelte', async () => ({
   default: (await import('./EpochPickerStub.svelte')).default
 }));
 
+import { catalogueModel } from '../collection/catalogue-fixture';
 import AddWishlistItemDrawer from '#lib/features/wishlists/AddWishlistItemDrawer.svelte';
 
 describe('AddWishlistItemDrawer validation', () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    commands.getManufacturers.mockResolvedValue([]);
+  });
 
   it('shows a message at each required field and saves nothing', async () => {
     const user = userEvent.setup();
@@ -77,6 +85,44 @@ describe('AddWishlistItemDrawer validation', () => {
 
     await waitFor(() => expect(price).toBeInvalid());
     expect(price).toHaveAccessibleDescription(m.wishlist_modal_invalid_price());
+  });
+
+  it('saves a model filled in from the catalogue, with its vehicles', async () => {
+    commands.getManufacturers.mockResolvedValue([{ id: 'trn:manufacturer:acme', name: 'ACME' }]);
+    commands.lookupCatalogueModel.mockResolvedValue(catalogueModel);
+    mockWishlistService.addRailwayModelToWishlist.mockResolvedValue({
+      ok: true,
+      data: { modelAlreadyExisted: false, filledDetails: [] }
+    });
+    const user = userEvent.setup();
+    const onSaved = vi.fn();
+    render(AddWishlistItemDrawer, { props: { open: true, onClose: vi.fn(), onSaved } });
+
+    await user.click(
+      await screen.findByRole('button', { name: `${m.wishlist_modal_manufacturer()} *` })
+    );
+    await user.click(await screen.findByRole('button', { name: 'ACME' }));
+    await user.type(
+      screen.getByRole('textbox', { name: new RegExp(m.wishlist_modal_product_code()) }),
+      '1680'
+    );
+    await user.click(screen.getByRole('button', { name: m.catalogue_lookup_button() }));
+    expect(await screen.findByText(m.catalogue_lookup_vehicles({ count: 1 }))).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: m.wishlist_modal_save() }));
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
+    expect(mockWishlistService.addRailwayModelToWishlist).toHaveBeenCalledWith(
+      expect.objectContaining({
+        railwayModel: expect.objectContaining({
+          description: catalogueModel.descriptions,
+          category: 'TRAIN_SETS',
+          deliveryDate: '2019/05',
+          rollingStocks: [
+            expect.objectContaining({ rollingStockType: 'POWER_CAR', dccInterface: 'PLUX_22' })
+          ]
+        }) as unknown
+      })
+    );
   });
 
   it('clears the message of the epoch once one is chosen', async () => {

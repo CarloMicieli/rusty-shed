@@ -49,13 +49,17 @@ fn euros(amount: i64) -> MonetaryAmount {
 
 fn model() -> RailwayModelPurchaseArgs {
     RailwayModelPurchaseArgs {
-        manufacturer_id: "trn:manufacturer:acme".to_string(),
-        product_code: "60100".to_string(),
-        description: "Distinctive Krokodil".to_string(),
-        category: "LOCOMOTIVES".to_string(),
-        scale: "H0".to_string(),
-        epoch: "IV".to_string(),
-        power_method: "DC".to_string(),
+        railway_model: serde_json::from_value(json!({
+            "manufacturerId": "trn:manufacturer:acme",
+            "productCode": "60100",
+            "description": { "it": "Distinctive Krokodil" },
+            "category": "LOCOMOTIVES",
+            "scale": "H0",
+            "epoch": "IV",
+            "powerMethod": "DC",
+            "rollingStocks": [],
+        }))
+        .expect("the model should be read"),
         price_amount: 5000,
         price_currency: "EUR".to_string(),
     }
@@ -107,7 +111,6 @@ fn purchase(items: Vec<PurchaseItemArgs>) -> RecordPurchaseArgs {
     RecordPurchaseArgs {
         seller_id: Some("trn:seller:shop".to_string()),
         purchase_date: "2025-06-01".parse().expect("valid date"),
-        lang: Language::Italian,
         items,
     }
 }
@@ -139,7 +142,7 @@ async fn number(pool: &SqlitePool, query: &'static str) -> i64 {
 async fn it_should_record_products_of_every_kind(pool: SqlitePool) {
     let state = AppState::for_test(pool.clone());
     let items = vec![
-        PurchaseItemArgs::RailwayModel(model()),
+        PurchaseItemArgs::RailwayModel(Box::new(model())),
         decoder("trn:decoder:acme:d-100"),
         publication(),
         track(4),
@@ -185,7 +188,7 @@ async fn it_should_record_nothing_when_an_item_fails(pool: SqlitePool) {
     let nothing = counts(&pool).await;
     let valid = || {
         vec![
-            PurchaseItemArgs::RailwayModel(model()),
+            PurchaseItemArgs::RailwayModel(Box::new(model())),
             decoder("trn:decoder:acme:d-100"),
             publication(),
             track(4),
@@ -245,7 +248,7 @@ async fn it_should_need_a_seller_only_for_decoders_and_spare_parts(pool: SqliteP
     );
 
     let items = vec![
-        PurchaseItemArgs::RailwayModel(model()),
+        PurchaseItemArgs::RailwayModel(Box::new(model())),
         publication(),
         track(1),
         scenery(),
@@ -262,9 +265,9 @@ async fn it_should_need_a_seller_only_for_decoders_and_spare_parts(pool: SqliteP
 async fn it_should_record_the_same_product_twice(pool: SqlitePool) {
     let state = AppState::for_test(pool.clone());
     let items = vec![
-        PurchaseItemArgs::RailwayModel(model()),
+        PurchaseItemArgs::RailwayModel(Box::new(model())),
         track(4),
-        PurchaseItemArgs::RailwayModel(model()),
+        PurchaseItemArgs::RailwayModel(Box::new(model())),
         track(6),
     ];
 
@@ -290,6 +293,45 @@ async fn it_should_record_the_same_product_twice(pool: SqlitePool) {
     migrations = "./migrations",
     fixtures("../../../fixtures/test_purchases.sql")
 )]
+async fn it_should_record_the_vehicles_of_a_new_model(pool: SqlitePool) {
+    let state = AppState::for_test(pool.clone());
+    sqlx::query(
+        "INSERT INTO railway_companies (id, name, registered_company_name, country_code, status,
+                                        created_at, updated_at)
+         VALUES ('trn:railway-company:fs', 'FS', NULL, 'IT', 'ACTIVE',
+                 '2025-01-01T00:00:00+00:00', '2025-01-01 00:00:00')",
+    )
+    .execute(&pool)
+    .await
+    .expect("a railway company");
+    let vehicle = json!({
+        "prototype": {
+            "kind": "described", "railwayCompanyId": "trn:railway-company:fs", "category": "FREIGHT_CAR",
+            "seriesCode": "Test 123", "series": null, "language": "en",
+        },
+        "roadNumber": "0001",
+    });
+    let mut model = model();
+    model.railway_model.rolling_stocks =
+        vec![serde_json::from_value(vehicle).expect("the vehicle should be read")];
+
+    record_purchase_inner(
+        &state,
+        purchase(vec![PurchaseItemArgs::RailwayModel(Box::new(model))]),
+    )
+    .await
+    .expect("the purchase should be recorded");
+
+    let owned = "SELECT COUNT(*) FROM owned_rolling_stocks ors
+                 JOIN rolling_stocks rs ON rs.id = ors.rolling_stock_id
+                 WHERE rs.road_number = '0001'";
+    assert_eq!(number(&pool, owned).await, 1);
+}
+
+#[sqlx::test(
+    migrations = "./migrations",
+    fixtures("../../../fixtures/test_purchases.sql")
+)]
 async fn it_should_record_a_model_without_a_price(pool: SqlitePool) {
     let state = AppState::for_test(pool.clone());
     let unpriced = RailwayModelPurchaseArgs {
@@ -299,7 +341,7 @@ async fn it_should_record_a_model_without_a_price(pool: SqlitePool) {
 
     record_purchase_inner(
         &state,
-        purchase(vec![PurchaseItemArgs::RailwayModel(unpriced)]),
+        purchase(vec![PurchaseItemArgs::RailwayModel(Box::new(unpriced))]),
     )
     .await
     .expect("a model needs no price");
@@ -318,7 +360,7 @@ async fn it_should_find_a_new_model_with_the_search(pool: SqlitePool) {
     let state = AppState::for_test(pool);
     record_purchase_inner(
         &state,
-        purchase(vec![PurchaseItemArgs::RailwayModel(model())]),
+        purchase(vec![PurchaseItemArgs::RailwayModel(Box::new(model()))]),
     )
     .await
     .expect("the purchase should be recorded");
@@ -379,8 +421,7 @@ fn it_should_point_at_the_invalid_item() {
 
 #[test]
 fn it_should_not_read_a_malformed_date() {
-    let args =
-        |date: &str| json!({ "sellerId": null, "purchaseDate": date, "lang": "en", "items": [] });
+    let args = |date: &str| json!({ "sellerId": null, "purchaseDate": date, "items": [] });
     assert!(serde_json::from_value::<RecordPurchaseArgs>(args("2025-06-01")).is_ok());
     assert!(serde_json::from_value::<RecordPurchaseArgs>(args("06-01-2025")).is_err());
 }
@@ -388,9 +429,9 @@ fn it_should_not_read_a_malformed_date() {
 #[rstest]
 #[case::price("price_amount", None, |item: &mut RailwayModelPurchaseArgs| item.price_amount = -1)]
 #[case::currency("price_currency", None, |item: &mut RailwayModelPurchaseArgs| item.price_currency = "EU".into())]
-#[case::category("category", Some("error_invalid_category"), |item: &mut RailwayModelPurchaseArgs| item.category = "NOT_A_CATEGORY".into())]
-#[case::scale("scale", Some("error_invalid_scale"), |item: &mut RailwayModelPurchaseArgs| item.scale = "NOSCALE".into())]
-#[case::power_method("power_method", Some("error_invalid_power_method"), |item: &mut RailwayModelPurchaseArgs| item.power_method = "STEAM".into())]
+#[case::category("railway_model.category", Some("error_invalid_category"), |item: &mut RailwayModelPurchaseArgs| item.railway_model.category = "NOT_A_CATEGORY".into())]
+#[case::scale("railway_model.scale", Some("error_invalid_scale"), |item: &mut RailwayModelPurchaseArgs| item.railway_model.scale = "NOSCALE".into())]
+#[case::power_method("railway_model.power_method", Some("error_invalid_power_method"), |item: &mut RailwayModelPurchaseArgs| item.railway_model.power_method = "STEAM".into())]
 fn it_should_refuse_an_invalid_model(
     #[case] field: &str,
     #[case] message: Option<&str>,
@@ -411,10 +452,10 @@ fn it_should_refuse_an_invalid_model(
 
 fn one_of_each(currency: &str) -> Vec<PurchaseItemArgs> {
     let price = |amount: i64| json!({ "amount": amount, "currency": currency });
-    let model = PurchaseItemArgs::RailwayModel(RailwayModelPurchaseArgs {
+    let model = PurchaseItemArgs::RailwayModel(Box::new(RailwayModelPurchaseArgs {
         price_currency: currency.to_string(),
         ..model()
-    });
+    }));
     let others = [
         json!({
             "type": "DECODER", "decoderId": "trn:decoder:acme:d-100", "quantity": 2,

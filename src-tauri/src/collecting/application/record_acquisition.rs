@@ -1,14 +1,12 @@
-use crate::catalog::domain::manufacturer::ManufacturerId;
-use crate::catalog::domain::railway_model::{
-    Category, Epoch, PowerMethod, ProductCode, RailwayModelId, RailwayModelParams,
-    RailwayModelUowExt,
-};
-use crate::catalog::domain::scale::Scale;
+use crate::catalog::application::{SaveRailwayModel, SaveRailwayModelInput};
+use crate::catalog::domain::railway_model::RailwayModelUowExt;
 use crate::collecting::domain::{
     CollectionId, CollectionItemId, CollectionUowExt, NewCollectionItem, PurchaseInfoId,
 };
 use crate::core::domain::domain_error::DomainError;
-use crate::core::domain::{IdProvider, Language, LocalizedText, MonetaryAmount};
+use crate::core::domain::{IdProvider, Language, MonetaryAmount};
+use crate::prototypes::domain::livery::LiveryUowExt;
+use crate::prototypes::domain::prototype::PrototypeUowExt;
 use crate::sellers::domain::seller_id::SellerId;
 use chrono::NaiveDate;
 
@@ -17,21 +15,13 @@ use chrono::NaiveDate;
 pub struct RecordAcquisitionInput {
     pub seller_id: Option<SellerId>,
     pub purchase_date: NaiveDate,
-    /// The language the descriptions are written in.
-    pub lang: Language,
     pub items: Vec<AcquisitionItemInput>,
 }
 
 /// Input for a single item within a RecordAcquisition operation.
 #[derive(Debug, Clone)]
 pub struct AcquisitionItemInput {
-    pub manufacturer_id: ManufacturerId,
-    pub product_code: String,
-    pub description: String,
-    pub category: Category,
-    pub scale: Scale,
-    pub epoch: Epoch,
-    pub power_method: PowerMethod,
+    pub railway_model: SaveRailwayModelInput,
     pub price: MonetaryAmount,
 }
 
@@ -42,10 +32,9 @@ impl RecordAcquisition {
     /// Execute the record acquisition use case.
     ///
     /// For each item:
-    /// 1. Derives a deterministic `RailwayModelId`.
-    /// 2. Creates the catalog entry if it does not exist.
-    /// 3. Loads the `RailwayModel` aggregate (needed by `Collection::add_item`).
-    /// 4. Adds a new `CollectionItem` (with purchase info) to the default collection.
+    /// 1. Creates the catalog entry, or fills in what the existing one is missing.
+    /// 2. Loads the `RailwayModel` aggregate (needed by `Collection::add_item`).
+    /// 3. Adds a new `CollectionItem` (with purchase info) to the default collection.
     ///
     /// A single `save` on the collection repository is performed after all items
     /// are processed so that the whole batch commits atomically.
@@ -57,7 +46,7 @@ impl RecordAcquisition {
         input: RecordAcquisitionInput,
     ) -> Result<Vec<CollectionItemId>, DomainError>
     where
-        U: CollectionUowExt + RailwayModelUowExt + Send,
+        U: CollectionUowExt + RailwayModelUowExt + PrototypeUowExt + LiveryUowExt + Send,
         P: IdProvider<CollectionItemId>,
         Q: IdProvider<PurchaseInfoId>,
     {
@@ -73,41 +62,12 @@ impl RecordAcquisition {
         let mut ids: Vec<CollectionItemId> = Vec::with_capacity(input.items.len());
 
         for item in input.items {
-            // 1. Derive deterministic model ID
-            let model_id = RailwayModelId::new(&item.manufacturer_id, &item.product_code)
-                .map_err(|e| DomainError::validation(e.to_string()))?;
+            // 1. Create the catalog entry, or complete the one that is there
+            let model_id = SaveRailwayModel::execute(unit_of_work, item.railway_model)
+                .await?
+                .id;
 
-            // 2. Upsert catalog entry (create only if absent)
-            let existing = unit_of_work
-                .railway_model_repository()
-                .find_by_id(&model_id, Language::English)
-                .await?;
-
-            if existing.is_none() {
-                let product_code = ProductCode::try_from(item.product_code.as_str())
-                    .map_err(|e| DomainError::validation(e.to_string()))?;
-
-                let params = RailwayModelParams {
-                    manufacturer_id: item.manufacturer_id.clone(),
-                    product_code,
-                    description: LocalizedText::in_language(input.lang, item.description.trim()),
-                    details: LocalizedText::default(),
-                    power_method: item.power_method,
-                    scale: item.scale,
-                    epoch: item.epoch.clone(),
-                    category: item.category,
-                    delivery_date: None,
-                    availability_status: None,
-                    rolling_stocks: vec![],
-                };
-
-                unit_of_work
-                    .railway_model_repository()
-                    .create(&params)
-                    .await?;
-            }
-
-            // 3. Load the full aggregate (required by NewCollectionItem)
+            // 2. Load the full aggregate (required by NewCollectionItem)
             let railway_model = unit_of_work
                 .railway_model_repository()
                 .find_by_id(&model_id, Language::English)
@@ -118,7 +78,7 @@ impl RecordAcquisition {
                     identifier: model_id.to_string(),
                 })?;
 
-            // 4. Record the purchase
+            // 3. Record the purchase
             let collection_item_id = collection_item_id_provider.next_id();
             let purchase_info_id = purchase_info_id_provider.next_id();
 
@@ -140,7 +100,7 @@ impl RecordAcquisition {
             ids.push(collection_item_id);
         }
 
-        // 5. Persist the collection once for the entire batch
+        // 4. Persist the collection once for the entire batch
         unit_of_work
             .collections_repository()
             .save(&mut collection)
@@ -156,13 +116,15 @@ mod tests {
     use crate::catalog::domain::manufacturer::ManufacturerId;
     use crate::catalog::domain::railway_model::localized_field::LocalizedField;
     use crate::catalog::domain::railway_model::{
-        MockRailwayModelRepository, ProductCode, RailwayModel,
+        Category, MockRailwayModelRepository, PowerMethod, ProductCode, RailwayModel,
+        RailwayModelEvent, RailwayModelId,
     };
+    use crate::catalog::domain::scale::Scale;
     use crate::collecting::application::testing::FakeUow;
     use crate::collecting::domain::{Collection, MockCollectionRepository};
-    use crate::core::domain::Currency;
     use crate::core::domain::identifiers::Identifier;
     use crate::core::domain::test_utils::SequentialIdProvider;
+    use crate::core::domain::{Currency, LocalizedText};
     use pretty_assertions::assert_eq;
 
     fn manufacturer_id() -> ManufacturerId {
@@ -197,15 +159,20 @@ mod tests {
         RecordAcquisitionInput {
             seller_id: None,
             purchase_date: NaiveDate::from_ymd_opt(2026, 2, 1).expect("valid date"),
-            lang: Language::Italian,
             items: vec![AcquisitionItemInput {
-                manufacturer_id: manufacturer_id(),
-                product_code: product_code.to_string(),
-                description: "ACME test model".to_string(),
-                category: Category::Locomotives,
-                scale: Scale::H0,
-                epoch: "IV".into(),
-                power_method: PowerMethod::DC,
+                railway_model: SaveRailwayModelInput {
+                    manufacturer_id: manufacturer_id().to_string(),
+                    product_code: product_code.to_string(),
+                    description: LocalizedText::in_language(Language::Italian, "ACME test model"),
+                    category: "LOCOMOTIVES".to_string(),
+                    scale: "H0".to_string(),
+                    epoch: "IV".to_string(),
+                    power_method: "DC".to_string(),
+                    rolling_stocks: vec![],
+                    details: LocalizedText::default(),
+                    delivery_date: None,
+                    availability_status: None,
+                },
                 price: MonetaryAmount::new(12_500, Currency::EUR),
             }],
         }
@@ -214,7 +181,6 @@ mod tests {
     #[tokio::test]
     async fn it_should_create_missing_catalog_model_and_save_collection() {
         let model = railway_model();
-        let model_id = model.id.clone();
 
         let mut collections_find = MockCollectionRepository::new();
         collections_find
@@ -237,16 +203,19 @@ mod tests {
             .once()
             .returning(|_, _| Ok(None));
 
-        let model_id_for_create = model_id.clone();
         let mut railway_create = MockRailwayModelRepository::new();
         railway_create
-            .expect_create()
-            .withf(|params| {
-                params.description
-                    == LocalizedText::in_language(Language::Italian, "ACME test model")
+            .expect_save()
+            .withf(|model| {
+                matches!(
+                    model.pending_events.as_slice(),
+                    [RailwayModelEvent::RailwayModelCreated { params, .. }]
+                        if params.description
+                            == LocalizedText::in_language(Language::Italian, "ACME test model")
+                )
             })
             .once()
-            .returning(move |_| Ok(model_id_for_create.clone()));
+            .returning(|_| Ok(()));
 
         let mut railway_find_created = MockRailwayModelRepository::new();
         railway_find_created
@@ -293,13 +262,8 @@ mod tests {
             .once()
             .returning(|_, _| Ok(None));
 
-        let model_id = RailwayModelId::new(&manufacturer_id(), "60100").expect("valid model id");
-        let model_id_for_create = model_id.clone();
         let mut railway_create = MockRailwayModelRepository::new();
-        railway_create
-            .expect_create()
-            .once()
-            .returning(move |_| Ok(model_id_for_create.clone()));
+        railway_create.expect_save().once().returning(|_| Ok(()));
 
         let mut railway_find_missing_again = MockRailwayModelRepository::new();
         railway_find_missing_again
@@ -335,15 +299,7 @@ mod tests {
             .once()
             .returning(|_| Ok(Some(Collection::default())));
 
-        let mut railway_find_missing = MockRailwayModelRepository::new();
-        railway_find_missing
-            .expect_find_by_id()
-            .once()
-            .returning(|_, _| Ok(None));
-
-        let mut uow = FakeUow::default()
-            .with_collection_repo(collections_find)
-            .with_railway_repo(railway_find_missing);
+        let mut uow = FakeUow::default().with_collection_repo(collections_find);
 
         let item_id_provider = SequentialIdProvider::new(vec![CollectionItemId::default()]);
         let purchase_id_provider = SequentialIdProvider::new(vec![PurchaseInfoId::default()]);
