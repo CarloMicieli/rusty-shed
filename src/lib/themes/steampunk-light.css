@@ -258,4 +258,6 @@
   --shell-edge: hsl(32 35% 52%);
   --shell-shadow-contact: hsl(32 50% 20% / 0.3);
   --shell-shadow-ambient: hsl(32 50% 20% / 0.38);
+  --shell-surface: var(--sidebar);
+  --shell-raised: color-mix(in srgb, var(--sidebar), white 35%);
 }

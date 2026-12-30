@@ -246,6 +246,9 @@
 
   /* Raised shell: copper edge catches the light, deep shadow on the page */
   --shell-edge: hsl(30 50% 50% / 0.5);
-  --shell-shadow-contact: rgba(0, 0, 0, 0.6);
-  --shell-shadow-ambient: rgba(0, 0, 0, 0.55);
+  --shell-shadow-contact: rgba(0, 0, 0, 0.9);
+  --shell-shadow-ambient: rgba(0, 0, 0, 0.9);
+  /* On a dark page a lighter surface tells the height better than a shadow */
+  --shell-surface: color-mix(in srgb, var(--sidebar), hsl(30 50% 50%) 6%);
+  --shell-raised: color-mix(in srgb, var(--sidebar), hsl(30 50% 50%) 10%);
 }

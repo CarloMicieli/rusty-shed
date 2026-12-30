@@ -113,23 +113,62 @@
     inset: 0;
     z-index: 20;
     pointer-events: none;
-    border-top: 1px solid var(--shell-edge);
-    box-shadow:
-      inset 0 3px 3px -3px var(--shell-shadow-contact),
-      inset 0 18px 18px -18px var(--shell-shadow-ambient);
+    border-top: 1px solid transparent;
+    transition:
+      border-color 200ms ease-out,
+      box-shadow 200ms ease-out;
   }
 
+  .shell-header {
+    transition: background-color 200ms ease-out;
+  }
+
+  /* In small windows the header is flat until the page scrolls under it */
+  @media (width < 64rem) {
+    [data-scrolled] > .shell-header {
+      background-color: var(--shell-raised);
+    }
+
+    [data-scrolled] > .shell-well::after {
+      border-top-color: var(--shell-edge);
+      box-shadow:
+        inset 0 4px 4px -3px var(--shell-shadow-contact),
+        inset 0 24px 20px -18px var(--shell-shadow-ambient);
+    }
+  }
+
+  /* In wide ones the shell is always raised, and more so above the content that scrolls */
   @media (width >= 64rem) {
+    .shell {
+      --sidebar: var(--shell-surface);
+    }
+
     .shell-well,
     .shell-well::after {
       border-top-left-radius: var(--shell-radius);
     }
 
     .shell-well::after {
+      border-top-color: var(--shell-edge);
       border-left: 1px solid var(--shell-edge);
       box-shadow:
-        inset 2px 2px 4px -1px var(--shell-shadow-contact),
-        inset 14px 14px 24px -14px var(--shell-shadow-ambient);
+        inset 3px 3px 5px -1px var(--shell-shadow-contact),
+        inset 24px 0 24px -20px var(--shell-shadow-ambient),
+        inset 0 24px 24px -20px var(--shell-shadow-ambient);
+    }
+
+    [data-scrolled] > .shell-well::after {
+      box-shadow:
+        inset 3px 3px 5px -1px var(--shell-shadow-contact),
+        inset 24px 0 24px -20px var(--shell-shadow-ambient),
+        inset 0 40px 32px -24px var(--shell-shadow-ambient);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .shell-header,
+    .shell-well::after {
+      transition: none;
     }
   }
 

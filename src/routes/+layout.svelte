@@ -44,6 +44,7 @@
   import { WelcomeWizard } from '#lib/features/onboarding/index.ts';
 
   let sidebarCollapsed = $state(false);
+  let isScrolled = $state(false);
   let { children } = $props();
 
   const constrainedPagePrefixes: string[] = [];
@@ -52,6 +53,16 @@
       (prefix) => page.url.pathname === prefix || page.url.pathname.startsWith(`${prefix}/`)
     )
   );
+
+  /** Raises the header above the content that scrolls under it. Each page starts from its top. */
+  function trackScroll(node: HTMLElement) {
+    const update = () => (isScrolled = node.scrollTop > 0);
+    node.addEventListener('scroll', update, { passive: true });
+    return () => {
+      node.removeEventListener('scroll', update);
+      isScrolled = false;
+    };
+  }
 
   // Close all layout-level drawers when the user navigates to another page
   beforeNavigate((navigation) => {
@@ -155,7 +166,7 @@
   {#key localeState.activeLocale}
     <Tooltip.Provider>
       <div
-        class="flex h-screen w-full flex-col overflow-hidden bg-sidebar font-sans text-foreground lg:flex-row"
+        class="shell flex h-screen w-full flex-col overflow-hidden bg-sidebar font-sans text-foreground lg:flex-row"
         in:fade={{ delay: 1 }}
       >
         <!-- Sidebar Left (Desktop) -->
@@ -171,9 +182,12 @@
         </div>
 
         <!-- Transparent, so that sidebar and header share one unbroken surface -->
-        <div class="relative flex h-full min-w-0 flex-1 flex-col overflow-hidden">
+        <div
+          class="relative flex h-full min-w-0 flex-1 flex-col overflow-hidden"
+          data-scrolled={isScrolled || undefined}
+        >
           <!-- Header. In small windows below the z-40 backdrops, so that drawers cover it. -->
-          <header class="sticky top-0 z-35 lg:z-50" data-tauri-drag-region>
+          <header class="shell-header sticky top-0 z-35 lg:z-50" data-tauri-drag-region>
             <div
               class="flex h-14 items-center gap-1 px-4 lg:h-auto lg:py-4"
               style="pointer-events: auto;"
@@ -187,16 +201,17 @@
 
           <!-- Page Content (recessed below the sidebar and header) -->
           <main class="shell-well relative flex-1 overflow-hidden">
-            <div class="h-full w-full max-w-full overflow-y-auto p-4 pb-24 lg:p-8 lg:pb-8">
-              {#key page.url.pathname}
-                <div
-                  in:fade={{ duration: 150, delay: 1 }}
-                  class={['space-y-8', useConstrainedPageContent && 'page-content-constrained']}
-                >
+            {#key page.url.pathname}
+              <div
+                class="h-full w-full max-w-full overflow-y-auto p-4 pb-24 lg:p-8 lg:pb-8"
+                in:fade={{ duration: 150, delay: 1 }}
+                {@attach trackScroll}
+              >
+                <div class={['space-y-8', useConstrainedPageContent && 'page-content-constrained']}>
                   {@render children()}
                 </div>
-              {/key}
-            </div>
+              </div>
+            {/key}
           </main>
 
           <!-- Footer / Bottom Nav -->
