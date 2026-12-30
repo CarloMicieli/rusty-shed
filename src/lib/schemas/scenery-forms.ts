@@ -66,7 +66,11 @@ export function sceneryProductSchema(shownLanguage: Language) {
 
 export type SceneryProductForm = z.infer<ReturnType<typeof sceneryProductSchema>>;
 
-export function sceneryProductForm(product: SceneryProduct | null): SceneryProductForm {
+/** @param favouriteScale What a new product starts with */
+export function sceneryProductForm(
+  product: SceneryProduct | null,
+  favouriteScale = ''
+): SceneryProductForm {
   const text = (lang: Language) => {
     const translation = product?.translations.find((other) => other.lang === lang);
     return {
@@ -77,7 +81,7 @@ export function sceneryProductForm(product: SceneryProduct | null): SceneryProdu
   return {
     manufacturerId: product?.manufacturerId ?? '',
     productCode: product?.productCode ?? '',
-    scale: product?.scale ?? '',
+    scale: product?.scale ?? favouriteScale,
     lengthMm: product?.lengthMm ?? null,
     widthMm: product?.widthMm ?? null,
     heightMm: product?.heightMm ?? null,

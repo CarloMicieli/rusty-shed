@@ -22,6 +22,7 @@
   } from '#lib/schemas/scenery-forms.ts';
   import { getErrorMessage, type NormalizedError } from '#lib/shared/domain/index.ts';
   import { localeState } from '#lib/state/locale.svelte.ts';
+  import { settingsState } from '#lib/state/settings.svelte.ts';
   import { focusFirstError } from '#lib/utils/first-error.ts';
   import { sceneryScaleOptions } from '../utils/scenery-items';
   import ProductTextFields from './ProductTextFields.svelte';
@@ -64,9 +65,12 @@
     if (!open) return;
     const id = productId;
     untrack(() => {
+      const { favouriteScale } = settingsState.settings;
       saveError = null;
       language = localeState.activeLocale;
-      void editor.load(id, (product) => reset({ data: sceneryProductForm(product) }));
+      void editor.load(id, (product) =>
+        reset({ data: sceneryProductForm(product, favouriteScale) })
+      );
     });
   });
 
@@ -155,6 +159,7 @@
           options={sceneryScaleOptions()}
           bind:value={$form.scale}
           placeholder={m.scenery_scale_placeholder()}
+          hint={m.scenery_scale_hint()}
           error={$errors.scale?.[0]}
           disabled={isSaving}
           required

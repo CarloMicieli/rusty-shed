@@ -1460,6 +1460,7 @@
   "scenery_scale": "Scala",
   "scenery_scale_neutral": "Neutra (nessuna scala)",
   "scenery_scale_placeholder": "Scegli una scala",
+  "scenery_scale_hint": "Scegli Neutra per materiali come erba o massicciata.",
   "scenery_stock": "Disponibili",
   "scenery_show_details": "Mostra dettagli",
   "scenery_product_create": "Nuovo prodotto",

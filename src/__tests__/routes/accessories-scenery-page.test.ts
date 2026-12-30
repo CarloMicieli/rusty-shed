@@ -56,6 +56,7 @@ vi.mock('cropperjs', () => {
     }
   };
 });
+import { settingsState } from '#lib/state/settings.svelte.ts';
 import SceneryPage from '../../routes/accessories/scenery/+page.svelte';
 import {
   makeFullProduct,
@@ -105,6 +106,7 @@ async function openNewProduct() {
 describe('routes/accessories/scenery/+page.svelte', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    settingsState.settings.favouriteScale = '';
     commands.getImage.mockResolvedValue(null);
     commands.uploadImageBytes.mockResolvedValue(null);
     commands.deleteImage.mockResolvedValue(null);
@@ -322,6 +324,14 @@ describe('routes/accessories/scenery/+page.svelte', () => {
     ).toBeInTheDocument();
     expect(drawer.getByText('Description is required')).toBeInTheDocument();
     expect(commands.createSceneryKitProduct).not.toHaveBeenCalled();
+  });
+
+  it('starts a new product with the favourite scale', async () => {
+    settingsState.settings.favouriteScale = 'N';
+    await renderPage();
+    const drawer = await openNewProduct();
+    expect(drawer.getByLabelText(/Scale/)).toHaveTextContent('N (1:160)');
+    expect(drawer.getByText(/^Choose Neutral for/)).toBeInTheDocument();
   });
 
   it('goes to the first wrong field of a purchase', async () => {
