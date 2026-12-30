@@ -91,6 +91,7 @@
           options={productOptions}
           bind:value={selectedProductId}
           placeholder={m.track_purchase_field_product_placeholder()}
+          addLabel={m.track_purchase_create_product()}
           disabled={submitting}
           aria-invalid={errors.selectedProductId ? 'true' : undefined}
           aria-describedby={errors.selectedProductId ? 'track-product-select-error' : undefined}

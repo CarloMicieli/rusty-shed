@@ -31,6 +31,8 @@
     item?: Snippet<[SelectOption]>;
     /** Optional custom rendering for the trigger content */
     trigger?: Snippet<[SelectOption | undefined]>;
+    /** What the button next to the list does, which an empty list points to */
+    addLabel?: string;
     /** Classes of the list, such as its layer over a panel */
     contentClass?: string;
     'aria-invalid'?: 'true';
@@ -48,6 +50,7 @@
     onSelect,
     item,
     trigger,
+    addLabel,
     contentClass,
     'aria-invalid': ariaInvalid,
     'aria-describedby': ariaDescribedby
@@ -158,7 +161,15 @@
     <!-- Options list -->
     <div class="max-h-48 space-y-px overflow-y-auto">
       {#if filtered.length === 0}
-        <p class="py-3 text-center text-xs text-zinc-600">{m.app_search_no_results()}</p>
+        <p class="px-2 py-3 text-center text-xs text-muted-foreground">
+          {#if allOptions.length > 0}
+            {m.app_search_no_results()}
+          {:else if addLabel}
+            {m.searchable_select_empty_add({ action: addLabel })}
+          {:else}
+            {m.searchable_select_empty()}
+          {/if}
+        </p>
       {:else}
         {#each filtered as opt, index (opt.value)}
           {#if opt.group && opt.group !== filtered[index - 1]?.group}

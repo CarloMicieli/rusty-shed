@@ -41,6 +41,20 @@ describe('SearchableSelect in Italian', () => {
   });
 });
 
+describe('SearchableSelect without options', () => {
+  it('says that there is nothing yet, instead of a search without results', async () => {
+    const { rerender } = render(SearchableSelect, { options: [] });
+    await fireEvent.click(screen.getByRole('button'));
+    expect(screen.getByText('Nothing here yet')).toBeInTheDocument();
+    expect(screen.queryByText('No results found')).not.toBeInTheDocument();
+
+    await rerender({ addLabel: 'New product' });
+    expect(
+      screen.getByText('Nothing here yet. Use the + button next to the list: “New product”.')
+    ).toBeInTheDocument();
+  });
+});
+
 describe('SearchableSelect with groups', () => {
   const options = [
     { value: 'a', label: 'Zeta Models', isFavourite: true, group: 'Favourites' },
