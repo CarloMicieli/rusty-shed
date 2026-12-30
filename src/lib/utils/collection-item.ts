@@ -11,6 +11,11 @@ export function isDeletedItem(item: ItemLifecycle): boolean {
   return item.removedDate != null && !isSoldItem(item.purchaseInfo);
 }
 
+/** Ordered, and not arrived yet */
+export function isPreorderedItem(item: ItemLifecycle): boolean {
+  return item.removedDate == null && item.purchaseInfo?.kind === 'preOrdered';
+}
+
 /** On the shelf: arrived, and neither sold nor deleted */
 export function isOwnedItem(item: ItemLifecycle): boolean {
   return (

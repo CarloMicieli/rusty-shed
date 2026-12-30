@@ -24,6 +24,7 @@
   import { getDashboardContext } from '#lib/features/dashboard/index.ts';
   import { getCollectionContext } from '#lib/features/collecting/index.ts';
   import { getWishlistContext } from '#lib/features/wishlists/WishlistState.svelte.ts';
+  import { isPreorderedItem } from '#lib/utils/collection-item.ts';
   import { regionalManager } from '#lib/state/regional.svelte.ts';
 
   const ARRIVALS_SHOWN = 4;
@@ -44,12 +45,15 @@
     attention.slice(ATTENTION_SHOWN).some((item) => item.kind === 'service')
   );
 
+  const preorderCount = $derived(items.filter(isPreorderedItem).length);
+
   const glance = $derived.by(() => {
     const { budget } = dashboard;
     const format = regionalManager.formatCurrencyWith.bind(regionalManager);
     const rows: { label: string; value: string; note?: string }[] = [
       { label: m.home_models(), value: String(ownedItems(items).length) }
     ];
+    if (preorderCount > 0) rows.push({ label: m.home_preorders(), value: String(preorderCount) });
     if (budget?.remainingAmount != null) {
       rows.push({
         label: m.home_budget_left(),
@@ -184,7 +188,9 @@
             <CardContent class="p-10 text-center">
               <p class="text-base font-semibold">{m.dashboard_empty_acquisitions()}</p>
               <p class="mt-2 mb-5 text-sm text-muted-foreground">
-                {m.dashboard_empty_acquisitions_message()}
+                {preorderCount > 0
+                  ? m.dashboard_empty_acquisitions_preorders()
+                  : m.dashboard_empty_acquisitions_message()}
               </p>
               <Button onclick={() => drawers.addPurchase()}>
                 <ShoppingBag aria-hidden="true" />

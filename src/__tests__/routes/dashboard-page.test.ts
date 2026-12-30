@@ -61,6 +61,15 @@ import { createCollectionState, setCollectionContext } from '#lib/features/colle
 import { GlobalDrawers } from '#lib/state/global-drawers.svelte.ts';
 import DashboardPageHarness from './DashboardPageHarness.svelte';
 
+const PREORDER = {
+  kind: 'preOrdered',
+  data: {
+    deposit: { amount: 2000, currency: 'EUR' },
+    totalPrice: { amount: 19900, currency: 'EUR' },
+    expectedDate: null
+  }
+};
+
 describe('routes/dashboard/+page.svelte', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -154,6 +163,17 @@ describe('routes/dashboard/+page.svelte', () => {
       await loading;
       expect(await screen.findByText('dashboard_empty_acquisitions')).toBeInTheDocument();
       expect(container.querySelector('.animate-pulse')).toBeNull();
+    });
+
+    it('counts the preorders, and says that they are on their way', async () => {
+      invoke.mockResolvedValue({
+        items: [{ removedDate: null, rollingStocks: [], purchaseInfo: PREORDER }],
+        totalValue: null
+      });
+      await useCollection().forceRefresh();
+      render(DashboardPageHarness);
+      expect(screen.getByText('home_preorders').nextElementSibling).toHaveTextContent('1');
+      expect(screen.getByText('dashboard_empty_acquisitions_preorders')).toBeInTheDocument();
     });
 
     it('does not look empty when the collection could not be read, and tries again', async () => {

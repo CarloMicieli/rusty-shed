@@ -385,9 +385,17 @@ export class CollectionState {
     this.#chosenStatuses = next;
   };
 
-  addRailwayModel = (
+  /** The status filter opens up to the new model, if it would hide it */
+  addRailwayModel = async (
     args: AddRailwayModelToCollectionArgs
-  ): Promise<SafeResult<AddRailwayModelResult>> => this.#thenLoad(service.addRailwayModel(args));
+  ): Promise<SafeResult<AddRailwayModelResult>> => {
+    const result = await this.#thenLoad(service.addRailwayModel(args));
+    const status = args.purchaseType === 'PREORDER' ? 'preordered' : 'active';
+    if (result.ok && this.#statuses.size > 0 && !this.#statuses.has(status)) {
+      this.toggleStatus(status);
+    }
+    return result;
+  };
 
   /** Marks a preordered model as received */
   receivePreorder = (args: ReceivePreorderArgs): Promise<SafeResult<null>> =>
