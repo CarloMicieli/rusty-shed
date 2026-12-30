@@ -726,6 +726,21 @@ describe('CollectionState', () => {
       expect([...state.filters.statuses]).toEqual(['active']);
     });
 
+    it('shows everything by default when no model is in the collection', async () => {
+      const state = await loadState([makePreorderedItem('pre-1'), makeSoldItem('sold-1')]);
+      expect(shownIds(state)).toEqual(['pre-1', 'sold-1']);
+      expect(state.hasActiveFilters).toBe(false);
+
+      flushSync(() => state.toggleStatus('active'));
+      expect(shownIds(state)).toEqual([]);
+      expect(state.hasActiveFilters).toBe(true);
+
+      flushSync(() => state.clearFilters());
+      expect(shownIds(state)).toEqual(['pre-1', 'sold-1']);
+      expect(state.hasActiveFilters).toBe(false);
+      expect(state.activeFilterCount).toBe(0);
+    });
+
     it('leaves deleted models out of the list, counts and options', async () => {
       const deleted = makeItem('deleted-1', { scale: 'N' });
       const state = await loadState([

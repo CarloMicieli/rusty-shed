@@ -47,11 +47,6 @@ function hasStatus(item: CollectionItemView, status: StatusFilter): boolean {
   }
 }
 
-const defaultStatuses = () => new SvelteSet<StatusFilter>(['active']);
-
-const isDefaultStatuses = (statuses: Set<StatusFilter>) =>
-  statuses.size === 1 && statuses.has('active');
-
 /**
  * The collection with its filters.
  *
@@ -66,20 +61,34 @@ export class CollectionState {
   #latestLoad: Promise<void> = Promise.resolve();
   #request = 0;
   #error = $state.raw<NormalizedError | null>(null);
-  #filters = $state<FilterState>({
+  #filters = $state<Omit<FilterState, 'statuses'>>({
     query: '',
     scale: null,
     scales: new SvelteSet(),
     companies: new SvelteSet(),
     categories: new SvelteSet(),
     epochs: new SvelteSet(),
-    tags: new SvelteSet(),
-    statuses: defaultStatuses()
+    tags: new SvelteSet()
   });
+  /** Null until the user chooses, and again after the filters are cleared */
+  #chosenStatuses = $state<SvelteSet<StatusFilter> | null>(null);
   #isLoading = $state(false);
 
   /** The items to show: all but the deleted ones, which `rawItems` still has */
   visibleItems = $derived.by(() => this.rawItems.filter((item) => !isDeletedItem(item)));
+
+  /** The owned models, or everything when there are none: the filter would hide the whole collection */
+  #defaultStatuses = $derived.by(() => {
+    const hidesEverything = this.visibleItems.length > 0 && !this.visibleItems.some(isOwnedItem);
+    return new SvelteSet<StatusFilter>(hidesEverything ? [] : ['active']);
+  });
+
+  #statuses = $derived(this.#chosenStatuses ?? this.#defaultStatuses);
+
+  #hasDefaultStatuses = $derived(
+    this.#statuses.size === this.#defaultStatuses.size &&
+      [...this.#statuses].every((status) => this.#defaultStatuses.has(status))
+  );
 
   availableTags = $derived.by(() => {
     const dynamic = new SvelteSet<string>();
@@ -140,7 +149,7 @@ export class CollectionState {
       f.categories.size +
       f.epochs.size +
       // No status selected is a change from the default too
-      (isDefaultStatuses(f.statuses) ? 0 : Math.max(f.statuses.size, 1))
+      (this.#hasDefaultStatuses ? 0 : Math.max(this.#statuses.size, 1))
     );
   }
 
@@ -154,7 +163,7 @@ export class CollectionState {
       f.categories.size > 0 ||
       f.epochs.size > 0 ||
       f.tags.size > 0 ||
-      !isDefaultStatuses(f.statuses)
+      !this.#hasDefaultStatuses
     );
   }
 
@@ -163,7 +172,8 @@ export class CollectionState {
    * each of its options would show.
    */
   #matches(item: CollectionItemView, ignore?: 'status' | 'categories'): boolean {
-    const { query, scales, companies, categories, epochs, statuses } = this.#filters;
+    const { query, scales, companies, categories, epochs } = this.#filters;
+    const statuses = this.#statuses;
 
     if (
       ignore !== 'status' &&
@@ -253,8 +263,8 @@ export class CollectionState {
     return this.#collection?.items.find((item) => item.id === id);
   }
 
-  get filters() {
-    return this.#filters;
+  get filters(): FilterState {
+    return { ...this.#filters, statuses: this.#statuses };
   }
 
   /** Why the collection could not be read the last time */
@@ -363,16 +373,16 @@ export class CollectionState {
       companies: new SvelteSet(),
       categories: new SvelteSet(),
       epochs: new SvelteSet(),
-      tags: new SvelteSet(),
-      statuses: defaultStatuses()
+      tags: new SvelteSet()
     };
+    this.#chosenStatuses = null;
   };
 
   toggleStatus = (status: StatusFilter) => {
-    const next = new SvelteSet(this.#filters.statuses);
+    const next = new SvelteSet(this.#statuses);
     if (next.has(status)) next.delete(status);
     else next.add(status);
-    this.#filters.statuses = next;
+    this.#chosenStatuses = next;
   };
 
   addRailwayModel = (
