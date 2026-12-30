@@ -327,7 +327,7 @@ Both pages log services through the **LogMaintenanceDrawer** of the root layout.
       _Summary:_ Language, currency, units, theme, favourite scale and power system.
     - **LibrarySection**  
       _Location:_ src/lib/features/settings/components/library/LibrarySection.svelte  
-      _Summary:_ Manufacturers and sellers, with search, edit, merge and delete, and railway companies, with search only. All of them can be marked as favourites.
+      _Summary:_ Manufacturers, railway companies and sellers, with search, add, edit and delete. Manufacturers and sellers can also be merged. All of them can be marked as favourites.
     - **ExportArchiveSection**  
       _Location:_ src/lib/features/backup/export/components/ExportArchiveSection.svelte  
       _Summary:_ Exports the collection to an archive, or opens the **ImportDrawer**.

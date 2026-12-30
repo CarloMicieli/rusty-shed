@@ -1351,6 +1351,28 @@ mod roundtrip {
         );
     }
 
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_preserve_the_companies_of_the_user(pool: sqlx::SqlitePool) {
+        seed_pool(&pool).await;
+        add_makers_and_companies(&pool, "here", "").await;
+        sqlx::query("UPDATE railway_companies SET is_custom = 1 WHERE name = 'Fav-B'")
+            .execute(&pool)
+            .await
+            .expect("custom company");
+        let media_dir = tempfile::tempdir().expect("media tempdir");
+        let archive_path = build_archive(&pool, media_dir.path()).await;
+
+        let import_pool = fresh_import_pool().await;
+        run_import(&import_pool, &archive_path, media_dir.path()).await;
+
+        let custom: Vec<String> =
+            sqlx::query_scalar("SELECT name FROM railway_companies WHERE is_custom")
+                .fetch_all(&import_pool)
+                .await
+                .expect("query companies");
+        assert_eq!(custom, ["Fav-B"]);
+    }
+
     /// The seeded ones are always there before an import, maybe under another id.
     #[sqlx::test(migrations = "./migrations")]
     async fn it_should_add_the_favourites_of_the_archive_to_known_entries(pool: sqlx::SqlitePool) {

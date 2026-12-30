@@ -82,16 +82,23 @@ export class LibraryState {
   }
 
   // The changes below are for the open tab, and load everything again once they are saved.
-  // Railway companies are read-only: only their favourites change.
 
   /** The form that calls it logs a failure */
   async update(row: LibraryEntityRow, values: QuickAddValues): Promise<SafeResult<QuickAddEntity>> {
-    const save = this.tab === 'manufacturers' ? service.updateManufacturer : service.updateSeller;
+    const save = {
+      manufacturers: service.updateManufacturer,
+      railwayCompanies: service.updateRailwayCompany,
+      sellers: service.updateSeller
+    }[this.tab];
     return this.#thenLoad<QuickAddEntity>(save(row, values));
   }
 
   delete(id: string): Promise<SafeResult<null>> {
-    const remove = this.tab === 'manufacturers' ? service.deleteManufacturer : service.deleteSeller;
+    const remove = {
+      manufacturers: service.deleteManufacturer,
+      railwayCompanies: service.deleteRailwayCompany,
+      sellers: service.deleteSeller
+    }[this.tab];
     return this.#thenLoad(logged('[Library] Failed to delete', remove(id)));
   }
 
@@ -105,7 +112,7 @@ export class LibraryState {
     return this.#thenLoad(logged('[Library] Failed to change a favourite', save(id, isFavourite)));
   }
 
-  /** Moves everything from the source to the target, and deletes the source */
+  /** Moves everything from the source to the target, and deletes the source. Not for companies. */
   merge(sourceId: string, targetId: string): Promise<SafeResult<{ relinkedCount: number }>> {
     const merge = this.tab === 'manufacturers' ? service.mergeManufacturers : service.mergeSellers;
     return this.#thenLoad<{ relinkedCount: number }>(

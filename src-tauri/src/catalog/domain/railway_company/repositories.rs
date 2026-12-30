@@ -20,6 +20,35 @@ pub trait RailwayCompanyRepository: Send + Sync {
     /// The logos of the railway companies that have one.
     async fn find_logos(&mut self) -> Result<Vec<RailwayCompanyLogo>, DomainError>;
 
+    /// The railway company with this id, if there is one.
+    async fn find_by_id(
+        &mut self,
+        id: &RailwayCompanyId,
+    ) -> Result<Option<RailwayCompany>, DomainError>;
+
+    /// Adds a railway company of the user.
+    ///
+    /// Returns a [`DomainError::Conflict`] if there is one with this id or name.
+    async fn insert<'a>(
+        &mut self,
+        id: &RailwayCompanyId,
+        name: &str,
+        country_code: Option<&'a str>,
+    ) -> Result<(), DomainError>;
+
+    /// Changes the name and the country of a railway company.
+    ///
+    /// Returns a [`DomainError::Conflict`] if another one has this name.
+    async fn update<'a>(
+        &mut self,
+        id: &RailwayCompanyId,
+        name: &str,
+        country_code: Option<&'a str>,
+    ) -> Result<(), DomainError>;
+
+    /// Deletes a railway company, which must have no prototypes and no liveries.
+    async fn delete(&mut self, id: &RailwayCompanyId) -> Result<(), DomainError>;
+
     /// Adds a railway company to the favourites, or removes it.
     ///
     /// Returns the number of railway companies found: 0 or 1.

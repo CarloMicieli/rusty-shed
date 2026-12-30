@@ -5,13 +5,7 @@
   import { SvelteSet } from 'svelte/reactivity';
   import Plus from '@lucide/svelte/icons/plus';
   import ShoppingBag from '@lucide/svelte/icons/shopping-bag';
-  import type {
-    CatalogueModelView_Serialize,
-    Manufacturer,
-    PowerMethod,
-    Scale,
-    Seller
-  } from '#lib/bindings.ts';
+  import type { CatalogueModelView_Serialize, PowerMethod, Scale } from '#lib/bindings.ts';
   import type { CatalogueModel } from '#lib/utils/catalogue-extras.ts';
   import { Button } from '#lib/components/index.ts';
   import {
@@ -27,7 +21,7 @@
     getPublicationsContext,
     PublicationFormDrawer
   } from '#lib/features/publications/index.ts';
-  import { QuickAddEntityForm } from '#lib/features/quick-add/index.ts';
+  import { QuickAddEntityForm, type QuickAddEntity } from '#lib/features/quick-add/index.ts';
   import { SceneryProductDrawer } from '#lib/features/scenery-inventory/index.ts';
   import { regionalManager } from '#lib/state/regional.svelte.ts';
   import { settingsState } from '#lib/state/settings.svelte.ts';
@@ -193,7 +187,7 @@
     quickAddDirty = false;
   }
 
-  function handleQuickAdded({ id, name }: Manufacturer | Seller) {
+  function handleQuickAdded({ id, name }: QuickAddEntity) {
     if (sellerOpen) {
       options.addSeller({ id, name });
       form.values.sellerId = id;

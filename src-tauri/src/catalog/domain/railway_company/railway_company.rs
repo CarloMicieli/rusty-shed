@@ -34,6 +34,12 @@ pub struct RailwayCompany {
     /// Whether the user chose this railway company as a favourite.
     pub is_favourite: bool,
 
+    /// Whether the user added it. The others come with the application, and can't be changed.
+    pub is_custom: bool,
+
+    /// How many prototypes and liveries it has.
+    pub usage_count: i64,
+
     /// Metadata about the railway company (creation date, version, last updated).
     #[serde(skip)]
     pub metadata: Metadata,

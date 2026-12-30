@@ -248,6 +248,8 @@ mod tests {
             country_code: None,
             period_of_activity: None,
             is_favourite: false,
+            is_custom: false,
+            usage_count: 0,
             metadata: Metadata::default(),
         };
         let mut repository = MockRailwayCompanyRepository::new();

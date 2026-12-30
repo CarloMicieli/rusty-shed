@@ -1,4 +1,4 @@
-import { commands, type Manufacturer, type Seller } from '#lib/bindings.ts';
+import { commands, type Manufacturer, type RailwayCompany, type Seller } from '#lib/bindings.ts';
 import type { SafeResult } from '#lib/shared/domain/index.ts';
 import { safeCmd } from '#lib/shared/services/index.ts';
 import type { QuickAddValues } from '../types';
@@ -14,6 +14,15 @@ export function createManufacturer({
       websiteUrl: websiteUrl.trim() || null,
       countryCode: countryCode || null
     })
+  );
+}
+
+export function createRailwayCompany({
+  name,
+  countryCode
+}: QuickAddValues): Promise<SafeResult<RailwayCompany>> {
+  return safeCmd(() =>
+    commands.createRailwayCompany({ name: name.trim(), countryCode: countryCode || null })
   );
 }
 

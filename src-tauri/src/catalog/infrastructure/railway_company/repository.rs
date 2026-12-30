@@ -3,9 +3,35 @@ use crate::catalog::domain::railway_company::{
     RailwayCompanyUowExt,
 };
 use crate::catalog::infrastructure::entities::RailwayCompanyRow;
-use crate::core::domain::domain_error::DomainError;
+use crate::core::domain::domain_error::{DomainError, RefusalReason};
 use crate::core::infrastructure::unit_of_work::SqliteUnitOfWork;
 use sqlx::SqliteConnection;
+
+/// The columns of a [`RailwayCompanyRow`].
+macro_rules! select_companies {
+    ($rest:literal) => {
+        concat!(
+            "SELECT id, name, registered_company_name, country_code, status, operating_since, \
+                 operating_until, created_at, updated_at, version, is_favourite, is_custom, \
+                 (SELECT COUNT(*) FROM prototypes WHERE railway_company_id = railway_companies.id) \
+                 + (SELECT COUNT(*) FROM liveries WHERE railway_company_id = railway_companies.id) \
+                 AS usage_count \
+             FROM railway_companies ",
+            $rest
+        )
+    };
+}
+
+/// Tells that a name is taken, also when only the ids that come from the names are the same.
+fn name_conflict(error: sqlx::Error) -> DomainError {
+    match &error {
+        sqlx::Error::Database(database) if database.is_unique_violation() => DomainError::conflict(
+            RefusalReason::DuplicateName,
+            "A railway company with this name already exists".to_string(),
+        ),
+        _ => error.into(),
+    }
+}
 
 /// An SQLite-specific implementation of the `RailwayCompanyRepository`.
 ///
@@ -40,13 +66,7 @@ impl<'conn> RailwayCompanyRepository for SqliteRailwayCompanyRepository<'conn> {
     /// - Returns the list of all [`RailwayCompany`]s in the database.
     /// - Returns a [`DomainError::DatabaseError`] if the query fails.
     async fn find_all(&mut self) -> Result<Vec<RailwayCompany>, DomainError> {
-        let sql = r#"
-             SELECT id, name, registered_company_name, country_code, status, operating_since, 
-                 operating_until, created_at, updated_at, version, is_favourite
-             FROM railway_companies
-             ORDER BY name"#;
-
-        let row = sqlx::query_as::<_, RailwayCompanyRow>(sql)
+        let row = sqlx::query_as::<_, RailwayCompanyRow>(select_companies!("ORDER BY name"))
             .fetch_all(&mut *self.executor)
             .await?;
 
@@ -63,6 +83,64 @@ impl<'conn> RailwayCompanyRepository for SqliteRailwayCompanyRepository<'conn> {
         .fetch_all(&mut *self.executor)
         .await?;
         Ok(logos)
+    }
+
+    async fn find_by_id(
+        &mut self,
+        id: &RailwayCompanyId,
+    ) -> Result<Option<RailwayCompany>, DomainError> {
+        sqlx::query_as::<_, RailwayCompanyRow>(select_companies!("WHERE id = ?1"))
+            .bind(id.as_ref())
+            .fetch_optional(&mut *self.executor)
+            .await?
+            .map(RailwayCompany::try_from)
+            .transpose()
+    }
+
+    async fn insert<'a>(
+        &mut self,
+        id: &RailwayCompanyId,
+        name: &str,
+        country_code: Option<&'a str>,
+    ) -> Result<(), DomainError> {
+        sqlx::query(
+            "INSERT INTO railway_companies (id, name, country_code, is_custom) \
+             VALUES (?1, ?2, ?3, 1)",
+        )
+        .bind(id.as_ref())
+        .bind(name)
+        .bind(country_code)
+        .execute(&mut *self.executor)
+        .await
+        .map_err(name_conflict)?;
+        Ok(())
+    }
+
+    async fn update<'a>(
+        &mut self,
+        id: &RailwayCompanyId,
+        name: &str,
+        country_code: Option<&'a str>,
+    ) -> Result<(), DomainError> {
+        sqlx::query(
+            "UPDATE railway_companies \
+             SET name = ?2, country_code = ?3, updated_at = CURRENT_TIMESTAMP WHERE id = ?1",
+        )
+        .bind(id.as_ref())
+        .bind(name)
+        .bind(country_code)
+        .execute(&mut *self.executor)
+        .await
+        .map_err(name_conflict)?;
+        Ok(())
+    }
+
+    async fn delete(&mut self, id: &RailwayCompanyId) -> Result<(), DomainError> {
+        sqlx::query("DELETE FROM railway_companies WHERE id = ?1")
+            .bind(id.as_ref())
+            .execute(&mut *self.executor)
+            .await?;
+        Ok(())
     }
 
     async fn set_favourite(

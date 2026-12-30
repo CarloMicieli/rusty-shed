@@ -95,14 +95,14 @@ pub async fn get_manufacturer_logos(
     get_manufacturer_logos_inner(&state).await
 }
 
-fn normalize_optional(value: Option<String>) -> Option<String> {
+pub(super) fn normalize_optional(value: Option<String>) -> Option<String> {
     value
         .map(|v| v.trim().to_string())
         .filter(|v| !v.is_empty())
 }
 
 /// The upper case code of a country, or `None` when it is blank.
-fn country_code(value: Option<String>) -> Result<Option<String>, CommandError> {
+pub(super) fn country_code(value: Option<String>) -> Result<Option<String>, CommandError> {
     normalize_optional(value)
         .map(|code| parse_country_code(&code).map(|country| country.alpha2().to_string()))
         .transpose()

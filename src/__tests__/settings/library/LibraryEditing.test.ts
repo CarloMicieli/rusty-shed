@@ -4,10 +4,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const commands = vi.hoisted(() => ({
   getManufacturers: vi.fn(),
-  getRailwayCompanies: () => Promise.resolve([]),
+  getRailwayCompanies: vi.fn(),
   getSellers: vi.fn(),
   createManufacturer: vi.fn(),
   updateManufacturer: vi.fn(),
+  createRailwayCompany: vi.fn(),
+  updateRailwayCompany: vi.fn(),
+  deleteRailwayCompany: vi.fn(),
   updateSeller: vi.fn()
 }));
 const toaster = vi.hoisted(() => ({ success: vi.fn(), signal: vi.fn() }));
@@ -47,6 +50,7 @@ describe('editing the library', () => {
       maker('roco', 'Roco')
     ]);
     commands.getSellers.mockResolvedValue([]);
+    commands.getRailwayCompanies.mockResolvedValue([]);
   });
 
   it('does not say that the entity will be selected, as there is no form to select it in', async () => {
@@ -120,6 +124,54 @@ describe('editing the library', () => {
     expect(form.getByLabelText('Name')).toHaveValue('ACME 2');
     expect(toaster.success).not.toHaveBeenCalled();
     expect(screen.getAllByText('ACME').length).toBeGreaterThan(0);
+  });
+
+  it('adds, changes and deletes a railway company of the user', async () => {
+    const company = (name: string, countryCode: string | null) => ({
+      id: 'trn:railway-company:up',
+      name,
+      countryCode,
+      isFavourite: false,
+      isCustom: true,
+      usageCount: 0
+    });
+    const user = userEvent.setup();
+    render(LibraryHarness, { tab: 'railwayCompanies' });
+
+    commands.createRailwayCompany.mockResolvedValue(company('UP', 'US'));
+    commands.getRailwayCompanies.mockResolvedValue([company('UP', 'US')]);
+    await user.click(screen.getByRole('button', { name: 'Add New' }));
+    let form = within(await screen.findByRole('dialog', { name: 'Add Railway Company' }));
+    expect(form.queryByLabelText('Website')).not.toBeInTheDocument();
+    await user.type(form.getByLabelText('Name'), ' UP ');
+    await user.click(form.getByLabelText('Country'));
+    await user.click(await screen.findByRole('button', { name: /United States \(US\)/ }));
+    await user.click(form.getByRole('button', { name: 'Save' }));
+    await screen.findAllByText('UP');
+    expect(commands.createRailwayCompany).toHaveBeenCalledExactlyOnceWith({
+      name: 'UP',
+      countryCode: 'US'
+    });
+
+    commands.updateRailwayCompany.mockResolvedValue(company('Union Pacific', 'US'));
+    commands.getRailwayCompanies.mockResolvedValue([company('Union Pacific', 'US')]);
+    form = await openEditor(user, 'UP');
+    await user.clear(form.getByLabelText('Name'));
+    await user.type(form.getByLabelText('Name'), 'Union Pacific');
+    await user.click(form.getByRole('button', { name: 'Update' }));
+    await screen.findAllByText('Union Pacific');
+    expect(commands.updateRailwayCompany).toHaveBeenCalledExactlyOnceWith(
+      'trn:railway-company:up',
+      { name: 'Union Pacific', countryCode: 'US' }
+    );
+
+    commands.deleteRailwayCompany.mockResolvedValue(null);
+    commands.getRailwayCompanies.mockResolvedValue([]);
+    await user.click(screen.getAllByRole('button', { name: 'Delete Union Pacific' })[0]);
+    const question = within(await screen.findByRole('alertdialog'));
+    await user.click(question.getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(screen.queryByText('Union Pacific')).not.toBeInTheDocument());
+    expect(commands.deleteRailwayCompany).toHaveBeenCalledExactlyOnceWith('trn:railway-company:up');
   });
 
   it('does not send a website that is not an address', async () => {

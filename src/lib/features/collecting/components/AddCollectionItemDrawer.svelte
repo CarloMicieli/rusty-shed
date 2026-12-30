@@ -41,7 +41,7 @@
   import { getPrototypeLibrary } from '#lib/features/prototypes/index.ts';
   import { NewModelFormOptions } from './CollectionFormStates.svelte';
   import ModelSearchSection from './ModelSearchSection.svelte';
-  import { QuickAddEntityForm } from '#lib/features/quick-add/index.ts';
+  import { QuickAddEntityForm, type QuickAddEntity } from '#lib/features/quick-add/index.ts';
 
   const collectionState = getCollectionContext();
   const prototypeLibrary = getPrototypeLibrary();
@@ -271,7 +271,7 @@
     quickAddDirty = false;
   }
 
-  function handleQuickAddSuccess(entity: Manufacturer | Seller) {
+  function handleQuickAddSuccess(entity: QuickAddEntity) {
     if (quickAddTarget === 'seller') {
       const created = entity as Seller;
       const nextSeller: SellerView = {

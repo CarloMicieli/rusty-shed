@@ -87,6 +87,12 @@ pub struct RailwayCompanyRow {
 
     /// Whether the user chose this railway company as a favourite.
     pub is_favourite: bool,
+
+    /// Whether the user added this railway company.
+    pub is_custom: bool,
+
+    /// How many prototypes and liveries it has.
+    pub usage_count: i64,
 }
 
 /// Row mapping for railway model queries with language-resolved text.

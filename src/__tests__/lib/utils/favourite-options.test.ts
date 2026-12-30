@@ -57,7 +57,9 @@ describe('railwayCompanyOptions', () => {
       countryCode,
       isFavourite,
       registeredCompanyName: null,
-      periodOfActivity: null
+      periodOfActivity: null,
+      isCustom: false,
+      usageCount: 0
     });
     const options = railwayCompanyOptions([
       company('1', 'DB', 'DE', false),

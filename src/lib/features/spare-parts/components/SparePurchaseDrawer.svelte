@@ -5,7 +5,7 @@
   import ShoppingCart from '@lucide/svelte/icons/shopping-cart';
   import { defaults, superForm } from 'sveltekit-superforms';
   import { zod4 as zod } from 'sveltekit-superforms/adapters';
-  import type { Manufacturer, Seller, SparePurchaseView } from '#lib/bindings.ts';
+  import type { SparePurchaseView } from '#lib/bindings.ts';
   import { DatePickerInput } from '#lib/components/index.ts';
   import {
     DrawerFooter,
@@ -18,7 +18,7 @@
     QuickAddShell
   } from '#lib/components/drawer/index.ts';
   import { PurchaseLoadingState } from '#lib/features/accessories/index.ts';
-  import { QuickAddEntityForm } from '#lib/features/quick-add/index.ts';
+  import { QuickAddEntityForm, type QuickAddEntity } from '#lib/features/quick-add/index.ts';
   import { regionalManager } from '#lib/state/regional.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
   import {
@@ -121,7 +121,7 @@
     sellerDirty = false;
   }
 
-  function handleSellerSaved({ id, name }: Manufacturer | Seller) {
+  function handleSellerSaved({ id, name }: QuickAddEntity) {
     options.addSeller({ id, name });
     $form.sellerId = id;
     sellerOpen = false;

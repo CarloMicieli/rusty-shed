@@ -47,7 +47,8 @@ describe('Library', () => {
 
   for (const [tab, kind] of [
     ['Sellers', 'seller'],
-    ['Manufacturers', 'manufacturer']
+    ['Manufacturers', 'manufacturer'],
+    ['Railway companies', 'railway company']
   ]) {
     it(`creates, renames and deletes a ${kind}`, async () => {
       const created = `E2E New ${kind}`;
