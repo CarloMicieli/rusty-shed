@@ -1,9 +1,12 @@
 <script lang="ts">
-  import type { Category } from '#lib/bindings.ts';
+  import type { Category, CatalogueModelView_Serialize } from '#lib/bindings.ts';
   import { EpochPicker, FormInput, FormPrice, FormSelect } from '#lib/components/drawer/index.ts';
+  import type { SelectOption } from '#lib/types/select-option.ts';
   import * as m from '#lib/paraglide/messages.js';
-  import type { PurchaseItemForm } from '#lib/schemas/purchase-form.ts';
-  import { categoryOptions } from '#lib/utils/enum-options.ts';
+  import { ownScale, type PurchaseItemForm } from '#lib/schemas/purchase-form.ts';
+  import type { CatalogueModel } from '#lib/utils/catalogue-extras.ts';
+  import { CatalogueModelLookup } from '#lib/features/collecting/index.ts';
+  import { categoryOptions, powerMethodOptions, scaleOptions } from '#lib/utils/enum-options.ts';
   import { manufacturerOptions, type ManufacturerChoice } from '#lib/utils/favourite-options.ts';
 
   interface Props {
@@ -15,6 +18,7 @@
     manufacturers: ManufacturerChoice[];
     disabled: boolean;
     onAddManufacturer: () => void;
+    onCatalogueFound: (model: CatalogueModelView_Serialize, catalogue: CatalogueModel) => void;
   }
 
   let {
@@ -24,8 +28,21 @@
     errorFor,
     manufacturers,
     disabled,
-    onAddManufacturer
+    onAddManufacturer,
+    onCatalogueFound
   }: Props = $props();
+
+  const own = $derived.by(() => {
+    const values = ownScale(item);
+    const labelOf = (options: SelectOption[], value: string) =>
+      options.find((option) => option.value === value)?.label ?? value;
+    return (
+      values && {
+        scale: labelOf(scaleOptions(), values.scale),
+        powerMethod: labelOf(powerMethodOptions(), values.powerMethod)
+      }
+    );
+  });
 </script>
 
 <div class="grid grid-cols-1 items-start gap-3 sm:grid-cols-2">
@@ -51,6 +68,20 @@
     {disabled}
     required
   />
+  <div class="space-y-1 sm:col-span-2">
+    <CatalogueModelLookup
+      manufacturerId={item.manufacturerId}
+      productCode={item.productCode}
+      catalogue={item.catalogue}
+      hasDetails={!!item.description.trim() || !!item.category || !!item.epoch}
+      {disabled}
+      warnsWithoutVehicles
+      onFound={onCatalogueFound}
+    />
+    {#if own}
+      <p class="text-xs text-muted-foreground">{m.purchase_item_own_scale(own)}</p>
+    {/if}
+  </div>
   <div class="sm:col-span-2">
     <FormInput
       id={`${id}-description`}

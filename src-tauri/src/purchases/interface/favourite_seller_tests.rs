@@ -56,7 +56,7 @@ async fn record_tracks(state: &AppState, seller: Option<&str>, count: usize) {
 
 async fn record(state: &AppState, seller: Option<&str>, items: Vec<Value>) {
     let purchase = json!({
-        "sellerId": seller, "purchaseDate": "2025-06-01", "lang": "en", "items": items,
+        "sellerId": seller, "purchaseDate": "2025-06-01", "items": items,
     });
     record_purchase_inner(state, args(purchase))
         .await

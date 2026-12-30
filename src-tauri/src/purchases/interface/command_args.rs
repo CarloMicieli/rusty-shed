@@ -1,12 +1,10 @@
 use crate::accessories::domain::railway_tracks::{TrackId, TrackInventoryId};
 use crate::accessories::domain::scenery_kits::{SceneryId, SceneryInventoryId};
-use crate::catalog::domain::manufacturer::ManufacturerId;
-use crate::catalog::domain::railway_model::{Category, Epoch, PowerMethod};
-use crate::catalog::domain::scale::Scale;
+use crate::catalog::interface::SimplifiedRailwayModelArgs;
 use crate::collecting::application::AcquisitionItemInput;
 use crate::core::domain::currency::validate_currency_code;
 use crate::core::domain::validation::{MAX_COUNT, validate_not_future_date};
-use crate::core::domain::{Currency, Language, MonetaryAmount};
+use crate::core::domain::{Currency, MonetaryAmount};
 use crate::core::infrastructure::error::CommandError;
 use crate::dcc_management::domain::DecoderId;
 use crate::maintenance::domain::SpareProductId;
@@ -26,9 +24,6 @@ pub struct RecordPurchaseArgs {
     pub seller_id: Option<String>,
     #[garde(custom(validate_not_future_date))]
     pub purchase_date: NaiveDate,
-    /// The language the descriptions of new railway models are written in.
-    #[garde(skip)]
-    pub lang: Language,
     #[garde(length(min = 1), dive)]
     pub items: Vec<PurchaseItemArgs>,
 }
@@ -37,7 +32,7 @@ pub struct RecordPurchaseArgs {
 #[derive(Debug, Clone, Deserialize, specta::Type, Validate)]
 #[serde(tag = "type", rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum PurchaseItemArgs {
-    RailwayModel(#[garde(dive)] RailwayModelPurchaseArgs),
+    RailwayModel(#[garde(dive)] Box<RailwayModelPurchaseArgs>),
     Decoder(#[garde(dive)] DecoderItemArgs),
     Publication(#[garde(dive)] PublicationItemArgs),
     Track(#[garde(dive)] TrackItemArgs),
@@ -47,38 +42,10 @@ pub enum PurchaseItemArgs {
 
 /// A railway model, added to the catalogue when it is not there yet.
 #[derive(Debug, Clone, Deserialize, specta::Type, Validate)]
-#[garde(allow_unvalidated)]
 #[serde(rename_all = "camelCase")]
 pub struct RailwayModelPurchaseArgs {
-    #[garde(
-        length(min = 1),
-        custom(crate::catalog::domain::manufacturer::validate_manufacturer_id)
-    )]
-    pub manufacturer_id: String,
-    #[garde(length(min = 1, max = 20))]
-    pub product_code: String,
-    #[garde(length(min = 1, max = 500))]
-    pub description: String,
-    #[garde(
-        length(min = 1),
-        custom(crate::catalog::domain::railway_model::category::validate_category)
-    )]
-    pub category: String,
-    #[garde(
-        length(min = 1),
-        custom(crate::catalog::domain::scale::scale::validate_scale)
-    )]
-    pub scale: String,
-    #[garde(
-        length(min = 1, max = 10),
-        custom(crate::catalog::domain::railway_model::epoch::validate_epoch)
-    )]
-    pub epoch: String,
-    #[garde(
-        length(min = 1),
-        custom(crate::catalog::domain::railway_model::power_method::validate_power_method)
-    )]
-    pub power_method: String,
+    #[garde(dive)]
+    pub railway_model: SimplifiedRailwayModelArgs,
     /// Price in cents; 0 means no price recorded. Must be >= 0.
     #[garde(range(min = 0))]
     pub price_amount: i64,
@@ -160,7 +127,6 @@ impl TryFrom<RecordPurchaseArgs> for RecordPurchaseInput {
                 .transpose()
                 .map_err(|_| CommandError::validation_field("seller_id", "invalid"))?,
             purchase_date: args.purchase_date,
-            lang: args.lang,
             items: args
                 .items
                 .into_iter()
@@ -175,7 +141,9 @@ impl TryFrom<PurchaseItemArgs> for PurchaseItem {
 
     fn try_from(args: PurchaseItemArgs) -> Result<Self, Self::Error> {
         Ok(match args {
-            PurchaseItemArgs::RailwayModel(item) => Self::RailwayModel(item.try_into()?),
+            PurchaseItemArgs::RailwayModel(item) => {
+                Self::RailwayModel(Box::new((*item).try_into()?))
+            }
             PurchaseItemArgs::Decoder(item) => Self::Decoder {
                 decoder_id: item.decoder_id,
                 quantity: item.quantity.into(),
@@ -210,26 +178,11 @@ impl TryFrom<RailwayModelPurchaseArgs> for AcquisitionItemInput {
     type Error = CommandError;
 
     fn try_from(item: RailwayModelPurchaseArgs) -> Result<Self, Self::Error> {
-        let invalid = |field: &str| CommandError::validation_field(field, "invalid");
+        let currency = Currency::from_code(&item.price_currency)
+            .map_err(|_| CommandError::validation_field("price_currency", "invalid"))?;
         Ok(Self {
-            manufacturer_id: ManufacturerId::try_from(item.manufacturer_id.as_str())
-                .map_err(|_| invalid("manufacturer_id"))?,
-            category: item
-                .category
-                .parse::<Category>()
-                .map_err(|_| invalid("category"))?,
-            scale: Scale::try_from(item.scale.as_str()).map_err(|_| invalid("scale"))?,
-            power_method: item
-                .power_method
-                .parse::<PowerMethod>()
-                .map_err(|_| invalid("power_method"))?,
-            price: MonetaryAmount::new(
-                item.price_amount,
-                Currency::from_code(&item.price_currency).map_err(|_| invalid("price_currency"))?,
-            ),
-            product_code: item.product_code,
-            description: item.description,
-            epoch: Epoch(item.epoch),
+            railway_model: item.railway_model.try_into()?,
+            price: MonetaryAmount::new(item.price_amount, currency),
         })
     }
 }

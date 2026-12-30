@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import * as m from '#lib/paraglide/messages.js';
-import type { CatalogueExtras, NewPrototype, PurchaseFormState } from '../types/AddModelFormTypes';
+import type { NewPrototype, PurchaseFormState } from '../types/AddModelFormTypes';
+import type { CatalogueExtras } from '#lib/utils/catalogue-extras.ts';
 import type { RollingStockCategory, RollingStockDetails_Serialize } from '#lib/bindings.ts';
 import {
   currencySchema,

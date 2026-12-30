@@ -18,13 +18,15 @@ use crate::collecting::application::{
 };
 use crate::collecting::domain::{CollectionItemId, CollectionUowExt, PurchaseInfoId};
 use crate::core::domain::domain_error::DomainError;
-use crate::core::domain::{Currency, IdProvider, Language, MonetaryAmount};
+use crate::core::domain::{Currency, IdProvider, MonetaryAmount};
 use crate::dcc_management::application::{AddDecoderPurchaseUseCase, DecoderPurchaseInput};
 use crate::dcc_management::domain::{DccManagementUowExt, DecoderId, DecoderPurchaseId};
 use crate::maintenance::application::spare_parts::AddSparePurchase;
 use crate::maintenance::domain::{
     SparePartsUowExt, SpareProductId, SparePurchaseDetails, SparePurchaseId,
 };
+use crate::prototypes::domain::livery::LiveryUowExt;
+use crate::prototypes::domain::prototype::PrototypeUowExt;
 use crate::publications::application::PurchasePublicationUseCase;
 use crate::publications::domain::{PublicationId, PublicationPurchase, PublicationsUowExt};
 use crate::purchases::domain::{PurchaseKind, PurchaseValuesUowExt};
@@ -38,15 +40,13 @@ use chrono::NaiveDate;
 pub struct RecordPurchaseInput {
     pub seller_id: Option<SellerId>,
     pub purchase_date: NaiveDate,
-    /// The language the descriptions of new railway models are written in.
-    pub lang: Language,
     pub items: Vec<PurchaseItem>,
 }
 
 /// One product of a purchase, with only what differs from the others.
 #[derive(Debug, Clone)]
 pub enum PurchaseItem {
-    RailwayModel(AcquisitionItemInput),
+    RailwayModel(Box<AcquisitionItemInput>),
     Decoder {
         decoder_id: DecoderId,
         quantity: i64,
@@ -83,9 +83,9 @@ pub enum PurchaseItem {
 impl PurchaseItem {
     /// The currency the item was paid in, if its price is known.
     fn currency(&self) -> Option<Currency> {
-        match self {
-            Self::RailwayModel(AcquisitionItemInput { price, .. })
-            | Self::Publication { price, .. }
+        let price = match self {
+            Self::RailwayModel(model) => &model.price,
+            Self::Publication { price, .. }
             | Self::Track { price, .. }
             | Self::Scenery { price, .. }
             | Self::Decoder {
@@ -93,8 +93,9 @@ impl PurchaseItem {
             }
             | Self::SparePart {
                 unit_price: price, ..
-            } => (price.amount > 0).then_some(price.currency),
-        }
+            } => price,
+        };
+        (price.amount > 0).then_some(price.currency)
     }
 }
 
@@ -123,6 +124,8 @@ impl RecordPurchase {
     where
         U: CollectionUowExt
             + RailwayModelUowExt
+            + PrototypeUowExt
+            + LiveryUowExt
             + DccManagementUowExt
             + PublicationsUowExt
             + TracksInventoryUowExt
@@ -142,7 +145,6 @@ impl RecordPurchase {
         let RecordPurchaseInput {
             seller_id,
             purchase_date,
-            lang,
             items,
         } = input;
         if items.is_empty() {
@@ -154,7 +156,7 @@ impl RecordPurchase {
         for item in items {
             match item {
                 // The collection is saved once for all of them
-                PurchaseItem::RailwayModel(model) => models.push(model),
+                PurchaseItem::RailwayModel(model) => models.push(*model),
                 PurchaseItem::Decoder {
                     decoder_id,
                     quantity,
@@ -256,7 +258,6 @@ impl RecordPurchase {
             let input = RecordAcquisitionInput {
                 seller_id: seller_id.clone(),
                 purchase_date,
-                lang,
                 items: models,
             };
             let ids = RecordAcquisition::execute(

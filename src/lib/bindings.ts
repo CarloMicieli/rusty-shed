@@ -5531,9 +5531,27 @@ export type PurchaseInfo_Serialize =
 { kind: "preOrdered"; data: PreOrderInfo_Serialize };
 
 /**  One product of a purchase; the seller and the date are those of the purchase. */
-export type PurchaseItemArgs = {
+export type PurchaseItemArgs = PurchaseItemArgs_Serialize | PurchaseItemArgs_Deserialize;
+
+/**  One product of a purchase; the seller and the date are those of the purchase. */
+export type PurchaseItemArgs_Deserialize = {
 	type: "RAILWAY_MODEL",
-} & RailwayModelPurchaseArgs | {
+} & RailwayModelPurchaseArgs_Deserialize | {
+	type: "DECODER",
+} & DecoderItemArgs | {
+	type: "PUBLICATION",
+} & PublicationItemArgs | {
+	type: "TRACK",
+} & TrackItemArgs | {
+	type: "SCENERY",
+} & SceneryItemArgs | {
+	type: "SPARE_PART",
+} & SparePartItemArgs;
+
+/**  One product of a purchase; the seller and the date are those of the purchase. */
+export type PurchaseItemArgs_Serialize = {
+	type: "RAILWAY_MODEL",
+} & RailwayModelPurchaseArgs_Serialize | {
 	type: "DECODER",
 } & DecoderItemArgs | {
 	type: "PUBLICATION",
@@ -5849,14 +5867,20 @@ export type RailwayModelManufacturer = {
 };
 
 /**  A railway model, added to the catalogue when it is not there yet. */
-export type RailwayModelPurchaseArgs = {
-	manufacturerId: string,
-	productCode: string,
-	description: string,
-	category: string,
-	scale: string,
-	epoch: string,
-	powerMethod: string,
+export type RailwayModelPurchaseArgs = RailwayModelPurchaseArgs_Serialize | RailwayModelPurchaseArgs_Deserialize;
+
+/**  A railway model, added to the catalogue when it is not there yet. */
+export type RailwayModelPurchaseArgs_Deserialize = {
+	railwayModel: SimplifiedRailwayModelArgs_Deserialize,
+	/**  Price in cents; 0 means no price recorded. Must be >= 0. */
+	priceAmount: number,
+	/**  ISO 4217 currency code (3 characters). */
+	priceCurrency: string,
+};
+
+/**  A railway model, added to the catalogue when it is not there yet. */
+export type RailwayModelPurchaseArgs_Serialize = {
+	railwayModel: SimplifiedRailwayModelArgs_Serialize,
 	/**  Price in cents; 0 means no price recorded. Must be >= 0. */
 	priceAmount: number,
 	/**  ISO 4217 currency code (3 characters). */
@@ -6024,9 +6048,7 @@ export type RecordPurchaseArgs_Deserialize = {
 	/**  Required when there are decoders or spare parts. */
 	sellerId?: string | null,
 	purchaseDate: string,
-	/**  The language the descriptions of new railway models are written in. */
-	lang: Language,
-	items: PurchaseItemArgs[],
+	items: PurchaseItemArgs_Deserialize[],
 };
 
 /**  Command argument with products of different kinds bought together. */
@@ -6034,9 +6056,7 @@ export type RecordPurchaseArgs_Serialize = {
 	/**  Required when there are decoders or spare parts. */
 	sellerId: string | null,
 	purchaseDate: string,
-	/**  The language the descriptions of new railway models are written in. */
-	lang: Language,
-	items: PurchaseItemArgs[],
+	items: PurchaseItemArgs_Serialize[],
 };
 
 /**

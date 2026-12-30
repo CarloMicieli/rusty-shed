@@ -11,11 +11,12 @@
   interface Props {
     manufacturerId: string | null;
     productCode: string;
+    disabled?: boolean;
     /** Applies the model to the form; false when the user keeps their own details */
     onFound: (model: CatalogueModelView_Serialize) => boolean;
   }
 
-  let { manufacturerId, productCode, onFound }: Props = $props();
+  let { manufacturerId, productCode, disabled = false, onFound }: Props = $props();
 
   const lookup = new CatalogueLookupState(() => ({ manufacturerId, productCode }));
   const outcome = $derived(lookup.outcome);
@@ -28,7 +29,7 @@
     type="button"
     variant="outline"
     size="sm"
-    disabled={!lookup.canLookUp || lookup.isLoading}
+    disabled={disabled || !lookup.canLookUp || lookup.isLoading}
     onclick={() => void lookup.lookUp(onFound)}
   >
     {#if lookup.isLoading}

@@ -1,4 +1,5 @@
 import { getLocalTimeZone, today } from '@internationalized/date';
+import type { CatalogueModel } from '#lib/utils/catalogue-extras.ts';
 import { describe, expect, it } from 'vitest';
 import {
   itemAmount,
@@ -137,29 +138,70 @@ describe('purchaseErrors', () => {
 
 describe('toRecordPurchaseArgs', () => {
   it('sends what the items share once', () => {
-    const args = toRecordPurchaseArgs(form([model()], { sellerId: '' }), 'it');
-    expect(args).toMatchObject({ sellerId: null, purchaseDate: '2026-01-15', lang: 'it' });
+    const args = toRecordPurchaseArgs(form([model()], { sellerId: '' }));
+    expect(args).toMatchObject({ sellerId: null, purchaseDate: '2026-01-15' });
   });
 
   it('sends the models with the shared scale and power method', () => {
     const items = [model({ productCode: ' 1 ', price: 20000 }), model({ price: null })];
-    const args = toRecordPurchaseArgs(form(items, { currency: 'GBP' }), 'en');
+    const args = toRecordPurchaseArgs(form(items, { currency: 'GBP' }));
     expect(args.items).toEqual([
       {
         type: 'RAILWAY_MODEL',
-        manufacturerId: 'trn:manufacturer:roco',
-        productCode: '1',
-        description: 'Diesel locomotive',
-        category: 'LOCOMOTIVES',
-        scale: 'H0',
-        epoch: 'IV',
-        powerMethod: 'DC',
+        railwayModel: {
+          manufacturerId: 'trn:manufacturer:roco',
+          productCode: '1',
+          description: { en: 'Diesel locomotive', de: null, fr: null, it: null },
+          category: 'LOCOMOTIVES',
+          scale: 'H0',
+          epoch: 'IV',
+          powerMethod: 'DC',
+          details: undefined,
+          deliveryDate: null,
+          availabilityStatus: null,
+          rollingStocks: []
+        },
         priceAmount: 20000,
         priceCurrency: 'GBP'
       },
       // Without a price
-      expect.objectContaining({ productCode: '37858', priceAmount: 0 })
+      expect.objectContaining({
+        railwayModel: expect.objectContaining({ productCode: '37858' }) as unknown,
+        priceAmount: 0
+      })
     ]);
+  });
+
+  it('sends what the catalogue knows, until the model is another', () => {
+    const catalogue: CatalogueModel = {
+      manufacturerId: 'trn:manufacturer:roco',
+      productCode: '37858',
+      description: 'Diesel locomotive',
+      descriptions: { en: 'Diesel locomotive', it: 'Locomotiva diesel', de: null, fr: null },
+      details: { en: 'With sound', it: null, de: null, fr: null },
+      deliveryDate: '2026',
+      availabilityStatus: 'AVAILABLE',
+      rollingStocks: [
+        { prototype: { kind: 'existing', id: 'trn:prototype:br-218' }, roadNumber: '218 001-1' }
+      ],
+      incompleteCount: 0
+    };
+    const own = { scale: 'N', powerMethod: 'AC' } as const;
+    const items = [model({ catalogue, own }), model({ catalogue, own, productCode: '1' })];
+    const [found, other] = toRecordPurchaseArgs(form(items)).items;
+
+    expect(found).toMatchObject({
+      railwayModel: {
+        ...own,
+        description: catalogue.descriptions,
+        details: catalogue.details,
+        deliveryDate: '2026',
+        rollingStocks: catalogue.rollingStocks
+      }
+    });
+    expect(other).toMatchObject({
+      railwayModel: { scale: 'H0', powerMethod: 'DC', deliveryDate: null, rollingStocks: [] }
+    });
   });
 
   it('sends the total of tracks and scenery, and the unit price of the others', () => {
@@ -168,7 +210,7 @@ describe('toRecordPurchaseArgs', () => {
     );
     const unit = { amount: 500, currency: 'EUR' };
     const total = { amount: 1500, currency: 'EUR' };
-    expect(toRecordPurchaseArgs(form(items), 'en').items).toEqual([
+    expect(toRecordPurchaseArgs(form(items)).items).toEqual([
       { type: 'DECODER', decoderId: 'product', quantity: 3, unitPrice: unit },
       { type: 'PUBLICATION', publicationId: 'product', price: unit },
       { type: 'TRACK', inventoryId: 'inventory', trackId: 'product', quantity: 3, price: total },

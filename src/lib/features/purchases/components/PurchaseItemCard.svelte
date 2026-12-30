@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { ComponentProps } from 'svelte';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import Copy from '@lucide/svelte/icons/copy';
   import Trash2 from '@lucide/svelte/icons/trash-2';
@@ -37,6 +38,8 @@
     onAddManufacturer: () => void;
     onAddProduct: () => void;
     onAddInventory: () => void;
+    /** Fills in a railway model */
+    onCatalogueFound: ComponentProps<typeof PurchaseModelFields>['onCatalogueFound'];
   }
 
   let {
@@ -54,7 +57,8 @@
     onRemove,
     onAddManufacturer,
     onAddProduct,
-    onAddInventory
+    onAddInventory,
+    onCatalogueFound
   }: Props = $props();
 
   const id = $derived(`purchase-item-${index + 1}`);
@@ -181,6 +185,7 @@
             manufacturers={options.manufacturers}
             {disabled}
             {onAddManufacturer}
+            {onCatalogueFound}
           />
         {:else}
           <!-- Another kind gets fields of its own, rather than the text typed for the old one -->

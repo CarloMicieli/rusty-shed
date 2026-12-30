@@ -148,10 +148,9 @@ describe('Collection', () => {
     try {
       const field = $('//main//dt[normalize-space()="Box Condition"]/..//*[@role="button"]');
       await field.waitForExist();
-      // Just above the navigation bar, once the page has stopped growing
-      let settled = 0;
-      await browser.waitUntil(async () => {
-        const distance = await browser.execute(
+      // Just above the navigation bar. Returns how far it was from there.
+      const placeField = async () =>
+        browser.execute(
           (element) => {
             let page = element.parentElement;
             while (!/auto|scroll/.test(getComputedStyle(page).overflowY)) page = page.parentElement;
@@ -162,7 +161,9 @@ describe('Collection', () => {
           },
           await field
         );
-        settled = distance < 2 ? settled + 1 : 0;
+      let settled = 0;
+      await browser.waitUntil(async () => {
+        settled = (await placeField()) < 2 ? settled + 1 : 0;
         return settled === 3;
       });
       await browser.execute((element) => element.click(), await field);
@@ -185,6 +186,8 @@ describe('Collection', () => {
         );
       await browser
         .waitUntil(async () => {
+          // The page may still grow a little
+          await placeField();
           const { menu, field, bar } = await measure();
           const isFieldInSight = field.bottom <= bar.top && bar.top - field.bottom < 40;
           return (

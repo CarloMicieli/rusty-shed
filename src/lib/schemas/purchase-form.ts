@@ -3,13 +3,17 @@ import { z } from 'zod';
 import type {
   Category,
   Currency,
-  Language,
   PowerMethod,
-  PurchaseItemArgs,
-  RecordPurchaseArgs,
+  PurchaseItemArgs_Deserialize,
+  RecordPurchaseArgs_Deserialize,
   Scale
 } from '#lib/bindings.ts';
 import * as m from '#lib/paraglide/messages.js';
+import {
+  catalogueArgs,
+  catalogueExtrasFor,
+  type CatalogueModel
+} from '#lib/utils/catalogue-extras.ts';
 import { MAX_COUNT, purchaseDateSchema } from './common';
 
 export const PURCHASE_KINDS = [
@@ -19,7 +23,7 @@ export const PURCHASE_KINDS = [
   'TRACK',
   'SCENERY',
   'SPARE_PART'
-] as const satisfies PurchaseItemArgs['type'][];
+] as const satisfies PurchaseItemArgs_Deserialize['type'][];
 
 export type PurchaseKind = (typeof PURCHASE_KINDS)[number];
 
@@ -42,6 +46,10 @@ export interface PurchaseItemForm {
   description: string;
   category: Category | '';
   epoch: string | null;
+  /** Set by a catalogue lookup */
+  catalogue: CatalogueModel | null;
+  /** Those of the catalogue, when they differ from what the other models share */
+  own: Pick<PurchaseForm, 'scale' | 'powerMethod'> | null;
 }
 
 export interface PurchaseForm {
@@ -67,7 +75,9 @@ export function newPurchaseItem(kind: PurchaseKind = 'RAILWAY_MODEL'): PurchaseI
     productCode: '',
     description: '',
     category: '',
-    epoch: null
+    epoch: null,
+    catalogue: null,
+    own: null
   };
 }
 
@@ -82,6 +92,11 @@ export function newPurchaseForm(
     powerMethod: defaults.powerMethod ?? '',
     items: [newPurchaseItem()]
   };
+}
+
+/** The scale and the power method of a model that differ from the shared ones */
+export function ownScale(item: PurchaseItemForm): PurchaseItemForm['own'] {
+  return catalogueExtrasFor(item) ? item.own : null;
 }
 
 /** Publications are bought one at a time, and so are models: each has its own place */
@@ -172,7 +187,7 @@ export function purchaseErrors(form: PurchaseForm): PurchaseErrors {
 function toItemArgs(
   item: PurchaseItemForm,
   { currency, scale, powerMethod }: PurchaseForm
-): PurchaseItemArgs {
+): PurchaseItemArgs_Deserialize {
   const quantity = item.quantity ?? 0;
   const unitPrice = { amount: item.price ?? 0, currency };
   // Tracks and scenery keep the whole amount paid
@@ -181,13 +196,14 @@ function toItemArgs(
     case 'RAILWAY_MODEL':
       return {
         type: item.kind,
-        manufacturerId: item.manufacturerId,
-        productCode: item.productCode.trim(),
-        description: item.description.trim(),
-        category: item.category,
-        scale,
-        epoch: item.epoch ?? '',
-        powerMethod,
+        railwayModel: {
+          manufacturerId: item.manufacturerId,
+          productCode: item.productCode.trim(),
+          category: item.category,
+          epoch: item.epoch ?? '',
+          ...(ownScale(item) ?? { scale, powerMethod }),
+          ...catalogueArgs(item)
+        },
         // Zero means that the price is not known
         priceAmount: item.price ?? 0,
         priceCurrency: currency
@@ -218,11 +234,10 @@ function toItemArgs(
 }
 
 /** The arguments of a valid form */
-export function toRecordPurchaseArgs(form: PurchaseForm, lang: Language): RecordPurchaseArgs {
+export function toRecordPurchaseArgs(form: PurchaseForm): RecordPurchaseArgs_Deserialize {
   return {
     sellerId: form.sellerId || null,
     purchaseDate: form.purchaseDate,
-    lang,
     items: form.items.map((item) => toItemArgs(item, form))
   };
 }

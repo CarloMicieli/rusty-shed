@@ -1,9 +1,10 @@
 <script lang="ts">
-  import { getLocale } from '#lib/paraglide/runtime.js';
   import * as m from '#lib/paraglide/messages.js';
   import Heart from '@lucide/svelte/icons/heart';
   import { settingsState } from '#lib/state/settings.svelte.ts';
-  import type { Manufacturer } from '#lib/bindings.ts';
+  import type { CatalogueModelView_Serialize, Manufacturer } from '#lib/bindings.ts';
+  import { catalogueArgs, type CatalogueModel } from '#lib/utils/catalogue-extras.ts';
+  import { CatalogueModelLookup } from '#lib/features/collecting/index.ts';
   import {
     DrawerShell,
     DrawerHeader,
@@ -60,6 +61,8 @@
   }
 
   let isSubmitting = $state(false);
+  /** Not in the form: Superforms refuses the `prototype` of its vehicles as a key */
+  let catalogue = $state.raw<CatalogueModel | null>(null);
   let asyncError = $state<string | null>(null);
   let quickAddOpen = $state(false);
   let formElement: HTMLFormElement | undefined = $state();
@@ -89,6 +92,7 @@
   $effect.pre(() => {
     if (open) {
       asyncError = null;
+      catalogue = null;
       // Only opening starts afresh: creating a list reads the wishlists again while saving
       reset({ data: untrack(makeInitial) });
     }
@@ -107,6 +111,24 @@
   });
 
   onMount(() => void manufacturers.load());
+
+  const hasDetails = $derived.by(() => {
+    const { description, category, epoch, scale, powerMethod } = $form;
+    const initial = makeInitial();
+    return (
+      !!description.trim() ||
+      !!category ||
+      !!epoch ||
+      scale !== initial.scale ||
+      powerMethod !== initial.powerMethod
+    );
+  });
+
+  function handleCatalogueFound(model: CatalogueModelView_Serialize, found: CatalogueModel) {
+    const { description, category, scale, powerMethod, epoch } = model;
+    $form = { ...$form, description, category, scale, powerMethod, epoch };
+    catalogue = found;
+  }
 
   function resetAndClose() {
     onClose();
@@ -146,12 +168,11 @@
         railwayModel: {
           manufacturerId,
           productCode,
-          description: { [getLocale()]: $form.description.trim() },
           category,
           scale: $form.scale,
           epoch,
           powerMethod: $form.powerMethod,
-          rollingStocks: []
+          ...catalogueArgs({ ...$form, catalogue })
         },
         wishlistId: $form.wishlistId,
         priority: $form.priority,
@@ -248,7 +269,18 @@
           onQuickAddManufacturer={() => {
             if (!quickAddOpen) quickAddOpen = true;
           }}
-        />
+        >
+          {#snippet lookup()}
+            <CatalogueModelLookup
+              manufacturerId={$form.manufacturerId}
+              productCode={$form.productCode}
+              {catalogue}
+              {hasDetails}
+              disabled={isSubmitting}
+              onFound={handleCatalogueFound}
+            />
+          {/snippet}
+        </ModelInfoSection>
 
         <!-- Section 3: Wishlist Preferences -->
         <WishlistPreferencesSection

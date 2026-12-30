@@ -4,29 +4,12 @@
  */
 
 import type {
-  AvailabilityStatus,
   Currency,
-  LocalizedText_Serialize,
   RollingStockCategory,
   RollingStockDetails_Serialize,
   ServiceLevel
 } from '#lib/bindings.ts';
-
-/**
- * What the catalogue says about a model beyond the fields of the form.
- * It only applies to the manufacturer and product code it was retrieved for.
- */
-export interface CatalogueExtras {
-  manufacturerId: string;
-  productCode: string;
-  /** The text the form was filled in with */
-  description: string;
-  /** The same text in every language the catalogue has it in */
-  descriptions: LocalizedText_Serialize;
-  details: LocalizedText_Serialize;
-  deliveryDate: string | null;
-  availabilityStatus: AvailabilityStatus | null;
-}
+import type { CatalogueExtras } from '#lib/utils/catalogue-extras.ts';
 
 // Superforms only finds the errors of a field in a type, not in an interface
 

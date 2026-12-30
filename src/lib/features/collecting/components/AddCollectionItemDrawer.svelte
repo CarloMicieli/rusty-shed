@@ -22,9 +22,8 @@
     RollingStockFormEntry,
     PurchaseFormState
   } from '#lib/features/collecting/types/AddModelFormTypes.ts';
+  import { catalogueExtrasFor, descriptionTexts } from '#lib/utils/catalogue-extras.ts';
   import {
-    catalogueExtrasFor,
-    descriptionTexts,
     emptyRollingStock,
     toFormFields,
     toRollingStockInput

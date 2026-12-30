@@ -5,7 +5,14 @@
   import { SvelteSet } from 'svelte/reactivity';
   import Plus from '@lucide/svelte/icons/plus';
   import ShoppingBag from '@lucide/svelte/icons/shopping-bag';
-  import type { Manufacturer, PowerMethod, Scale, Seller } from '#lib/bindings.ts';
+  import type {
+    CatalogueModelView_Serialize,
+    Manufacturer,
+    PowerMethod,
+    Scale,
+    Seller
+  } from '#lib/bindings.ts';
+  import type { CatalogueModel } from '#lib/utils/catalogue-extras.ts';
   import { Button } from '#lib/components/index.ts';
   import {
     DrawerFooter,
@@ -37,7 +44,6 @@
     type PurchaseItemForm
   } from '#lib/schemas/purchase-form.ts';
   import { getErrorMessage } from '#lib/shared/domain/index.ts';
-  import { localeState } from '#lib/state/locale.svelte.ts';
   import { toaster } from '#lib/toaster.ts';
   import { focusFirstError } from '#lib/utils/first-error.ts';
   import PurchaseItemCard from './components/PurchaseItemCard.svelte';
@@ -136,6 +142,28 @@
     if (!expanded.delete(uid)) expanded.add(uid);
   }
 
+  /** Fills in a model. The scale is shared, so other models keep theirs. */
+  function handleCatalogueFound(
+    item: PurchaseItemForm,
+    model: CatalogueModelView_Serialize,
+    catalogue: CatalogueModel
+  ) {
+    const { scale, powerMethod, description, category, epoch } = model;
+    const { values } = form;
+    const isOnlyModel = !values.items.some(
+      ({ uid, kind }) => uid !== item.uid && kind === 'RAILWAY_MODEL'
+    );
+    if (isOnlyModel) Object.assign(values, { scale, powerMethod });
+    const isShared = values.scale === scale && values.powerMethod === powerMethod;
+    Object.assign(item, {
+      description,
+      category,
+      epoch,
+      catalogue,
+      own: isShared ? null : { scale, powerMethod }
+    });
+  }
+
   /** Chooses the product that was just created */
   async function handleProductCreated(id: string) {
     const item = target;
@@ -194,9 +222,7 @@
       return;
     }
     isSaving = true;
-    const result = await options.record(
-      toRecordPurchaseArgs(form.values, localeState.activeLocale)
-    );
+    const result = await options.record(toRecordPurchaseArgs(form.values));
     isSaving = false;
     if (!result.ok) {
       // What was entered stays, so that it can be corrected and saved again
@@ -269,6 +295,7 @@
             onAddManufacturer={() => create('MANUFACTURER', item.uid)}
             onAddProduct={() => create('PRODUCT', item.uid)}
             onAddInventory={() => create('INVENTORY', item.uid)}
+            onCatalogueFound={(model, catalogue) => handleCatalogueFound(item, model, catalogue)}
           />
         {/each}
       </ol>

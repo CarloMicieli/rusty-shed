@@ -1,6 +1,10 @@
 use crate::catalog::domain::railway_model::RailwayModelUowExt;
 use crate::catalog::domain::railway_model::{MockRailwayModelRepository, RailwayModelRepository};
 use crate::collecting::domain::{CollectionRepository, CollectionUowExt, MockCollectionRepository};
+use crate::prototypes::domain::livery::{LiveryRepository, LiveryUowExt, MockLiveryRepository};
+use crate::prototypes::domain::prototype::{
+    MockPrototypeRepository, PrototypeRepository, PrototypeUowExt,
+};
 use std::collections::VecDeque;
 
 #[derive(Default)]
@@ -43,5 +47,18 @@ impl RailwayModelUowExt for FakeUow {
                 .pop_front()
                 .expect("railway repo queue exhausted"),
         )
+    }
+}
+
+/// No test here has vehicles, so any call fails
+impl PrototypeUowExt for FakeUow {
+    fn prototype_repository(&mut self) -> Box<dyn PrototypeRepository + '_> {
+        Box::new(MockPrototypeRepository::new())
+    }
+}
+
+impl LiveryUowExt for FakeUow {
+    fn livery_repository(&mut self) -> Box<dyn LiveryRepository + '_> {
+        Box::new(MockLiveryRepository::new())
     }
 }

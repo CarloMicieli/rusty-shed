@@ -1,4 +1,4 @@
-import { $, browser, expect } from '@wdio/globals';
+import { $, $$, browser, expect } from '@wdio/globals';
 import {
   buttonIn,
   chooseAction,
@@ -45,6 +45,8 @@ describe('Wishlists', () => {
     });
     const category = drawer.$('.//label[normalize-space()="Category *"]');
     await select(await category.getAttribute('for'), 'Locomotives');
+    // Those of the new list are above the epochs, and one may slide in just before the click
+    await browser.waitUntil(async () => (await $$('[data-sonner-toast]').length) === 0);
     await press(drawer.$('.//button[normalize-space()="IV"]'));
 
     // At the end of the form, where the footer would cover the message
