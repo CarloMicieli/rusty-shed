@@ -273,6 +273,23 @@ describe('routes/+layout.svelte', () => {
     );
   });
 
+  it('raises the header while the page is scrolled', async () => {
+    mockSuccessfulStartup();
+    const { container } = render(Layout, { children: createChildrenSnippet() });
+    await screen.findByTestId('layout-slot');
+    const isRaised = () => container.querySelector('[data-scrolled] > header') !== null;
+    const page = container.querySelector('main > div')!;
+    expect(isRaised()).toBe(false);
+
+    page.scrollTop = 40;
+    await fireEvent.scroll(page);
+    expect(isRaised()).toBe(true);
+
+    page.scrollTop = 0;
+    await fireEvent.scroll(page);
+    expect(isRaised()).toBe(false);
+  });
+
   it('tells why the collection could not be loaded', async () => {
     collectionState.error = { kind: 'database', message: 'locked', retryable: true };
     mockSuccessfulStartup();

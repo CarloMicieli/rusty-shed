@@ -46,6 +46,25 @@ describe('Navigation', () => {
     await dialog('Add purchase').waitForExist({ reverse: true });
   });
 
+  it('starts each page from its top, with the header at rest', async () => {
+    const scrollPage = (top) =>
+      browser.execute((value) => {
+        const scroller = document.querySelector('main > div');
+        if (value !== undefined) scroller.scrollTop = value;
+        return scroller.scrollTop;
+      }, top);
+    const raised = $('[data-scrolled] > header');
+    await goTo('/settings');
+    await $('//main//button[@role="tab"][normalize-space()="Preferences"]').waitForExist();
+    await expect(raised).not.toBeExisting();
+    expect(await scrollPage(200)).toBeGreaterThan(0);
+    await raised.waitForExist();
+
+    await goTo('/dashboard');
+    await raised.waitForExist({ reverse: true });
+    expect(await scrollPage()).toBe(0);
+  });
+
   it('opens a page of the More menu with the keyboard', async () => {
     await goTo('/dashboard');
     const more = $(sidebarMore);
