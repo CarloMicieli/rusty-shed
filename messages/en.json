@@ -1460,6 +1460,7 @@
   "scenery_scale": "Scale",
   "scenery_scale_neutral": "Neutral (no scale)",
   "scenery_scale_placeholder": "Choose a scale",
+  "scenery_scale_hint": "Choose Neutral for materials such as grass or ballast.",
   "scenery_stock": "In stock",
   "scenery_show_details": "Show details",
   "scenery_product_create": "New product",

@@ -17,6 +17,8 @@
     icon?: Component<{ size?: number; class?: string }>;
     disabled?: boolean;
     error?: string;
+    /** Help below the field, where an error takes its place */
+    hint?: string;
     required?: boolean;
     id?: string;
     /** Optional custom rendering for each list item */
@@ -41,6 +43,7 @@
     icon,
     disabled = false,
     error,
+    hint,
     required,
     id,
     item,
@@ -53,7 +56,7 @@
   const selectedOption = $derived(options.find((o) => o.value === value));
   const componentId = $props.id();
   const fieldId = $derived(id ?? `drawer-select-${componentId}`);
-  const describedBy = $derived(error ? `${fieldId}-error` : undefined);
+  const describedBy = $derived(error ? `${fieldId}-error` : hint ? `${fieldId}-hint` : undefined);
 </script>
 
 <div class="space-y-1">
@@ -131,5 +134,7 @@
   </div>
   {#if error}
     <p id={`${fieldId}-error`} class="text-xs text-destructive">{error}</p>
+  {:else if hint}
+    <p id={`${fieldId}-hint`} class="text-xs text-muted-foreground">{hint}</p>
   {/if}
 </div>

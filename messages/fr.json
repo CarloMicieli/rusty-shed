@@ -1460,6 +1460,7 @@
   "scenery_scale": "Échelle",
   "scenery_scale_neutral": "Neutre (sans échelle)",
   "scenery_scale_placeholder": "Choisissez une échelle",
+  "scenery_scale_hint": "Choisissez Neutre pour des matériaux comme l'herbe ou le ballast.",
   "scenery_stock": "En stock",
   "scenery_show_details": "Afficher les détails",
   "scenery_product_create": "Nouveau produit",

@@ -1460,6 +1460,7 @@
   "scenery_scale": "Maßstab",
   "scenery_scale_neutral": "Neutral (kein Maßstab)",
   "scenery_scale_placeholder": "Maßstab auswählen",
+  "scenery_scale_hint": "Wählen Sie Neutral für Materialien wie Gras oder Schotter.",
   "scenery_stock": "Vorhanden",
   "scenery_show_details": "Details anzeigen",
   "scenery_product_create": "Neues Produkt",
