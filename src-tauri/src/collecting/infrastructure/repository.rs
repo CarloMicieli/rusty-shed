@@ -6,7 +6,8 @@ use crate::collecting::domain::{
 };
 use crate::collecting::domain::{CollectionItemId, CollectionSummary};
 use crate::collecting::domain::{
-    CollectionItemUpdate, CollectionRepository, CollectionUowExt, UpdateCollectionItemInput,
+    CollectionItemUpdate, CollectionRepository, CollectionUowExt, SaleTerms,
+    UpdateCollectionItemInput,
 };
 use crate::collecting::infrastructure::database;
 use crate::collecting::infrastructure::entities::{OwnedRollingStockRow, PurchaseInfoRow};
@@ -387,6 +388,64 @@ impl<'conn> SqliteCollectionRepository<'conn> {
         }
     }
 
+    /// Corrects the sale of a sold item. Without a sale, the item is back in the collection.
+    async fn update_sale(
+        &mut self,
+        collection_item_id: &CollectionItemId,
+        sale: Option<&SaleTerms>,
+    ) -> Result<(), DomainError> {
+        let is_sold = sqlx::query_scalar::<_, bool>(
+            "SELECT purchase_type = 'SOLD' FROM purchase_infos WHERE collection_item_id = ?1",
+        )
+        .bind(collection_item_id)
+        .fetch_optional(&mut *self.executor)
+        .await
+        .with_domain_context("Error checking the sale of an item")?;
+        if is_sold != Some(true) {
+            return Err(DomainError::NotFound {
+                id: crate::core::domain::ErrorId::generate(),
+                resource: "Sale".to_string(),
+                identifier: collection_item_id.to_string(),
+            });
+        }
+
+        match sale {
+            Some(sale) => {
+                self.update_purchase_info_sale(
+                    collection_item_id,
+                    sale.sale_date,
+                    &sale.sale_price,
+                    sale.buyer_id.as_ref().map(ToString::to_string),
+                )
+                .await?;
+            }
+            None => {
+                sqlx::query(
+                    r#"UPDATE purchase_infos
+                          SET purchase_type = 'PURCHASED',
+                              sale_date = NULL,
+                              sale_price_amount = NULL,
+                              sale_price_currency = NULL,
+                              buyer_id = NULL
+                        WHERE collection_item_id = ?1"#,
+                )
+                .bind(collection_item_id)
+                .execute(&mut *self.executor)
+                .await
+                .with_domain_context("Error undoing the sale of an item")?;
+            }
+        }
+        // A sold item leaves the collection on the day of the sale
+        self.update_collection_item_field(
+            collection_item_id,
+            "removed_date",
+            sale.map(|sale| sale.sale_date),
+        )
+        .await?;
+        self.refresh_collection_derived_data(&CollectionId::default())
+            .await
+    }
+
     async fn update_purchase_info_sale(
         &mut self,
         collection_item_id: &CollectionItemId,
@@ -707,6 +766,10 @@ impl<'conn> CollectionRepository for SqliteCollectionRepository<'conn> {
                     *expected_date,
                 )
                 .await?;
+            }
+            CollectionItemUpdate::Sale(sale) => {
+                self.update_sale(&input.collection_item_id, sale.as_ref())
+                    .await?;
             }
             CollectionItemUpdate::AddedDate(added_date) => {
                 self.update_collection_item_field(

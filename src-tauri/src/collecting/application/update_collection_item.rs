@@ -9,8 +9,8 @@ pub struct UpdateCollectionItem;
 impl UpdateCollectionItem {
     /// Execute a single-field update for an existing collection item.
     ///
-    /// The purchase date of a sold item can't be moved after its sale, and the deposit of a
-    /// pre-order can't be higher than its total price.
+    /// The purchase date of a sold item can't be after its sale, and the deposit of a pre-order
+    /// can't be higher than its total price.
     #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
     pub async fn execute<U>(
         unit_of_work: &mut U,
@@ -25,6 +25,12 @@ impl UpdateCollectionItem {
                 let dates = repo.find_purchase_dates(&input.collection_item_id).await?;
                 if let Some(dates) = dates {
                     dates.check_purchase_date(*purchase_date)?;
+                }
+            }
+            CollectionItemUpdate::Sale(Some(sale)) => {
+                let dates = repo.find_purchase_dates(&input.collection_item_id).await?;
+                if let Some(dates) = dates {
+                    dates.check_sale_date(sale.sale_date)?;
                 }
             }
             CollectionItemUpdate::Preorder {

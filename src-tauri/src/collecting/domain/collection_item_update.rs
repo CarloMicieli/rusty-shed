@@ -26,6 +26,8 @@ pub enum CollectionItemUpdate {
         /// Expected delivery date, if there is one.
         expected_date: Option<NaiveDate>,
     },
+    /// Correct the sale of a sold item, or undo it.
+    Sale(Option<SaleTerms>),
     /// Update or clear added date on collection item.
     AddedDate(Option<NaiveDate>),
     /// Update or clear free-form notes on collection item.
@@ -36,6 +38,17 @@ pub enum CollectionItemUpdate {
     ModelCondition(Option<ModelCondition>),
     /// Update or clear box condition on collection item.
     BoxCondition(Option<BoxCondition>),
+}
+
+/// When, for how much and to whom an item was sold.
+#[derive(Debug, Clone)]
+pub struct SaleTerms {
+    /// Date of the sale.
+    pub sale_date: NaiveDate,
+    /// Price obtained.
+    pub sale_price: MonetaryAmount,
+    /// Who bought the item, when it is recorded.
+    pub buyer_id: Option<SellerId>,
 }
 
 /// Input for the update-collection-item use case.
