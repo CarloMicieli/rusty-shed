@@ -10,7 +10,7 @@
   import * as m from '#lib/paraglide/messages.js';
   import { Badge } from '#lib/components/ui/badge/index.ts';
   import { getWishlistContext } from '#lib/features/wishlists/index.ts';
-  import { PRIMARY_ITEMS, SECONDARY_ITEMS } from './navigation/config';
+  import { MORE_MENU_GROUPS, PRIMARY_ITEMS, SECONDARY_ITEMS } from './navigation/config';
   import { isActive, isMoreButtonActive } from './navigation/utils';
   import type { NavigationItem } from './navigation/types';
   import AddMenu from './navigation/AddMenu.svelte';
@@ -27,8 +27,7 @@
   const trailingItems = PRIMARY_ITEMS.slice(2);
 
   // The sidebar footer holds Settings and Debug on desktop; on mobile this menu is the only way in
-  const moreItems = $derived<NavigationItem[]>([
-    ...SECONDARY_ITEMS,
+  const appItems = $derived<NavigationItem[]>([
     {
       id: 'settings',
       label: () => m.app_settings(),
@@ -53,7 +52,7 @@
   let addMenuOpen = $state(false);
   let moreMenuOpen = $state(false);
 
-  const moreActive = $derived(isMoreButtonActive(moreItems, pathname));
+  const moreActive = $derived(isMoreButtonActive([...SECONDARY_ITEMS, ...appItems], pathname));
 
   function addWishlistItem() {
     if (!wishlistService.wishlists.length) void wishlistService.fetchWishlists();
@@ -150,5 +149,10 @@
     onLogMaintenance={() => drawers.logMaintenance()}
   />
 
-  <MoreMenu open={moreMenuOpen} onClose={() => (moreMenuOpen = false)} items={moreItems} />
+  <MoreMenu
+    open={moreMenuOpen}
+    onClose={() => (moreMenuOpen = false)}
+    groups={MORE_MENU_GROUPS}
+    {appItems}
+  />
 </div>
