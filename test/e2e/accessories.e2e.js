@@ -15,7 +15,7 @@ import {
 
 /** Creates the first inventory, from the empty page */
 async function createInventory(title, name) {
-  const drawer = await openDialog('//main//button[normalize-space()="Create Inventory"]', title);
+  const drawer = await openDialog('//main//button[normalize-space()="Create inventory"]', title);
   await $('#inventory-name').setValue(name);
   await press(buttonIn(drawer, 'Create'));
   await drawer.waitForExist({ reverse: true });
@@ -65,14 +65,14 @@ describe('Accessories', () => {
 
   it('counts the pieces of track', async () => {
     await goTo('/accessories/tracks');
-    await createInventory('Create Track Inventory', 'E2E Tracks');
+    await createInventory('Create track inventory', 'E2E Tracks');
     const drawer = await openDialog(
-      '//main//button[normalize-space()="Add First Piece"]',
-      'Add Track Purchase'
+      '//main//button[normalize-space()="Add first piece"]',
+      'Add track purchase'
     );
     await pick('track-product-select', 'E2E straight');
     await fill({ '#purchase-quantity': '4', '#purchase-price': '3.00' });
-    await press(buttonIn(drawer, 'Add Purchase'));
+    await press(buttonIn(drawer, 'Add purchase'));
     await drawer.waitForExist({ reverse: true });
 
     const quantity = '//main//button[starts-with(@aria-label, "Edit quantities: E2E straight")]';
@@ -113,7 +113,7 @@ describe('Accessories', () => {
     const drawer = dialog('Add scenery purchase');
     await pick('scenery-purchase-product', 'E2E station');
     await fill({ '#scenery-purchase-quantity': '2', '#scenery-purchase-price': '25.00' });
-    await press(buttonIn(drawer, 'Add Purchase'));
+    await press(buttonIn(drawer, 'Add purchase'));
     await drawer.waitForExist({ reverse: true });
 
     const quantity = '//main//button[starts-with(@aria-label, "Change stock: E2E station")]';

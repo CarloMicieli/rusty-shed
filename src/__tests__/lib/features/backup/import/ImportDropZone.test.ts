@@ -47,9 +47,9 @@ describe('ImportDropZone.svelte', () => {
     expect(screen.getByText('Supported formats: .zip, .tar.gz')).toBeInTheDocument();
   });
 
-  it('renders "Select File" button', () => {
+  it('renders "Select file" button', () => {
     render(ImportDropZone, { props: { importer } });
-    expect(screen.getByRole('button', { name: 'Select File' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Select file' })).toBeInTheDocument();
   });
 
   it('has role="button" on the drop zone container', () => {
@@ -98,7 +98,7 @@ describe('ImportDropZone.svelte', () => {
   it('calls open() dialog when clicked', async () => {
     vi.mocked(open).mockResolvedValue('/home/user/backup.zip');
     render(ImportDropZone, { props: { importer } });
-    const btn = screen.getByRole('button', { name: 'Select File' });
+    const btn = screen.getByRole('button', { name: 'Select file' });
 
     await fireEvent.click(btn);
 
@@ -115,7 +115,7 @@ describe('ImportDropZone.svelte', () => {
   it('does not call onFileSelected when dialog is cancelled', async () => {
     vi.mocked(open).mockResolvedValue(null);
     render(ImportDropZone, { props: { importer } });
-    const btn = screen.getByRole('button', { name: 'Select File' });
+    const btn = screen.getByRole('button', { name: 'Select file' });
 
     await fireEvent.click(btn);
 

@@ -43,7 +43,7 @@ async function renderDialog(fileName = 'photo.png') {
       onCancel
     }
   });
-  const confirm = await screen.findByRole('button', { name: 'Apply Crop' });
+  const confirm = await screen.findByRole('button', { name: 'Apply crop' });
   await waitFor(() => expect(confirm).toBeEnabled());
   return confirm;
 }

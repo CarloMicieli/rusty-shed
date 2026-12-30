@@ -137,7 +137,7 @@ describe('routes/spare-parts/+page.svelte', () => {
 
   it('shows the total and the pieces of a purchase before saving it', async () => {
     await renderPage();
-    await chooseAction('Close couplers', 'Add Purchase');
+    await chooseAction('Close couplers', 'Add purchase');
     const drawer = await dialog('Add spare parts purchase');
     await fireEvent.input(await drawer.findByLabelText(/Packages/), { target: { value: '2' } });
     const price = drawer.getByLabelText(/Price per package/);
@@ -146,10 +146,10 @@ describe('routes/spare-parts/+page.svelte', () => {
     expect(await drawer.findByText('Total: €16.00 · Pieces added: 100')).toBeInTheDocument();
 
     // It is not required
-    expect(drawer.getByLabelText('Seller')).toHaveTextContent('No vendor specified');
+    expect(drawer.getByLabelText('Seller')).toHaveTextContent('No seller specified');
     await fireEvent.click(drawer.getByLabelText('Seller'));
     await fireEvent.click(await screen.findByRole('button', { name: 'Shop' }));
-    await fireEvent.click(drawer.getByRole('button', { name: 'Add Purchase' }));
+    await fireEvent.click(drawer.getByRole('button', { name: 'Add purchase' }));
     await waitFor(() =>
       expect(commands.addSparePurchase).toHaveBeenCalledExactlyOnceWith({
         spareProductId: 'close',

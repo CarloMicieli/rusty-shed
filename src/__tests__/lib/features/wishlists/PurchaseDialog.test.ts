@@ -10,7 +10,7 @@ vi.mock('#lib/paraglide/messages.js', () => ({
   currency_label: () => 'Currency',
   purchase_currency_hint: () => 'Converted',
   error_exchange_rate_unreachable: () => 'No exchange rate',
-  purchase_dialog_title: () => 'Record Purchase',
+  purchase_dialog_title: () => 'Record purchase',
   input_invalid_amount: () => 'This is not a valid amount',
   purchase_dialog_price_label: () => 'Price Paid',
   purchase_dialog_price_placeholder: () => '0.00',
@@ -44,7 +44,7 @@ vi.mock('#lib/paraglide/messages.js', () => ({
   purchase_dialog_box_condition_original_worn: () => 'Original – Worn',
   purchase_dialog_box_condition_replacement_box: () => 'Replacement Box',
   purchase_dialog_box_condition_no_box: () => 'No Box',
-  purchase_dialog_submit: () => 'Record Purchase',
+  purchase_dialog_submit: () => 'Record purchase',
   purchase_dialog_cancel: () => 'Cancel',
   purchase_dialog_error_price_required: () => 'Price is required',
   purchase_dialog_error_future_date_forbidden: () => 'Purchase date cannot be in the future',
@@ -131,10 +131,10 @@ describe('PurchaseDialog.svelte', () => {
     });
   });
 
-  it('shows "Record Purchase" title', async () => {
+  it('shows "Record purchase" title', async () => {
     render(PurchaseDialog, { props: baseProps });
     await waitFor(() => {
-      expect(screen.getAllByText('Record Purchase').length).toBeGreaterThan(0);
+      expect(screen.getAllByText('Record purchase').length).toBeGreaterThan(0);
     });
   });
 

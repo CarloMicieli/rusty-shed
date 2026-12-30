@@ -210,7 +210,7 @@ describe('QuickAddEntityForm', () => {
     const { container } = render(QuickAddShellHarness, {
       props: {
         open: true,
-        title: 'Add Manufacturer',
+        title: 'Add manufacturer',
         onDismiss
       }
     });
@@ -248,7 +248,7 @@ describe('QuickAddEntityForm', () => {
     render(QuickAddShellHarness, {
       props: {
         open: true,
-        title: 'Add Manufacturer',
+        title: 'Add manufacturer',
         onDismiss: vi.fn()
       }
     });

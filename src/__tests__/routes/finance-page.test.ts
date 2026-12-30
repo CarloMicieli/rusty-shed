@@ -242,7 +242,7 @@ describe('routes/finance/+page.svelte', () => {
     expect(card(`Spent in ${year - 1}`)).toHaveTextContent('€42.00');
     expect(screen.getByText(`There was no budget in ${year - 1}.`)).toBeInTheDocument();
     expect(screen.queryByRole('columnheader', { name: 'Remaining' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Add Extra Budget' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add extra budget' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Set up budget' })).not.toBeInTheDocument();
   });
 
@@ -284,7 +284,7 @@ describe('routes/finance/+page.svelte', () => {
   it('adds an extra to a month, in the currency of the budget', async () => {
     settingsState.settings.currency = 'USD';
     await renderPage();
-    await click('Add Extra Budget');
+    await click('Add extra budget');
     await enterAmount('20');
     await fireEvent.input(screen.getByRole('textbox', { name: /Reason/ }), {
       target: { value: ' Gift ' }
@@ -305,7 +305,7 @@ describe('routes/finance/+page.svelte', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     commands.addExtraBudget.mockRejectedValue({ DatabaseError: { message: 'locked' } });
     await renderPage();
-    await click('Add Extra Budget');
+    await click('Add extra budget');
     await enterAmount('20');
     await click('Save');
     const drawer = within(screen.getByRole('dialog'));

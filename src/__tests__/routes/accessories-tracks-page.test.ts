@@ -302,7 +302,7 @@ describe('routes/accessories/tracks/+page.svelte', () => {
 
   it('asks before it deletes an inventory, then opens the next one', async () => {
     await renderPage();
-    await chooseAction('More actions', 'Delete Inventory');
+    await chooseAction('More actions', 'Delete inventory');
     const dialog = await screen.findByRole('alertdialog');
     expect(commands.deleteRailwayTrackInventory).not.toHaveBeenCalled();
     commands.getRailwayTrackInventories.mockResolvedValue([listItem('yard', 'Yard')]);
@@ -315,19 +315,19 @@ describe('routes/accessories/tracks/+page.svelte', () => {
 
   it('selects a product right after it was created in the purchase drawer', async () => {
     await renderPage();
-    await fireEvent.click(screen.getByRole('button', { name: 'Add Purchase' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Add purchase' }));
     await fireEvent.click(await screen.findByTitle('Create new product'));
 
     commands.createRailwayTrackProduct.mockResolvedValue('trn:track:new');
     commands.getRailwayTrackProducts.mockResolvedValue([
       makeTrackItem('new', 0, 0, 'Brand new turnout').track_product
     ]);
-    const dialog = within(await screen.findByRole('dialog', { name: 'Create Track Product' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Create track product' }));
     await chooseManufacturer(dialog, 'Roco');
     await fireEvent.input(dialog.getByLabelText(/Product Code/), { target: { value: 'new' } });
     await fireEvent.input(dialog.getByLabelText(/Description/), { target: { value: 'Turnout' } });
     await fireEvent.input(dialog.getByLabelText('Length (mm)'), { target: { value: '111.06' } });
-    await fireEvent.click(dialog.getByRole('button', { name: 'Create Product' }));
+    await fireEvent.click(dialog.getByRole('button', { name: 'Create product' }));
     await waitFor(() =>
       expect(commands.createRailwayTrackProduct).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({
@@ -346,16 +346,16 @@ describe('routes/accessories/tracks/+page.svelte', () => {
 
   it('names every wrong field of a new product, next to it', async () => {
     await renderPage();
-    await fireEvent.click(screen.getByRole('button', { name: 'Add Purchase' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Add purchase' }));
     await fireEvent.click(await screen.findByTitle('Create new product'));
-    const dialog = within(await screen.findByRole('dialog', { name: 'Create Track Product' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Create track product' }));
     // Not even the only manufacturer is chosen for the user
     expect(dialog.getByLabelText(/Manufacturer/)).not.toHaveTextContent('Roco');
 
     await fireEvent.input(dialog.getByLabelText(/Product Code/), { target: { value: 'new' } });
     await fireEvent.input(dialog.getByLabelText('Length (mm)'), { target: { value: '-5' } });
     await fireEvent.input(dialog.getByLabelText('Radius (mm)'), { target: { value: '0' } });
-    await fireEvent.click(dialog.getByRole('button', { name: 'Create Product' }));
+    await fireEvent.click(dialog.getByRole('button', { name: 'Create product' }));
 
     await waitFor(() => expect(dialog.getByLabelText(/Manufacturer/)).toHaveFocus());
     for (const [label, message] of [
@@ -372,19 +372,19 @@ describe('routes/accessories/tracks/+page.svelte', () => {
 
   it('closes only the product dialog on Escape', async () => {
     await renderPage();
-    await fireEvent.click(screen.getByRole('button', { name: 'Add Purchase' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Add purchase' }));
     await fireEvent.click(await screen.findByTitle('Create new product'));
-    const dialog = await screen.findByRole('dialog', { name: 'Create Track Product' });
+    const dialog = await screen.findByRole('dialog', { name: 'Create track product' });
 
     await fireEvent.keyDown(dialog, { key: 'Escape' });
     await waitFor(() => expect(dialog).not.toBeInTheDocument());
-    expect(screen.getByRole('dialog', { name: 'Add Track Purchase' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Add track purchase' })).toBeInTheDocument();
   });
 
   it('opens a purchase for editing with its values filled in', async () => {
     await renderPage();
     await fireEvent.click(screen.getByRole('button', { name: /^Edit purchase: Straight 42410/ }));
-    const drawer = within(await screen.findByRole('dialog', { name: 'Edit Track Purchase' }));
+    const drawer = within(await screen.findByRole('dialog', { name: 'Edit track purchase' }));
 
     expect(await drawer.findByLabelText('Quantity')).toHaveValue(4);
     expect(drawer.getByRole('textbox', { name: 'Total Price' })).toHaveValue('10.00');
@@ -436,8 +436,8 @@ describe('routes/accessories/tracks/+page.svelte', () => {
     it('adds a cropped image and shows it', async () => {
       const details = await openDetails();
       commands.getImage.mockResolvedValue('/models/image.jpg');
-      await fireEvent.click(details.getByRole('button', { name: 'Upload Image' }));
-      const confirm = await screen.findByRole('button', { name: 'Apply Crop' });
+      await fireEvent.click(details.getByRole('button', { name: 'Upload image' }));
+      const confirm = await screen.findByRole('button', { name: 'Apply crop' });
       await waitFor(() => expect(confirm).toBeEnabled());
       await fireEvent.click(confirm);
 
@@ -453,12 +453,12 @@ describe('routes/accessories/tracks/+page.svelte', () => {
     it('asks before it deletes the image', async () => {
       commands.getImage.mockResolvedValue('/models/image.jpg');
       const details = await openDetails();
-      await fireEvent.click(await details.findByRole('button', { name: 'Delete Image' }));
+      await fireEvent.click(await details.findByRole('button', { name: 'Delete image' }));
       const dialog = within(await screen.findByRole('alertdialog'));
       expect(commands.deleteImage).not.toHaveBeenCalled();
-      await fireEvent.click(dialog.getByRole('button', { name: 'Delete Image' }));
+      await fireEvent.click(dialog.getByRole('button', { name: 'Delete image' }));
 
-      expect(await details.findByRole('button', { name: 'Upload Image' })).toBeInTheDocument();
+      expect(await details.findByRole('button', { name: 'Upload image' })).toBeInTheDocument();
       expect(commands.deleteImage).toHaveBeenCalledExactlyOnceWith({
         kind: 'track',
         id: 'trn:track:42410'
@@ -467,7 +467,7 @@ describe('routes/accessories/tracks/+page.svelte', () => {
 
     it('closes only the crop dialog on Escape', async () => {
       const details = await openDetails();
-      await fireEvent.click(details.getByRole('button', { name: 'Upload Image' }));
+      await fireEvent.click(details.getByRole('button', { name: 'Upload image' }));
       const crop = await screen.findByRole('dialog', { name: 'Crop Image' });
       await fireEvent.keyDown(crop, { key: 'Escape' });
       await waitFor(() => expect(crop).not.toBeInTheDocument());
@@ -508,7 +508,7 @@ describe('routes/accessories/tracks/+page.svelte', () => {
       await chooseAction('More actions: Straight 42425', 'Show details');
       const details = await screen.findByRole('dialog', { name: 'Straight 42425' });
       await fireEvent.click(within(details).getByRole('button', { name: 'Edit product' }));
-      const dialog = await screen.findByRole('dialog', { name: 'Edit Track Product' });
+      const dialog = await screen.findByRole('dialog', { name: 'Edit track product' });
       return { details, dialog, form: within(dialog) };
     }
 
@@ -589,7 +589,7 @@ describe('routes/accessories/tracks/+page.svelte', () => {
       await chooseAction('More actions: Straight 42425', 'Show details');
       await fireEvent.click(await screen.findByRole('button', { name: 'Edit product' }));
       await waitFor(() => expect(toaster.error).toHaveBeenCalledOnce());
-      expect(screen.queryByRole('dialog', { name: 'Edit Track Product' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('dialog', { name: 'Edit track product' })).not.toBeInTheDocument();
     });
   });
 });

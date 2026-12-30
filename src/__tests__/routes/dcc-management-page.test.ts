@@ -420,7 +420,7 @@ describe('routes/dcc-management/+page.svelte', () => {
       const price = screen.getByLabelText(/^Unit Price/);
       await fireEvent.input(price, { target: { value: '25' } });
       await fireEvent.blur(price);
-      expect(screen.getByLabelText('Seller')).toHaveTextContent('No vendor specified');
+      expect(screen.getByLabelText('Seller')).toHaveTextContent('No seller specified');
       await save();
       await waitFor(() => expect(changes()).toHaveLength(1));
       expect(changes()[0]).toEqual([
@@ -442,8 +442,8 @@ describe('routes/dcc-management/+page.svelte', () => {
       await openDecoders();
       await fireEvent.click(screen.getByRole('button', { name: /^Edit purchase/ }));
       await waitFor(() => expect(screen.getByLabelText('Seller')).toBeEnabled());
-      await fireEvent.click(screen.getByRole('button', { name: 'Add Seller' }));
-      const quickAdd = within(await screen.findByRole('dialog', { name: 'Add Seller' }));
+      await fireEvent.click(screen.getByRole('button', { name: 'Add seller' }));
+      const quickAdd = within(await screen.findByRole('dialog', { name: 'Add seller' }));
       await fireEvent.input(quickAdd.getByLabelText('Name'), { target: { value: 'Fair' } });
       await fireEvent.click(quickAdd.getByRole('button', { name: 'Save' }));
       await waitFor(() => expect(screen.getByLabelText('Seller')).toHaveTextContent('Fair'));

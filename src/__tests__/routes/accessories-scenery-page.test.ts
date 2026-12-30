@@ -88,7 +88,7 @@ async function chooseAction(menu: string | RegExp, action: string) {
 }
 
 async function openPurchase() {
-  await fireEvent.click(screen.getByRole('button', { name: 'Add Purchase' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Add purchase' }));
   const drawer = await screen.findByRole('dialog', { name: 'Add scenery purchase' });
   await within(drawer).findByLabelText(/Quantity/);
   return within(drawer);
@@ -262,13 +262,13 @@ describe('routes/accessories/scenery/+page.svelte', () => {
     await renderPage();
     await fireEvent.click(screen.getByRole('button', { name: 'Station 110' }));
     const details = within(await screen.findByRole('dialog', { name: 'Station 110' }));
-    await fireEvent.click(details.getByRole('button', { name: 'Add Purchase' }));
+    await fireEvent.click(details.getByRole('button', { name: 'Add purchase' }));
     const drawer = within(await screen.findByRole('dialog', { name: 'Add scenery purchase' }));
     await fireEvent.input(await drawer.findByLabelText(/Quantity/), { target: { value: '3' } });
     const price = drawer.getByLabelText(/Price/);
     await fireEvent.input(price, { target: { value: '19.99' } });
     await fireEvent.blur(price);
-    await fireEvent.click(drawer.getByRole('button', { name: 'Add Purchase' }));
+    await fireEvent.click(drawer.getByRole('button', { name: 'Add purchase' }));
 
     await waitFor(() =>
       expect(commands.addSceneryKitPurchase).toHaveBeenCalledExactlyOnceWith({
@@ -327,7 +327,7 @@ describe('routes/accessories/scenery/+page.svelte', () => {
   it('goes to the first wrong field of a purchase', async () => {
     await renderPage();
     const drawer = await openPurchase();
-    await fireEvent.click(drawer.getByRole('button', { name: 'Add Purchase' }));
+    await fireEvent.click(drawer.getByRole('button', { name: 'Add purchase' }));
     await waitFor(() => expect(drawer.getByLabelText('Product *')).toHaveFocus());
     expect(commands.addSceneryKitPurchase).not.toHaveBeenCalled();
   });
@@ -443,8 +443,8 @@ describe('routes/accessories/scenery/+page.svelte', () => {
     it('adds a cropped image and shows it', async () => {
       const details = await openDetails();
       commands.getImage.mockResolvedValue('/models/image.jpg');
-      await fireEvent.click(details.getByRole('button', { name: 'Upload Image' }));
-      const confirm = await screen.findByRole('button', { name: 'Apply Crop' });
+      await fireEvent.click(details.getByRole('button', { name: 'Upload image' }));
+      const confirm = await screen.findByRole('button', { name: 'Apply crop' });
       await waitFor(() => expect(confirm).toBeEnabled());
       await fireEvent.click(confirm);
 
@@ -460,12 +460,12 @@ describe('routes/accessories/scenery/+page.svelte', () => {
     it('asks before it deletes the image', async () => {
       commands.getImage.mockResolvedValue('/models/image.jpg');
       const details = await openDetails();
-      await fireEvent.click(await details.findByRole('button', { name: 'Delete Image' }));
+      await fireEvent.click(await details.findByRole('button', { name: 'Delete image' }));
       const dialog = within(await screen.findByRole('alertdialog'));
       expect(commands.deleteImage).not.toHaveBeenCalled();
-      await fireEvent.click(dialog.getByRole('button', { name: 'Delete Image' }));
+      await fireEvent.click(dialog.getByRole('button', { name: 'Delete image' }));
 
-      expect(await details.findByRole('button', { name: 'Upload Image' })).toBeInTheDocument();
+      expect(await details.findByRole('button', { name: 'Upload image' })).toBeInTheDocument();
       expect(commands.deleteImage).toHaveBeenCalledExactlyOnceWith({
         kind: 'accessory',
         id: 'trn:scenery:faller:110'
@@ -474,7 +474,7 @@ describe('routes/accessories/scenery/+page.svelte', () => {
 
     it('closes only the crop dialog on Escape', async () => {
       const details = await openDetails();
-      await fireEvent.click(details.getByRole('button', { name: 'Upload Image' }));
+      await fireEvent.click(details.getByRole('button', { name: 'Upload image' }));
       const crop = await screen.findByRole('dialog', { name: 'Crop Image' });
       await fireEvent.keyDown(crop, { key: 'Escape' });
       await waitFor(() => expect(crop).not.toBeInTheDocument());

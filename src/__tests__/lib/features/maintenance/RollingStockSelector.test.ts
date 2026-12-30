@@ -32,7 +32,7 @@ it('offers only vehicles that are still owned', async () => {
     ]
   });
   render(RollingStockSelector, { selectedId: null });
-  await fireEvent.click(await screen.findByRole('button', { name: 'Select Rolling Stock' }));
+  await fireEvent.click(await screen.findByRole('button', { name: 'Select rolling stock' }));
   expect(await screen.findByText(/OWNED/)).toBeInTheDocument();
   expect(screen.queryByText(/DELETED/)).toBeNull();
   expect(screen.queryByText(/SOLD/)).toBeNull();

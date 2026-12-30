@@ -188,14 +188,14 @@ describe('routes/publications/+page.svelte', () => {
   });
 
   describe('cover of a new publication', () => {
-    async function fillFormWithCover(action = 'Apply Crop') {
+    async function fillFormWithCover(action = 'Apply crop') {
       await renderPage();
       await click('Add publication');
       const form = within(await screen.findByRole('dialog', { name: 'Add publication' }));
       await type(form.getByLabelText('Title *'), 'Diesel');
       await type(form.getByLabelText('Author 1'), 'First');
       await type(form.getByLabelText('Publisher *'), 'Ian Allan');
-      await fireEvent.click(form.getByRole('button', { name: 'Upload Image' }));
+      await fireEvent.click(form.getByRole('button', { name: 'Upload image' }));
       const crop = within(await screen.findByRole('dialog', { name: 'Crop Image' }));
       const confirm = crop.getByRole('button', { name: action });
       await waitFor(() => expect(confirm).toBeEnabled());
@@ -241,8 +241,8 @@ describe('routes/publications/+page.svelte', () => {
 
     it('can be removed again without asking', async () => {
       const form = await fillFormWithCover();
-      await fireEvent.click(form.getByRole('button', { name: 'Delete Image' }));
-      await form.findByRole('button', { name: 'Upload Image' });
+      await fireEvent.click(form.getByRole('button', { name: 'Delete image' }));
+      await form.findByRole('button', { name: 'Upload image' });
       await fireEvent.click(form.getByRole('button', { name: 'Save' }));
       await waitFor(() => expect(commands.createPublication).toHaveBeenCalledOnce());
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
