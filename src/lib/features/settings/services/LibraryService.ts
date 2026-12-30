@@ -11,6 +11,7 @@ import type { QuickAddValues } from '#lib/features/quick-add/index.ts';
 import { mapFormToUpdatePayload, mapSellerToForm } from '#lib/services/sellerAdapter.ts';
 import type { SafeResult } from '#lib/shared/domain/index.ts';
 import { safeCmd } from '#lib/shared/services/index.ts';
+import { byName } from '#lib/utils/favourite-options.ts';
 import type { LibraryEntityRow } from '../library-types';
 
 const cleaned = ({ name, websiteUrl, countryCode }: QuickAddValues) => ({
@@ -51,15 +52,17 @@ const sellerRow = (row: SellerView): LibraryEntityRow => ({
 });
 
 export function getManufacturers(): Promise<SafeResult<LibraryEntityRow[]>> {
-  return safeCmd(async () => (await commands.getManufacturers()).map(manufacturerRow));
+  return safeCmd(async () => (await commands.getManufacturers()).map(manufacturerRow).sort(byName));
 }
 
 export function getRailwayCompanies(): Promise<SafeResult<LibraryEntityRow[]>> {
-  return safeCmd(async () => (await commands.getRailwayCompanies()).map(railwayCompanyRow));
+  return safeCmd(async () =>
+    (await commands.getRailwayCompanies()).map(railwayCompanyRow).sort(byName)
+  );
 }
 
 export function getSellers(): Promise<SafeResult<LibraryEntityRow[]>> {
-  return safeCmd(async () => (await commands.getSellers()).map(sellerRow));
+  return safeCmd(async () => (await commands.getSellers()).map(sellerRow).sort(byName));
 }
 
 export function updateManufacturer(
