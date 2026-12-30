@@ -1791,6 +1791,10 @@ export type CollectionItemUpdateArgs_Deserialize =
 	currency: string,
 	expected_date?: string | null,
 } } |
+/**  Correct the sale of a sold item, or undo it when there is none. */
+{ kind: "sale"; data: {
+	sale?: SaleArgs_Deserialize | null,
+} } |
 /**  Set or clear added date. */
 { kind: "addedDate"; data: {
 	added_date?: string | null,
@@ -1836,6 +1840,10 @@ export type CollectionItemUpdateArgs_Serialize =
 	/**  The currency of both amounts. */
 	currency: string,
 	expected_date: string | null,
+} } |
+/**  Correct the sale of a sold item, or undo it when there is none. */
+{ kind: "sale"; data: {
+	sale: SaleArgs_Serialize | null,
 } } |
 /**  Set or clear added date. */
 { kind: "addedDate"; data: {
@@ -6514,6 +6522,33 @@ export type RollingStockView_Serialize = {
 	dccInterface: DccInterface | null,
 	control: Control | null,
 	isDummy: boolean,
+};
+
+/**  The sale of a collection item. */
+export type SaleArgs = SaleArgs_Serialize | SaleArgs_Deserialize;
+
+/**  The sale of a collection item. */
+export type SaleArgs_Deserialize = {
+	/**  The date the item was sold. */
+	saleDate: string,
+	/**  The sale amount in minor units. */
+	amount: number,
+	/**  The currency of the amount. */
+	currency: string,
+	/**  Who bought the item. */
+	buyerId?: string | null,
+};
+
+/**  The sale of a collection item. */
+export type SaleArgs_Serialize = {
+	/**  The date the item was sold. */
+	saleDate: string,
+	/**  The sale amount in minor units. */
+	amount: number,
+	/**  The currency of the amount. */
+	currency: string,
+	/**  Who bought the item. */
+	buyerId: string | null,
 };
 
 /**

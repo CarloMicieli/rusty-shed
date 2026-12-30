@@ -152,6 +152,21 @@ describe('Collection', () => {
     await expect($('//main//button[normalize-space()="Sell Item"]')).not.toBeExisting();
   });
 
+  it('corrects the sale, and then undoes it', async () => {
+    const sale = await openDialog('//main//button[normalize-space()="Edit sale"]', 'Edit sale');
+    await sale.$('input[aria-label="Sale Price"]').setValue('80.00');
+    await press(buttonIn(sale, 'Save'));
+    await sale.waitForExist({ reverse: true });
+    await expect($('main')).toHaveText(expect.stringContaining('€80.00'));
+
+    await pressUntil('//main//button[normalize-space()="Undo sale"]', () =>
+      $('[role="alertdialog"]').isExisting()
+    );
+    await confirm('Undo sale');
+    await expect($('//main//button[normalize-space()="Sell Item"]')).toBeExisting();
+    await expect($('//main//*[normalize-space(text())="Sold"]')).not.toBeExisting();
+  });
+
   for (const [place, productCode] of [
     ['side panel', 'E2E-OOPS-1'],
     ['page of the model', 'E2E-OOPS-2']

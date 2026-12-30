@@ -2,17 +2,24 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 
-const commands = vi.hoisted(() => ({ sellCollectionItem: vi.fn(), getFormationUsages: vi.fn() }));
+const commands = vi.hoisted(() => ({
+  sellCollectionItem: vi.fn(),
+  updateCollectionItem: vi.fn(),
+  getFormationUsages: vi.fn()
+}));
 
 vi.mock('#lib/features/collecting/CollectionState.svelte.ts', async (importOriginal) =>
   (await import('../mocks/collection-context')).withCollectionContext(importOriginal)
 );
 vi.mock('#lib/bindings.ts', () => ({ commands }));
 
+import type { SoldInfo } from '#lib/bindings.ts';
 import SellCollectionItemDialog from '#lib/features/collecting/components/SellCollectionItemDialog.svelte';
 
 /** Opens the dialog as the app does: mounted closed, then opened */
-async function renderDialog(props: { purchaseDate?: string | null; vehicleIds?: string[] } = {}) {
+async function renderDialog(
+  props: { purchaseDate?: string | null; vehicleIds?: string[]; sale?: SoldInfo } = {}
+) {
   const onClose = vi.fn();
   const onSold = vi.fn(() => Promise.resolve());
   const { rerender } = render(SellCollectionItemDialog, {
@@ -108,6 +115,31 @@ describe('SellCollectionItemDialog', () => {
       buyerId: 'buyer-1'
     });
     expect(onSold).toHaveBeenCalledOnce();
+  });
+
+  it('should correct a sale, starting from what is recorded', async () => {
+    commands.updateCollectionItem.mockResolvedValue(null);
+    const { onClose } = await renderDialog({
+      sale: {
+        id: 'purchase-1',
+        purchaseDate: '2026-01-01',
+        purchasePrice: null,
+        saleDate: '2026-02-01',
+        salePrice: { amount: 5000, currency: 'USD' },
+        seller: null,
+        buyer: 'buyer-1'
+      }
+    });
+
+    await enterPrice('70.00');
+    await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    expect(commands.sellCollectionItem).not.toHaveBeenCalled();
+    expect(commands.updateCollectionItem.mock.calls[0][0].update).toEqual({
+      kind: 'sale',
+      data: { sale: { saleDate: '2026-02-01', amount: 7000, currency: 'USD', buyerId: 'buyer-1' } }
+    });
   });
 
   it('should send no buyer when none is chosen', async () => {

@@ -98,6 +98,11 @@ pub enum CollectionItemUpdateArgs {
         currency: String,
         expected_date: Option<NaiveDate>,
     },
+    /// Correct the sale of a sold item, or undo it when there is none.
+    Sale {
+        #[garde(dive)]
+        sale: Option<SaleArgs>,
+    },
     /// Set or clear added date.
     AddedDate {
         #[garde(custom(validate_opt_not_future_date))]
@@ -123,6 +128,25 @@ pub enum CollectionItemUpdateArgs {
         #[garde(custom(validate_opt_box_condition))]
         box_condition: Option<String>,
     },
+}
+
+/// The sale of a collection item.
+#[derive(Debug, Clone, Deserialize, specta::Type, Validate)]
+#[garde(allow_unvalidated)]
+#[serde(rename_all = "camelCase")]
+pub struct SaleArgs {
+    /// The date the item was sold.
+    #[garde(custom(validate_not_future_date))]
+    pub sale_date: NaiveDate,
+    /// The sale amount in minor units.
+    #[garde(range(min = 0))]
+    pub amount: i64,
+    /// The currency of the amount.
+    #[garde(custom(validate_currency_code))]
+    pub currency: String,
+    /// Who bought the item.
+    #[garde(custom(crate::sellers::domain::seller_id::validate_opt_seller_trn))]
+    pub buyer_id: Option<String>,
 }
 
 /// Arguments structure for adding an item to the collection.

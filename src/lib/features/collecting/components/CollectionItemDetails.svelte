@@ -15,6 +15,7 @@
   import CollectionItemConditions from './CollectionItemConditions.svelte';
   import EditPreorderDialog from './EditPreorderDialog.svelte';
   import SellCollectionItemDialog from './SellCollectionItemDialog.svelte';
+  import UndoSaleButton from './UndoSaleButton.svelte';
   import { regionalManager } from '#lib/state/regional.svelte.ts';
   import type {
     Currency,
@@ -82,6 +83,10 @@
     if (!preorderedInfo) return null;
     return Number(preorderedInfo.totalPrice.amount) - Number(preorderedInfo.deposit.amount);
   });
+
+  const buyerName = $derived(
+    sellerChoice.sellers.find(({ id }) => id === soldInfo?.buyer)?.name ?? null
+  );
 
   onMount(() => void sellerChoice.load());
 
@@ -396,6 +401,9 @@
             )
           : '—'
       )}
+      {#if buyerName}
+        {@render row(m.collection_item_sale_buyer_id(), buyerName)}
+      {/if}
       {#if soldInfo?.salePrice && purchaseValue?.currency === soldInfo.salePrice.currency}
         {const profitLoss = $derived(
           Number(soldInfo.salePrice.amount) - Number(purchaseValue.amount)
@@ -407,6 +415,14 @@
         )}
       {/if}
     </dl>
+    {#if soldInfo}
+      <div class="space-y-1 pb-3">
+        <Button variant="outline" class="w-full" onclick={() => (showSellDialog = true)}>
+          {m.collection_item_sale_edit()}
+        </Button>
+        <UndoSaleButton itemId={item.id} onUndone={onItemUpdated} />
+      </div>
+    {/if}
   {/if}
 
   <dl class="border-t border-border text-sm">
@@ -479,6 +495,7 @@
   vehicleIds={item.rollingStocks.map(({ id }) => id)}
   defaultCurrency={preferredCurrency()}
   purchaseDate={acquisitionDate}
+  sale={soldInfo}
   buyers={sellerChoice.sellers}
   onClose={() => (showSellDialog = false)}
   onSold={onItemUpdated}

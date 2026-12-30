@@ -5,7 +5,7 @@
   import { Button, CurrencyInput, DatePickerInput } from '#lib/components/index.ts';
   import FormationUseWarning from '#lib/components/FormationUseWarning.svelte';
   import SearchableSelect from '#lib/components/SearchableSelect.svelte';
-  import type { SellerView } from '#lib/bindings.ts';
+  import type { SellerView, SoldInfo } from '#lib/bindings.ts';
   import { getCollectionContext } from '../CollectionState.svelte';
   import * as m from '#lib/paraglide/messages.js';
   import { regionalManager } from '#lib/state/regional.svelte.ts';
@@ -22,6 +22,8 @@
     defaultCurrency?: string;
     /** When the item was bought: it can't be sold before that day */
     purchaseDate?: string | null;
+    /** The sale to correct, when the item is already sold */
+    sale?: SoldInfo | null;
     /** Who the item can be sold to */
     buyers?: SellerView[];
     onClose: () => void;
@@ -34,6 +36,7 @@
     vehicleIds = [],
     defaultCurrency = 'EUR',
     purchaseDate = null,
+    sale = null,
     buyers = [],
     onClose,
     onSold
@@ -70,10 +73,10 @@
   }
 
   function resetForm() {
-    saleDate = todayIsoDate();
-    amountCents = null;
-    currency = defaultCurrency;
-    buyerId = '';
+    saleDate = sale?.saleDate ?? todayIsoDate();
+    amountCents = sale ? Number(sale.salePrice.amount) : null;
+    currency = sale?.salePrice.currency ?? defaultCurrency;
+    buyerId = sale?.buyer ?? '';
     errorMessage = null;
     isSubmitting = false;
   }
@@ -105,13 +108,10 @@
 
     isSubmitting = true;
 
-    const result = await collectionState.sellItem({
-      itemId,
-      saleDate,
-      amount: amountCents,
-      currency,
-      buyerId: buyerId || null
-    });
+    const entered = { saleDate, amount: amountCents, currency, buyerId: buyerId || null };
+    const result = sale
+      ? await collectionState.updateItem(itemId, { kind: 'sale', data: { sale: entered } })
+      : await collectionState.sellItem({ itemId, ...entered });
     if (result.ok) await onSold?.();
     isSubmitting = false;
 
@@ -125,12 +125,16 @@
     <div class="space-y-4 p-6">
       <div class="space-y-1">
         <h2 id="sell-dialog-title" class="text-lg font-semibold">
-          {m.collection_item_sell_dialog_title()}
+          {sale ? m.collection_item_sale_edit() : m.collection_item_sell_dialog_title()}
         </h2>
         <p id="sell-dialog-description" class="text-sm text-muted-foreground">
-          {m.collection_item_sell_dialog_description()}
+          {sale
+            ? m.collection_item_sale_edit_description()
+            : m.collection_item_sell_dialog_description()}
         </p>
-        <FormationUseWarning {vehicleIds} />
+        {#if !sale}
+          <FormationUseWarning {vehicleIds} />
+        {/if}
       </div>
 
       <div class="space-y-3">
@@ -184,7 +188,7 @@
           {m.collection_item_sell_dialog_cancel()}
         </Button>
         <Button variant="rusty" onclick={submitSale} disabled={isSubmitting}>
-          {m.collection_item_sell_dialog_submit()}
+          {sale ? m.common_save() : m.collection_item_sell_dialog_submit()}
         </Button>
       </div>
     </div>

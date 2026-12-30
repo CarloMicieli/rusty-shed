@@ -9,7 +9,7 @@ use crate::collecting::application::{
 };
 use crate::collecting::domain::CollectionUowExt;
 use crate::collecting::domain::{
-    BoxCondition, CollectionItemUpdate, ModelCondition, PreOrderInfo, PurchaseCondition,
+    BoxCondition, CollectionItemUpdate, ModelCondition, PreOrderInfo, PurchaseCondition, SaleTerms,
     UpdateCollectionItemInput,
 };
 use crate::collecting::domain::{CollectionItemId, CollectionView};
@@ -17,7 +17,7 @@ use crate::collecting::interface::command_args::{
     AddRailwayModelToCollectionArgs, ReceivePreorderArgs, SellCollectionItemArgs,
 };
 use crate::collecting::interface::{
-    AddCollectionItemArgs, CollectionItemUpdateArgs, RemoveCollectionItemArgs,
+    AddCollectionItemArgs, CollectionItemUpdateArgs, RemoveCollectionItemArgs, SaleArgs,
     UpdateCollectionItemArgs,
 };
 use crate::core::domain::domain_error::DomainError;
@@ -240,6 +240,9 @@ pub async fn update_collection_item_inner(
             total_price: parse_price(&currency, total_amount)?,
             expected_date,
         },
+        CollectionItemUpdateArgs::Sale { sale } => {
+            CollectionItemUpdate::Sale(sale.map(parse_sale).transpose()?)
+        }
         CollectionItemUpdateArgs::AddedDate { added_date } => {
             CollectionItemUpdate::AddedDate(added_date)
         }
@@ -491,6 +494,14 @@ fn parse_optional_seller_id(raw: Option<String>) -> Result<Option<SellerId>, Com
             .map_err(|_| CommandError::validation_field("seller_id", "invalid")),
         None => Ok(None),
     }
+}
+
+fn parse_sale(args: SaleArgs) -> Result<SaleTerms, CommandError> {
+    Ok(SaleTerms {
+        sale_date: args.sale_date,
+        sale_price: parse_price(&args.currency, args.amount)?,
+        buyer_id: parse_optional_seller_id(args.buyer_id)?,
+    })
 }
 
 fn parse_price(price_currency: &str, price_amount: i64) -> Result<MonetaryAmount, CommandError> {
@@ -794,6 +805,104 @@ mod tests {
             matches!(result, Err(CommandError::NotFound { .. })),
             "{result:?}"
         );
+    }
+
+    fn sale_update(sale: Option<SaleArgs>) -> UpdateCollectionItemArgs {
+        UpdateCollectionItemArgs {
+            collection_item_id: "trn:collection-item:d20a1a95-1ae4-4970-9e87-b4c84676e730"
+                .to_string(),
+            update: CollectionItemUpdateArgs::Sale { sale },
+        }
+    }
+
+    fn sale_on(sale_date: NaiveDate) -> SaleArgs {
+        SaleArgs {
+            sale_date,
+            amount: 12345,
+            currency: "CHF".to_string(),
+            buyer_id: None,
+        }
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_collection.sql")
+    )]
+    async fn it_should_correct_a_sale_and_undo_it(pool: SqlitePool) {
+        let state = app_state(pool);
+        let collection = || async {
+            get_collection_inner(&state, Language::English)
+                .await
+                .expect("the collection should load")
+        };
+        let before = collection().await;
+        let Some(PurchaseInfo::Purchased(purchase)) = before.items[0].purchase_info.clone() else {
+            panic!("the item should start as a purchase");
+        };
+        sell_collection_item_inner(
+            &state,
+            SellCollectionItemArgs {
+                item_id: before.items[0].id.to_string(),
+                sale_date: "2026-01-02".to_string(),
+                amount: 100,
+                currency: "EUR".to_string(),
+                buyer_id: None,
+            },
+        )
+        .await
+        .expect("the item should be sold");
+
+        let sold_on = purchase.purchase_date + chrono::Days::new(1);
+        update_collection_item_inner(&state, sale_update(Some(sale_on(sold_on))))
+            .await
+            .expect("the sale should change");
+        let too_early = purchase.purchase_date - chrono::Days::new(1);
+        let refused =
+            update_collection_item_inner(&state, sale_update(Some(sale_on(too_early)))).await;
+
+        assert!(
+            matches!(refused, Err(CommandError::ValidationError { .. })),
+            "{refused:?}"
+        );
+        let corrected = collection().await;
+        let Some(PurchaseInfo::Sold(sale)) = &corrected.items[0].purchase_info else {
+            panic!("the item should still be sold");
+        };
+        assert_eq!(sale.sale_date, sold_on);
+        assert_eq!(sale.sale_price, MonetaryAmount::new(12345, Currency::CHF));
+        assert_eq!(corrected.items[0].removed_date, Some(sold_on));
+
+        update_collection_item_inner(&state, sale_update(None))
+            .await
+            .expect("the sale should be undone");
+
+        let after = collection().await;
+        let Some(PurchaseInfo::Purchased(restored)) = &after.items[0].purchase_info else {
+            panic!("the item should be a purchase again");
+        };
+        assert_eq!(restored.price, purchase.price);
+        assert_eq!(restored.purchase_date, purchase.purchase_date);
+        assert_eq!(after.items[0].removed_date, None);
+        assert_eq!(corrected.summary.locomotives_count, 0);
+        assert_eq!(after.summary.locomotives_count, 1);
+        assert_eq!(after.total_value, purchase.price);
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_collection.sql")
+    )]
+    async fn it_should_not_correct_a_sale_that_was_never_made(pool: SqlitePool) {
+        let state = app_state(pool);
+        let sale = sale_on(NaiveDate::from_ymd_opt(2026, 1, 2).expect("a valid date"));
+
+        for sale in [Some(sale), None] {
+            let result = update_collection_item_inner(&state, sale_update(sale)).await;
+            assert!(
+                matches!(result, Err(CommandError::NotFound { .. })),
+                "{result:?}"
+            );
+        }
     }
 
     #[sqlx::test(migrations = "./migrations")]
