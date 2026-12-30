@@ -7,6 +7,8 @@ vi.mock('#lib/paraglide/messages.js', () => ({
   edit_field_placeholder_empty: () => '—',
   seller_option_favourite: () => 'favourite',
   searchable_select_search_placeholder: () => 'Search',
+  searchable_select_search_or_create_placeholder: () => 'Search or type',
+  searchable_select_create: ({ name }: { name: string }) => `Add ${name}`,
   app_search_no_results: () => 'No results'
 }));
 
@@ -179,5 +181,20 @@ describe('InPlaceSelectEdit', () => {
     await fireEvent.keyDown(list, { key: 'ArrowDown' });
     await fireEvent.keyDown(list, { key: 'Enter' });
     expect(onSave).toHaveBeenCalledWith('b');
+  });
+
+  it('adds what was typed when no option has that name, and saves it', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    const onCreate = vi.fn().mockResolvedValue({ ok: true, value: 'new' });
+    render(InPlaceSelectEdit, {
+      props: { ...BASE_PROPS, isSearchable: true, onSave, onCreate }
+    });
+    await fireEvent.click(screen.getByRole('button'));
+
+    await fireEvent.input(screen.getByRole('combobox'), { target: { value: ' zzz ' } });
+    await fireEvent.click(screen.getByRole('button', { name: /zzz/ }));
+
+    expect(onCreate).toHaveBeenCalledWith('zzz');
+    await vi.waitFor(() => expect(onSave).toHaveBeenCalledWith('new'));
   });
 });

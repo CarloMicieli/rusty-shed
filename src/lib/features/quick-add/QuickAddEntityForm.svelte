@@ -7,6 +7,7 @@
   import { getLocale } from '#lib/paraglide/runtime.js';
   import type { NormalizedError, SafeResult } from '#lib/shared/domain/index.ts';
   import { countryOptions, isCountryCode } from '#lib/utils/countries.ts';
+  import { isNameRefused, quickAddFailureMessage } from './failure-message';
   import { QuickAddState } from './QuickAddState.svelte';
   import type { QuickAddEntity, QuickAddMode, QuickAddTarget, QuickAddValues } from './types';
 
@@ -83,17 +84,13 @@
   const canSave = $derived(name.trim().length > 0 && !isDuplicate && !quickAdd.isSaving);
 
   /** Tells next to its field that a name or a country was refused, and otherwise below the form */
-  function showFailure({ kind, fields }: NormalizedError) {
-    if (fields?.name === 'error_name_without_letters_or_digits') {
-      nameError = m.quick_add_name_symbols_only();
-    } else if (fields?.countryCode) {
+  function showFailure(error: NormalizedError) {
+    if (isNameRefused(error)) {
+      nameError = quickAddFailureMessage(error, entityLabel);
+    } else if (error.fields?.countryCode) {
       countryError = m.quick_add_country_unknown();
     } else {
-      // The id comes from the name: different names can clash, e.g. "My Shop" and "My-Shop"
-      saveError =
-        kind === 'conflict'
-          ? m.quick_add_name_conflict({ entity: entityLabel })
-          : m.quick_add_save_failed();
+      saveError = quickAddFailureMessage(error, entityLabel);
     }
   }
 

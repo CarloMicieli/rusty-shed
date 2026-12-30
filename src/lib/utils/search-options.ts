@@ -13,3 +13,9 @@ export function searchOptions(options: SelectOption[], text: string): SelectOpti
   if (wanted === '') return options;
   return options.filter(({ label, detail }) => fold(`${label} ${detail ?? ''}`).includes(wanted));
 }
+
+/** Whether an option has this name, whatever the case and the accents */
+export function hasOptionNamed(options: SelectOption[], name: string): boolean {
+  const wanted = fold(name.trim());
+  return options.some(({ label }) => fold(label.trim()) === wanted);
+}

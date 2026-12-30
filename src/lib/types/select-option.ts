@@ -13,3 +13,8 @@ export interface SelectOption {
   /** The heading above the options that share it, which must be next to each other (optional). */
   group?: string;
 }
+
+/** Creates an option from its name. A refusal says why. */
+export type CreateOption = (
+  name: string
+) => Promise<{ ok: true; value: string } | { ok: false; message: string }>;

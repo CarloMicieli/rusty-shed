@@ -2,7 +2,7 @@
   import * as Select from '#lib/components/ui/select/index.ts';
   import SearchableSelect from '#lib/components/SearchableSelect.svelte';
   import SelectOptionLabel from '#lib/components/SelectOptionLabel.svelte';
-  import type { SelectOption } from '#lib/types/select-option.ts';
+  import type { CreateOption, SelectOption } from '#lib/types/select-option.ts';
   import { Button } from '#lib/components/index.ts';
   import Plus from '@lucide/svelte/icons/plus';
   import type { Component, Snippet } from 'svelte';
@@ -29,6 +29,8 @@
     onQuickAdd?: () => void;
     /** Accessible label for the quick-add action */
     quickAddLabel?: string;
+    /** Lets the user add what was typed in the search */
+    onCreate?: CreateOption;
     /** Classes of the list, such as its layer over a dialog */
     contentClass?: string;
   }
@@ -50,6 +52,7 @@
     trigger,
     onQuickAdd,
     quickAddLabel,
+    onCreate,
     contentClass
   }: Props = $props();
 
@@ -77,6 +80,7 @@
           {item}
           {trigger}
           {contentClass}
+          {onCreate}
           addLabel={onQuickAdd ? quickAddLabel : undefined}
           aria-invalid={error ? 'true' : undefined}
           aria-describedby={describedBy}

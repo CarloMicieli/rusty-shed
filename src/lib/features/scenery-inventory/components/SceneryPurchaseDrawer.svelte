@@ -28,7 +28,7 @@
   import { sceneryTitle } from '../utils/scenery-items';
   import { SceneryPurchaseOptions } from './SceneryFormStates.svelte';
   import SceneryProductDrawer from './SceneryProductDrawer.svelte';
-  import { sellerOptions } from '#lib/utils/favourite-options.ts';
+  import { SellerSelect } from '#lib/features/quick-add/index.ts';
 
   interface Props {
     open?: boolean;
@@ -235,14 +235,11 @@
         bind:value={$form.currency}
         disabled={isSaving}
       />
-      <FormSelect
+      <SellerSelect
         id="scenery-purchase-seller"
-        label={m.track_purchase_field_seller()}
-        options={sellerOptions(options.sellers)}
+        sellers={options.sellers}
         bind:value={$form.sellerId}
-        emptyOption={{ value: '', label: m.track_purchase_field_no_seller() }}
         disabled={isSaving}
-        isSearchable
       />
       <div class="space-y-1">
         <label
