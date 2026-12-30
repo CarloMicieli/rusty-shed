@@ -433,6 +433,7 @@
           value={seller?.id ?? ''}
           displayLabel={seller?.name ?? m.collection_item_not_recorded()}
           options={sellerChoices}
+          isSearchable
           placeholder={m.collection_item_not_recorded()}
           onSave={(id) => saveOrThrow({ kind: 'seller', data: { seller_id: id || null } })}
         />

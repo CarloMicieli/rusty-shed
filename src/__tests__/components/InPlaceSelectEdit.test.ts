@@ -5,7 +5,9 @@ import InPlaceSelectEdit from '#lib/components/InPlaceSelectEdit.svelte';
 vi.mock('#lib/paraglide/messages.js', () => ({
   edit_save_error: () => 'Failed to save',
   edit_field_placeholder_empty: () => '—',
-  seller_option_favourite: () => 'favourite'
+  seller_option_favourite: () => 'favourite',
+  searchable_select_search_placeholder: () => 'Search',
+  app_search_no_results: () => 'No results'
 }));
 
 const OPTIONS = [
@@ -120,6 +122,22 @@ describe('InPlaceSelectEdit', () => {
       });
       expect(container.querySelector('[role="alert"]')?.textContent).toContain('Failed to save');
     });
+  });
+
+  it('finds an option of a long list by its name', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    render(InPlaceSelectEdit, { props: { ...BASE_PROPS, isSearchable: true, onSave } });
+    await fireEvent.click(screen.getByRole('button'));
+
+    const search = screen.getByRole('combobox', { name: 'Search' });
+    expect(search).toHaveFocus();
+    await fireEvent.input(search, { target: { value: 'zzz' } });
+    expect(screen.getByText('No results')).toBeInTheDocument();
+    await fireEvent.input(search, { target: { value: 'met' } });
+    expect(screen.getAllByRole('option')).toHaveLength(1);
+    await fireEvent.keyDown(search, { key: 'Enter' });
+
+    expect(onSave).toHaveBeenCalledWith('METAL');
   });
 
   it('moves over the options with the keyboard, skipping the headings', async () => {

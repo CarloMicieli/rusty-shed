@@ -5,6 +5,7 @@ import {
   openDialog,
   goTo,
   invoke,
+  fill,
   pick,
   press,
   pressUntil,
@@ -37,9 +38,11 @@ describe('Wishlists', () => {
       '//main//button[normalize-space()="Add Railway Model"]',
       'Add Item to Wishlist'
     );
-    await select('model-info-manufacturer', manufacturer.name);
-    await $('#model-info-product-code').setValue('E2E-WISH');
-    await $('#model-info-description').setValue('Wished locomotive');
+    await pick('model-info-manufacturer', manufacturer.name);
+    await fill({
+      '#model-info-product-code': 'E2E-WISH',
+      '#model-info-description': 'Wished locomotive'
+    });
     const category = drawer.$('.//label[normalize-space()="Category *"]');
     await select(await category.getAttribute('for'), 'Locomotives');
     await press(drawer.$('.//button[normalize-space()="IV"]'));

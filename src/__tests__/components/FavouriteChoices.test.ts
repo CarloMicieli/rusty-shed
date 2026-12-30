@@ -28,14 +28,24 @@ describe('Favourites among the choices', () => {
       manufacturers: [manufacturer('ACME', false), manufacturer('Roco', true)]
     });
 
-    await userEvent.click(screen.getByRole('combobox'));
+    await userEvent.click(screen.getByRole('button'));
 
-    const options = await screen.findAllByRole('option');
-    expect(options.map(({ textContent }) => textContent?.trim())).toEqual([
-      expect.stringContaining('Roco'),
-      'ACME'
-    ]);
+    const favourite = await screen.findByRole('button', { name: /Roco \(favourite\)/ });
+    const other = screen.getByRole('button', { name: 'ACME' });
+    expect(favourite.compareDocumentPosition(other)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     expect(screen.getByText('Favourite manufacturers')).toBeInTheDocument();
+  });
+
+  it('leave the manufacturers easy to find by name', async () => {
+    render(ManufacturerSelect, {
+      manufacturerId: null,
+      manufacturers: [manufacturer('ACME', false), manufacturer('Märklin', false)]
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Manufacturer' }));
+
+    await userEvent.type(await screen.findByPlaceholderText('Search…'), 'marklin{Enter}');
+
+    expect(screen.getByRole('button', { name: 'Manufacturer' })).toHaveTextContent('Märklin');
   });
 
   it('come first in the field for a railway company', async () => {
