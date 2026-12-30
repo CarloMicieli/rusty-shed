@@ -3487,6 +3487,8 @@ mod roundtrip {
              purchased_price_amount = NULL, purchased_price_currency = NULL",
             "INSERT INTO budget_config (id, mode, base_amount, currency, last_reset_year) \
              VALUES (1, 'YEARLY', 600000, 'EUR', 2025)",
+            "INSERT INTO budget_years (first_year, mode, base_amount, currency) \
+             VALUES (2024, 'MONTHLY', 40000, 'EUR'), (2025, 'YEARLY', 600000, 'EUR')",
             "INSERT INTO extra_budgets (id, year, month, amount, currency, reason) \
              VALUES ('trn:extra-budget:1', 2026, 12, 5000, 'EUR', 'Christmas')",
         ] {
@@ -3508,6 +3510,7 @@ mod roundtrip {
             "purchase_type || '|' || buyer_id || '|' || preorder_total_amount FROM purchase_infos",
             "mode || '|' || base_amount || '|' || currency || '|' || last_reset_year \
              FROM budget_config",
+            "group_concat(first_year || mode || base_amount || currency) FROM budget_years",
             "id || year || month || amount || currency || reason FROM extra_budgets",
         ] {
             let rows = |pool: sqlx::SqlitePool| async move {
@@ -3534,6 +3537,38 @@ mod roundtrip {
             .await
             .expect("query budget");
         assert_eq!(amount, 1, "the local budget stays");
+    }
+
+    /// The archives of older versions don't have the budgets of the years.
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_start_the_budget_of_an_old_archive_from_its_first_year(
+        pool: sqlx::SqlitePool,
+    ) {
+        let result = import_data(
+            &pool,
+            archive_data(serde_json::json!({
+                "budget": {
+                    "mode": "MONTHLY",
+                    "baseAmount": { "amount": 40000, "currency": "EUR" },
+                    "lastResetYear": 2026
+                },
+                "extraBudgets": [{
+                    "id": "trn:extra-budget:1",
+                    "year": 2024,
+                    "month": 12,
+                    "amount": { "amount": 5000, "currency": "EUR" }
+                }]
+            })),
+        )
+        .await;
+
+        assert_eq!(reasons(&result), []);
+        let years: Vec<(i32, String, i64)> =
+            sqlx::query_as("SELECT first_year, mode, base_amount FROM budget_years")
+                .fetch_all(&pool)
+                .await
+                .expect("query the years");
+        assert_eq!(years, [(2024, "MONTHLY".to_string(), 40_000)]);
     }
 
     // ── Items that are here under another id ──────────────────────────────────

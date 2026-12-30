@@ -13,7 +13,7 @@
   const { budgetYear, currentMonth }: Props = $props();
 
   const names = $derived(monthNames(regionalManager.locale));
-  const hasBudget = $derived(budgetYear.config !== null);
+  const hasBudget = $derived(budgetYear.yearlyBudget !== null);
   const highest = $derived(Math.max(...budgetYear.months.map(({ spent }) => spent)));
 
   const format = (amount: number) =>

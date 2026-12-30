@@ -122,7 +122,10 @@ pub struct MonthlyBudgetRecordDto {
 pub struct BudgetBootstrapDto {
     pub config: Option<BudgetConfigDto>,
     pub dashboard_summary: BudgetDashboardSummary,
-    pub monthly_records: Option<Vec<MonthlyBudgetRecordDto>>,
+    /// The budget of the requested year, or null if it had none: `config` is the current one.
+    pub yearly_budget: Option<i64>,
+    /// The months of the requested year. Without a budget only what was spent counts.
+    pub monthly_records: Vec<MonthlyBudgetRecordDto>,
     /// The years with purchases in the currency of the budget, newest first.
     pub spending_years: Vec<i32>,
 }

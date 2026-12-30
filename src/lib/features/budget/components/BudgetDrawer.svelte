@@ -141,6 +141,12 @@
       {/if}
     </div>
 
+    {#if config}
+      <p class="text-sm text-muted-foreground">
+        {m.budget_from_year({ year: String(new Date().getFullYear()) })}
+      </p>
+    {/if}
+
     {#if config && config.currency !== currency}
       <p class="rounded-md border border-border bg-muted/50 p-3 text-sm">
         {m.budget_currency_change({ from: config.currency, to: currency })}

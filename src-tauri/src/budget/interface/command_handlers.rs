@@ -175,17 +175,14 @@ pub async fn get_budget_bootstrap_inner(
 
     let monthly_records = bootstrap
         .monthly_records
-        .map(|records| {
-            records
-                .into_iter()
-                .map(map_monthly_budget_record_dto)
-                .collect()
-        })
-        .transpose()?;
+        .into_iter()
+        .map(map_monthly_budget_record_dto)
+        .collect::<Result<_, _>>()?;
 
     Ok(BudgetBootstrapDto {
         config: bootstrap.config.map(map_budget_config_dto),
         dashboard_summary: map_budget_dashboard_summary_dto(bootstrap.dashboard_summary),
+        yearly_budget: bootstrap.yearly_budget,
         monthly_records,
         spending_years: bootstrap.spending_years,
     })
@@ -450,17 +447,21 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "./migrations")]
-    async fn it_should_return_no_monthly_records_for_a_year_without_data(pool: SqlitePool) {
+    async fn it_should_leave_the_years_before_the_budget_without_one(pool: SqlitePool) {
         let state = app_state(pool);
-        let year = Year::try_from(2025).expect("valid year");
+        let this_year = chrono::Local::now().year();
         seed_budget_config(&state).await;
 
-        let records = bootstrap(&state, Some(year))
-            .await
-            .monthly_records
-            .expect("a budget has records");
-
-        assert_eq!(records.len(), 12);
+        for (year, yearly_budget, base_budget) in
+            [(this_year - 1, None, 0), (this_year, Some(120_000), 10_000)]
+        {
+            let year = Year::try_from(year).expect("valid year");
+            let bootstrap = bootstrap(&state, Some(year)).await;
+            assert_eq!(bootstrap.yearly_budget, yearly_budget);
+            assert_eq!(bootstrap.monthly_records.len(), 12);
+            assert_eq!(bootstrap.monthly_records[0].base_budget, base_budget);
+            assert_eq!(bootstrap.monthly_records[1].rollover_in, base_budget);
+        }
     }
 
     #[sqlx::test(migrations = "./migrations")]
@@ -474,7 +475,8 @@ mod tests {
                 .expect("query should succeed");
 
         assert!(bootstrap.config.is_none());
-        assert!(bootstrap.monthly_records.is_none());
+        assert_eq!(bootstrap.yearly_budget, None);
+        assert_eq!(bootstrap.monthly_records.len(), 12);
         assert!(bootstrap.dashboard_summary.remaining_amount.is_none());
         assert!(bootstrap.dashboard_summary.remaining_percentage.is_none());
         assert!(bootstrap.dashboard_summary.total_available.is_none());
@@ -495,7 +497,7 @@ mod tests {
                 .expect("query should succeed");
 
         assert!(bootstrap.config.is_some());
-        assert!(matches!(bootstrap.monthly_records, Some(records) if records.len() == 12));
+        assert_eq!(bootstrap.monthly_records.len(), 12);
     }
 
     #[sqlx::test(migrations = "./migrations")]
@@ -587,7 +589,7 @@ mod tests {
             );
         }
 
-        let records = bootstrap.monthly_records.expect("records should exist");
+        let records = bootstrap.monthly_records;
         let record = records
             .iter()
             .find(|record| record.accessories_spend > 0)
@@ -643,10 +645,7 @@ mod tests {
         let state = app_state(pool);
         seed_budget_config(&state).await;
 
-        let records = bootstrap(&state, None)
-            .await
-            .monthly_records
-            .expect("a budget has records");
+        let records = bootstrap(&state, None).await.monthly_records;
 
         assert_eq!(records.len(), 12);
         assert!(

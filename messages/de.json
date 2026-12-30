@@ -649,6 +649,8 @@
   "budget_note_rollover": "Was du nicht ausgibst, geht bis zum Jahresende in den nächsten Monat über.",
   "budget_equals_yearly": "{amount} pro Jahr",
   "budget_equals_monthly": "{amount} pro Monat",
+  "budget_from_year": "Es gilt ab {year}. Die Jahre davor behalten ihres.",
+  "budget_none_in_year": "{year} gab es kein Budget.",
   "budget_currency_change": "Dieses Budget ist in {from}. Beim Speichern wechselt es zu {to}, der Währung aus deinen Einstellungen.",
   "budget_extras_empty": "Stocke das Budget für einen einzelnen Monat auf, zum Beispiel mit einem Geburtstagsgeschenk.",
   "budget_extra_remove": "Zusatzbudget entfernen",

@@ -1,5 +1,5 @@
 use crate::budget::domain::Spending;
-use crate::budget::infrastructure::entities::{BudgetConfigRow, ExtraBudgetRow};
+use crate::budget::infrastructure::entities::{BudgetConfigRow, BudgetYearRow, ExtraBudgetRow};
 use crate::core::domain::domain_error::{DomainError, RefusalReason};
 use sqlx::SqliteConnection;
 
@@ -59,6 +59,40 @@ pub async fn save_budget_config(
         .execute(executor)
         .await?;
 
+    Ok(())
+}
+
+/// Get the budgets the years had.
+pub async fn get_budget_years(
+    executor: &mut SqliteConnection,
+) -> Result<Vec<BudgetYearRow>, DomainError> {
+    let rows = sqlx::query_as(
+        "SELECT first_year, mode, base_amount, currency FROM budget_years ORDER BY first_year",
+    )
+    .fetch_all(executor)
+    .await?;
+    Ok(rows)
+}
+
+/// Insert or update the budget from a year on.
+pub async fn save_budget_year(
+    executor: &mut SqliteConnection,
+    first_year: i32,
+    mode: &str,
+    base_amount: i64,
+    currency: &str,
+) -> Result<(), DomainError> {
+    sqlx::query(
+        "INSERT INTO budget_years (first_year, mode, base_amount, currency) \
+         VALUES (?1, ?2, ?3, ?4) \
+         ON CONFLICT(first_year) DO UPDATE SET mode = ?2, base_amount = ?3, currency = ?4",
+    )
+    .bind(first_year)
+    .bind(mode)
+    .bind(base_amount)
+    .bind(currency)
+    .execute(executor)
+    .await?;
     Ok(())
 }
 

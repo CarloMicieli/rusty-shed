@@ -76,20 +76,27 @@ export function makeBootstrap(
       remainingPercentage: null,
       totalAvailable: null,
       currency: 'EUR',
-      monthlySpending: spending.map((amount, index) => ({
-        month: index + 1,
-        amount,
-        accessoriesAmount: accessories[index] ?? 0,
-        decodersAmount: decoders[index] ?? 0,
-        sparePartsAmount: spareParts[index] ?? 0,
-        publicationsAmount: publications[index] ?? 0,
-        currency: 'EUR'
-      })),
+      monthlySpending: [],
       yearlySpending: [],
       monthlyGoal: null,
       quarterlyActivity: []
     },
-    monthlyRecords: config ? records : null,
+    yearlyBudget: config?.yearlyAmount ?? null,
+    monthlyRecords: config
+      ? records
+      : spending.map((actualSpend, index) =>
+          makeRecord({
+            month: index + 1,
+            baseBudget: 0,
+            available: 0,
+            actualSpend,
+            remaining: -actualSpend,
+            accessoriesSpend: accessories[index] ?? 0,
+            decodersSpend: decoders[index] ?? 0,
+            sparePartsSpend: spareParts[index] ?? 0,
+            publicationsSpend: publications[index] ?? 0
+          })
+        ),
     spendingYears: []
   };
 }

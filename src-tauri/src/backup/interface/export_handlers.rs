@@ -118,6 +118,8 @@ mod tests {
         for sql in [
             "INSERT INTO budget_config (id, mode, base_amount, currency, last_reset_year) \
              VALUES (1, 'MONTHLY', 10000, 'EUR', 2026)",
+            "INSERT INTO budget_years (first_year, mode, base_amount, currency) \
+             VALUES (2026, 'MONTHLY', 10000, 'EUR')",
             vehicle,
         ] {
             sqlx::query(sql).execute(&pool).await.expect(sql);

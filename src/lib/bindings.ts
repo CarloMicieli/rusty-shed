@@ -1527,7 +1527,10 @@ export type BudgetBootstrapDto = BudgetBootstrapDto_Serialize | BudgetBootstrapD
 export type BudgetBootstrapDto_Deserialize = {
 	config?: BudgetConfigDto | null,
 	dashboardSummary: BudgetDashboardSummary_Deserialize,
-	monthlyRecords?: MonthlyBudgetRecordDto[] | null,
+	/**  The budget of the requested year, or null if it had none: `config` is the current one. */
+	yearlyBudget?: number | null,
+	/**  The months of the requested year. Without a budget only what was spent counts. */
+	monthlyRecords: MonthlyBudgetRecordDto[],
 	/**  The years with purchases in the currency of the budget, newest first. */
 	spendingYears: number[],
 };
@@ -1536,7 +1539,10 @@ export type BudgetBootstrapDto_Deserialize = {
 export type BudgetBootstrapDto_Serialize = {
 	config: BudgetConfigDto | null,
 	dashboardSummary: BudgetDashboardSummary_Serialize,
-	monthlyRecords: MonthlyBudgetRecordDto[] | null,
+	/**  The budget of the requested year, or null if it had none: `config` is the current one. */
+	yearlyBudget: number | null,
+	/**  The months of the requested year. Without a budget only what was spent counts. */
+	monthlyRecords: MonthlyBudgetRecordDto[],
 	/**  The years with purchases in the currency of the budget, newest first. */
 	spendingYears: number[],
 };

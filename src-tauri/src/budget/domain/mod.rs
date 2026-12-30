@@ -12,7 +12,7 @@ mod budget_config_id;
 mod extra_budget_id;
 
 pub use budget_config_id::BudgetConfigId;
-pub use budget_configuration::BudgetConfiguration;
+pub use budget_configuration::{BudgetConfiguration, BudgetFromYear};
 pub use budget_events::BudgetEvent;
 pub use budget_mode::BudgetMode;
 pub use dashboard::{

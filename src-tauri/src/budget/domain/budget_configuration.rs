@@ -4,8 +4,17 @@ use crate::budget::domain::{
 use crate::core::domain::calendar::Year;
 use crate::core::domain::metadata::Metadata;
 use crate::core::domain::monetary_amount::MonetaryAmount;
-use chrono::{Local, Utc};
+use chrono::{Datelike, Local, Utc};
 use serde::{Deserialize, Serialize};
+
+/// The budget from one year on, until the next one.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BudgetFromYear {
+    pub first_year: i32,
+    pub mode: BudgetMode,
+    pub base_amount: MonetaryAmount,
+}
 
 /// Budget Configuration aggregate root.
 ///
@@ -18,6 +27,9 @@ pub struct BudgetConfiguration {
     pub mode: BudgetMode,
     pub base_amount: MonetaryAmount,
     pub last_reset_year: Year,
+
+    /// The budgets the years had, in any order. The years before the first one had none.
+    pub years: Vec<BudgetFromYear>,
 
     /// Resource metadata (created_at, updated_at, version).
     pub metadata: Metadata,
@@ -49,11 +61,14 @@ impl BudgetConfiguration {
             mode,
             base_amount: base_amount.clone(),
             last_reset_year: current_year,
+            years: Vec::new(),
             metadata,
             pending_events: Vec::new(),
         };
 
+        config.keep_from(current_year.value());
         config.pending_events.push(BudgetEvent::BudgetConfigured {
+            first_year: current_year.value(),
             config_id: config.id,
             mode,
             base_amount,
@@ -66,13 +81,16 @@ impl BudgetConfiguration {
         Ok(config)
     }
 
-    /// Update the budget configuration.
+    /// Update the budget configuration, from the current year on.
     pub fn update(&mut self, mode: BudgetMode, base_amount: MonetaryAmount) {
         self.mode = mode;
         self.base_amount = base_amount.clone();
         self.metadata.updated_at = Utc::now();
+        let first_year = Local::now().year();
+        self.keep_from(first_year);
 
         self.pending_events.push(BudgetEvent::BudgetConfigured {
+            first_year,
             config_id: self.id,
             mode,
             base_amount,
@@ -81,6 +99,32 @@ impl BudgetConfiguration {
             version: self.metadata.version,
             timestamp: self.metadata.updated_at,
         });
+    }
+
+    fn keep_from(&mut self, first_year: i32) {
+        self.years.retain(|budget| budget.first_year != first_year);
+        self.years.push(BudgetFromYear {
+            first_year,
+            mode: self.mode,
+            base_amount: self.base_amount.clone(),
+        });
+    }
+
+    /// The budget that a year had, or `None` for a year before the first budget.
+    ///
+    /// The ones in another currency can't be compared with the spending, so they don't count.
+    pub fn for_year(&self, year: i32) -> Option<Self> {
+        let budget = self
+            .years
+            .iter()
+            .filter(|budget| budget.first_year <= year)
+            .filter(|budget| budget.base_amount.currency == self.base_amount.currency)
+            .max_by_key(|budget| budget.first_year)?;
+        Some(Self {
+            mode: budget.mode,
+            base_amount: budget.base_amount.clone(),
+            ..self.clone()
+        })
     }
 
     /// Emit an `ExtraBudgetAdded` event so the repository can INSERT the entry.
@@ -248,6 +292,37 @@ mod tests {
         )
         .unwrap();
         assert_eq!(config.yearly_amount(), 120_000); // $1,200/year
+    }
+
+    #[test]
+    fn it_should_keep_the_budget_of_the_past_years() {
+        let this_year = Local::now().year();
+        let euros = |amount| MonetaryAmount::new(amount, Currency::EUR);
+        let mut config = BudgetConfiguration::new(BudgetMode::Monthly, euros(10_000)).unwrap();
+        config.years[0].first_year = this_year - 2;
+
+        config.update(BudgetMode::Yearly, euros(50_000));
+        config.update(BudgetMode::Yearly, euros(60_000));
+
+        let yearly_amounts: Vec<_> = (this_year - 3..=this_year + 1)
+            .map(|year| config.for_year(year).map(|budget| budget.yearly_amount()))
+            .collect();
+        assert_eq!(
+            yearly_amounts,
+            [
+                None,
+                Some(120_000),
+                Some(120_000),
+                Some(60_000),
+                Some(60_000)
+            ]
+        );
+
+        config.update(
+            BudgetMode::Yearly,
+            MonetaryAmount::new(70_000, Currency::USD),
+        );
+        assert!(config.for_year(this_year - 1).is_none());
     }
 
     #[test]

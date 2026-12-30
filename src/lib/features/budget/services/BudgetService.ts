@@ -7,7 +7,7 @@ import type { SafeResult } from '#lib/shared/domain/index.ts';
 import { safeCmd } from '#lib/shared/services/index.ts';
 import { toBudgetYear, type BudgetYear } from '../utils/budget-year';
 
-/** The budget and spending of a year. Without a budget, only the current year has its spending. */
+/** The budget and spending of a year */
 export function getBudgetYear(year: number): Promise<SafeResult<BudgetYear>> {
   return safeCmd(async () => {
     const [bootstrap, extras] = await Promise.all([

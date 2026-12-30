@@ -664,6 +664,8 @@
   "budget_note_rollover": "What you don't spend moves to the next month, until the end of the year.",
   "budget_equals_yearly": "{amount} a year",
   "budget_equals_monthly": "{amount} a month",
+  "budget_from_year": "It counts from {year} on. The years before keep their own.",
+  "budget_none_in_year": "There was no budget in {year}.",
   "budget_currency_change": "This budget is in {from}. Saving it changes it to {to}, the currency in your settings.",
   "budget_extras_empty": "Add money on top of your budget for a single month, like a birthday gift.",
   "budget_extra_remove": "Remove extra budget",

@@ -1,7 +1,8 @@
 use crate::budget::domain::{
-    BudgetConfigId, BudgetConfiguration, BudgetMode, ExtraBudgetEntry, ExtraBudgetId,
+    BudgetConfigId, BudgetConfiguration, BudgetFromYear, BudgetMode, ExtraBudgetEntry,
+    ExtraBudgetId,
 };
-use crate::budget::infrastructure::entities::{BudgetConfigRow, ExtraBudgetRow};
+use crate::budget::infrastructure::entities::{BudgetConfigRow, BudgetYearRow, ExtraBudgetRow};
 use crate::core::domain::calendar::{Month, Year};
 use crate::core::domain::currency::Currency;
 use crate::core::domain::metadata::Metadata;
@@ -24,16 +25,35 @@ fn parse_db_datetime_or_fallback(
     }
 }
 
-/// Map a BudgetConfigRow to BudgetConfiguration domain entity.
-pub fn row_to_budget_config(row: BudgetConfigRow) -> Result<BudgetConfiguration, String> {
-    let mode = match row.mode.as_str() {
-        "YEARLY" => BudgetMode::Yearly,
-        "MONTHLY" => BudgetMode::Monthly,
-        _ => return Err(format!("Invalid budget mode: {}", row.mode)),
-    };
+fn budget_mode(value: &str) -> Result<BudgetMode, String> {
+    match value {
+        "YEARLY" => Ok(BudgetMode::Yearly),
+        "MONTHLY" => Ok(BudgetMode::Monthly),
+        _ => Err(format!("Invalid budget mode: {value}")),
+    }
+}
 
-    let currency =
-        Currency::from_code(&row.currency).map_err(|e| format!("Invalid currency: {}", e))?;
+fn base_amount(amount: i64, currency: &str) -> Result<MonetaryAmount, String> {
+    let currency = Currency::from_code(currency).map_err(|e| format!("Invalid currency: {}", e))?;
+    Ok(MonetaryAmount::new(amount, currency))
+}
+
+/// Map a BudgetConfigRow, and the budgets the years had, to BudgetConfiguration domain entity.
+pub fn row_to_budget_config(
+    row: BudgetConfigRow,
+    years: Vec<BudgetYearRow>,
+) -> Result<BudgetConfiguration, String> {
+    let mode = budget_mode(&row.mode)?;
+    let years = years
+        .into_iter()
+        .map(|year| {
+            Ok(BudgetFromYear {
+                first_year: year.first_year,
+                mode: budget_mode(&year.mode)?,
+                base_amount: base_amount(year.base_amount, &year.currency)?,
+            })
+        })
+        .collect::<Result<Vec<_>, String>>()?;
 
     let last_reset_year =
         Year::try_from(row.last_reset_year).map_err(|e| format!("Invalid year: {}", e))?;
@@ -51,8 +71,9 @@ pub fn row_to_budget_config(row: BudgetConfigRow) -> Result<BudgetConfiguration,
     Ok(BudgetConfiguration {
         id: BudgetConfigId::new(row.id),
         mode,
-        base_amount: MonetaryAmount::new(row.base_amount, currency),
+        base_amount: base_amount(row.base_amount, &row.currency)?,
         last_reset_year,
+        years,
         metadata,
         pending_events: Vec::new(), // Events are not persisted in DB, will be populated by domain logic
     })
@@ -102,7 +123,7 @@ mod tests {
             version: 0,
         };
 
-        let config = row_to_budget_config(row).unwrap();
+        let config = row_to_budget_config(row, Vec::new()).unwrap();
         assert_eq!(config.mode, BudgetMode::Yearly);
         assert_eq!(config.base_amount.amount, 120_000);
         assert_eq!(config.monthly_amount(), 10_000);
@@ -121,7 +142,7 @@ mod tests {
             version: 256,
         };
 
-        let config = row_to_budget_config(row).expect("budget config should map");
+        let config = row_to_budget_config(row, Vec::new()).expect("budget config should map");
 
         assert_eq!(config.metadata.version, 256);
     }
@@ -139,7 +160,7 @@ mod tests {
             version: 1,
         };
 
-        let config = row_to_budget_config(row).expect("budget config should still map");
+        let config = row_to_budget_config(row, Vec::new()).expect("budget config should still map");
         assert_eq!(config.metadata.created_at, config.metadata.updated_at);
     }
 
