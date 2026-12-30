@@ -13,6 +13,7 @@
   import * as m from '#lib/paraglide/messages.js';
   import { Button, CurrencyInput, DatePickerInput } from '#lib/components/index.ts';
   import CollectionItemConditions from './CollectionItemConditions.svelte';
+  import EditPreorderDialog from './EditPreorderDialog.svelte';
   import SellCollectionItemDialog from './SellCollectionItemDialog.svelte';
   import { regionalManager } from '#lib/state/regional.svelte.ts';
   import type {
@@ -45,6 +46,7 @@
   let dateError = $state<string | null>(null);
   let dateAttempt = $state(0);
   let showSellDialog = $state(false);
+  let showPreorderDialog = $state(false);
 
   const sellerChoice = new SellerOptions();
 
@@ -214,12 +216,12 @@
 
   {#if preorderedInfo}
     <dl class="mt-2 divide-y divide-border text-sm text-foreground">
-      {#if preorderedInfo.expectedDate}
-        {@render row(
-          m.collection_item_preorder_expected_date(),
-          regionalManager.formatDate(preorderedInfo.expectedDate)
-        )}
-      {/if}
+      {@render row(
+        m.collection_item_preorder_expected_date(),
+        preorderedInfo.expectedDate
+          ? regionalManager.formatDate(preorderedInfo.expectedDate)
+          : m.collection_item_not_recorded()
+      )}
       {@render row(
         m.collection_item_preorder_total(),
         regionalManager.formatCurrencyWith(
@@ -245,9 +247,14 @@
         )}
       {/if}
     </dl>
-    <Button class="mt-2 mb-3 w-full" onclick={handleReceivePreorder} disabled={isReceiving}>
-      {m.collection_item_receive_action()}
-    </Button>
+    <div class="mt-2 mb-3 space-y-2">
+      <Button class="w-full" onclick={handleReceivePreorder} disabled={isReceiving}>
+        {m.collection_item_receive_action()}
+      </Button>
+      <Button variant="outline" class="w-full" onclick={() => (showPreorderDialog = true)}>
+        {m.collection_item_preorder_edit()}
+      </Button>
+    </div>
   {:else}
     <div class="mt-3 grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-4 pb-3">
       <div class="min-w-0">
@@ -456,6 +463,15 @@
     />
   </div>
 </section>
+
+{#if showPreorderDialog && preorderedInfo}
+  <EditPreorderDialog
+    itemId={item.id}
+    preorder={preorderedInfo}
+    onClose={() => (showPreorderDialog = false)}
+    onSaved={onItemUpdated}
+  />
+{/if}
 
 <SellCollectionItemDialog
   open={showSellDialog}

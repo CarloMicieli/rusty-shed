@@ -1,5 +1,5 @@
 use crate::collecting::domain::{
-    CollectionItemUpdate, CollectionUowExt, UpdateCollectionItemInput,
+    CollectionItemUpdate, CollectionUowExt, PreOrderInfo, UpdateCollectionItemInput,
 };
 use crate::core::domain::domain_error::DomainError;
 
@@ -9,7 +9,8 @@ pub struct UpdateCollectionItem;
 impl UpdateCollectionItem {
     /// Execute a single-field update for an existing collection item.
     ///
-    /// The purchase date of a sold item can't be moved after its sale.
+    /// The purchase date of a sold item can't be moved after its sale, and the deposit of a
+    /// pre-order can't be higher than its total price.
     #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
     pub async fn execute<U>(
         unit_of_work: &mut U,
@@ -19,11 +20,19 @@ impl UpdateCollectionItem {
         U: CollectionUowExt + Send,
     {
         let mut repo = unit_of_work.collections_repository();
-        if let CollectionItemUpdate::PurchaseDate(Some(purchase_date)) = &input.update {
-            let dates = repo.find_purchase_dates(&input.collection_item_id).await?;
-            if let Some(dates) = dates {
-                dates.check_purchase_date(*purchase_date)?;
+        match &input.update {
+            CollectionItemUpdate::PurchaseDate(Some(purchase_date)) => {
+                let dates = repo.find_purchase_dates(&input.collection_item_id).await?;
+                if let Some(dates) = dates {
+                    dates.check_purchase_date(*purchase_date)?;
+                }
             }
+            CollectionItemUpdate::Preorder {
+                deposit,
+                total_price,
+                ..
+            } => PreOrderInfo::validate_deposit(deposit, total_price)?,
+            _ => {}
         }
         repo.update_item(&input).await
     }

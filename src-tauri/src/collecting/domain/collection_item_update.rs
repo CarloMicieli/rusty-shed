@@ -17,6 +17,15 @@ pub enum CollectionItemUpdate {
     Price(Option<MonetaryAmount>),
     /// Update or clear purchase date in purchase info.
     PurchaseDate(Option<NaiveDate>),
+    /// Update the terms of a pre-order that has not arrived yet.
+    Preorder {
+        /// Amount paid as deposit.
+        deposit: MonetaryAmount,
+        /// Total price, where zero means that it is not known.
+        total_price: MonetaryAmount,
+        /// Expected delivery date, if there is one.
+        expected_date: Option<NaiveDate>,
+    },
     /// Update or clear added date on collection item.
     AddedDate(Option<NaiveDate>),
     /// Update or clear free-form notes on collection item.

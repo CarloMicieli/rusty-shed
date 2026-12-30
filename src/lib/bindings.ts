@@ -1781,6 +1781,16 @@ export type CollectionItemUpdateArgs_Deserialize =
 { kind: "purchaseDate"; data: {
 	purchase_date?: string | null,
 } } |
+/**  Set the amounts and the expected date of a pre-order. */
+{ kind: "preorder"; data: {
+	/**  The deposit in minor units. */
+	deposit_amount: number,
+	/**  The total price in minor units; 0 means that it is not known. */
+	total_amount: number,
+	/**  The currency of both amounts. */
+	currency: string,
+	expected_date?: string | null,
+} } |
 /**  Set or clear added date. */
 { kind: "addedDate"; data: {
 	added_date?: string | null,
@@ -1816,6 +1826,16 @@ export type CollectionItemUpdateArgs_Serialize =
 /**  Set or clear purchase date. */
 { kind: "purchaseDate"; data: {
 	purchase_date: string | null,
+} } |
+/**  Set the amounts and the expected date of a pre-order. */
+{ kind: "preorder"; data: {
+	/**  The deposit in minor units. */
+	deposit_amount: number,
+	/**  The total price in minor units; 0 means that it is not known. */
+	total_amount: number,
+	/**  The currency of both amounts. */
+	currency: string,
+	expected_date: string | null,
 } } |
 /**  Set or clear added date. */
 { kind: "addedDate"; data: {

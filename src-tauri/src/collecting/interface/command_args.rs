@@ -85,6 +85,19 @@ pub enum CollectionItemUpdateArgs {
         #[garde(custom(validate_opt_not_future_date))]
         purchase_date: Option<NaiveDate>,
     },
+    /// Set the amounts and the expected date of a pre-order.
+    Preorder {
+        /// The deposit in minor units.
+        #[garde(range(min = 0))]
+        deposit_amount: i64,
+        /// The total price in minor units; 0 means that it is not known.
+        #[garde(range(min = 0))]
+        total_amount: i64,
+        /// The currency of both amounts.
+        #[garde(custom(validate_currency_code))]
+        currency: String,
+        expected_date: Option<NaiveDate>,
+    },
     /// Set or clear added date.
     AddedDate {
         #[garde(custom(validate_opt_not_future_date))]

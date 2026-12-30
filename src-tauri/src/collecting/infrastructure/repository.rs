@@ -310,6 +310,44 @@ impl<'conn> SqliteCollectionRepository<'conn> {
         Ok(())
     }
 
+    async fn update_purchase_info_preorder(
+        &mut self,
+        collection_item_id: &CollectionItemId,
+        deposit: &MonetaryAmount,
+        total_price: &MonetaryAmount,
+        expected_date: Option<NaiveDate>,
+    ) -> Result<(), DomainError> {
+        let result = sqlx::query(
+            r#"UPDATE purchase_infos
+                  SET deposit_amount = ?1,
+                      deposit_currency = ?2,
+                      preorder_total_amount = ?3,
+                      preorder_total_currency = ?4,
+                      expected_date = ?5
+                WHERE collection_item_id = ?6
+                  AND purchase_type = 'PREORDER'"#,
+        )
+        .bind(deposit.amount)
+        .bind(deposit.currency)
+        .bind(total_price.amount)
+        .bind(total_price.currency)
+        .bind(expected_date)
+        .bind(collection_item_id)
+        .execute(&mut *self.executor)
+        .await
+        .with_domain_context("Error updating the pre-order")?;
+
+        if result.rows_affected() == 0 {
+            return Err(DomainError::NotFound {
+                id: crate::core::domain::ErrorId::generate(),
+                resource: "PreorderPurchaseInfo".to_string(),
+                identifier: collection_item_id.to_string(),
+            });
+        }
+
+        Ok(())
+    }
+
     async fn mark_collection_item_as_removed(
         &mut self,
         collection_item_id: &CollectionItemId,
@@ -656,6 +694,19 @@ impl<'conn> CollectionRepository for SqliteCollectionRepository<'conn> {
             CollectionItemUpdate::PurchaseDate(purchase_date) => {
                 self.update_purchase_info_date(&input.collection_item_id, *purchase_date)
                     .await?;
+            }
+            CollectionItemUpdate::Preorder {
+                deposit,
+                total_price,
+                expected_date,
+            } => {
+                self.update_purchase_info_preorder(
+                    &input.collection_item_id,
+                    deposit,
+                    total_price,
+                    *expected_date,
+                )
+                .await?;
             }
             CollectionItemUpdate::AddedDate(added_date) => {
                 self.update_collection_item_field(
