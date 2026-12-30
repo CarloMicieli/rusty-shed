@@ -431,6 +431,7 @@
       <dd class="text-right">
         <InPlaceSelectEdit
           value={seller?.id ?? ''}
+          ariaLabel={m.collection_item_seller()}
           displayLabel={seller?.name ?? m.collection_item_not_recorded()}
           options={sellerChoices}
           isSearchable

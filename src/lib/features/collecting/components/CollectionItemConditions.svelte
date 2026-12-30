@@ -114,6 +114,7 @@
     <dd class="text-right">
       <InPlaceSelectEdit
         value={item.purchaseCondition ?? ''}
+        ariaLabel={m.collection_item_purchase_condition()}
         displayLabel={item.purchaseCondition
           ? purchaseConditionLabel(item.purchaseCondition)
           : m.collection_item_not_recorded()}
@@ -132,6 +133,7 @@
     <dd class="text-right">
       <InPlaceSelectEdit
         value={item.modelCondition ?? ''}
+        ariaLabel={m.collection_item_model_condition()}
         displayLabel={item.modelCondition
           ? modelConditionLabel(item.modelCondition)
           : m.collection_item_not_recorded()}
@@ -149,6 +151,7 @@
     <dd class="text-right">
       <InPlaceSelectEdit
         value={item.boxCondition ?? ''}
+        ariaLabel={m.collection_item_box_condition()}
         displayLabel={item.boxCondition
           ? boxConditionLabel(item.boxCondition)
           : m.collection_item_not_recorded()}

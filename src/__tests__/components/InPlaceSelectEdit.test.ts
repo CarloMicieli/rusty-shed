@@ -124,6 +124,21 @@ describe('InPlaceSelectEdit', () => {
     });
   });
 
+  it('says which field it is, its value, and the option reached with the keyboard', async () => {
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = scrolled;
+    render(InPlaceSelectEdit, { props: { ...BASE_PROPS, ariaLabel: 'Material' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Material: Plastic' }));
+
+    const list = screen.getByRole('listbox', { name: 'Material' });
+    scrolled.mockClear();
+    await fireEvent.keyDown(list, { key: 'ArrowDown' });
+
+    const metal = screen.getByRole('option', { name: 'Metal' });
+    expect(list).toHaveAttribute('aria-activedescendant', metal.id);
+    expect(scrolled.mock.contexts).toEqual([metal]);
+  });
+
   it('finds an option of a long list by its name', async () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
     render(InPlaceSelectEdit, { props: { ...BASE_PROPS, isSearchable: true, onSave } });
