@@ -233,7 +233,9 @@
         />
       </div>
       {#if shown.length === 0}
-        <p class="py-3 text-center text-xs text-muted-foreground">{m.app_search_no_results()}</p>
+        <p class="px-2 py-3 text-center text-xs text-muted-foreground">
+          {options.length > 0 ? m.app_search_no_results() : m.searchable_select_empty()}
+        </p>
       {/if}
     {/if}
     <ul

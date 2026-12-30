@@ -77,6 +77,7 @@
           {item}
           {trigger}
           {contentClass}
+          addLabel={onQuickAdd ? quickAddLabel : undefined}
           aria-invalid={error ? 'true' : undefined}
           aria-describedby={describedBy}
         />

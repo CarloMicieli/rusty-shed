@@ -315,6 +315,8 @@
   "form_new_model_power_method": "Alimentation",
   "form_new_model_select_placeholder": "-- Sélectionner --",
   "searchable_select_search_placeholder": "Rechercher…",
+  "searchable_select_empty": "Rien ici pour l'instant",
+  "searchable_select_empty_add": "Rien ici pour l'instant. Utilisez le bouton + à côté de la liste : « {action} ».",
   "form_new_model_availability_status": "Disponibilité",
   "form_new_model_railway_company": "Compagnie ferroviaire",
   "form_new_model_friendly_name": "Nom usuel",

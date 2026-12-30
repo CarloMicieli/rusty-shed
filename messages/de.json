@@ -315,6 +315,8 @@
   "form_new_model_power_method": "Stromsystem",
   "form_new_model_select_placeholder": "-- Auswählen --",
   "searchable_select_search_placeholder": "Suchen…",
+  "searchable_select_empty": "Noch nichts vorhanden",
+  "searchable_select_empty_add": "Noch nichts vorhanden. Nutzen Sie die Schaltfläche + neben der Liste: „{action}“.",
   "form_new_model_availability_status": "Verfügbarkeitsstatus",
   "form_new_model_railway_company": "Bahngesellschaft",
   "form_new_model_friendly_name": "Rufname",
