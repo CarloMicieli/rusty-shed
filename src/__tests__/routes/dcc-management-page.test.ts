@@ -420,11 +420,7 @@ describe('routes/dcc-management/+page.svelte', () => {
       const price = screen.getByLabelText(/^Unit Price/);
       await fireEvent.input(price, { target: { value: '25' } });
       await fireEvent.blur(price);
-      await save();
-      expect(screen.getByText('Please select a seller')).toBeInTheDocument();
-      expect(changes()).toEqual([]);
-
-      await choose('Seller *', /Train Shop/);
+      expect(screen.getByLabelText('Seller')).toHaveTextContent('No vendor specified');
       await save();
       await waitFor(() => expect(changes()).toHaveLength(1));
       expect(changes()[0]).toEqual([
@@ -434,10 +430,29 @@ describe('routes/dcc-management/+page.svelte', () => {
             decoderId: 'trn:decoder:esu:59020',
             quantity: 3,
             unitPrice: { amount: 2500, currency: 'EUR' },
-            sellerId: 'trn:seller:shop',
+            sellerId: null,
             purchaseDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/)
           }
         }
+      ]);
+    });
+
+    it('adds a seller without leaving the purchase', async () => {
+      answers.create_seller = { id: 'trn:seller:fair', name: 'Fair' };
+      await openDecoders();
+      await fireEvent.click(screen.getByRole('button', { name: /^Edit purchase/ }));
+      await waitFor(() => expect(screen.getByLabelText('Seller')).toBeEnabled());
+      await fireEvent.click(screen.getByRole('button', { name: 'Add Seller' }));
+      const quickAdd = within(await screen.findByRole('dialog', { name: 'Add Seller' }));
+      await fireEvent.input(quickAdd.getByLabelText('Name'), { target: { value: 'Fair' } });
+      await fireEvent.click(quickAdd.getByRole('button', { name: 'Save' }));
+      await waitFor(() => expect(screen.getByLabelText('Seller')).toHaveTextContent('Fair'));
+
+      await save();
+      await waitFor(() => expect(changes()).toHaveLength(2));
+      expect(changes()[1]).toEqual([
+        'update_decoder_purchase',
+        expect.objectContaining({ args: expect.objectContaining({ sellerId: 'trn:seller:fair' }) })
       ]);
     });
 

@@ -15,7 +15,8 @@ export const decoderPurchaseSchema = z.object({
     .max(MAX_COUNT, { error: () => m.spare_parts_validation_count() }),
   /** Minor units, for each decoder */
   unitPrice: z.number(unitPrice).int(unitPrice).positive(unitPrice),
-  sellerId: z.string().min(1, { error: () => m.decoder_purchase_validation_seller() }),
+  /** Empty when it is not known */
+  sellerId: z.string(),
   purchaseDate: purchaseDateSchema
 });
 

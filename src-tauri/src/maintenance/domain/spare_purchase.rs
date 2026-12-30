@@ -7,7 +7,7 @@ use chrono::NaiveDate;
 /// What the user states about a purchase.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SparePurchaseDetails {
-    pub seller_id: SellerId,
+    pub seller_id: Option<SellerId>,
     /// Number of packages.
     pub quantity: u32,
     /// Price of one package.
@@ -19,7 +19,7 @@ pub struct SparePurchaseDetails {
 #[derive(Debug, Clone, PartialEq)]
 pub struct SparePurchase {
     pub id: SparePurchaseId,
-    /// Missing once the seller has been removed.
+    /// Missing when it was not given, and once the seller has been removed.
     pub seller_id: Option<SellerId>,
     pub quantity: u32,
     /// Pieces in one package when it was bought, whatever the product says now.
@@ -54,7 +54,7 @@ impl SparePurchase {
         }
         Ok(Self {
             id,
-            seller_id: Some(details.seller_id),
+            seller_id: details.seller_id,
             quantity: details.quantity,
             package_size,
             unit_price: details.unit_price,

@@ -92,7 +92,7 @@ pub async fn add_spare_purchase_inner(
             input.purchase.purchase_date,
         )
         .await?;
-    let seller_id = Some(input.purchase.seller_id.clone());
+    let seller_id = input.purchase.seller_id.clone();
     let mut unit_of_work = state.unit_of_work().await?;
     let result = AddSparePurchase::execute(
         &mut unit_of_work,
@@ -142,7 +142,7 @@ pub async fn update_spare_purchase_inner(
             input.purchase.purchase_date,
         )
         .await?;
-    let seller_id = Some(input.purchase.seller_id.clone());
+    let seller_id = input.purchase.seller_id.clone();
     let mut unit_of_work = state.unit_of_work().await?;
     UpdateSparePurchase::execute(
         &mut unit_of_work,

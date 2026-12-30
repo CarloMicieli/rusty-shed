@@ -38,7 +38,7 @@ fn purchase(decoder: &str, quantity: i64) -> DecoderPurchaseArgs {
         decoder_id: DecoderId::try_from(decoder).expect("valid id"),
         quantity,
         unit_price: MonetaryAmount::new(2_500, Currency::EUR),
-        seller_id: SellerId::try_from("trn:seller:shop").expect("valid id"),
+        seller_id: Some(SellerId::try_from("trn:seller:shop").expect("valid id")),
         purchase_date: NaiveDate::from_ymd_opt(2026, 3, 1).expect("valid date"),
     }
 }

@@ -110,11 +110,10 @@ describe('purchaseErrors', () => {
     expect(paths(form([product('TRACK', { quantity })]))).toEqual(['items.0.quantity']);
   });
 
-  it('asks for a seller only with decoders or spare parts', () => {
-    const without = (items: PurchaseItemForm[]) => paths(form(items, { sellerId: '' }));
-    expect(without([model(), product('PUBLICATION'), product('TRACK')])).toEqual([]);
-    expect(without([model(), product('DECODER')])).toEqual(['sellerId']);
-    expect(without([product('SPARE_PART')])).toEqual(['sellerId']);
+  it('never asks for a seller', () => {
+    const kinds = ['PUBLICATION', 'TRACK', 'SCENERY', 'DECODER', 'SPARE_PART'] as const;
+    const items = [model(), ...kinds.map((kind) => product(kind))];
+    expect(paths(form(items, { sellerId: '' }))).toEqual([]);
   });
 
   it('asks for scale and power method only with models', () => {
@@ -125,7 +124,7 @@ describe('purchaseErrors', () => {
 
   it('shows the errors of the items and of the purchase at once', () => {
     const items = [product('DECODER', { price: null })];
-    expect(paths(form(items, { sellerId: '' }))).toEqual(['items.0.price', 'sellerId']);
+    expect(paths(form(items, { purchaseDate: '' }))).toEqual(['items.0.price', 'purchaseDate']);
   });
 
   it('refuses an empty purchase, a missing date and a future one', () => {

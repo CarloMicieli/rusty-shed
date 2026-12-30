@@ -182,7 +182,7 @@ pub async fn add_decoder_purchase_inner(
         .pricing()
         .quote([args.unit_price.currency], args.purchase_date)
         .await?;
-    let seller_id = Some(args.seller_id.clone());
+    let seller_id = args.seller_id.clone();
     let mut unit_of_work = state.unit_of_work().await?;
     let result = AddDecoderPurchaseUseCase::execute(
         &mut unit_of_work,
@@ -233,7 +233,7 @@ pub async fn update_decoder_purchase_inner(
             args.purchase_date,
         )
         .await?;
-    let seller_id = Some(args.seller_id.clone());
+    let seller_id = args.seller_id.clone();
     let mut unit_of_work = state.unit_of_work().await?;
     UpdateDecoderPurchaseUseCase::execute(&mut unit_of_work, purchase_id.clone(), args.into())
         .await?;

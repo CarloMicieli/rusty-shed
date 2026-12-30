@@ -145,13 +145,9 @@ describe('routes/spare-parts/+page.svelte', () => {
     await fireEvent.blur(price);
     expect(await drawer.findByText('Total: €16.00 · Pieces added: 100')).toBeInTheDocument();
 
-    // Without a seller it is not saved
-    await fireEvent.click(drawer.getByRole('button', { name: 'Add Purchase' }));
-    expect(await drawer.findByText('Choose a seller')).toBeInTheDocument();
-    await waitFor(() => expect(drawer.getByLabelText('Seller *')).toHaveFocus());
-    expect(commands.addSparePurchase).not.toHaveBeenCalled();
-
-    await fireEvent.click(drawer.getByLabelText('Seller *'));
+    // It is not required
+    expect(drawer.getByLabelText('Seller')).toHaveTextContent('No vendor specified');
+    await fireEvent.click(drawer.getByLabelText('Seller'));
     await fireEvent.click(await screen.findByRole('button', { name: 'Shop' }));
     await fireEvent.click(drawer.getByRole('button', { name: 'Add Purchase' }));
     await waitFor(() =>
