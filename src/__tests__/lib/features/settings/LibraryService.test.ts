@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const { mockCommands } = vi.hoisted(() => ({
   mockCommands: {
     getManufacturers: vi.fn(),
+    getRailwayCompanies: vi.fn(),
     getSellers: vi.fn()
   }
 }));
@@ -13,7 +14,11 @@ vi.mock('#lib/bindings.ts', () => ({
   commands: mockCommands
 }));
 
-import { getManufacturers, getSellers } from '#lib/features/settings/services/LibraryService.ts';
+import {
+  getManufacturers,
+  getRailwayCompanies,
+  getSellers
+} from '#lib/features/settings/services/LibraryService.ts';
 
 describe('LibraryService', () => {
   beforeEach(() => {
@@ -103,6 +108,24 @@ describe('LibraryService', () => {
         updatedAt: null
       }
     });
+  });
+
+  it('sorts the names whatever their case and accents', async () => {
+    const rows = ['AGM', 'Accurail', 'Zeta', 'ace', 'Öst'].map((name) => ({ id: name, name }));
+    mockCommands.getManufacturers.mockResolvedValue(rows);
+    mockCommands.getRailwayCompanies.mockResolvedValue(rows);
+    mockCommands.getSellers.mockResolvedValue(rows);
+
+    for (const load of [getManufacturers, getRailwayCompanies, getSellers]) {
+      const result = await load();
+      expect(result.ok && result.data.map(({ name }) => name)).toEqual([
+        'Accurail',
+        'ace',
+        'AGM',
+        'Öst',
+        'Zeta'
+      ]);
+    }
   });
 
   it.each(commandErrors)('returns the failure %o', async (error, kind, message) => {

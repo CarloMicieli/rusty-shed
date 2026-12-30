@@ -14,7 +14,9 @@ interface Headings {
   others: string;
 }
 
-const byName = <T extends { name: string }>(a: T, b: T) => a.name.localeCompare(b.name);
+/** Alphabetical, whatever the case and the accents. The database compares bytes instead. */
+export const byName = <T extends { name: string }>(a: T, b: T): number =>
+  a.name.localeCompare(b.name, undefined, { numeric: true });
 
 /** Favourites first, and both parts by name */
 export function favouritesFirst<T extends { name: string; isFavourite?: boolean }>(
