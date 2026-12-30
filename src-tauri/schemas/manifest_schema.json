@@ -241,6 +241,10 @@
         "isFavourite": {
           "type": "boolean",
           "description": "Whether the railway company is a favourite. Absent when it isn't"
+        },
+        "isCustom": {
+          "type": "boolean",
+          "description": "Whether the user added the railway company. Absent when it comes with the application"
         }
       },
       "additionalProperties": false

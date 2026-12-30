@@ -11,8 +11,8 @@ export interface LibraryEntityRow {
   usageCount: number;
   isSystemSeeded: boolean;
   isFavourite?: boolean;
-  /** Railway companies come with the application: they can only be favourites. */
-  isReadOnly?: boolean;
+  /** False when it can't be merged into another one, as for the railway companies */
+  isMergeable?: boolean;
   /** All stored values of a seller, so an edit can keep the ones its form doesn't show. */
   seller?: FormSeller;
 }

@@ -22,8 +22,6 @@
   }
 
   let { rows, onEdit, onDelete, onMerge, onToggleFavourite }: Props = $props();
-
-  const hasStatus = $derived(rows.some(({ isReadOnly }) => !isReadOnly));
 </script>
 
 <div class="overflow-hidden rounded-lg border border-border bg-card">
@@ -36,11 +34,9 @@
         <TableHead class="px-4 text-muted-foreground">
           {m.settings_library_column_country()}
         </TableHead>
-        {#if hasStatus}
-          <TableHead class="px-4 text-muted-foreground">
-            {m.settings_library_column_status()}
-          </TableHead>
-        {/if}
+        <TableHead class="px-4 text-muted-foreground">
+          {m.settings_library_column_status()}
+        </TableHead>
         <TableHead class="px-4 text-right text-muted-foreground">
           {m.settings_library_column_actions()}
         </TableHead>
@@ -56,11 +52,9 @@
           <TableCell class="px-4 py-1">
             <span class="text-muted-foreground">{row.countryCode ?? '–'}</span>
           </TableCell>
-          {#if hasStatus}
-            <TableCell class="px-4 py-1">
-              <EntityStatusBadge {badge} />
-            </TableCell>
-          {/if}
+          <TableCell class="px-4 py-1">
+            <EntityStatusBadge {badge} />
+          </TableCell>
           <TableCell class="px-4 py-1 text-right">
             <EntityRowActions
               {row}

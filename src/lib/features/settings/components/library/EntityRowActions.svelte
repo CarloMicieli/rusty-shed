@@ -36,12 +36,16 @@
       disabled: editDisabled,
       run: onEdit
     },
-    {
-      label: m.settings_library_merge_row({ name: row.name }),
-      icon: Merge,
-      disabled: mergeDisabled,
-      run: onMerge
-    },
+    ...(row.isMergeable === false
+      ? []
+      : [
+          {
+            label: m.settings_library_merge_row({ name: row.name }),
+            icon: Merge,
+            disabled: mergeDisabled,
+            run: onMerge
+          }
+        ]),
     {
       label: m.settings_library_delete_row({ name: row.name }),
       icon: Trash2,
@@ -73,19 +77,17 @@
       <Heart class={row.isFavourite ? 'fill-current' : ''} aria-hidden="true" />
     </Button>
   {/if}
-  {#if !row.isReadOnly}
-    {#each actions as { label, icon: Icon, disabled, run } (label)}
-      <Button
-        variant="ghost"
-        size="icon"
-        class="text-muted-foreground"
-        aria-label={label}
-        title={label}
-        {disabled}
-        onclick={() => run(row)}
-      >
-        <Icon aria-hidden="true" />
-      </Button>
-    {/each}
-  {/if}
+  {#each actions as { label, icon: Icon, disabled, run } (label)}
+    <Button
+      variant="ghost"
+      size="icon"
+      class="text-muted-foreground"
+      aria-label={label}
+      title={label}
+      {disabled}
+      onclick={() => run(row)}
+    >
+      <Icon aria-hidden="true" />
+    </Button>
+  {/each}
 </div>

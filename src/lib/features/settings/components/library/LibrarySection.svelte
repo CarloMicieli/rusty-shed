@@ -30,6 +30,31 @@
   let requestedPage = $state(1);
 
   const isManufacturer = $derived(library.tab === 'manufacturers');
+  /** What the texts and the form of the open tab are about */
+  const texts = {
+    manufacturers: {
+      target: 'manufacturer',
+      addTitle: m.settings_library_add_manufacturer_title,
+      editTitle: m.settings_library_edit_manufacturer_title,
+      created: m.settings_library_create_success_manufacturer,
+      updated: m.settings_library_update_success_manufacturer
+    },
+    railwayCompanies: {
+      target: 'railwayCompany',
+      addTitle: m.settings_library_add_railway_company_title,
+      editTitle: m.settings_library_edit_railway_company_title,
+      created: m.settings_library_create_success_railway_company,
+      updated: m.settings_library_update_success_railway_company
+    },
+    sellers: {
+      target: 'seller',
+      addTitle: m.settings_library_add_seller_title,
+      editTitle: m.settings_library_edit_seller_title,
+      created: m.settings_library_create_success_seller,
+      updated: m.settings_library_update_success_seller
+    }
+  } as const;
+  const text = $derived(texts[library.tab]);
   const totalItems = $derived(library.visible?.length ?? 0);
   const totalPages = $derived(Math.ceil(totalItems / PAGE_SIZE));
   // The last page may be gone after a change
@@ -37,16 +62,7 @@
   const pageStart = $derived((currentPage - 1) * PAGE_SIZE);
   const pageRows = $derived(library.visible?.slice(pageStart, pageStart + PAGE_SIZE) ?? null);
 
-  const formTitle = $derived.by(() => {
-    if (form?.row) {
-      return isManufacturer
-        ? m.settings_library_edit_manufacturer_title()
-        : m.settings_library_edit_seller_title();
-    }
-    return isManufacturer
-      ? m.settings_library_add_manufacturer_title()
-      : m.settings_library_add_seller_title();
-  });
+  const formTitle = $derived(form?.row ? text.editTitle() : text.addTitle());
   const initialValues = $derived({
     name: form?.row?.name ?? '',
     websiteUrl: form?.row?.websiteUrl ?? '',
@@ -62,17 +78,9 @@
 
   function handleSaved({ name }: QuickAddEntity): void {
     if (form?.row) {
-      toaster.success(
-        isManufacturer
-          ? m.settings_library_update_success_manufacturer({ name })
-          : m.settings_library_update_success_seller({ name })
-      );
+      toaster.success(text.updated({ name }));
     } else {
-      toaster.success(
-        isManufacturer
-          ? m.settings_library_create_success_manufacturer({ name })
-          : m.settings_library_create_success_seller({ name })
-      );
+      toaster.success(text.created({ name }));
       // The form creates it without the library
       void library.load();
     }
@@ -134,12 +142,10 @@
 <section class="space-y-4" aria-label={m.settings_library_title()}>
   <div class="flex items-center justify-between gap-4">
     <p class="text-sm text-muted-foreground">{m.settings_library_subtitle()}</p>
-    {#if library.tab !== 'railwayCompanies'}
-      <Button variant="outline" onclick={() => (form = { row: null })}>
-        <Plus aria-hidden="true" />
-        {m.settings_library_add_new()}
-      </Button>
-    {/if}
+    <Button variant="outline" onclick={() => (form = { row: null })}>
+      <Plus aria-hidden="true" />
+      {m.settings_library_add_new()}
+    </Button>
   </div>
 
   <EntitySearch
@@ -223,7 +229,7 @@
   {#if form}
     {const row = $derived(form.row)}
     <QuickAddEntityForm
-      target={isManufacturer ? 'manufacturer' : 'seller'}
+      target={text.target}
       mode="FULL"
       existingNames={otherNames}
       {initialValues}

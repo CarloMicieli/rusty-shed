@@ -48,6 +48,8 @@ mod tests {
             metadata: Metadata::default(),
             period_of_activity: None,
             is_favourite: false,
+            is_custom: false,
+            usage_count: 0,
         };
 
         mock.expect_find_all().returning(move || {

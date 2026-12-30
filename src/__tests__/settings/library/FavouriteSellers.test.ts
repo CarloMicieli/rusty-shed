@@ -85,19 +85,20 @@ describe('Favourites in the settings', () => {
     expect(await heart('Remove ACME from favourites')).toBeEnabled();
   });
 
-  it('only offers the favourites for a railway company', async () => {
+  it('protects a railway company that comes with the application', async () => {
     mockCommands.getRailwayCompanies.mockResolvedValue([
-      { id: 'fs', name: 'FS', countryCode: 'IT', isFavourite: true }
+      { id: 'fs', name: 'FS', countryCode: 'IT', isFavourite: true, isCustom: false, usageCount: 2 }
     ]);
     render(LibraryHarness, { tab: 'railwayCompanies' });
 
     await fireEvent.click(await heart('Remove FS from favourites'));
 
     expect(mockCommands.setRailwayCompanyFavourite).toHaveBeenCalledWith('fs', false);
-    expect(screen.queryByRole('button', { name: /^(Edit|Merge|Delete) FS/ })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Add New' })).toBeNull();
-    expect(screen.queryByText('Protected')).toBeNull();
-    expect(screen.queryByText('Status')).toBeNull();
+    for (const button of screen.getAllByRole('button', { name: /^(Edit|Delete) FS/ })) {
+      expect(button).toBeDisabled();
+    }
+    expect(screen.queryByRole('button', { name: /^Merge FS/ })).toBeNull();
+    expect(screen.getAllByText('Protected').length).toBeGreaterThan(0);
   });
 
   it('offers the favourites first to merge into', () => {

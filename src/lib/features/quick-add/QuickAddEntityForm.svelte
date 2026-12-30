@@ -49,6 +49,8 @@
     switch (target) {
       case 'manufacturer':
         return m.quick_add_entity_manufacturer();
+      case 'railwayCompany':
+        return m.quick_add_entity_railway_company();
       case 'buyer':
         return m.quick_add_entity_buyer();
       default:
@@ -142,25 +144,27 @@
     {/if}
   </div>
 
-  <div class="space-y-1">
-    <label for="quick-add-website" class="text-xs tracking-wider text-muted-foreground uppercase">
-      {m.quick_add_field_website()}
-    </label>
-    <DrawerInput
-      id="quick-add-website"
-      type="text"
-      placeholder={m.quick_add_website_placeholder()}
-      value={websiteUrl}
-      oninput={(event) => (websiteUrl = (event.currentTarget as HTMLInputElement).value)}
-      aria-invalid={websiteError ? 'true' : undefined}
-      aria-describedby={websiteError ? 'quick-add-website-error' : undefined}
-    />
-    {#if websiteError}
-      <p id="quick-add-website-error" class="text-xs text-destructive" role="alert">
-        {websiteError}
-      </p>
-    {/if}
-  </div>
+  {#if target !== 'railwayCompany'}
+    <div class="space-y-1">
+      <label for="quick-add-website" class="text-xs tracking-wider text-muted-foreground uppercase">
+        {m.quick_add_field_website()}
+      </label>
+      <DrawerInput
+        id="quick-add-website"
+        type="text"
+        placeholder={m.quick_add_website_placeholder()}
+        value={websiteUrl}
+        oninput={(event) => (websiteUrl = (event.currentTarget as HTMLInputElement).value)}
+        aria-invalid={websiteError ? 'true' : undefined}
+        aria-describedby={websiteError ? 'quick-add-website-error' : undefined}
+      />
+      {#if websiteError}
+        <p id="quick-add-website-error" class="text-xs text-destructive" role="alert">
+          {websiteError}
+        </p>
+      {/if}
+    </div>
+  {/if}
 
   <div class="space-y-1">
     <label for="quick-add-country" class="text-xs tracking-wider text-muted-foreground uppercase">

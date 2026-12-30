@@ -362,7 +362,7 @@ async fn export_railway_models_if_needed(
     }
 
     let rc_rows = sqlx::query(
-        "SELECT id, name, country_code, status, operating_since, operating_until, is_favourite \
+        "SELECT id, name, country_code, status, operating_since, operating_until, is_favourite, is_custom \
          FROM railway_companies ORDER BY name",
     )
     .fetch_all(pool)
@@ -380,6 +380,7 @@ async fn export_railway_models_if_needed(
                 "operatingSince": row.try_get::<Option<String>, _>("operating_since").ok().flatten(),
                 "operatingUntil": row.try_get::<Option<String>, _>("operating_until").ok().flatten(),
                 "isFavourite": row.try_get::<bool, _>("is_favourite").ok().filter(|favourite| *favourite),
+                "isCustom": row.try_get::<bool, _>("is_custom").ok().filter(|custom| *custom),
             }))
         })
         .collect();
@@ -1290,7 +1291,7 @@ async fn export_train_formations_if_needed(
 
     if data["railwayCompanies"].is_null() || data["railwayCompanies"] == json!(null) {
         let rc_rows = sqlx::query(
-            "SELECT id, name, country_code, status, operating_since, operating_until, is_favourite \
+            "SELECT id, name, country_code, status, operating_since, operating_until, is_favourite, is_custom \
              FROM railway_companies ORDER BY name",
         )
         .fetch_all(pool)
@@ -1308,6 +1309,7 @@ async fn export_train_formations_if_needed(
                     "operatingSince": row.try_get::<Option<String>, _>("operating_since").ok().flatten(),
                     "operatingUntil": row.try_get::<Option<String>, _>("operating_until").ok().flatten(),
                     "isFavourite": row.try_get::<bool, _>("is_favourite").ok().filter(|favourite| *favourite),
+                    "isCustom": row.try_get::<bool, _>("is_custom").ok().filter(|custom| *custom),
                 }))
             })
             .collect();

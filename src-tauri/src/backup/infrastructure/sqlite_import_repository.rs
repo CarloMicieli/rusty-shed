@@ -929,8 +929,8 @@ impl SqliteImportRepository {
             let label = company.name.clone();
             let result = sqlx::query(
                 "INSERT INTO railway_companies \
-                 (id, name, country_code, status, operating_since, operating_until) \
-                 VALUES (?, ?, ?, ?, ?, ?)",
+                 (id, name, country_code, status, operating_since, operating_until, is_custom) \
+                 VALUES (?, ?, ?, ?, ?, ?, ?)",
             )
             .bind(&company.id)
             .bind(&company.name)
@@ -938,6 +938,7 @@ impl SqliteImportRepository {
             .bind(status)
             .bind(&company.operating_since)
             .bind(&company.operating_until)
+            .bind(company.is_custom == Some(true))
             .execute(&mut **tx)
             .await;
             if !log.saved(ImportRecordType::RailwayCompanies, &label, result)? {
@@ -3146,6 +3147,7 @@ mod tests {
             operating_since: None,
             operating_until: None,
             is_favourite: None,
+            is_custom: None,
         });
 
         data.railway_models.push(RailwayModelRecord {
@@ -3556,6 +3558,7 @@ mod tests {
             operating_since: None,
             operating_until: None,
             is_favourite: None,
+            is_custom: None,
         });
 
         data.railway_models.push(RailwayModelRecord {

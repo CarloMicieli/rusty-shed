@@ -33,10 +33,10 @@ const railwayCompanyRow = (row: RailwayCompany): LibraryEntityRow => ({
   id: row.id,
   name: row.name,
   countryCode: row.countryCode ?? null,
-  usageCount: 0,
-  isSystemSeeded: true,
+  usageCount: row.usageCount,
+  isSystemSeeded: !row.isCustom,
   isFavourite: row.isFavourite,
-  isReadOnly: true
+  isMergeable: false
 });
 
 const sellerRow = (row: SellerView): LibraryEntityRow => ({
@@ -67,6 +67,14 @@ export function updateManufacturer(
   values: QuickAddValues
 ): Promise<SafeResult<Manufacturer>> {
   return safeCmd(() => commands.updateManufacturer({ id, ...cleaned(values) }));
+}
+
+export function updateRailwayCompany(
+  { id }: LibraryEntityRow,
+  values: QuickAddValues
+): Promise<SafeResult<RailwayCompany>> {
+  const { name, countryCode } = cleaned(values);
+  return safeCmd(() => commands.updateRailwayCompany(id, { name, countryCode }));
 }
 
 export function updateSeller(
@@ -103,6 +111,10 @@ export function setSellerFavourite(id: string, isFavourite: boolean): Promise<Sa
 
 export function deleteManufacturer(id: string): Promise<SafeResult<null>> {
   return safeCmd(() => commands.deleteManufacturer(id));
+}
+
+export function deleteRailwayCompany(id: string): Promise<SafeResult<null>> {
+  return safeCmd(() => commands.deleteRailwayCompany(id));
 }
 
 export function deleteSeller(id: string): Promise<SafeResult<null>> {

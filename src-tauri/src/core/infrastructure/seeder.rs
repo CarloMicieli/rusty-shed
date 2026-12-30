@@ -216,7 +216,13 @@ async fn seed_railway_companies(pool: &SqlitePool, content: &str) -> anyhow::Res
         query_builder.push("status = EXCLUDED.status, ");
         query_builder.push("country_code = EXCLUDED.country_code, ");
         query_builder.push("operating_until = EXCLUDED.operating_until, ");
-        query_builder.push("updated_at = EXCLUDED.updated_at");
+        query_builder.push("updated_at = EXCLUDED.updated_at ");
+        // The user may have added the same company, or given its name to another one
+        query_builder.push(
+            "WHERE NOT is_custom AND NOT EXISTS (SELECT 1 FROM railway_companies AS other \
+             WHERE LOWER(other.name) = LOWER(EXCLUDED.name) AND other.id <> EXCLUDED.id) \
+             ON CONFLICT DO NOTHING",
+        );
 
         let query = query_builder.build();
         query
@@ -278,7 +284,7 @@ async fn seed_decoders(pool: &SqlitePool, content: &str) -> anyhow::Result<()> {
     let mut tx = begin_write(pool)
         .await
         .context("Failed to start transaction")?;
-    retain_known_manufacturers(&mut tx, &mut records, |record| {
+    retain_known_owners(&mut tx, "manufacturers", &mut records, |record| {
         format!("trn:manufacturer:{}", record.get(1).unwrap_or_default())
     })
     .await?;
@@ -451,7 +457,7 @@ async fn seed_track_products(pool: &SqlitePool, content: &str) -> anyhow::Result
     let mut tx = begin_write(pool)
         .await
         .context("Failed to start transaction")?;
-    retain_known_manufacturers(&mut tx, &mut records, |record| {
+    retain_known_owners(&mut tx, "manufacturers", &mut records, |record| {
         format!("trn:manufacturer:{}", record.get(2).unwrap_or_default())
     })
     .await?;
@@ -628,7 +634,8 @@ async fn seed_prototypes(
     prototypes: &str,
     translations: &str,
 ) -> anyhow::Result<()> {
-    let prototypes = csv_records(prototypes).context("Failed to parse prototypes CSV records")?;
+    let mut prototypes =
+        csv_records(prototypes).context("Failed to parse prototypes CSV records")?;
     let mut texts: HashMap<String, StringRecord> = HashMap::new();
     for record in
         csv_records(translations).context("Failed to parse prototype translations CSV records")?
@@ -640,7 +647,13 @@ async fn seed_prototypes(
         );
     }
 
-    let mut tx = pool.begin().await.context("Failed to start transaction")?;
+    let mut tx = begin_write(pool)
+        .await
+        .context("Failed to start transaction")?;
+    retain_known_owners(&mut tx, "railway_companies", &mut prototypes, |record| {
+        record.get(1).unwrap_or_default().to_string()
+    })
+    .await?;
 
     for record in &prototypes {
         let id = record.get(0).unwrap_or_default();
@@ -735,8 +748,14 @@ fn translations_of(record: &StringRecord) -> impl Iterator<Item = PrototypeTexts
 /// CSV columns: `id, railway_company_id, code, it, en, de, fr`. As for the prototypes, only
 /// **missing** rows are inserted, so that the names edited by the user are kept.
 async fn seed_liveries(pool: &SqlitePool, content: &str) -> anyhow::Result<()> {
-    let records = csv_records(content).context("Failed to parse liveries CSV records")?;
-    let mut tx = pool.begin().await.context("Failed to start transaction")?;
+    let mut records = csv_records(content).context("Failed to parse liveries CSV records")?;
+    let mut tx = begin_write(pool)
+        .await
+        .context("Failed to start transaction")?;
+    retain_known_owners(&mut tx, "railway_companies", &mut records, |record| {
+        record.get(1).unwrap_or_default().to_string()
+    })
+    .await?;
 
     for record in &records {
         let id = record.get(0).unwrap_or_default();
@@ -806,20 +825,22 @@ async fn take_new_records(
     Ok(records)
 }
 
-/// Drop the records of a manufacturer that is not there: the user can delete it, or merge it
-/// into another one.
-async fn retain_known_manufacturers(
+/// Drop the records whose owner, an entry of `table`, is not there: the user can delete a
+/// manufacturer or merge it into another one, and have a railway company with the same name.
+async fn retain_known_owners(
     connection: &mut SqliteConnection,
+    table: &'static str,
     records: &mut Vec<StringRecord>,
-    manufacturer_id: impl Fn(&StringRecord) -> String,
+    owner_id: impl Fn(&StringRecord) -> String,
 ) -> anyhow::Result<()> {
-    let manufacturers: HashSet<String> = sqlx::query_scalar("SELECT id FROM manufacturers")
-        .fetch_all(connection)
-        .await
-        .context("Failed to read the manufacturers")?
-        .into_iter()
-        .collect();
-    records.retain(|record| manufacturers.contains(&manufacturer_id(record)));
+    let owners: HashSet<String> =
+        sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT id FROM {table}")))
+            .fetch_all(connection)
+            .await
+            .with_context(|| format!("Failed to read the entries of {table}"))?
+            .into_iter()
+            .collect();
+    records.retain(|record| owners.contains(&owner_id(record)));
     Ok(())
 }
 
@@ -867,7 +888,7 @@ async fn seed_coupler_types(pool: &SqlitePool, content: &str) -> anyhow::Result<
     let mut tx = begin_write(pool)
         .await
         .context("Failed to start transaction")?;
-    retain_known_manufacturers(&mut tx, &mut records, |record| {
+    retain_known_owners(&mut tx, "manufacturers", &mut records, |record| {
         record.get(1).unwrap_or_default().to_string()
     })
     .await?;
@@ -1297,6 +1318,37 @@ mod tests {
     #[test]
     fn it_should_read_the_type_of_a_crossing() {
         assert_eq!(track_type("crossing"), Ok(Some(TrackType::Crossing)));
+    }
+
+    /// Also when its id is another one, and the prototypes of the seed have no company.
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_keep_a_railway_company_of_the_user_that_the_seed_has_too(pool: SqlitePool) {
+        for id in ["trn:railway-company:mine", "trn:railway-company:alfa"] {
+            sqlx::query("DELETE FROM railway_companies")
+                .execute(&pool)
+                .await
+                .expect("the companies should be deleted");
+            sqlx::query(
+                "INSERT INTO railway_companies (id, name, country_code, is_custom) \
+                 VALUES (?1, 'ALFA', 'US', 1)",
+            )
+            .bind(id)
+            .execute(&pool)
+            .await
+            .expect("the company should be stored");
+
+            start(&pool).await;
+
+            assert_eq!(
+                texts(
+                    &pool,
+                    "SELECT id || '|' || name || '|' || country_code FROM railway_companies"
+                )
+                .await,
+                [format!("{id}|ALFA|US")]
+            );
+        }
+        assert!(!texts(&pool, "SELECT id FROM prototypes").await.is_empty());
     }
 
     #[sqlx::test(migrations = "./migrations")]

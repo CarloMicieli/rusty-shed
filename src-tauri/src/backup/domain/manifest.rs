@@ -172,6 +172,9 @@ pub struct RailwayCompanyRecord {
     /// Only there when it is true
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub is_favourite: Option<bool>,
+    /// Only there when it is true
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub is_custom: Option<bool>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type, Default)]

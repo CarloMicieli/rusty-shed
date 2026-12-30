@@ -253,6 +253,8 @@ impl TryFrom<RailwayCompanyRow> for RailwayCompany {
             },
             period_of_activity,
             is_favourite: row.is_favourite,
+            is_custom: row.is_custom,
+            usage_count: row.usage_count,
         })
     }
 }
@@ -453,6 +455,8 @@ mod tests {
                     updated_at: utc_timestamp,
                     version: 256,
                     is_favourite: true,
+                    is_custom: false,
+                    usage_count: 0,
                 };
 
                 let domain = RailwayCompany::try_from(row).expect("mapping should succeed");

@@ -51,6 +51,12 @@ export const commands = {
 	getRailwayCompanyLogos: (options?: InvokeOptions) => __TAURI_INVOKE<RailwayCompanyLogo_Serialize[]>("get_railway_company_logos", undefined, options),
 	/** Tauri command to add a railway company to the favourites, or remove it. */
 	setRailwayCompanyFavourite: (id: RailwayCompanyId, isFavourite: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_railway_company_favourite", { id, isFavourite }, options),
+	/** Tauri command to add a railway company of the user. */
+	createRailwayCompany: (args: RailwayCompanyArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<RailwayCompany_Serialize>("create_railway_company", { args }, options),
+	/** Tauri command to change a railway company of the user. */
+	updateRailwayCompany: (id: RailwayCompanyId, args: RailwayCompanyArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<RailwayCompany_Serialize>("update_railway_company", { id, args }, options),
+	/** Tauri command to delete a railway company of the user. */
+	deleteRailwayCompany: (id: RailwayCompanyId, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_railway_company", { id }, options),
 	/** Retrieves a model from the online catalogue set by the user, without saving it. */
 	lookupCatalogueModel: (args: LookupCatalogueModelArgs, options?: InvokeOptions) => __TAURI_INVOKE<CatalogueModelView_Serialize>("lookup_catalogue_model", { args }, options),
 	/** Tauri command to create a new railway model. */
@@ -5743,6 +5749,21 @@ export type RailcarType =
  */
 export type RailwayCompany = RailwayCompany_Serialize | RailwayCompany_Deserialize;
 
+/**  What the user writes about a railway company, to add it or to change it. */
+export type RailwayCompanyArgs = RailwayCompanyArgs_Serialize | RailwayCompanyArgs_Deserialize;
+
+/**  What the user writes about a railway company, to add it or to change it. */
+export type RailwayCompanyArgs_Deserialize = {
+	name: string,
+	countryCode?: string | null,
+};
+
+/**  What the user writes about a railway company, to add it or to change it. */
+export type RailwayCompanyArgs_Serialize = {
+	name: string,
+	countryCode: string | null,
+};
+
 /**
  *  Strongly-typed identifier for a railway in the catalog domain.
  *
@@ -5802,6 +5823,10 @@ export type RailwayCompany_Deserialize = {
 	periodOfActivity?: PeriodOfActivity_Deserialize | null,
 	/**  Whether the user chose this railway company as a favourite. */
 	isFavourite: boolean,
+	/**  Whether the user added it. The others come with the application, and can't be changed. */
+	isCustom: boolean,
+	/**  How many prototypes and liveries it has. */
+	usageCount: number,
 };
 
 /**
@@ -5826,6 +5851,10 @@ export type RailwayCompany_Serialize = {
 	periodOfActivity: PeriodOfActivity_Serialize | null,
 	/**  Whether the user chose this railway company as a favourite. */
 	isFavourite: boolean,
+	/**  Whether the user added it. The others come with the application, and can't be changed. */
+	isCustom: boolean,
+	/**  How many prototypes and liveries it has. */
+	usageCount: number,
 };
 
 /**  A detail of a railway model that can be missing, and be filled in later. */

@@ -103,7 +103,7 @@ Example:
 The relevant entity groups are:
 
 - `manufacturers`: manufacturers and their contact/address metadata. `isFavourite` is only there, as `true`, for a favourite. An import adds the favourites of the archive, also to manufacturers that are already there, and never removes one.
-- `railwayCompanies`: railway companies and operating periods. `isFavourite` works as for `manufacturers`.
+- `railwayCompanies`: railway companies and operating periods. `isFavourite` works as for `manufacturers`. `isCustom` is only there, as `true`, for a company that the user added.
 - `railwayModels`: catalogue models, including localized descriptions/details and nested rolling-stock records. `images` lists the image files of a model in order, and `image` is the one the user chose to stand for it; without `image`, the first of them does. Versions of the application from before `images` refuse an archive that has it. Optional: archives made before it existed still import, with the image stated by the model or by its collection items.
 - `collectionItems`: owned collection records, condition, notes, and purchase/sale information. Their `image` is only in archives made before models had `images`.
 - `ownedRollingStocks`: physical rolling-stock instances owned by a collection item.
