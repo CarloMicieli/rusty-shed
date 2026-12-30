@@ -143,11 +143,13 @@ impl PurchaseValuesRepository for SqlitePurchaseValuesRepository<'_> {
     }
 
     async fn status(&mut self, preferred: Currency) -> Result<PurchaseCurrencyStatus, DomainError> {
-        // The amounts of pre-orders and sales are in a currency too
+        // The amounts of pre-orders and sales are in a currency too, unless the model was deleted
         let (purchase_count, unconverted_count) = sqlx::query_as(
             "SELECT (SELECT COUNT(*) FROM purchase_values WHERE purchase_amount IS NOT NULL) \
-                  + (SELECT COUNT(*) FROM purchase_infos \
-                     WHERE purchased_price_amount IS NULL \
+                  + (SELECT COUNT(*) FROM purchase_infos pi \
+                     JOIN collection_items ci ON ci.id = pi.collection_item_id \
+                     WHERE (ci.removed_date IS NULL OR pi.purchase_type = 'SOLD') \
+                       AND purchased_price_amount IS NULL \
                        AND (deposit_amount > 0 OR preorder_total_amount > 0 \
                             OR sale_price_amount > 0)), \
                  (SELECT COUNT(*) FROM purchase_values \

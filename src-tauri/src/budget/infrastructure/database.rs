@@ -398,6 +398,71 @@ mod tests {
         assert_eq!(rows[1].month, 11);
     }
 
+    /// What was spent on models in the year of the purchase of the fixture
+    async fn spent_on_models(conn: &mut SqliteConnection) -> i64 {
+        get_monthly_spending(conn, 2025, "EUR")
+            .await
+            .expect("the spending should load")
+            .iter()
+            .map(|(_, spending)| spending.models)
+            .sum()
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_collection.sql")
+    )]
+    async fn it_should_not_count_a_model_that_was_deleted(pool: sqlx::SqlitePool) {
+        let mut conn = pool.acquire().await.expect("acquire connection");
+        let item = "trn:collection-item:d20a1a95-1ae4-4970-9e87-b4c84676e730";
+        add_purchase(&mut conn, item, "other", 5_000).await;
+        assert_eq!(spent_on_models(&mut conn).await, 22_500);
+
+        sqlx::query("UPDATE collection_items SET removed_date = '2025-12-30' WHERE id = ?1")
+            .bind(item)
+            .execute(&mut *conn)
+            .await
+            .expect("delete the model");
+
+        assert_eq!(spent_on_models(&mut conn).await, 5_000);
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_collection.sql")
+    )]
+    async fn it_should_still_count_a_model_that_was_sold(pool: sqlx::SqlitePool) {
+        let mut conn = pool.acquire().await.expect("acquire connection");
+        for sql in [
+            "UPDATE collection_items SET removed_date = '2025-12-30'",
+            "UPDATE purchase_infos SET purchase_type = 'SOLD', sale_date = '2025-12-30', \
+             sale_price_amount = 100, sale_price_currency = 'EUR'",
+        ] {
+            sqlx::query(sql)
+                .execute(&mut *conn)
+                .await
+                .expect("sell the model");
+        }
+
+        assert_eq!(spent_on_models(&mut conn).await, 17_500);
+    }
+
+    /// Adds another copy of the model of the fixture, bought in 2025.
+    async fn add_purchase(conn: &mut SqliteConnection, source_item: &str, id: &str, amount: i64) {
+        let copy = add_copy(conn, source_item, id).await;
+        sqlx::query(
+            "INSERT INTO purchase_infos (
+                id, collection_item_id, purchase_type, purchase_date, purchased_price_amount, purchased_price_currency
+             ) VALUES (?1, ?2, 'PURCHASED', '2025-11-01', ?3, 'EUR')",
+        )
+        .bind(id)
+        .bind(copy)
+        .bind(amount)
+        .execute(&mut *conn)
+        .await
+        .expect("insert another purchase");
+    }
+
     /// Adds another copy of the model of the fixture: an item has a single purchase.
     async fn add_copy(conn: &mut SqliteConnection, source_item: &str, id: &str) -> String {
         let copy = format!("{source_item}-{id}");
