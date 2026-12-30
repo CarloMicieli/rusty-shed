@@ -781,6 +781,7 @@
   "crop_flip_horizontal": "Flip",
   "upload_error_corrupted": "This image file appears to be corrupted or incomplete. Please try a different file.",
   "upload_error_unsupported_format": "Unsupported image format. Please use JPEG, PNG, WebP, or AVIF files only.",
+  "upload_error_heic": "Photos in the HEIC format can't be used. Save this one as a JPEG, or turn off the high efficiency format in the camera settings of your phone.",
   "delete_image": "Delete image",
   "deleting": "Deleting...",
   "confirm_delete_image_title": "Delete image",

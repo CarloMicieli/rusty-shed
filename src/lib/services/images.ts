@@ -8,7 +8,18 @@ import {
 } from '#lib/bindings.ts';
 import type { SafeResult } from '#lib/shared/domain/index.ts';
 import { safeCmd } from '#lib/shared/services/index.ts';
-import { AVIF_TYPE, fileNameOf, IMAGE_EXTENSIONS, imageTypeOf } from '#lib/utils/image-types.ts';
+import * as m from '#lib/paraglide/messages.js';
+import {
+  AVIF_TYPE,
+  detectImageType,
+  IMAGE_EXTENSIONS,
+  imageFileName,
+  imageTypeOf,
+  isHeic,
+  isImageType,
+  isTooLarge,
+  MAX_IMAGE_SIZE_MB
+} from '#lib/utils/image-types.ts';
 import { chooseFile } from './files';
 
 /** The path of a stored image. The data is null when there is none. */
@@ -101,7 +112,7 @@ async function showablePath(path: string): Promise<string> {
   return (await commands.previewImage({ kind: 'path', value: path })) ?? path;
 }
 
-/** An image of the user that is not stored yet, with the URL that shows it */
+/** An image of the user that is not stored yet, with the URL that shows it: revoke a `blob:` one */
 export interface ChosenImage {
   src: string;
   fileName: string;
@@ -109,14 +120,34 @@ export interface ChosenImage {
   readOriginal: () => Promise<SafeResult<Blob>>;
 }
 
+function refuse(message: string): SafeResult<never> {
+  return { ok: false, error: { kind: 'business_rule', message, retryable: false } };
+}
+
 /** Asks for an image. The data is null when the user cancels. */
 export async function chooseImage(filterName: string): Promise<SafeResult<ChosenImage | null>> {
-  const chosen = await chooseFile(filterName, IMAGE_EXTENSIONS);
+  const chosen = await chooseFile(filterName, IMAGE_EXTENSIONS, 'image');
   if (!chosen.ok || chosen.data === null) return chosen as SafeResult<null>;
   const path = chosen.data;
-  return safeCmd(async () => ({
-    src: convertFileSrc(await showablePath(path)),
-    fileName: fileNameOf(path),
-    readOriginal: () => readOriginal(path)
-  }));
+
+  // The gallery of Android gives an address that only this can read, and not a path
+  const file = await safeCmd(() => readFile(path));
+  if (!file.ok) return file;
+  if (isTooLarge(file.data.byteLength)) {
+    return refuse(m.error_image_too_large({ maxSize: MAX_IMAGE_SIZE_MB }));
+  }
+  const type = detectImageType(file.data);
+  if (isHeic(type)) return refuse(m.upload_error_heic());
+  if (!type || !isImageType(type)) return refuse(m.upload_error_unsupported_format());
+
+  return safeCmd(async () => {
+    const image = new Blob([file.data], { type });
+    const preview =
+      type === AVIF_TYPE ? await commands.previewImage({ kind: 'path', value: path }) : null;
+    return {
+      src: preview ? convertFileSrc(preview) : URL.createObjectURL(image),
+      fileName: imageFileName(path, type),
+      readOriginal: () => Promise.resolve({ ok: true, data: image })
+    };
+  });
 }

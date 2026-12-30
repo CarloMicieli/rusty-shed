@@ -766,6 +766,7 @@
   "crop_flip_horizontal": "Retourner",
   "upload_error_corrupted": "Ce fichier image semble corrompu ou incomplet. Veuillez essayer un autre fichier.",
   "upload_error_unsupported_format": "Format d'image non pris en charge. Veuillez utiliser uniquement des fichiers JPEG, PNG, WebP ou AVIF.",
+  "upload_error_heic": "Les photos au format HEIC ne peuvent pas être utilisées. Enregistrez celle-ci en JPEG, ou désactivez le format haute efficacité dans les réglages de l'appareil photo de votre téléphone.",
   "delete_image": "Supprimer l'image",
   "deleting": "Suppression...",
   "confirm_delete_image_title": "Supprimer l'image",

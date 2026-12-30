@@ -426,7 +426,8 @@ describe('RailwayModelCard', () => {
 
       expect(mockOpen).toHaveBeenCalledWith({
         multiple: false,
-        filters: [{ name: 'Images', extensions: ['jpg', 'jpeg', 'png', 'webp', 'avif'] }]
+        filters: [{ name: 'Images', extensions: ['jpg', 'jpeg', 'png', 'webp', 'avif'] }],
+        pickerMode: 'image'
       });
     });
 
