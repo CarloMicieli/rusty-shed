@@ -90,6 +90,7 @@
     roster.candidates.map((other) => ({ value: other.id, label: vehicleLabel(other) }))
   );
   const usesStock = $derived(selectedVehicle?.usesStock ?? true);
+  const hasStock = $derived(decoders.some(({ id }) => roster.availableUnits(id) > 0));
   // Decoders in stock that fit the socket. One that came with the model can be any of those
   // that fit, or any at all when none does.
   const decoderOptions = $derived.by(() => {
@@ -239,7 +240,9 @@
       {@render FieldError('decoder-model-error', form.errors.decoderId)}
       {#if !isLoading && usesStock && decoderOptions.length === 0}
         <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
-          <p class="text-sm text-muted-foreground">{m.dcc_management_no_decoder_available()}</p>
+          <p class="text-sm text-muted-foreground">
+            {hasStock ? m.dcc_management_no_decoder_available() : m.decoder_stock_empty()}
+          </p>
           <Button type="button" variant="outline" class="h-11 md:h-9" onclick={onRecordPurchase}>
             {m.decoder_purchase_record()}
           </Button>
