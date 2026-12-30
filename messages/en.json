@@ -174,6 +174,8 @@
   "depot_freight_cars_title": "Freight Cars",
   "depot_empty_title": "Nothing in the depot yet",
   "depot_empty_caption": "Add a railway model to your collection to get started",
+  "depot_empty_no_vehicles_title": "Your models have no vehicles yet",
+  "depot_empty_no_vehicles_caption": "The depot lists the vehicles of your models. Open a model of your collection and give it its rolling stock.",
   "depot_era": "Era",
   "depot_dcc_address": "DCC",
   "depot_road_number": "Road number",
