@@ -985,6 +985,8 @@
   "depot": "Deposito",
   "depot_empty_title": "Il deposito è ancora vuoto",
   "depot_empty_caption": "Aggiungi un modello ferroviario alla tua collezione per iniziare",
+  "depot_empty_no_vehicles_title": "I tuoi modelli non hanno ancora veicoli",
+  "depot_empty_no_vehicles_caption": "Il deposito elenca i veicoli dei tuoi modelli. Apri un modello della collezione e aggiungi il suo materiale rotabile.",
   "depot_freight_cars_title": "Carri merci",
   "depot_passenger_cars_title": "Carrozze passeggeri",
   "depot_railcars_and_emu_title": "Automotrici ed elettrotreni",

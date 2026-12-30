@@ -10,6 +10,9 @@ vi.mock('#lib/state/global-drawers.svelte.ts', async (importOriginal) =>
 vi.mock('@tauri-apps/api/core', () => ({ invoke }));
 vi.mock('$app/navigation', () => ({ goto }));
 vi.mock('#lib/state/images.ts', () => ({ loadModelImage: vi.fn().mockResolvedValue(null) }));
+vi.mock('#lib/features/collecting/CollectionState.svelte.ts', async (importOriginal) =>
+  (await import('../mocks/collection-context')).withCollectionContext(importOriginal)
+);
 vi.mock('#lib/features/collecting/components/AddCollectionItemDrawer.svelte', () => ({
   default: vi.fn()
 }));
@@ -18,15 +21,29 @@ vi.mock('#lib/features/depot/DepotState.svelte.ts', async (importOriginal) => {
   return { ...actual, getDepotContext: () => actual.createDepotState() };
 });
 
-import type { DepotRollingStockView, FormationUsageView } from '#lib/bindings.ts';
+import type {
+  CollectionItemView,
+  DepotRollingStockView,
+  FormationUsageView
+} from '#lib/bindings.ts';
+import {
+  createCollectionState,
+  setCollectionContext
+} from '#lib/features/collecting/CollectionState.svelte.ts';
 import DepotPage from '../../routes/depot/+page.svelte';
 import { makeVehicle } from '../lib/features/depot/fixtures';
 
 const usages = vi.fn<() => Promise<FormationUsageView[]>>();
 
+let collectionItems: Partial<CollectionItemView>[] = [];
+
 function answerWith(...rollingStocks: DepotRollingStockView[]) {
   invoke.mockImplementation((command: string) =>
-    command === 'get_formation_usages' ? usages() : Promise.resolve({ rollingStocks })
+    command === 'get_formation_usages'
+      ? usages()
+      : Promise.resolve(
+          command === 'get_collection' ? { items: collectionItems } : { rollingStocks }
+        )
   );
 }
 
@@ -39,6 +56,8 @@ async function renderDepot(...rollingStocks: DepotRollingStockView[]) {
 describe('routes/depot/+page.svelte', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    collectionItems = [];
+    setCollectionContext(createCollectionState());
     usages.mockResolvedValue([]);
     vi.spyOn(console, 'error').mockImplementation(() => {});
   });
@@ -63,6 +82,15 @@ describe('routes/depot/+page.svelte', () => {
     await renderDepot();
     expect(screen.getByText('Nothing in the depot yet')).toBeInTheDocument();
     expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
+  });
+
+  it('leads to the models when they have no vehicles', async () => {
+    collectionItems = [{ id: 'item-1', removedDate: null, purchaseInfo: null }];
+    await renderDepot();
+
+    expect(await screen.findByText('Your models have no vehicles yet')).toBeInTheDocument();
+    await fireEvent.click(screen.getByRole('button', { name: 'Go to the collection' }));
+    expect(goto).toHaveBeenCalledWith('/collection');
   });
 
   it('opens the vehicle from its link and from the rest of the row', async () => {

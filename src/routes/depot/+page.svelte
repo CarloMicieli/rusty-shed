@@ -1,26 +1,34 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { goto } from '$app/navigation';
+  import { resolve } from '$app/paths';
   import { getGlobalDrawers } from '#lib/state/global-drawers.svelte.ts';
   import TrainFront from '@lucide/svelte/icons/train-front';
   import * as m from '#lib/paraglide/messages.js';
   import { Button, Input, PageHeader, Skeleton } from '#lib/components/index.ts';
   import EmptyState from '#lib/components/EmptyState.svelte';
-  import { AddCollectionItemDrawer } from '#lib/features/collecting/index.ts';
+  import { AddCollectionItemDrawer, getCollectionContext } from '#lib/features/collecting/index.ts';
   import FilterChip from '#lib/components/FilterChip.svelte';
   import { getDepotContext } from '#lib/features/depot/DepotState.svelte.ts';
   import DepotTable from '#lib/features/depot/components/DepotTable.svelte';
   import { groupTitle } from '#lib/features/depot/utils/group-title.ts';
   import { FormationUsageState } from '#lib/state/formation-usage.svelte.ts';
+  import { isOwnedItem } from '#lib/utils/collection-item.ts';
   import { getErrorMessage } from '#lib/shared/domain/index.ts';
 
   const depot = getDepotContext();
+  const collectionState = getCollectionContext();
   const drawers = getGlobalDrawers();
   const formationUsage = new FormationUsageState();
 
   let showDrawer = $state(false);
 
+  /** Models without vehicles leave the depot empty too */
+  const ownsModels = $derived(collectionState.items.some(isOwnedItem));
+
   onMount(() => {
     void depot.load();
+    void collectionState.fetchCollection();
     void formationUsage.load();
     return drawers.onSaved('purchase', () => void depot.load());
   });
@@ -60,6 +68,14 @@
           <Skeleton class="h-16 w-full" />
         {/each}
       </div>
+    {:else if depot.isEmpty && ownsModels}
+      <EmptyState
+        icon={TrainFront}
+        title={m.depot_empty_no_vehicles_title()}
+        description={m.depot_empty_no_vehicles_caption()}
+        ctaLabel={m.maintenance_create_card_open_collection()}
+        onCta={() => void goto(resolve('/collection'))}
+      />
     {:else if depot.isEmpty}
       <EmptyState
         icon={TrainFront}
