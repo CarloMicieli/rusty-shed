@@ -99,9 +99,14 @@ export interface MoreMenuProps {
   onClose: () => void;
 
   /**
-   * Secondary navigation items to display
+   * Sections of the app, one group for each row
    */
-  items: NavigationItem[];
+  groups: NavigationItem[][];
+
+  /**
+   * What is about the app itself, such as the settings
+   */
+  appItems: NavigationItem[];
 }
 
 /**

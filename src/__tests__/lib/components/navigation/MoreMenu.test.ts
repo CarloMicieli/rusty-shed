@@ -54,6 +54,10 @@ const mockSecondaryItems: NavigationItem[] = [
   }
 ];
 
+const appItems: NavigationItem[] = [
+  { id: 'settings', label: () => 'Settings', icon: iconStub, href: '/settings', isPrimary: false }
+];
+
 describe('MoreMenu', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -67,7 +71,8 @@ describe('MoreMenu', () => {
       props: {
         open: true,
         onClose,
-        items: mockSecondaryItems
+        groups: [mockSecondaryItems.slice(0, 3), mockSecondaryItems.slice(3)],
+        appItems
       }
     });
 
@@ -86,7 +91,8 @@ describe('MoreMenu', () => {
       props: {
         open: true,
         onClose,
-        items: mockSecondaryItems
+        groups: [mockSecondaryItems.slice(0, 3), mockSecondaryItems.slice(3)],
+        appItems
       }
     });
 
@@ -101,12 +107,33 @@ describe('MoreMenu', () => {
       props: {
         open: true,
         onClose,
-        items: mockSecondaryItems
+        groups: [mockSecondaryItems.slice(0, 3), mockSecondaryItems.slice(3)],
+        appItems
       }
     });
 
     await fireEvent.click(screen.getByRole('link', { name: /Depot/i }));
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the groups and the settings apart', () => {
+    render(MoreMenu, {
+      props: {
+        open: true,
+        onClose: vi.fn(),
+        groups: [mockSecondaryItems.slice(0, 3), mockSecondaryItems.slice(3)],
+        appItems
+      }
+    });
+
+    const names = screen
+      .getAllByRole('list')
+      .map((list) => [...list.querySelectorAll('a')].map((link) => link.textContent?.trim()));
+    expect(names).toEqual([
+      ['Maintenance', 'Depot', 'Digital (DCC)'],
+      ['Accessories'],
+      ['Settings']
+    ]);
   });
 
   it('has a title and a button that closes it', async () => {
@@ -116,7 +143,8 @@ describe('MoreMenu', () => {
       props: {
         open: true,
         onClose,
-        items: mockSecondaryItems
+        groups: [mockSecondaryItems.slice(0, 3), mockSecondaryItems.slice(3)],
+        appItems
       }
     });
 

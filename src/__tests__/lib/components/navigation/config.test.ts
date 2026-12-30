@@ -1,8 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import {
+  MORE_MENU_GROUPS,
   NAVIGATION_GROUPS,
   NAVIGATION_ITEMS,
   PRIMARY_ITEMS,
+  SECONDARY_ITEMS,
   SIDEBAR_MORE_ITEMS,
   SIDEBAR_SHORT_GROUPS
 } from '#lib/components/navigation/config.ts';
@@ -66,5 +68,10 @@ describe('Navigation config - groups', () => {
       'finance'
     ]);
     expect([...short, ...more].sort()).toEqual(NAVIGATION_ITEMS.map((i) => i.id).sort());
+  });
+
+  it('has every secondary item in the More menu of the phones, in full rows of three', () => {
+    expect(MORE_MENU_GROUPS.flat()).toEqual(SECONDARY_ITEMS);
+    expect(MORE_MENU_GROUPS.map((group) => group.length)).toEqual([3, 3, 3]);
   });
 });

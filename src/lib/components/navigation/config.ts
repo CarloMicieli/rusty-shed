@@ -173,6 +173,16 @@ export const PRIMARY_ITEMS = NAVIGATION_ITEMS.filter((item) => item.isPrimary);
  */
 export const SECONDARY_ITEMS = NAVIGATION_ITEMS.filter((item) => !item.isPrimary);
 
+/**
+ * The secondary items in the rows of the More menu, three by three in the order of the sidebar:
+ * the workshop, the layout, and the library with the money
+ */
+export const MORE_MENU_GROUPS: NavigationItem[][] = [
+  SECONDARY_ITEMS.slice(0, 3),
+  SECONDARY_ITEMS.slice(3, 6),
+  SECONDARY_ITEMS.slice(6)
+];
+
 // Development-only validation
 if (import.meta.env.DEV) {
   const primaryCount = NAVIGATION_ITEMS.filter((i) => i.isPrimary).length;
