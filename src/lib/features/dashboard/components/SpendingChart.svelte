@@ -1,5 +1,6 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
+  import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import type { BudgetDashboardSummary } from '#lib/bindings.ts';
   import ChartGrid from '#lib/components/charts/ChartGrid.svelte';
   import { chartScale } from '#lib/components/charts/chart-scale.ts';
@@ -29,12 +30,13 @@
 
 <a
   href={resolve('finance')}
-  class="flex max-w-md flex-col rounded-lg border border-border bg-card p-4 transition-colors outline-none hover:border-primary focus-visible:ring-2 focus-visible:ring-ring"
+  class="flex min-w-0 flex-col rounded-lg border border-border bg-card p-4 transition-colors outline-none hover:border-primary focus-visible:ring-2 focus-visible:ring-ring"
 >
-  <span class="block text-sm text-muted-foreground">
+  <span class="flex items-center justify-between gap-2 text-sm font-medium text-muted-foreground">
     {m.budget_spent_year({ year: String(year) })}
+    <ChevronRight class="size-4 shrink-0" aria-hidden="true" />
   </span>
-  <span class="block text-xl font-semibold text-foreground tabular-nums">{format(total)}</span>
+  <span class="block text-2xl font-semibold text-foreground tabular-nums">{format(total)}</span>
   <!-- The Finance page has the same amounts in a table -->
 
   <!-- As high as the card allows, above a line of labels -->

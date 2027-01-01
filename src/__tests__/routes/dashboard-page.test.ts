@@ -116,8 +116,8 @@ describe('routes/dashboard/+page.svelte', () => {
       yearlySpending: []
     };
     render(DashboardPageHarness);
-    const left = screen.getByText('home_budget_left').closest('dt')?.nextElementSibling;
-    expect(left).toHaveTextContent('€50.00');
+    const card = screen.getByRole('region', { name: 'home_budget_left_in' });
+    expect(card).toHaveTextContent('€50.00');
   });
 
   it('charts the spending of the year, also when there is none yet', () => {
@@ -211,9 +211,9 @@ describe('routes/dashboard/+page.svelte', () => {
       });
       await useCollection().forceRefresh();
       render(DashboardPageHarness);
-      expect(
-        screen.getByText('home_preorders').closest('dt')?.nextElementSibling
-      ).toHaveTextContent('1');
+      const card = screen.getByRole('region', { name: 'home_preorders' });
+      expect(card).toHaveTextContent('1');
+      expect(card).not.toHaveTextContent('home_preorders_next');
       expect(screen.getByText('dashboard_empty_acquisitions_preorders')).toBeInTheDocument();
     });
 
@@ -272,6 +272,20 @@ describe('routes/dashboard/+page.svelte', () => {
     await fireEvent.click(screen.getByRole('button', { name: /log_service: E\.444 E\.444\.005/ }));
     expect(drawers.isMaintenanceOpen).toBe(true);
     expect(drawers.vehicleId).toBe('owned-1');
+  });
+
+  it('lists three items that need attention at most, with a link to the others', () => {
+    mockDashboardState.dueMaintenance = ['1', '2', '3', '4'].map((id) => ({
+      id: `card-${id}`,
+      ownedRollingStockId: `owned-${id}`,
+      lastMaintenanceDate: null,
+      nextMaintenanceDate: '2025-01-01',
+      events: [],
+      displayInfo: { seriesCode: 'E.444', roadNumber: `E.444.00${id}` }
+    }));
+    render(DashboardPageHarness);
+    expect(screen.getAllByRole('button', { name: /log_service: / })).toHaveLength(3);
+    expect(screen.getByRole('link', { name: 'home_attention_all' })).toBeInTheDocument();
   });
 
   it('does not claim all is well when the due services could not be read', () => {

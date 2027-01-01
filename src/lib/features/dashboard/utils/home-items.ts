@@ -1,5 +1,5 @@
 import type { CollectionItemView, MaintenanceCardView, MonetaryAmount } from '#lib/bindings.ts';
-import { isOwnedItem } from '#lib/utils/collection-item.ts';
+import { isOwnedItem, isPreorderedItem } from '#lib/utils/collection-item.ts';
 import { maintenanceTitle } from '#lib/features/maintenance/index.ts';
 import { toIsoDate } from '#lib/utils/local-date.ts';
 
@@ -44,6 +44,17 @@ export function latestArrivals(items: CollectionItemView[], limit: number): Coll
         arrivalDate(b).localeCompare(arrivalDate(a)) || b.addedDate.localeCompare(a.addedDate)
     )
     .slice(0, limit);
+}
+
+/** When the next preorder is expected (YYYY-MM-DD). The late ones have a place among the attention items. */
+export function nextPreorderDate(items: CollectionItemView[], today = new Date()): string | null {
+  const todayIso = toIsoDate(today);
+  const dates = items.flatMap((item) => {
+    if (!isPreorderedItem(item) || item.purchaseInfo?.kind !== 'preOrdered') return [];
+    const { expectedDate } = item.purchaseInfo.data;
+    return expectedDate && expectedDate >= todayIso ? [expectedDate] : [];
+  });
+  return dates.sort()[0] ?? null;
 }
 
 /** Services that are due and preorders about to arrive, earliest first and undated last. */

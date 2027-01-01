@@ -32,17 +32,26 @@ Shown by the root layout in place of the app until the welcome is completed.
 
 - **Dashboard Page**
   - **Location:** src/routes/dashboard/+page.svelte
-  - **Summary:** Main dashboard view showing stats, quick actions, and purchase groups.
+  - **Summary:** The home page: the value and size of the collection, the budget, the latest arrivals and what needs attention.
   - **Children:**
     - **PageHeader**  
       _Location:_ src/lib/components/PageHeader.svelte  
       _Summary:_ The section, title, description and actions of a page. In small windows only the title and the actions are shown, in the **PageBar** (src/lib/components/PageBar.svelte) of the layout, with the icons of the **HeaderAction**s.
+    - **CollectionValue**  
+      _Location:_ src/lib/features/dashboard/components/CollectionValue.svelte  
+      _Summary:_ What the collection is worth, with a button to hide it.
+    - **PreordersCard**  
+      _Location:_ src/lib/features/dashboard/components/PreordersCard.svelte  
+      _Summary:_ The number of preorders, and when the next one is expected if a date is known.
     - **CollectionStats**  
       _Location:_ src/lib/features/dashboard/components/CollectionStats.svelte  
       _Summary:_ A **StatTile** for each of models, publications, track and scenery kits.
     - **StatTile**  
       _Location:_ src/lib/features/dashboard/components/StatTile.svelte  
-      _Summary:_ A figure with its label, and optionally an icon and a note. Also used for the preorders and the budget left.
+      _Summary:_ A figure with its label, icon and optional note, linking to the page with the items.
+    - **BudgetCard**  
+      _Location:_ src/lib/features/dashboard/components/BudgetCard.svelte  
+      _Summary:_ What is left of the budget of the month, or by how much it is over, linking to Finance. Without a budget it offers to set one.
     - **SpendingChart**  
       _Location:_ src/lib/features/dashboard/components/SpendingChart.svelte  
       _Summary:_ The spending of each month of this year, linking to Finance. Also shown when nothing was spent.
@@ -52,6 +61,12 @@ Shown by the root layout in place of the app until the welcome is completed.
     - **ChartGrid**  
       _Location:_ src/lib/components/charts/ChartGrid.svelte  
       _Summary:_ Grid lines with optional labels, shared by the two charts. `chartScale` gives it round values.
+    - **LatestArrivals**  
+      _Location:_ src/lib/features/dashboard/components/LatestArrivals.svelte  
+      _Summary:_ The last four models that joined the collection.
+    - **AttentionList**  
+      _Location:_ src/lib/features/dashboard/components/AttentionList.svelte  
+      _Summary:_ Services that are due and preorders about to arrive, three at most.
 
 ---
 
