@@ -1,7 +1,11 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const exporter = vi.hoisted(() => ({ isExporting: false, export: vi.fn() }));
+const exporter = vi.hoisted(() => ({
+  isExporting: false,
+  leftBrokenFile: false,
+  export: vi.fn()
+}));
 const toaster = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock('#lib/toaster.ts', () => ({ toaster }));
 vi.mock('#lib/features/backup/export/ExportState.svelte.ts', () => ({
@@ -23,6 +27,7 @@ async function exportWith(result: unknown) {
 describe('ExportArchiveSection', () => {
   beforeEach(() => {
     exporter.isExporting = false;
+    exporter.leftBrokenFile = false;
     vi.clearAllMocks();
   });
 
@@ -31,6 +36,24 @@ describe('ExportArchiveSection', () => {
     await waitFor(() =>
       expect(toaster.success).toHaveBeenCalledWith({
         title: 'Archive exported successfully to /home/user/export.zip'
+      })
+    );
+  });
+
+  it('does not show the address that Android gives instead of a path', async () => {
+    await exportWith({ ok: true, data: { archivePath: 'content://downloads/document/18' } });
+    await waitFor(() =>
+      expect(toaster.success).toHaveBeenCalledWith({ title: 'Archive exported successfully' })
+    );
+  });
+
+  it('warns about the file that a failed export leaves on Android', async () => {
+    exporter.leftBrokenFile = true;
+    await exportWith({ ok: false, error: { kind: 'database', message: 'locked' } });
+    await waitFor(() =>
+      expect(toaster.error).toHaveBeenCalledWith({
+        title: "Failed to export archive: The database can't be read or changed.",
+        description: 'The file that was created is not a valid archive. Delete it and try again.'
       })
     );
   });

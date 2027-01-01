@@ -597,7 +597,8 @@ export const commands = {
 	 * Exports all collection data to a ZIP archive at the specified path.
 	 *
 	 * # Arguments
-	 * * `destination_path` - Full path for the output archive (e.g. `/home/user/backup.zip`)
+	 * * `destination_path` - Full path for the output archive (e.g. `/home/user/backup.zip`), or the
+	 *   `content://` address that Android gives instead
 	 */
 	executeExport: (destinationPath: string, options?: InvokeOptions) => __TAURI_INVOKE<ExportResult>("execute_export", { destinationPath }, options),
 	/**

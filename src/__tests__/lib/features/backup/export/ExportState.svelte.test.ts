@@ -45,6 +45,21 @@ describe('ExportState', () => {
     expect((await state.export()).ok).toBe(true);
   });
 
+  it('tells when a failed export leaves a broken file, until the next one', async () => {
+    const state = new ExportState();
+    commands.executeExport.mockRejectedValueOnce(failure);
+    await state.export();
+    expect(state.leftBrokenFile).toBe(false);
+
+    commands.openExportFileDialog.mockResolvedValue('content://downloads/document/18');
+    commands.executeExport.mockRejectedValueOnce(failure);
+    await state.export();
+    expect(state.leftBrokenFile).toBe(true);
+
+    await state.export();
+    expect(state.leftBrokenFile).toBe(false);
+  });
+
   it('does one export at a time, also while the dialog is open', async () => {
     const dialog = Promise.withResolvers<string>();
     const writing = Promise.withResolvers<typeof written>();

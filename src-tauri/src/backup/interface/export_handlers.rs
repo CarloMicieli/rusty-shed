@@ -2,10 +2,14 @@
 
 use crate::backup::application::execute_export;
 use crate::backup::domain::{ExportEntitySelection, ExportResult};
+use crate::backup::infrastructure::archive_copy::is_content_address;
 use crate::backup::infrastructure::file_picker;
 use crate::core::infrastructure::error::CommandError;
 use crate::state::AppState;
-use tauri::{Manager, State};
+use std::fs::File;
+use std::path::Path;
+use tauri::{AppHandle, Manager, State};
+use tauri_plugin_fs::{FilePath, FsExt, OpenOptions};
 use tracing::info;
 
 // ---------------------------------------------------------------------------
@@ -71,18 +75,83 @@ pub async fn execute_export_inner(
     .map_err(|e| CommandError::unknown(e.to_string()))
 }
 
+/// Exports to an address instead of a path: writes the archive in `folder`, and copies it to the
+/// file that `open` returns. The file is opened only once there is an archive to copy.
+async fn export_to_address<F>(
+    state: &AppState,
+    address: String,
+    folder: &Path,
+    open: F,
+) -> Result<ExportResult, CommandError>
+where
+    F: FnOnce() -> std::io::Result<File> + Send + 'static,
+{
+    std::fs::create_dir_all(folder).map_err(copy_error)?;
+    // Deleted with its content when it goes out of scope, whatever happens to the export
+    let own_folder = tempfile::Builder::new()
+        .prefix("export-")
+        .tempdir_in(folder)
+        .map_err(copy_error)?;
+    let archive = own_folder.path().join("export.zip");
+
+    let mut result = execute_export_inner(state, archive.to_string_lossy().into_owned()).await?;
+    tokio::task::spawn_blocking(move || {
+        let mut source = File::open(archive)?;
+        let mut destination = open()?;
+        std::io::copy(&mut source, &mut destination)
+    })
+    .await
+    .map_err(|e| CommandError::unknown(format!("Failed to copy the archive: {e}")))?
+    .map_err(copy_error)?;
+
+    result.archive_path = address;
+    Ok(result)
+}
+
+fn copy_error(error: std::io::Error) -> CommandError {
+    CommandError::unknown(format!("Failed to copy the archive: {error}"))
+}
+
+/// Exports to the address of a file that only the system can open, such as the one chosen on a
+/// phone.
+async fn export_to_chosen_address(
+    app: AppHandle,
+    state: &AppState,
+    address: String,
+) -> Result<ExportResult, CommandError> {
+    let url = url::Url::parse(&address)
+        .map_err(|e| CommandError::unknown(format!("Invalid address for the archive: {e}")))?;
+    let folder = app
+        .path()
+        .app_cache_dir()
+        .map_err(|e| CommandError::unknown(format!("No cache folder: {e}")))?
+        .join("export");
+    export_to_address(state, address, &folder, move || {
+        let mut options = OpenOptions::new();
+        // The user may have chosen to replace a longer file
+        options.write(true).truncate(true);
+        app.fs().open(FilePath::Url(url), options)
+    })
+    .await
+}
+
 /// Execute the export operation.
 ///
 /// Exports all collection data to a ZIP archive at the specified path.
 ///
 /// # Arguments
-/// * `destination_path` - Full path for the output archive (e.g. `/home/user/backup.zip`)
+/// * `destination_path` - Full path for the output archive (e.g. `/home/user/backup.zip`), or the
+///   `content://` address that Android gives instead
 #[tauri::command]
 #[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 pub async fn execute_export(
     destination_path: String,
+    app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<ExportResult, CommandError> {
+    if is_content_address(&destination_path) {
+        return export_to_chosen_address(app, &state, destination_path).await;
+    }
     execute_export_inner(&state, destination_path).await
 }
 
@@ -107,7 +176,6 @@ mod tests {
     use serde_json::json;
     use sqlx::SqlitePool;
     use sqlx::sqlite::SqliteConnectOptions;
-    use std::path::Path;
 
     fn app_state(pool: SqlitePool) -> AppState {
         AppState::for_test(pool)
@@ -147,6 +215,57 @@ mod tests {
             .await
             .expect("export");
         archive
+    }
+
+    const ADDRESS: &str = "content://com.android.providers.downloads.documents/document/18";
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures(
+            "../../../fixtures/test_dcc_management.sql",
+            "../../../fixtures/test_decoder_stock.sql"
+        )
+    )]
+    async fn it_should_export_to_an_address_what_can_be_imported_again(pool: SqlitePool) {
+        let dir = tempfile::tempdir().expect("dir");
+        let source = app_state(pool);
+        let cache = dir.path().join("cache");
+        let chosen = dir.path().join("chosen.zip");
+        // Longer than the archive, as when the user replaces a file
+        std::fs::write(&chosen, vec![b'x'; 1024 * 1024]).expect("old file");
+
+        let file = chosen.clone();
+        let result = export_to_address(&source, ADDRESS.to_string(), &cache, move || {
+            File::create(file)
+        })
+        .await
+        .expect("export");
+
+        assert_eq!(result.archive_path, ADDRESS);
+        let size = std::fs::metadata(&chosen).expect("archive").len();
+        assert_eq!(result.file_size_bytes, size);
+        assert_eq!(cache.read_dir().expect("cache").count(), 0);
+
+        let other = tempfile::tempdir().expect("dir");
+        let target = new_installation(other.path()).await;
+        import(&target, &chosen.to_string_lossy()).await;
+        assert_eq!(
+            json!(get_decoder_inventory_inner(&target).await.expect("stock")),
+            json!(get_decoder_inventory_inner(&source).await.expect("stock"))
+        );
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_leave_no_copy_when_the_address_cannot_be_opened(pool: SqlitePool) {
+        let cache = tempfile::tempdir().expect("cache");
+
+        let result = export_to_address(&app_state(pool), ADDRESS.to_string(), cache.path(), || {
+            Err(std::io::Error::other("revoked"))
+        })
+        .await;
+
+        assert!(result.expect_err("no file").to_string().contains("revoked"));
+        assert_eq!(cache.path().read_dir().expect("cache").count(), 0);
     }
 
     /// Goes through the same steps as the import screen.
