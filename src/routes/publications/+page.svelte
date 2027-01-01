@@ -60,7 +60,11 @@
 
   function add(values: Partial<PublicationForm> = {}) {
     edited = null;
-    initial = { type: publications.type === 'MAGAZINE' ? 'MAGAZINE' : 'BOOK', ...values };
+    // Whoever looks at the magazines only is likely to add one
+    const types = publications.filters.groups.find(({ id }) => id === 'type')?.options ?? [];
+    const [type, ...others] = types.filter(({ selected }) => selected);
+    const isMagazine = type?.value === 'MAGAZINE' && others.length === 0;
+    initial = { type: isMagazine ? 'MAGAZINE' : 'BOOK', ...values };
     formOpen = true;
   }
 
@@ -165,6 +169,8 @@
   <PublicationsTable
     {items}
     {label}
+    sort={publications.sort}
+    onSort={(column) => publications.toggleSort(column)}
     onShow={({ publication }) => (shownId = publication.id)}
     onEdit={edit}
     onDelete={confirmDelete}

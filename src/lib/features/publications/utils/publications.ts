@@ -7,17 +7,46 @@ import type {
   PublicationView
 } from '#lib/bindings.ts';
 import * as m from '#lib/paraglide/messages.js';
+import type { Facet } from '#lib/state/facet-filters.svelte.ts';
+import { sortedBy, type Sort } from '#lib/utils/sorting.ts';
 import { toIsbn13 } from './isbn';
 
-export type TypeFilter = 'ALL' | Publication['details']['type'];
-export type StatusFilter = 'ALL' | 'NONE' | PublicationStatus;
-export type PublicationSort = 'TITLE' | 'NEWEST' | 'OLDEST' | 'ACQUIRED';
+/** The columns that the list can be sorted by */
+export type PublicationColumn = 'title' | 'type' | 'period' | 'acquired' | 'status';
 
-export interface PublicationFilters {
-  query: string;
-  type: TypeFilter;
-  status: StatusFilter;
-}
+const TYPES: Record<Publication['details']['type'], () => string> = {
+  BOOK: m.publications_type_books,
+  MAGAZINE: m.publications_type_magazines
+};
+
+const STATUSES: Record<PublicationStatus | 'NONE', () => string> = {
+  OWNED: m.publications_status_owned,
+  WANTED: m.publications_status_wanted,
+  NONE: m.publications_status_none
+};
+
+/** What the publications can be filtered by */
+export const PUBLICATION_FACETS: readonly Facet<PublicationView>[] = [
+  {
+    id: 'type',
+    title: m.publications_type,
+    valueOf: ({ publication }) => publication.details.type,
+    label: (value) => TYPES[value as keyof typeof TYPES](),
+    order: Object.keys(TYPES)
+  },
+  {
+    id: 'status',
+    title: m.publications_status,
+    valueOf: ({ ownership }) => ownership?.status ?? 'NONE',
+    label: (value) => STATUSES[value as keyof typeof STATUSES](),
+    // "Neither" says little without the other options
+    chip: (value) =>
+      value === 'NONE'
+        ? `${m.publications_status()}: ${m.publications_status_none()}`
+        : STATUSES[value as keyof typeof STATUSES](),
+    order: Object.keys(STATUSES)
+  }
+];
 
 /** The publications of one magazine, or the books when there is no magazine */
 export interface PublicationGroup {
@@ -93,10 +122,7 @@ function searchedTexts({ details }: Publication): string[] {
     : [details.series.name, details.number];
 }
 
-export function filterPublications(
-  views: PublicationView[],
-  { query, type, status }: PublicationFilters
-): PublicationView[] {
+export function searchPublications(views: PublicationView[], query: string): PublicationView[] {
   const words = normalize(query).split(/\s+/).filter(Boolean);
   const isbn = toIsbn13(query);
 
@@ -110,12 +136,7 @@ export function filterPublications(
     );
   }
 
-  return views.filter(
-    ({ publication, ownership }) =>
-      (type === 'ALL' || publication.details.type === type) &&
-      (status === 'ALL' || (ownership?.status ?? 'NONE') === status) &&
-      isFound(publication)
-  );
+  return views.filter(({ publication }) => isFound(publication));
 }
 
 /** Year, first and last month, for comparing */
@@ -131,51 +152,46 @@ function periodKey(period: PublicationPeriod): number {
   return period.year * 10_000 + start * 100 + end;
 }
 
+function sortValue(
+  { publication, ownership }: PublicationView,
+  column: PublicationColumn
+): string | number | null {
+  const { details } = publication;
+  switch (column) {
+    case 'title':
+      return details.type === 'BOOK' ? details.title : details.series.name;
+    case 'type':
+      return TYPES[details.type]();
+    case 'period':
+      return details.type === 'MAGAZINE' ? periodKey(details.period) : null;
+    case 'acquired':
+      return ownership?.acquiredAt ?? null;
+    case 'status':
+      return ownership ? STATUSES[ownership.status]() : null;
+  }
+}
+
+/** Equal ones are sorted by title, and the issues of a magazine by period and number */
 export function sortPublications(
   views: PublicationView[],
-  sort: PublicationSort,
-  locale: string
+  { key, descending }: Sort<PublicationColumn>
 ): PublicationView[] {
-  const collator = new Intl.Collator(locale, { numeric: true, sensitivity: 'base' });
-  const name = ({ publication: { details } }: PublicationView) =>
-    details.type === 'BOOK' ? details.title : details.series.name;
-  const period = ({ publication: { details } }: PublicationView) =>
-    details.type === 'MAGAZINE' ? periodKey(details.period) : null;
-  const number = ({ publication: { details } }: PublicationView) =>
-    details.type === 'MAGAZINE' ? details.number : '';
-
-  const byTitle = (a: PublicationView, b: PublicationView) =>
-    collator.compare(name(a), name(b)) ||
-    (period(a) ?? 0) - (period(b) ?? 0) ||
-    collator.compare(number(a), number(b));
-
-  function byPeriod(a: PublicationView, b: PublicationView, direction: 1 | -1): number {
-    const [first, second] = [period(a), period(b)];
-    // Books have no period and come last
-    if (first === null || second === null) {
-      return Number(first === null) - Number(second === null) || byTitle(a, b);
-    }
-    return (
-      direction * (first - second) ||
-      collator.compare(name(a), name(b)) ||
-      direction * collator.compare(number(a), number(b))
+  const issueNumber = ({ publication: { details } }: PublicationView) =>
+    details.type === 'MAGAZINE' ? details.number : null;
+  // Equal ones keep their order, so the last sort is the one that counts most
+  const by = (items: PublicationView[], column: PublicationColumn, isReversed: boolean) =>
+    sortedBy(
+      items,
+      isReversed,
+      (view) => sortValue(view, column),
+      () => ''
     );
-  }
+  const byTitle = (isReversed: boolean) => {
+    const byNumber = sortedBy(views, isReversed, issueNumber, () => '');
+    return by(by(byNumber, 'period', isReversed), 'title', isReversed);
+  };
 
-  const acquired = ({ ownership }: PublicationView) => ownership?.acquiredAt ?? '';
-
-  return views.toSorted((a, b) => {
-    switch (sort) {
-      case 'NEWEST':
-        return byPeriod(a, b, -1);
-      case 'OLDEST':
-        return byPeriod(a, b, 1);
-      case 'ACQUIRED':
-        return acquired(b).localeCompare(acquired(a)) || byTitle(a, b);
-      default:
-        return byTitle(a, b);
-    }
-  });
+  return key === 'title' ? byTitle(descending) : by(byTitle(false), key, descending);
 }
 
 /** One group per magazine by name, then the books; the order inside each one is kept. */

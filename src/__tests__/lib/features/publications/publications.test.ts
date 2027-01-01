@@ -2,14 +2,15 @@ import { describe, expect, it } from 'vitest';
 import type { PublicationView } from '#lib/bindings.ts';
 import { toIsbn13 } from '#lib/features/publications/utils/isbn.ts';
 import {
-  filterPublications,
   groupBySeries,
   languageOptions,
   missingLabel,
   periodLabel,
   publicationTitle,
+  searchPublications,
   sortPublications
 } from '#lib/features/publications/utils/publications.ts';
+import type { PublicationColumn } from '#lib/features/publications/utils/publications.ts';
 import { makeBook, makeIssue, owned, wanted } from './fixtures';
 
 const steam = makeBook('Steam', owned('2025-03-01'), { isbn: '9780306406157' });
@@ -21,10 +22,9 @@ const all = [steam, old, summer, alps, june];
 
 const titles = (views: PublicationView[]) =>
   views.map(({ publication }) => publicationTitle(publication));
-const find = (query: string) =>
-  titles(filterPublications(all, { query, type: 'ALL', status: 'ALL' }));
+const find = (query: string) => titles(searchPublications(all, query));
 
-describe('filterPublications', () => {
+describe('searchPublications', () => {
   it.each([
     ['steam', ['Steam']],
     ['NOCK allan', ['Steam']],
@@ -39,27 +39,35 @@ describe('filterPublications', () => {
   ])('finds "%s"', (query, expected) => {
     expect(find(query)).toEqual(expected);
   });
-
-  it('combines the type, the status and the search', () => {
-    const filter = (type: 'ALL' | 'BOOK' | 'MAGAZINE', status: 'OWNED' | 'WANTED' | 'NONE') =>
-      titles(filterPublications(all, { query: '', type, status }));
-    expect(filter('BOOK', 'WANTED')).toEqual(['Alpine Lines']);
-    expect(filter('MAGAZINE', 'OWNED')).toEqual(['iTreni no. 9']);
-    expect(filter('ALL', 'NONE')).toEqual(['iTreni no. 10']);
-    expect(
-      filterPublications(all, { query: 'steam', type: 'MAGAZINE', status: 'ALL' })
-    ).toHaveLength(0);
-  });
 });
 
 describe('sortPublications', () => {
-  it.each([
-    ['TITLE', ['Alpine Lines', 'iTreni no. 9', 'iTreni no. 10', 'Steam', 'Voies no. 125']],
-    ['NEWEST', ['iTreni no. 10', 'iTreni no. 9', 'Voies no. 125', 'Alpine Lines', 'Steam']],
-    ['OLDEST', ['Voies no. 125', 'iTreni no. 9', 'iTreni no. 10', 'Alpine Lines', 'Steam']],
-    ['ACQUIRED', ['iTreni no. 9', 'Steam', 'Alpine Lines', 'iTreni no. 10', 'Voies no. 125']]
-  ] as const)('sorts by %s', (sort, expected) => {
-    expect(titles(sortPublications(all, sort, 'en'))).toEqual(expected);
+  const sorted = (key: PublicationColumn, descending = false) =>
+    titles(sortPublications(all, { key, descending }));
+
+  it('sorts by title, with the issues of a magazine in order', () => {
+    const expected = ['Alpine Lines', 'iTreni no. 9', 'iTreni no. 10', 'Steam', 'Voies no. 125'];
+    expect(sorted('title')).toEqual(expected);
+    expect(sorted('title', true)).toEqual(expected.toReversed());
+  });
+
+  it('sorts by period, with the books last in both directions', () => {
+    const books = ['Alpine Lines', 'Steam'];
+    const issues = ['Voies no. 125', 'iTreni no. 9', 'iTreni no. 10'];
+    expect(sorted('period')).toEqual([...issues, ...books]);
+    expect(sorted('period', true)).toEqual([...issues.toReversed(), ...books]);
+  });
+
+  it('sorts by the day they were acquired, with the others last', () => {
+    const others = ['Alpine Lines', 'iTreni no. 10', 'Voies no. 125'];
+    expect(sorted('acquired')).toEqual(['Steam', 'iTreni no. 9', ...others]);
+    expect(sorted('acquired', true)).toEqual(['iTreni no. 9', 'Steam', ...others]);
+  });
+
+  it('sorts by type and by status, then by title', () => {
+    const [alpine, nine, ten, steamTitle, voies] = sorted('title');
+    expect(sorted('type')).toEqual([alpine, steamTitle, nine, ten, voies]);
+    expect(sorted('status')).toEqual([nine, steamTitle, alpine, voies, ten]);
   });
 });
 
