@@ -22,7 +22,7 @@
   import AddTracksPurchaseDrawer from '#lib/features/track-inventory/components/AddTracksPurchaseDrawer.svelte';
   import QuantitiesDialog from '#lib/features/track-inventory/components/QuantitiesDialog.svelte';
   import TrackDetailsDrawer from '#lib/features/track-inventory/components/TrackDetailsDrawer.svelte';
-  import TrackProductDialog from '#lib/features/track-inventory/components/TrackProductDialog.svelte';
+  import TrackProductDrawer from '#lib/features/track-inventory/components/TrackProductDrawer.svelte';
   import TrackTable from '#lib/features/track-inventory/components/TrackTable.svelte';
   import {
     setTrackInventoryContext,
@@ -306,7 +306,7 @@
 />
 
 {#if editedProduct}
-  <TrackProductDialog
+  <TrackProductDrawer
     open
     manufacturers={editedProduct.manufacturers}
     edit={{ product: editedProduct.product, onUpdate: (args) => tracks.updateProduct(args) }}

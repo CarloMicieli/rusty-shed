@@ -1142,6 +1142,8 @@ When the user attempts to close a form with unsaved content:
 
 This pattern is required for drawers, sheet-based editors, and large forms across desktop and mobile contexts.
 
+`DrawerShell` does it for the drawers and `FormDialog` for the forms in a dialog. Both take `hasChanges`, which `createDrawerForm` and `trackChanges` work out, and both also ask before the page is left. Give the **Cancel** button their `requestClose`.
+
 ### 5.7 Filtering & Faceted Navigation
 
 Filtering is a core interaction pattern in rusty-shed. It allows users to efficiently navigate large collections of railway models, purchases, wishlists, and other domain entities. The filtering experience must be responsive, touch-friendly, and consistent with the Mechanical Precision design language.

@@ -4,7 +4,7 @@
   import * as m from '#lib/paraglide/messages.js';
   import { getTrackInventoryContext } from '../TrackInventoryState.svelte';
   import { trackOption } from '../utils/track-items';
-  import TrackProductDialog from './TrackProductDialog.svelte';
+  import TrackProductDrawer from './TrackProductDrawer.svelte';
   import { TrackPurchaseOptions } from './TrackPurchaseOptions.svelte';
 
   interface Props {
@@ -38,7 +38,7 @@
   onCreateProduct={() => (productOpen = true)}
   onSave={(id, quantity) => tracks.addTrack(id, quantity)}
 />
-<TrackProductDialog
+<TrackProductDrawer
   bind:open={productOpen}
   manufacturers={options.manufacturers}
   onSaved={(id) => void handleProductCreated(id)}

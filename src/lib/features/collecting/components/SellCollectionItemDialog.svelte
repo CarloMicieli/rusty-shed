@@ -1,6 +1,8 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { getLocalTimeZone, today } from '@internationalized/date';
+  import FormDialog from '#lib/components/FormDialog.svelte';
+  import { trackChanges } from '#lib/components/drawer/createDrawerForm.svelte.ts';
   import * as Dialog from '#lib/components/ui/dialog/index.ts';
   import { Button, CurrencyInput, DatePickerInput } from '#lib/components/index.ts';
   import FormationUseWarning from '#lib/components/FormationUseWarning.svelte';
@@ -46,6 +48,7 @@
   let amountCents = $state<number | null>(null);
   let currency = $state('EUR');
   let buyerId = $state('');
+  const changes = trackChanges(() => ({ saleDate, amountCents, currency, buyerId }));
   let isSubmitting = $state(false);
   let errorMessage = $state<string | null>(null);
 
@@ -66,12 +69,6 @@
   /** The item being sold, null while the dialog is closed */
   const sellingItemId = $derived(open ? itemId : null);
 
-  function handleOpenChange(nextOpen: boolean) {
-    // Like Cancel, no other way to close works while the sale is being recorded
-    if (nextOpen || isSubmitting) return;
-    onClose();
-  }
-
   function resetForm() {
     saleDate = sale?.saleDate ?? todayIsoDate();
     amountCents = sale ? Number(sale.salePrice.amount) : null;
@@ -79,6 +76,7 @@
     buyerId = sale?.buyer ?? '';
     errorMessage = null;
     isSubmitting = false;
+    changes.reset();
   }
 
   async function submitSale() {
@@ -120,18 +118,18 @@
   }
 </script>
 
-<Dialog.Root bind:open={() => open, handleOpenChange}>
-  <Dialog.Content aria-labelledby="sell-dialog-title" aria-describedby="sell-dialog-description">
+<FormDialog {open} hasChanges={changes.hasChanges} isBusy={isSubmitting} {onClose}>
+  {#snippet children({ requestClose })}
     <div class="space-y-4 p-6">
       <div class="space-y-1">
-        <h2 id="sell-dialog-title" class="text-lg font-semibold">
+        <Dialog.Title class="text-lg font-semibold">
           {sale ? m.collection_item_sale_edit() : m.collection_item_sell_dialog_title()}
-        </h2>
-        <p id="sell-dialog-description" class="text-sm text-muted-foreground">
+        </Dialog.Title>
+        <Dialog.Description class="text-sm text-muted-foreground">
           {sale
             ? m.collection_item_sale_edit_description()
             : m.collection_item_sell_dialog_description()}
-        </p>
+        </Dialog.Description>
         {#if !sale}
           <FormationUseWarning {vehicleIds} />
         {/if}
@@ -184,7 +182,7 @@
       {/if}
 
       <div class="flex justify-end gap-2">
-        <Button variant="ghost" onclick={onClose} disabled={isSubmitting}>
+        <Button variant="ghost" onclick={requestClose} disabled={isSubmitting}>
           {m.collection_item_sell_dialog_cancel()}
         </Button>
         <Button variant="rusty" onclick={submitSale} disabled={isSubmitting}>
@@ -192,5 +190,5 @@
         </Button>
       </div>
     </div>
-  </Dialog.Content>
-</Dialog.Root>
+  {/snippet}
+</FormDialog>

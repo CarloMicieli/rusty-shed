@@ -5,6 +5,10 @@ import PurchaseDialog from '#lib/features/wishlists/components/PurchaseDialog.sv
 // ── Paraglide messages ───────────────────────────────────────────────────────
 vi.mock('#lib/paraglide/messages.js', () => ({
   common_close: () => 'Close',
+  drawer_discard_title: () => 'Unsaved Changes',
+  drawer_discard_description: () => 'Discard them?',
+  drawer_discard_confirm: () => 'Discard',
+  drawer_discard_cancel: () => 'Keep editing',
   purchase_dialog_success: () => 'Purchase recorded',
   wishlist_price_error_load_sellers: () => 'Could not load the sellers',
   currency_label: () => 'Currency',
@@ -100,6 +104,19 @@ describe('PurchaseDialog.svelte', () => {
     settingsState.settings.currency = 'USD';
     render(PurchaseDialog, { props: baseProps });
     expect(await screen.findByLabelText('Currency')).toHaveTextContent('USD');
+  });
+
+  it('asks before the price that was typed is lost', async () => {
+    render(PurchaseDialog, { props: { ...baseProps, initialPriceAmount: 1000 } });
+    const price = await screen.findByLabelText('Price Paid');
+    await fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(baseProps.onClose).toHaveBeenCalledOnce();
+
+    await fireEvent.input(price, { target: { value: '25' } });
+    await fireEvent.blur(price);
+    await fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
+    expect(baseProps.onClose).toHaveBeenCalledOnce();
   });
 
   it('explains that the exchange rate is missing', async () => {

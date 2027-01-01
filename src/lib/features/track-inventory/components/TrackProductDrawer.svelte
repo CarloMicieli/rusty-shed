@@ -1,14 +1,13 @@
 <script lang="ts">
   import { type ManufacturerChoice } from '#lib/utils/favourite-options.ts';
   import * as m from '#lib/paraglide/messages.js';
-  import * as Dialog from '#lib/components/ui/dialog/index.ts';
+  import { DrawerFooter, DrawerHeader, DrawerShell } from '#lib/components/drawer/index.ts';
+  import Package from '@lucide/svelte/icons/package';
   import type { TrackProductView, UpdateTrackProductArgs } from '#lib/bindings.ts';
   import { createDrawerForm } from '#lib/components/drawer/createDrawerForm.svelte.ts';
   import { getErrorMessage, type SafeResult } from '#lib/shared/domain/index.ts';
   import { NewTrackProduct } from './TrackPurchaseOptions.svelte';
   import ProductFormFields from './ProductFormFields.svelte';
-  import ProductDialogHeader from './ProductDialogHeader.svelte';
-  import ProductActionFooter from './ProductActionFooter.svelte';
   import {
     emptyTrackProduct,
     toTrackProductArgs,
@@ -30,7 +29,7 @@
     open?: boolean;
     manufacturers: ManufacturerChoice[];
     onClose?: () => void;
-    /** Edits a product instead of adding one. Mount the dialog again for another product. */
+    /** Edits a product instead of adding one. Mount the drawer again for another product. */
     edit?: TrackProductEdit;
     onSaved?: (productId: string) => void;
   }
@@ -71,8 +70,8 @@
     return result.ok ? { ok: true, data: product.track_id } : result;
   }
 
-  async function handleSubmit(e: Event) {
-    e.preventDefault();
+  async function handleSubmit(e?: SubmitEvent) {
+    e?.preventDefault();
     if (submitting) return;
     form.touch();
     error = null;
@@ -89,66 +88,53 @@
     resetForm();
     onSaved?.(result.data);
   }
-
-  $effect(() => {
-    if (open) {
-      document.body.style.overflow = 'hidden';
-      return () => {
-        document.body.style.overflow = '';
-      };
-    }
-  });
-
-  // The drawer behind listens on the window too: without this, Escape would also close it
-  function handleEscape(e: KeyboardEvent) {
-    if (!open || e.key !== 'Escape') return;
-    e.preventDefault();
-    e.stopPropagation();
-    handleClose();
-  }
 </script>
 
-<svelte:window onkeydowncapture={handleEscape} />
-
-<Dialog.Root bind:open={() => open, (next) => !next && handleClose()}>
-  <Dialog.Content
-    class="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl"
-    showCloseButton={false}
-  >
-    <ProductDialogHeader
+<DrawerShell
+  {open}
+  onClose={handleClose}
+  hasChanges={form.isDirty}
+  labelledby="track-product-title"
+  {error}
+>
+  {#snippet header({ requestClose })}
+    <DrawerHeader
+      id="track-product-title"
       title={edit ? m.track_product_edit_title() : m.track_product_dialog_title()}
-      onClose={handleClose}
+      icon={Package}
+      onClose={requestClose}
       disabled={submitting}
     />
-    <form
-      bind:this={formElement}
-      novalidate
-      onsubmit={handleSubmit}
-      class="space-y-8 overflow-y-auto p-4 md:p-8"
-    >
-      {#if edit}
-        <Dialog.Description>{m.track_product_edit_hint()}</Dialog.Description>
-      {/if}
-      <ProductFormFields
-        bind:manufacturerId={form.values.manufacturerId}
-        bind:productCode={form.values.productCode}
-        bind:description={form.values.description}
-        bind:trackType={form.values.trackType}
-        bind:trackCode={form.values.trackCode}
-        bind:withRoadbed={form.values.withRoadbed}
-        bind:length={form.values.length}
-        bind:radius={form.values.radius}
-        errors={form.errors}
-        {submitting}
-        {error}
-        {manufacturers}
-      />
-      <ProductActionFooter
-        submitLabel={edit ? m.common_save() : m.track_product_submit()}
-        submittingLabel={edit ? m.purchase_saving() : m.track_product_creating()}
-        onCancel={handleClose}
-        {submitting}
-      />
-    </form>
-  </Dialog.Content>
-</Dialog.Root>
+  {/snippet}
+
+  <form bind:this={formElement} novalidate onsubmit={handleSubmit} class="space-y-6">
+    <!-- Lets Enter submit the form, as the footer is outside of it -->
+    <button type="submit" class="hidden" aria-hidden="true" tabindex="-1"></button>
+    {#if edit}
+      <p class="text-sm text-muted-foreground">{m.track_product_edit_hint()}</p>
+    {/if}
+    <ProductFormFields
+      bind:manufacturerId={form.values.manufacturerId}
+      bind:productCode={form.values.productCode}
+      bind:description={form.values.description}
+      bind:trackType={form.values.trackType}
+      bind:trackCode={form.values.trackCode}
+      bind:withRoadbed={form.values.withRoadbed}
+      bind:length={form.values.length}
+      bind:radius={form.values.radius}
+      errors={form.errors}
+      {submitting}
+      {manufacturers}
+    />
+  </form>
+
+  {#snippet footer({ requestClose })}
+    <DrawerFooter
+      cancelLabel={m.common_cancel()}
+      submitLabel={edit ? m.common_save() : m.track_product_submit()}
+      onCancel={requestClose}
+      onSubmit={() => void handleSubmit()}
+      {submitting}
+    />
+  {/snippet}
+</DrawerShell>

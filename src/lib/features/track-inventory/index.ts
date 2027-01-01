@@ -2,7 +2,7 @@
  * Track Inventory Feature - Public API
  */
 
-export { default as TrackProductDialog } from './components/TrackProductDialog.svelte';
+export { default as TrackProductDrawer } from './components/TrackProductDrawer.svelte';
 export {
   createTrackInventory,
   getTrackInventories,

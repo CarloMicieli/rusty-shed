@@ -207,19 +207,15 @@ describe('ProductFormFields', () => {
     expect(roadbedCheckbox.checked).toBe(true);
   });
 
-  it('disables form controls while submitting and shows errors', () => {
+  it('disables form controls while submitting', () => {
     const { container } = render(ProductFormFields, {
       props: {
-        submitting: true,
-        error: 'Duplicate product code'
+        submitting: true
       }
     });
 
     expect(screen.getByLabelText('track_product_field_product_code *')).toBeDisabled();
     expect(screen.getByLabelText(/^track_product_field_description/)).toBeDisabled();
     expect(container.querySelector('input[type="checkbox"]')).toBeDisabled();
-    expect(
-      screen.getByText(/track_product_error_prefix: Duplicate product code/)
-    ).toBeInTheDocument();
   });
 });

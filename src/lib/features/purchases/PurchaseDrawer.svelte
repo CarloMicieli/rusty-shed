@@ -26,7 +26,7 @@
   import { regionalManager } from '#lib/state/regional.svelte.ts';
   import { settingsState } from '#lib/state/settings.svelte.ts';
   import { SpareProductDrawer } from '#lib/features/spare-parts/index.ts';
-  import { TrackProductDialog } from '#lib/features/track-inventory/index.ts';
+  import { TrackProductDrawer } from '#lib/features/track-inventory/index.ts';
   import * as m from '#lib/paraglide/messages.js';
   import {
     itemAmount,
@@ -348,7 +348,7 @@
   }
   onSaved={(id) => void handleProductCreated(id)}
 />
-<TrackProductDialog
+<TrackProductDrawer
   bind:open={
     () => creating === 'PRODUCT' && target?.kind === 'TRACK', (open) => !open && (creating = null)
   }
