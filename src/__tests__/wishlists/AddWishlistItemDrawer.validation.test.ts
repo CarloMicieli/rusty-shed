@@ -13,7 +13,8 @@ const mockWishlistService = vi.hoisted(() => ({
 
 const commands = vi.hoisted(() => ({
   getManufacturers: vi.fn(),
-  lookupCatalogueModel: vi.fn()
+  lookupCatalogueModel: vi.fn(),
+  findStoredModel: vi.fn()
 }));
 vi.mock('#lib/bindings.ts', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -32,13 +33,14 @@ vi.mock('#lib/components/drawer/EpochPicker.svelte', async () => ({
   default: (await import('./EpochPickerStub.svelte')).default
 }));
 
-import { catalogueModel } from '../collection/catalogue-fixture';
+import { catalogueModel, storedModel } from '../collection/catalogue-fixture';
 import AddWishlistItemDrawer from '#lib/features/wishlists/AddWishlistItemDrawer.svelte';
 
 describe('AddWishlistItemDrawer validation', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     commands.getManufacturers.mockResolvedValue([]);
+    commands.findStoredModel.mockResolvedValue(null);
   });
 
   it('shows a message at each required field and saves nothing', async () => {
@@ -120,6 +122,44 @@ describe('AddWishlistItemDrawer validation', () => {
           rollingStocks: [
             expect.objectContaining({ rollingStockType: 'POWER_CAR', dccInterface: 'PLUX_22' })
           ]
+        }) as unknown
+      })
+    );
+  });
+
+  it('tells that the model is owned already, and adds it as it is stored', async () => {
+    commands.getManufacturers.mockResolvedValue([{ id: 'trn:manufacturer:acme', name: 'ACME' }]);
+    commands.findStoredModel.mockResolvedValue(
+      storedModel([{ collectionItemId: 'trn:collection-item:first', isPreorder: false }])
+    );
+    mockWishlistService.addRailwayModelToWishlist.mockResolvedValue({
+      ok: true,
+      data: { modelAlreadyExisted: true, filledDetails: [] }
+    });
+    const user = userEvent.setup();
+    const onSaved = vi.fn();
+    render(AddWishlistItemDrawer, { props: { open: true, onClose: vi.fn(), onSaved } });
+
+    await user.click(
+      await screen.findByRole('button', { name: `${m.wishlist_modal_manufacturer()} *` })
+    );
+    await user.click(await screen.findByRole('button', { name: 'ACME' }));
+    await user.type(
+      screen.getByRole('textbox', { name: new RegExp(m.wishlist_modal_product_code()) }),
+      '1680'
+    );
+    expect(
+      await screen.findByText(new RegExp(m.stored_model_owned({ count: 1 })))
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: m.wishlist_modal_save() }));
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
+    expect(mockWishlistService.addRailwayModelToWishlist).toHaveBeenCalledWith(
+      expect.objectContaining({
+        railwayModel: expect.objectContaining({
+          description: { en: null, it: 'Set of two railcars', de: null, fr: null },
+          category: 'TRAIN_SETS',
+          rollingStocks: []
         }) as unknown
       })
     );

@@ -40,6 +40,8 @@
     onAddInventory: () => void;
     /** Fills in a railway model */
     onCatalogueFound: ComponentProps<typeof PurchaseModelFields>['onCatalogueFound'];
+    onStoredFound: ComponentProps<typeof PurchaseModelFields>['onStoredFound'];
+    onStoredForgotten: () => void;
   }
 
   let {
@@ -58,7 +60,9 @@
     onAddManufacturer,
     onAddProduct,
     onAddInventory,
-    onCatalogueFound
+    onCatalogueFound,
+    onStoredFound,
+    onStoredForgotten
   }: Props = $props();
 
   const id = $derived(`purchase-item-${index + 1}`);
@@ -186,6 +190,8 @@
             {disabled}
             {onAddManufacturer}
             {onCatalogueFound}
+            {onStoredFound}
+            {onStoredForgotten}
           />
         {:else}
           <!-- Another kind gets fields of its own, rather than the text typed for the old one -->

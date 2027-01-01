@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { StoredModel } from '#lib/utils/catalogue-extras.ts';
   import type { Snippet } from 'svelte';
   import * as m from '#lib/paraglide/messages.js';
   import FormInput from './FormInput.svelte';
@@ -28,6 +29,8 @@
     };
     isLoading?: boolean;
     disabled?: boolean;
+    /** Set when the model is stored already: what is known of it is only shown */
+    stored?: StoredModel | null;
     onQuickAddManufacturer?: () => void;
     /** Shown right below the manufacturer and the product code */
     lookup?: Snippet;
@@ -45,6 +48,7 @@
     errors = {},
     isLoading = false,
     disabled = false,
+    stored = null,
     onQuickAddManufacturer,
     lookup
   }: Props = $props();
@@ -83,7 +87,7 @@
     type="text"
     placeholder={m.wishlist_modal_description_placeholder()}
     bind:value={description}
-    {disabled}
+    disabled={disabled || (!!stored && !stored.lacksDescription)}
     required
     error={errors.description}
   />
@@ -93,7 +97,7 @@
     options={categoryOptions()}
     bind:value={category}
     placeholder={m.rolling_stock_select_category()}
-    {disabled}
+    disabled={disabled || !!stored}
     required
     error={errors.category}
   />
@@ -103,7 +107,7 @@
       label={m.wishlist_modal_scale()}
       options={scaleOptions()}
       bind:value={scale}
-      {disabled}
+      disabled={disabled || !!stored}
       required
       error={errors.scale}
     />
@@ -111,7 +115,7 @@
       label={m.wishlist_modal_power_method()}
       options={powerMethodOptions()}
       bind:value={powerMethod}
-      {disabled}
+      disabled={disabled || !!stored}
       required
       error={errors.powerMethod}
     />
@@ -120,7 +124,7 @@
   <EpochPicker
     label={m.wishlist_modal_epoch()}
     bind:value={epoch}
-    {disabled}
+    disabled={disabled || !!stored}
     required
     error={errors.epoch}
   />

@@ -4,8 +4,12 @@
   import type { SelectOption } from '#lib/types/select-option.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { ownScale, type PurchaseItemForm } from '#lib/schemas/purchase-form.ts';
-  import type { CatalogueModel } from '#lib/utils/catalogue-extras.ts';
-  import { CatalogueModelLookup } from '#lib/features/collecting/index.ts';
+  import { catalogueExtrasFor, type CatalogueModel } from '#lib/utils/catalogue-extras.ts';
+  import {
+    CatalogueModelLookup,
+    StoredModelNotice,
+    type StoredModelDetails
+  } from '#lib/features/collecting/index.ts';
   import { categoryOptions, powerMethodOptions, scaleOptions } from '#lib/utils/enum-options.ts';
   import { manufacturerOptions, type ManufacturerChoice } from '#lib/utils/favourite-options.ts';
 
@@ -19,6 +23,10 @@
     disabled: boolean;
     onAddManufacturer: () => void;
     onCatalogueFound: (model: CatalogueModelView_Serialize, catalogue: CatalogueModel) => void;
+    /** Fills in the item with a model that is stored already */
+    onStoredFound: (details: StoredModelDetails, catalogue: CatalogueModel) => void;
+    /** Gives the item back what it had before */
+    onStoredForgotten: () => void;
   }
 
   let {
@@ -29,8 +37,12 @@
     manufacturers,
     disabled,
     onAddManufacturer,
-    onCatalogueFound
+    onCatalogueFound,
+    onStoredFound,
+    onStoredForgotten
   }: Props = $props();
+
+  const stored = $derived(catalogueExtrasFor(item)?.stored);
 
   const own = $derived.by(() => {
     const values = ownScale(item);
@@ -69,15 +81,23 @@
     required
   />
   <div class="space-y-1 sm:col-span-2">
-    <CatalogueModelLookup
+    <StoredModelNotice
       manufacturerId={item.manufacturerId}
       productCode={item.productCode}
       catalogue={item.catalogue}
-      hasDetails={!!item.description.trim() || !!item.category || !!item.epoch}
-      {disabled}
-      warnsWithoutVehicles
-      onFound={onCatalogueFound}
-    />
+      onFound={onStoredFound}
+      onForgotten={onStoredForgotten}
+    >
+      <CatalogueModelLookup
+        manufacturerId={item.manufacturerId}
+        productCode={item.productCode}
+        catalogue={item.catalogue}
+        hasDetails={!!item.description.trim() || !!item.category || !!item.epoch}
+        {disabled}
+        warnsWithoutVehicles
+        onFound={onCatalogueFound}
+      />
+    </StoredModelNotice>
     {#if own}
       <p class="text-xs text-muted-foreground">{m.purchase_item_own_scale(own)}</p>
     {/if}
@@ -89,7 +109,7 @@
       placeholder={m.purchase_item_description_placeholder()}
       bind:value={item.description}
       error={errorFor('description')}
-      {disabled}
+      disabled={disabled || (!!stored && !stored.lacksDescription)}
       required
     />
   </div>
@@ -102,7 +122,7 @@
     }
     placeholder={m.purchase_item_category_placeholder()}
     error={errorFor('category')}
-    {disabled}
+    disabled={disabled || !!stored}
     required
   />
   <FormPrice
@@ -119,7 +139,7 @@
       label={m.purchase_item_epoch_label()}
       bind:value={item.epoch}
       error={errorFor('epoch')}
-      {disabled}
+      disabled={disabled || !!stored}
       required
     />
   </div>

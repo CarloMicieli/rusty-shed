@@ -2,9 +2,15 @@ import type {
   CatalogueModelView_Serialize,
   LookupCatalogueModelArgs,
   Manufacturer,
-  SellerView
+  SellerView,
+  StoredModelView_Serialize
 } from '#lib/bindings.ts';
-import { getNewModelOptions, getSellers, lookUpModel } from '../services/CollectionService';
+import {
+  findStoredModel,
+  getNewModelOptions,
+  getSellers,
+  lookUpModel
+} from '../services/CollectionService';
 
 /** What can be chosen in the form of a new model */
 export class NewModelFormOptions {
@@ -72,6 +78,25 @@ export class SellerOptions {
     this.#hasFailed = !result.ok;
     if (result.ok) this.#sellers = result.data;
     else console.error('[Collection] Failed to load the sellers:', result.error);
+  }
+}
+
+/** Looks for a model among those that are stored. Only the last search has an answer. */
+export class StoredModelFinder {
+  #request = 0;
+
+  async find(args: LookupCatalogueModelArgs): Promise<StoredModelView_Serialize | null> {
+    const request = ++this.#request;
+    const result = await findStoredModel(args.manufacturerId, args.productCode);
+    if (request !== this.#request) return null;
+    if (result.ok) return result.data;
+    // The form works without it: a model that is stored is found again when it is saved
+    console.error('[Collection] Failed to look for a stored model:', result.error);
+    return null;
+  }
+
+  cancel(): void {
+    this.#request++;
   }
 }
 

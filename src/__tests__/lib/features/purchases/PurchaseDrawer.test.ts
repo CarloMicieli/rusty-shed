@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { catalogueModel } from '../../../collection/catalogue-fixture';
+import { catalogueModel, storedModel } from '../../../collection/catalogue-fixture';
 import { makeBook, owned } from '../publications/fixtures';
 
 const commands = vi.hoisted(() => ({
@@ -19,6 +19,7 @@ const commands = vi.hoisted(() => ({
   getSpareProducts: vi.fn(),
   createSpareProduct: vi.fn(),
   lookupCatalogueModel: vi.fn(),
+  findStoredModel: vi.fn(),
   recordPurchase: vi.fn()
 }));
 const toaster = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
@@ -110,6 +111,7 @@ describe('PurchaseDrawer', () => {
   beforeEach(() => {
     cleanup();
     vi.resetAllMocks();
+    commands.findStoredModel.mockResolvedValue(null);
     commands.getManufacturers.mockResolvedValue([{ id: 'trn:manufacturer:roco', name: 'Roco' }]);
     commands.getSellers.mockResolvedValue([{ id: 'trn:seller:shop', name: 'Shop' }]);
     commands.getDecoders.mockResolvedValue([
@@ -242,6 +244,28 @@ describe('PurchaseDrawer', () => {
       { productCode: '1', scale: 'N', rollingStocks: [{ rollingStockType: 'POWER_CAR' }] },
       { productCode: '2', scale: 'H0', rollingStocks: [{ rollingStockType: 'POWER_CAR' }] }
     ]);
+  });
+
+  it('shows a stored model, and gives back what was entered for another code', async () => {
+    commands.findStoredModel.mockImplementation((_manufacturer: string, code: string) =>
+      Promise.resolve(
+        code === '1680'
+          ? storedModel([{ collectionItemId: 'trn:collection-item:first', isPreorder: false }])
+          : null
+      )
+    );
+    await open();
+    await fillModel();
+
+    await type('Product Code *', '1680');
+    expect(await screen.findByText(/You own 1 of these/)).toBeInTheDocument();
+    expect(screen.getByLabelText('Description *')).toHaveValue('Set of two railcars');
+    expect(screen.getByLabelText('Description *')).toBeDisabled();
+
+    await type('Product Code *', '37858');
+    await waitFor(() => expect(screen.getByLabelText('Description *')).toHaveValue('Diesel'));
+    expect(screen.getByLabelText('Description *')).toBeEnabled();
+    expect(screen.queryByText(/You own/)).not.toBeInTheDocument();
   });
 
   it('sends another currency, and keeps the form when there is no exchange rate', async () => {

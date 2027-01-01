@@ -1,6 +1,7 @@
 import type {
   AvailabilityStatus,
   LocalizedText_Serialize,
+  ModelCopy,
   RollingStockInput_Deserialize,
   SimplifiedRailwayModelArgs_Deserialize
 } from '#lib/bindings.ts';
@@ -21,6 +22,16 @@ export interface CatalogueExtras {
   details: LocalizedText_Serialize;
   deliveryDate: string | null;
   availabilityStatus: AvailabilityStatus | null;
+  /** Set when the model is stored already: then the form only shows what is stored */
+  stored?: StoredModel;
+}
+
+export interface StoredModel {
+  /** Those in the collection, neither sold nor removed */
+  copies: ModelCopy[];
+  vehicleCount: number;
+  /** A model without one can't be saved by the forms, so they ask for it */
+  lacksDescription: boolean;
 }
 
 /** For the forms that save the vehicles of the catalogue without showing them */

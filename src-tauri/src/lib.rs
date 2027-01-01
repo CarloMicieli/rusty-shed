@@ -250,6 +250,7 @@ fn create_specta_builder() -> Builder<tauri::Wry> {
             wishlist_command_handlers::add_railway_model_to_wish_list,
             collecting_command_handlers::get_collection,
             collecting_command_handlers::get_other_item_counts,
+            collecting_command_handlers::find_stored_model,
             depot_command_handlers::get_depot,
             wishlist_command_handlers::get_wishlists,
             wishlist_command_handlers::get_wishlist_by_id,
