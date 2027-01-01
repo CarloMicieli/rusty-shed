@@ -24,6 +24,7 @@
   import { localeState } from '#lib/state/locale.svelte.ts';
   import { settingsState } from '#lib/state/settings.svelte.ts';
   import { focusFirstError } from '#lib/utils/first-error.ts';
+  import { sceneryCategoryOptions } from '../utils/scenery-categories';
   import { sceneryScaleOptions } from '../utils/scenery-items';
   import ProductTextFields from './ProductTextFields.svelte';
   import { SceneryProductEditor } from './SceneryFormStates.svelte';
@@ -152,6 +153,15 @@
           error={$errors.productCode?.[0]}
           disabled={isSaving}
           required
+        />
+        <FormSelect
+          id="scenery-category"
+          label={m.scenery_category()}
+          options={sceneryCategoryOptions()}
+          emptyOption={{ value: '', label: m.scenery_category_none() }}
+          bind:value={$form.category}
+          disabled={isSaving}
+          isSearchable
         />
         <FormSelect
           id="scenery-scale"

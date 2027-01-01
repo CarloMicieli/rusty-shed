@@ -25,6 +25,7 @@ pub mod wishlists;
 #[cfg(test)]
 pub mod test_utils;
 
+use crate::accessories::domain::scenery_kits::SceneryCategories;
 use crate::accessories::interface::railway_tracks::command_handlers as railway_tracks_command_handlers;
 use crate::accessories::interface::railway_tracks::query_handlers as railway_tracks_query_handlers;
 use crate::accessories::interface::scenery_kits::command_handlers as scenery_kits_command_handlers;
@@ -186,7 +187,9 @@ fn create_specta_builder() -> Builder<tauri::Wry> {
     Builder::<tauri::Wry>::new()
         .dangerously_cast_bigints_to_number()
         .typ::<CatalogueLookupError>()
+        .typ::<SceneryCategories>()
         .constant("DEFAULT_CATALOGUE_BASE_URL", DEFAULT_CATALOGUE_BASE_URL)
+        .constant("SCENERY_CATEGORIES", SceneryCategories::all())
         .commands(collect_commands![
             core_command_handlers::get_app_version,
             core_command_handlers::get_app_info,

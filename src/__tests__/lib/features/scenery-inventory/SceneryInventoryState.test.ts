@@ -85,7 +85,10 @@ describe('SceneryInventoryState', () => {
     expect(state.items).toEqual([kit]);
 
     state.shownProductId = kit.product.id;
+    state.filters.toggle('category', 'NONE');
+    expect(state.hasActiveFilters).toBe(true);
     await state.select('box');
+    expect(state.hasActiveFilters).toBe(false);
     expect(state.query).toBe('');
     expect(state.shownProductId).toBeNull();
     expect(state.items).toEqual([kit, paint]);

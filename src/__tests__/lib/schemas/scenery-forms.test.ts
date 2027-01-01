@@ -53,6 +53,9 @@ describe('scenery product form', () => {
   it('sends what it was filled with, without the blank languages', () => {
     const { id: _id, ...product } = makeFullProduct();
     expect(toSceneryProductArgs(valid)).toEqual(product);
+
+    const bus = makeFullProduct({ category: 'BUSES' });
+    expect(toSceneryProductArgs(sceneryProductForm(bus)).category).toBe('BUSES');
   });
 });
 

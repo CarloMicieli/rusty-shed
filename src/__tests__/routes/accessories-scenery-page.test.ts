@@ -23,7 +23,10 @@ const commands = vi.hoisted(() => ({
 }));
 const toaster = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 
-vi.mock('#lib/bindings.ts', () => ({ commands }));
+vi.mock('#lib/bindings.ts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('#lib/bindings.ts')>()),
+  commands
+}));
 vi.mock('#lib/state/global-drawers.svelte.ts', async (importOriginal) =>
   (await import('../mocks/global-drawers')).withGlobalDrawers(importOriginal)
 );
@@ -157,7 +160,7 @@ describe('routes/accessories/scenery/+page.svelte', () => {
   it('invites to create the first inventory', async () => {
     commands.getSceneryKitInventories.mockResolvedValue([]);
     await renderPage();
-    expect(screen.getByText('No scenery inventories yet')).toBeInTheDocument();
+    expect(screen.getByText('No scenery yet')).toBeInTheDocument();
   });
 
   it('shows a failure and tries again', async () => {
@@ -194,6 +197,67 @@ describe('routes/accessories/scenery/+page.svelte', () => {
     await fireEvent.input(screen.getByRole('searchbox'), { target: { value: 'nothing' } });
     await fireEvent.click(await screen.findByRole('button', { name: 'Clear all filters' }));
     expect(screen.getByRole('table')).toBeInTheDocument();
+  });
+
+  it('filters by group and by category, together with the search', async () => {
+    commands.getSceneryKitInventory.mockResolvedValue({
+      id: 'main',
+      name: 'main',
+      description: null,
+      items: [
+        makeItem('oak', 1, { category: 'TREES' }),
+        makeItem('fern', 1, { category: 'PLANTS' }),
+        makeItem('bus', 1, { category: 'BUSES' }),
+        makeItem('paint', 1)
+      ],
+      purchases: []
+    });
+    commands.searchSceneryKitProducts.mockResolvedValue([
+      'trn:scenery:faller:oak',
+      'trn:scenery:faller:bus'
+    ]);
+    const codes = () =>
+      screen.queryAllByRole('rowheader').map((row) => row.querySelector('.font-mono')?.textContent);
+    const choose = async (menu: string, option: string) => {
+      const trigger = screen.getByRole('button', { name: new RegExp(`^${menu}`) });
+      await fireEvent.click(trigger);
+      await fireEvent.click(await screen.findByRole('checkbox', { name: option }));
+      await fireEvent.click(trigger);
+      await waitFor(() => expect(screen.queryByRole('checkbox')).not.toBeInTheDocument());
+    };
+    await renderPage();
+    expect(screen.getAllByRole('row')[1]).toHaveTextContent('Trees');
+
+    await choose('Group', 'Flora');
+    expect(codes()).toEqual(['oak', 'fern']);
+    await fireEvent.input(screen.getByRole('searchbox'), { target: { value: 'o' } });
+    await waitFor(() => expect(codes()).toEqual(['oak']));
+    await fireEvent.click(screen.getByRole('button', { name: 'Clear all' }));
+    await waitFor(() => expect(codes()).toHaveLength(4));
+
+    await choose('Category', 'Buses');
+    expect(codes()).toEqual(['bus']);
+    await choose('Category', 'No category');
+    expect(codes()).toEqual(['bus', 'paint']);
+  });
+
+  it('removes the category of a product', async () => {
+    commands.getSceneryKitProduct.mockResolvedValue(makeFullProduct({ category: 'STATIONS' }));
+    await renderPage();
+    await chooseAction('More actions: Station 110', 'Edit product');
+    const drawer = within(await screen.findByRole('dialog', { name: 'Edit product' }));
+    const category = await drawer.findByLabelText('Category');
+    expect(category).toHaveTextContent('Stations');
+    await fireEvent.click(category);
+    expect(await screen.findByText('Railway structures')).toBeInTheDocument();
+    await fireEvent.click(screen.getByRole('button', { name: 'No category' }));
+    await fireEvent.click(drawer.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(commands.updateSceneryKitProduct).toHaveBeenCalledExactlyOnceWith(
+        KIT,
+        expect.objectContaining({ category: null })
+      )
+    );
   });
 
   it('tells each time a search fails', async () => {
@@ -400,6 +464,7 @@ describe('routes/accessories/scenery/+page.svelte', () => {
       expect(commands.createSceneryKitProduct).toHaveBeenCalledExactlyOnceWith({
         manufacturerId: 'faller',
         productCode: '120',
+        category: null,
         scale: 'NEUTRAL',
         lengthMm: null,
         widthMm: null,

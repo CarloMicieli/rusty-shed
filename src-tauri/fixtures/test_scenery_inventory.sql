@@ -9,10 +9,10 @@ VALUES ('trn:manufacturer:faller', 'Faller'),
 INSERT INTO sellers (id, name, type)
 VALUES ('trn:seller:shop', 'Shop', 'SHOP');
 
-INSERT INTO scenery_products (id, manufacturer_id, product_code, scale, length_mm, width_mm, height_mm, delivery_date)
-VALUES ('trn:scenery:faller:110113', 'trn:manufacturer:faller', '110113', 'H0', 360, 150, 170, '2024/Q3'),
-       ('trn:scenery:faller:180500', 'trn:manufacturer:faller', '180500', 'NEUTRAL', NULL, NULL, NULL, NULL),
-       ('trn:scenery:auhagen:11331', 'trn:manufacturer:auhagen', '11331', 'TT', 95, 80, 75, '2020');
+INSERT INTO scenery_products (id, manufacturer_id, product_code, scale, length_mm, width_mm, height_mm, delivery_date, category)
+VALUES ('trn:scenery:faller:110113', 'trn:manufacturer:faller', '110113', 'H0', 360, 150, 170, '2024/Q3', 'STATIONS'),
+       ('trn:scenery:faller:180500', 'trn:manufacturer:faller', '180500', 'NEUTRAL', NULL, NULL, NULL, NULL, NULL),
+       ('trn:scenery:auhagen:11331', 'trn:manufacturer:auhagen', '11331', 'TT', 95, 80, 75, '2020', 'RAILWAY_BUILDINGS');
 
 INSERT INTO scenery_product_translations (scenery_id, language_code, description, details)
 VALUES ('trn:scenery:faller:110113', 'en', 'Country station', 'With platform'),

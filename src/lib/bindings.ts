@@ -846,6 +846,8 @@ export const tauriEvents = {
 /* Constants */
 export const DEFAULT_CATALOGUE_BASE_URL = "https://carlomicieli.github.io/railway-catalogue/models" as const;
 
+export const SCENERY_CATEGORIES = [{"categories":["CARS","TRUCKS","BUSES"],"group":"ROAD_VEHICLES"},{"categories":["BALLAST"],"group":"BALLAST_AND_TRACKBED"},{"categories":["BRIDGES_AND_ACCESSORIES","WALLS","WALLS_AND_FENCES"],"group":"BRIDGES_AND_INFRASTRUCTURE"},{"categories":["FINISHED_TERRAIN","STREETS_AND_PLACES"],"group":"TERRAIN_AND_GROUNDWORK"},{"categories":["PLANTS","TREES"],"group":"FLORA"},{"categories":["RAILWAY_BUILDINGS","STATIONS"],"group":"RAILWAY_STRUCTURES"},{"categories":["CASTLE","FARM","HOUSES","TRADE_AND_INDUSTRY"],"group":"BUILDINGS_AND_ARCHITECTURE"},{"categories":["DOORS","ROOFS"],"group":"BUILDING_COMPONENTS"},{"categories":["CAMPING","FUNFAIR_AND_ZOO"],"group":"LEISURE_AND_ATTRACTIONS"},{"categories":["FIRE_BRIGADE","POLICE_ACCESSORIES"],"group":"CIVIC_AND_EMERGENCY_SERVICES"},{"categories":["DECORATION","DECORATION_SCENES","GOODS"],"group":"PROPS_CARGO_AND_VIGNETTES"}] as const;
+
 /* Types */
 /**  Arguments structure for adding an item to the collection. */
 export type AddCollectionItemArgs = AddCollectionItemArgs_Serialize | AddCollectionItemArgs_Deserialize;
@@ -6804,6 +6806,18 @@ export type Scale =
 /**  Marker for products that belong to no scale in particular. */
 export type ScaleNeutral = "NEUTRAL";
 
+/**  A group with its categories, in the order to offer them. */
+export type SceneryCategories = {
+	group: SceneryCategoryGroup,
+	categories: SceneryCategory[],
+};
+
+/**  What kind of product a scenery product is. */
+export type SceneryCategory = "CARS" | "TRUCKS" | "BUSES" | "BALLAST" | "BRIDGES_AND_ACCESSORIES" | "WALLS" | "WALLS_AND_FENCES" | "FINISHED_TERRAIN" | "STREETS_AND_PLACES" | "PLANTS" | "TREES" | "RAILWAY_BUILDINGS" | "STATIONS" | "CASTLE" | "FARM" | "HOUSES" | "TRADE_AND_INDUSTRY" | "DOORS" | "ROOFS" | "CAMPING" | "FUNFAIR_AND_ZOO" | "FIRE_BRIGADE" | "POLICE_ACCESSORIES" | "DECORATION" | "DECORATION_SCENES" | "GOODS";
+
+/**  Brings together the categories that are alike. */
+export type SceneryCategoryGroup = "ROAD_VEHICLES" | "BALLAST_AND_TRACKBED" | "BRIDGES_AND_INFRASTRUCTURE" | "TERRAIN_AND_GROUNDWORK" | "FLORA" | "RAILWAY_STRUCTURES" | "BUILDINGS_AND_ARCHITECTURE" | "BUILDING_COMPONENTS" | "LEISURE_AND_ATTRACTIONS" | "CIVIC_AND_EMERGENCY_SERVICES" | "PROPS_CARGO_AND_VIGNETTES";
+
 /**
  *  Strongly-typed identifier for a scenery product.
  *
@@ -6896,6 +6910,7 @@ export type SceneryProductArgs = SceneryProductArgs_Serialize | SceneryProductAr
 export type SceneryProductArgs_Deserialize = {
 	manufacturerId: ManufacturerId,
 	productCode: string,
+	category?: SceneryCategory | null,
 	/**  A model scale, or `NEUTRAL` for products that fit every scale. */
 	scale: SceneryScale,
 	/**  Size in millimetres. */
@@ -6911,6 +6926,7 @@ export type SceneryProductArgs_Deserialize = {
 export type SceneryProductArgs_Serialize = {
 	manufacturerId: ManufacturerId,
 	productCode: string,
+	category: SceneryCategory | null,
 	/**  A model scale, or `NEUTRAL` for products that fit every scale. */
 	scale: SceneryScale,
 	/**  Size in millimetres. */
@@ -6941,6 +6957,7 @@ export type SceneryProductView_Deserialize = {
 	productCode: string,
 	description: string,
 	details?: string | null,
+	category?: SceneryCategory | null,
 	scale: SceneryScale,
 	lengthMm?: number | null,
 	widthMm?: number | null,
@@ -6961,6 +6978,7 @@ export type SceneryProductView_Serialize = {
 	productCode: string,
 	description: string,
 	details: string | null,
+	category: SceneryCategory | null,
 	scale: SceneryScale,
 	lengthMm: number | null,
 	widthMm: number | null,
@@ -6975,6 +6993,8 @@ export type SceneryProduct_Deserialize = {
 	manufacturerId: ManufacturerId,
 	/**  The product code, unique for each manufacturer. */
 	productCode: string,
+	/**  None when unknown, or when no category fits. */
+	category?: SceneryCategory | null,
 	scale: SceneryScale,
 	/**  Size of the finished item, in millimetres. */
 	lengthMm?: number | null,
@@ -6992,6 +7012,8 @@ export type SceneryProduct_Serialize = {
 	manufacturerId: ManufacturerId,
 	/**  The product code, unique for each manufacturer. */
 	productCode: string,
+	/**  None when unknown, or when no category fits. */
+	category: SceneryCategory | null,
 	scale: SceneryScale,
 	/**  Size of the finished item, in millimetres. */
 	lengthMm: number | null,

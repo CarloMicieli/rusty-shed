@@ -2,7 +2,8 @@ use crate::accessories::domain::scenery_kits::views::{
     SceneryInventoryItemView, SceneryProductView, SceneryPurchaseView,
 };
 use crate::accessories::domain::scenery_kits::{
-    SceneryId, SceneryProduct, SceneryPurchase, SceneryPurchaseId, SceneryScale, SceneryTranslation,
+    SceneryCategory, SceneryId, SceneryProduct, SceneryPurchase, SceneryPurchaseId, SceneryScale,
+    SceneryTranslation,
 };
 use crate::catalog::domain::manufacturer::ManufacturerId;
 use crate::catalog::domain::railway_model::DeliveryDate;
@@ -35,7 +36,7 @@ macro_rules! product_view_columns {
     () => {
         concat!(
             "sp.id AS scenery_id, sp.manufacturer_id, m.name AS manufacturer_name, \
-             sp.product_code, sp.scale, sp.length_mm, sp.width_mm, sp.height_mm, sp.delivery_date, \
+             sp.product_code, sp.category, sp.scale, sp.length_mm, sp.width_mm, sp.height_mm, sp.delivery_date, \
              (SELECT t.description FROM scenery_product_translations t \
               WHERE t.scenery_id = sp.id AND t.language_code = ",
             shown_language!("sp.id", "description"),
@@ -55,6 +56,7 @@ pub struct ProductRow {
     pub id: SceneryId,
     pub manufacturer_id: String,
     pub product_code: String,
+    pub category: Option<String>,
     pub scale: String,
     pub length_mm: Option<u32>,
     pub width_mm: Option<u32>,
@@ -71,6 +73,7 @@ impl ProductRow {
             id: self.id,
             manufacturer_id: parse_manufacturer(self.manufacturer_id)?,
             product_code: self.product_code,
+            category: parse_category(self.category)?,
             scale: parse_scale(&self.scale)?,
             length_mm: self.length_mm,
             width_mm: self.width_mm,
@@ -113,6 +116,7 @@ pub struct ProductViewRow {
     pub manufacturer_id: String,
     pub manufacturer_name: String,
     pub product_code: String,
+    pub category: Option<String>,
     pub scale: String,
     pub length_mm: Option<u32>,
     pub width_mm: Option<u32>,
@@ -133,6 +137,7 @@ impl TryFrom<ProductViewRow> for SceneryProductView {
             product_code: row.product_code,
             description: row.description.unwrap_or_default(),
             details: row.details,
+            category: parse_category(row.category)?,
             scale: parse_scale(&row.scale)?,
             length_mm: row.length_mm,
             width_mm: row.width_mm,
@@ -217,6 +222,14 @@ impl TryFrom<PurchaseViewRow> for SceneryPurchaseView {
 
 fn parse_manufacturer(id: String) -> Result<ManufacturerId, DomainError> {
     ManufacturerId::try_from(id).map_err(DomainError::invalid_identifier)
+}
+
+fn parse_category(code: Option<String>) -> Result<Option<SceneryCategory>, DomainError> {
+    code.map(|code| {
+        SceneryCategory::try_from(code.as_str())
+            .map_err(|_| DomainError::validation(format!("unknown scenery category: {code}")))
+    })
+    .transpose()
 }
 
 fn parse_scale(code: &str) -> Result<SceneryScale, DomainError> {

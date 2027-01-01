@@ -45,7 +45,7 @@ Shown by the root layout in place of the app until the welcome is completed.
       _Summary:_ The number of preorders, and when the next one is expected if a date is known.
     - **CollectionStats**  
       _Location:_ src/lib/features/dashboard/components/CollectionStats.svelte  
-      _Summary:_ A **StatTile** for each of models, publications, track and scenery kits.
+      _Summary:_ A **StatTile** for each of models, publications, track and scenery.
     - **StatTile**  
       _Location:_ src/lib/features/dashboard/components/StatTile.svelte  
       _Summary:_ A figure with its label, icon and optional note, linking to the page with the items.
@@ -180,11 +180,11 @@ inventory tabs and dialogs and the purchase history are shared, under
     - **AddTracksPurchaseDrawer**
 - **Scenery Page**
   - **Location:** src/routes/accessories/scenery/+page.svelte
-  - **Summary:** Shows one scenery inventory at a time, with a search and the purchases below.
+  - **Summary:** Shows one scenery inventory at a time, with a search, filters by group and category, and the purchases below.
   - **Children:**
-    - **AccessoriesHeader**, **InventoryTabs**, **PurchaseHistory**, **CreateInventoryDialog**, **RenameInventoryDialog**
+    - **AccessoriesHeader**, **InventoryTabs**, **FilterBar**, **PurchaseHistory**, **CreateInventoryDialog**, **RenameInventoryDialog**
     - **SceneryTable**  
-      _Summary:_ The products, with their scale and stock.
+      _Summary:_ The products, with their category, scale and stock.
     - **SceneryDetailsDrawer**  
       _Summary:_ A product with its purchases.
     - **SceneryProductDrawer**  

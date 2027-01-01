@@ -1,4 +1,4 @@
-use super::{SceneryId, SceneryInventoryId, SceneryPurchaseId, SceneryScale};
+use super::{SceneryCategory, SceneryId, SceneryInventoryId, SceneryPurchaseId, SceneryScale};
 use crate::catalog::domain::manufacturer::ManufacturerId;
 use crate::catalog::domain::railway_model::DeliveryDate;
 use crate::core::domain::monetary_amount::MonetaryAmount;
@@ -51,6 +51,7 @@ pub struct SceneryProductView {
     pub product_code: String,
     pub description: String,
     pub details: Option<String>,
+    pub category: Option<SceneryCategory>,
     pub scale: SceneryScale,
     pub length_mm: Option<u32>,
     pub width_mm: Option<u32>,

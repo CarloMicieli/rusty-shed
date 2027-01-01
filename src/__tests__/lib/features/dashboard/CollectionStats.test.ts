@@ -17,7 +17,7 @@ describe('CollectionStats', () => {
     expect(figure('Publications')).toHaveTextContent('120');
     expect(screen.getByText('12 wanted')).toBeInTheDocument();
     expect(figure('Track')).toHaveTextContent(/^1.?340$/);
-    expect(figure('Scenery kits')).toHaveTextContent(/^0$/);
+    expect(figure('Scenery')).toHaveTextContent(/^0$/);
   });
 
   it('links each tile to its page', () => {
@@ -27,7 +27,7 @@ describe('CollectionStats', () => {
       ['Models', '/collection'],
       ['Publications', '/publications'],
       ['Track', '/accessories/tracks'],
-      ['Scenery kits', '/accessories/scenery']
+      ['Scenery', '/accessories/scenery']
     ]);
   });
 

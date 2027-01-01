@@ -1006,8 +1006,8 @@ async fn export_scenery_inventory_if_needed(
     let db_error = |e: sqlx::Error| ExportError::DatabaseError(e.to_string());
 
     let product_rows = sqlx::query(
-        "SELECT id, manufacturer_id, product_code, scale, length_mm, width_mm, height_mm, \
-                delivery_date \
+        "SELECT id, manufacturer_id, product_code, category, scale, length_mm, width_mm, \
+                height_mm, delivery_date \
          FROM scenery_products ORDER BY id",
     )
     .fetch_all(pool)
@@ -1032,6 +1032,7 @@ async fn export_scenery_inventory_if_needed(
             "productCode": row.try_get::<String, _>("product_code").map_err(db_error)?,
             "description": description,
             "details": if details.is_empty() { Value::Null } else { Value::Object(details) },
+            "category": row.try_get::<Option<String>, _>("category").map_err(db_error)?,
             "scale": row.try_get::<String, _>("scale").map_err(db_error)?,
             "lengthMm": row.try_get::<Option<i64>, _>("length_mm").map_err(db_error)?,
             "widthMm": row.try_get::<Option<i64>, _>("width_mm").map_err(db_error)?,

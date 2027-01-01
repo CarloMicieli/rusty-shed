@@ -10,6 +10,7 @@
     type PurchaseRow
   } from '#lib/features/accessories/index.ts';
   import * as m from '#lib/paraglide/messages.js';
+  import { sceneryCategoryLabel } from '../utils/scenery-categories';
   import { sceneryDimensions, sceneryScaleLabel, sceneryTitle } from '../utils/scenery-items';
 
   interface Props {
@@ -41,6 +42,7 @@
       ? [
           [m.scenery_manufacturer(), product.manufacturerName],
           [m.scenery_product_code(), product.productCode],
+          [m.scenery_category(), product.category && sceneryCategoryLabel(product.category)],
           [m.scenery_scale(), sceneryScaleLabel(product.scale)],
           [m.scenery_stock(), String(quantity)],
           [m.scenery_dimensions(), sceneryDimensions(product)],

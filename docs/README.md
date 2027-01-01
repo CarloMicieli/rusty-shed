@@ -34,7 +34,7 @@ The application separates catalogue information from ownership:
   acquisition information.
 - **Track Inventories** organize track products and purchases, quantities, and
   layout stock.
-- **Scenery Inventories** organize buildings, kits, and landscape materials with
+- **Scenery Inventories** organize buildings, kits, road vehicles, and landscape materials with
   their purchases and quantities.
 - **Train Formations** group rolling-stock elements into operational consists.
 

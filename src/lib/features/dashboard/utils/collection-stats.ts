@@ -60,7 +60,7 @@ export function collectionStats(
     },
     {
       id: 'scenery',
-      label: m.home_stats_scenery_kits(),
+      label: m.home_stats_scenery(),
       count: others?.sceneryKits ?? null,
       note: m.home_stats_in_stock(),
       href: resolve('accessories/scenery'),

@@ -1349,6 +1349,38 @@
           "$ref": "#/$defs/LocalizedText",
           "description": "Optional extended product information"
         },
+        "category": {
+          "type": "string",
+          "enum": [
+            "CARS",
+            "TRUCKS",
+            "BUSES",
+            "BALLAST",
+            "BRIDGES_AND_ACCESSORIES",
+            "WALLS",
+            "WALLS_AND_FENCES",
+            "FINISHED_TERRAIN",
+            "STREETS_AND_PLACES",
+            "PLANTS",
+            "TREES",
+            "RAILWAY_BUILDINGS",
+            "STATIONS",
+            "CASTLE",
+            "FARM",
+            "HOUSES",
+            "TRADE_AND_INDUSTRY",
+            "DOORS",
+            "ROOFS",
+            "CAMPING",
+            "FUNFAIR_AND_ZOO",
+            "FIRE_BRIGADE",
+            "POLICE_ACCESSORIES",
+            "DECORATION",
+            "DECORATION_SCENES",
+            "GOODS"
+          ],
+          "description": "What kind of product it is"
+        },
         "scale": {
           "type": "string",
           "enum": ["NEUTRAL", "H0", "H0m", "H0e", "N", "TT", "Z", "G", "1", "0", "00"],
