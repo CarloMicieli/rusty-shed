@@ -3,8 +3,16 @@
   import Heart from '@lucide/svelte/icons/heart';
   import { settingsState } from '#lib/state/settings.svelte.ts';
   import type { CatalogueModelView_Serialize, Manufacturer } from '#lib/bindings.ts';
-  import { catalogueArgs, type CatalogueModel } from '#lib/utils/catalogue-extras.ts';
-  import { CatalogueModelLookup } from '#lib/features/collecting/index.ts';
+  import {
+    catalogueArgs,
+    catalogueExtrasFor,
+    type CatalogueModel
+  } from '#lib/utils/catalogue-extras.ts';
+  import {
+    CatalogueModelLookup,
+    StoredModelNotice,
+    type StoredModelDetails
+  } from '#lib/features/collecting/index.ts';
   import {
     DrawerShell,
     DrawerHeader,
@@ -59,6 +67,8 @@
   }
 
   let isSubmitting = $state(false);
+  /** What a stored model took the place of */
+  let beforeStored: Partial<WishlistFormValues> | null = null;
   /** Not in the form: Superforms refuses the `prototype` of its vehicles as a key */
   let catalogue = $state.raw<CatalogueModel | null>(null);
   let asyncError = $state<string | null>(null);
@@ -90,6 +100,7 @@
     if (open) {
       asyncError = null;
       catalogue = null;
+      beforeStored = null;
       // Only opening starts afresh: creating a list reads the wishlists again while saving
       reset({ data: untrack(makeInitial) });
     }
@@ -104,6 +115,8 @@
   });
 
   onMount(() => void manufacturers.load());
+
+  const stored = $derived(catalogueExtrasFor({ ...$form, catalogue })?.stored);
 
   const hasDetails = $derived.by(() => {
     const { description, category, epoch, scale, powerMethod } = $form;
@@ -121,6 +134,19 @@
     const { description, category, scale, powerMethod, epoch } = model;
     $form = { ...$form, description, category, scale, powerMethod, epoch };
     catalogue = found;
+  }
+
+  function handleStoredFound(details: StoredModelDetails, found: CatalogueModel) {
+    const { description, category, scale, powerMethod, epoch } = $form;
+    beforeStored = { description, category, scale, powerMethod, epoch };
+    $form = { ...$form, ...details };
+    catalogue = found;
+  }
+
+  function handleStoredForgotten() {
+    $form = { ...$form, ...beforeStored };
+    beforeStored = null;
+    catalogue = null;
   }
 
   function resetAndClose() {
@@ -172,7 +198,9 @@
         return;
       }
 
-      if (added.data.modelAlreadyExisted) {
+      // The form has already told that the model is stored
+      const wasShown = !!stored && added.data.filledDetails.length === 0;
+      if (added.data.modelAlreadyExisted && !wasShown) {
         toaster.info(existingModelMessage(productCode, added.data), { duration: 8000 });
       } else {
         toaster.success(m.collection_toast_success(), { duration: 2000 });
@@ -243,19 +271,28 @@
         errors={mappedErrors}
         isLoading={manufacturers.isLoading}
         disabled={isSubmitting}
+        {stored}
         onQuickAddManufacturer={() => {
           if (!quickAddOpen) quickAddOpen = true;
         }}
       >
         {#snippet lookup()}
-          <CatalogueModelLookup
+          <StoredModelNotice
             manufacturerId={$form.manufacturerId}
             productCode={$form.productCode}
             {catalogue}
-            {hasDetails}
-            disabled={isSubmitting}
-            onFound={handleCatalogueFound}
-          />
+            onFound={handleStoredFound}
+            onForgotten={handleStoredForgotten}
+          >
+            <CatalogueModelLookup
+              manufacturerId={$form.manufacturerId}
+              productCode={$form.productCode}
+              {catalogue}
+              {hasDetails}
+              disabled={isSubmitting}
+              onFound={handleCatalogueFound}
+            />
+          </StoredModelNotice>
         {/snippet}
       </ModelInfoSection>
 

@@ -178,6 +178,11 @@ export const commands = {
 	/** Count the publications, track and scenery kits of the user. */
 	getOtherItemCounts: (options?: InvokeOptions) => __TAURI_INVOKE<OtherItemCounts>("get_other_item_counts", undefined, options),
 	/**
+	 * Find the model with this manufacturer and product code, if the catalog has it, and the copies
+	 * of it in the collection.
+	 */
+	findStoredModel: (manufacturerId: string, productCode: string, lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<StoredModelView_Serialize | null>("find_stored_model", { manufacturerId, productCode, lang }, options),
+	/**
 	 * Tauri command to retrieve the depot: the vehicles the user has at home.
 	 *
 	 * Parameters:
@@ -4747,6 +4752,13 @@ export type ModelCondition =
 /**  Not a runner; only useful for salvaging components. */
 "FOR_PARTS";
 
+/**  A copy of a model in the collection, neither sold nor removed. */
+export type ModelCopy = {
+	collectionItemId: CollectionItemId,
+	/**  It was ordered, and has not arrived yet. */
+	isPreorder: boolean,
+};
+
 /**
  *  A monetary amount in the smallest currency unit together with its currency.
  *
@@ -7871,6 +7883,23 @@ export type SparePurchaseView_Serialize = {
 
 /**  Spending level for heatmap visualization exposed at the interface boundary. */
 export type SpendingLevel = "NONE" | "LOW" | "MEDIUM" | "HIGH";
+
+/**  A model that the catalog already has, with the copies of it in the collection. */
+export type StoredModelView = StoredModelView_Serialize | StoredModelView_Deserialize;
+
+/**  A model that the catalog already has, with the copies of it in the collection. */
+export type StoredModelView_Deserialize = {
+	model: RailwayModelView_Deserialize,
+	/**  Empty when the model is only in a wishlist, or was sold. */
+	copies: ModelCopy[],
+};
+
+/**  A model that the catalog already has, with the copies of it in the collection. */
+export type StoredModelView_Serialize = {
+	model: RailwayModelView_Serialize,
+	/**  Empty when the model is only in a wishlist, or was sold. */
+	copies: ModelCopy[],
+};
 
 /**  The technical specification data for a rolling stock model */
 export type TechnicalSpecifications = TechnicalSpecifications_Serialize | TechnicalSpecifications_Deserialize;

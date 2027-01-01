@@ -4,7 +4,7 @@ use crate::collecting::domain::{
     BoxCondition, Collection, CollectionEvent, CollectionId, CollectionItem, ModelCondition,
     OwnedRollingStock, OwnedRollingStockId, PurchaseCondition, PurchaseDates, PurchaseInfoId,
 };
-use crate::collecting::domain::{CollectionItemId, CollectionSummary, OtherItemCounts};
+use crate::collecting::domain::{CollectionItemId, CollectionSummary, ModelCopy, OtherItemCounts};
 use crate::collecting::domain::{
     CollectionItemUpdate, CollectionRepository, CollectionUowExt, SaleTerms,
     UpdateCollectionItemInput,
@@ -677,6 +677,32 @@ impl<'conn> CollectionRepository for SqliteCollectionRepository<'conn> {
             track_pieces,
             scenery_kits,
         })
+    }
+
+    async fn find_copies(
+        &mut self,
+        railway_model_id: &RailwayModelId,
+    ) -> Result<Vec<ModelCopy>, DomainError> {
+        let copies = sqlx::query_as::<_, (CollectionItemId, bool)>(
+            "SELECT i.id, COALESCE(p.purchase_type = 'PREORDER', 0) \
+             FROM collection_items i \
+             LEFT JOIN purchase_infos p ON p.collection_item_id = i.id \
+             WHERE i.railway_model_id = ?1 AND i.removed_date IS NULL \
+               AND COALESCE(p.purchase_type, '') <> 'SOLD' \
+             ORDER BY i.added_date, i.id",
+        )
+        .bind(railway_model_id)
+        .fetch_all(&mut *self.executor)
+        .await
+        .with_domain_context("Error finding the copies of a model")?;
+
+        Ok(copies
+            .into_iter()
+            .map(|(collection_item_id, is_preorder)| ModelCopy {
+                collection_item_id,
+                is_preorder,
+            })
+            .collect())
     }
 
     async fn save(&mut self, collection: &mut Collection) -> Result<(), DomainError> {

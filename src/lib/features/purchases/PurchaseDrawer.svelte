@@ -2,11 +2,12 @@
   import { purchaseFailureMessage } from '#lib/services/purchase-errors.ts';
   import { preferredCurrency } from '#lib/utils/preferred-currency.ts';
   import { onMount } from 'svelte';
-  import { SvelteSet } from 'svelte/reactivity';
+  import { SvelteMap, SvelteSet } from 'svelte/reactivity';
   import Plus from '@lucide/svelte/icons/plus';
   import ShoppingBag from '@lucide/svelte/icons/shopping-bag';
-  import type { CatalogueModelView_Serialize, PowerMethod, Scale } from '#lib/bindings.ts';
+  import type { PowerMethod, Scale } from '#lib/bindings.ts';
   import type { CatalogueModel } from '#lib/utils/catalogue-extras.ts';
+  import type { StoredModelDetails } from '#lib/features/collecting/index.ts';
   import { Button } from '#lib/components/index.ts';
   import {
     DrawerFooter,
@@ -119,6 +120,8 @@
         ...source,
         uid: crypto.randomUUID(),
         productCode: '',
+        // The copy is going to be another model, which starts from the same details
+        catalogue: source.catalogue?.stored ? null : source.catalogue,
         productId: isPublication ? '' : source.productId
       },
       index + 1
@@ -134,18 +137,18 @@
     if (!expanded.delete(uid)) expanded.add(uid);
   }
 
+  const isOnlyModel = (item: PurchaseItemForm) =>
+    !form.values.items.some(({ uid, kind }) => uid !== item.uid && kind === 'RAILWAY_MODEL');
+
   /** Fills in a model. The scale is shared, so other models keep theirs. */
   function handleCatalogueFound(
     item: PurchaseItemForm,
-    model: CatalogueModelView_Serialize,
+    model: StoredModelDetails,
     catalogue: CatalogueModel
   ) {
     const { scale, powerMethod, description, category, epoch } = model;
     const { values } = form;
-    const isOnlyModel = !values.items.some(
-      ({ uid, kind }) => uid !== item.uid && kind === 'RAILWAY_MODEL'
-    );
-    if (isOnlyModel) Object.assign(values, { scale, powerMethod });
+    if (isOnlyModel(item)) Object.assign(values, { scale, powerMethod });
     const isShared = values.scale === scale && values.powerMethod === powerMethod;
     Object.assign(item, {
       description,
@@ -154,6 +157,42 @@
       catalogue,
       own: isShared ? null : { scale, powerMethod }
     });
+  }
+
+  /** What a stored model took the place of, for each item */
+  const beforeStored = new SvelteMap<
+    string,
+    Partial<PurchaseItemForm> & { shared: Pick<typeof form.values, 'scale' | 'powerMethod'> }
+  >();
+
+  function handleStoredFound(
+    item: PurchaseItemForm,
+    details: StoredModelDetails,
+    catalogue: CatalogueModel
+  ) {
+    const { description, category, epoch, own } = item;
+    const { scale, powerMethod } = form.values;
+    beforeStored.set(item.uid, {
+      description,
+      category,
+      epoch,
+      own,
+      catalogue: $state.snapshot(item.catalogue),
+      shared: { scale, powerMethod }
+    });
+    handleCatalogueFound(item, details, catalogue);
+  }
+
+  function handleStoredForgotten(item: PurchaseItemForm) {
+    const before = beforeStored.get(item.uid);
+    beforeStored.delete(item.uid);
+    if (!before) {
+      item.catalogue = null;
+      return;
+    }
+    const { shared, ...values } = before;
+    Object.assign(item, values);
+    if (isOnlyModel(item)) Object.assign(form.values, shared);
   }
 
   /** Chooses the product that was just created */
@@ -291,6 +330,8 @@
           onAddProduct={() => create('PRODUCT', item.uid)}
           onAddInventory={() => create('INVENTORY', item.uid)}
           onCatalogueFound={(model, catalogue) => handleCatalogueFound(item, model, catalogue)}
+          onStoredFound={(details, catalogue) => handleStoredFound(item, details, catalogue)}
+          onStoredForgotten={() => handleStoredForgotten(item)}
         />
       {/each}
     </ol>

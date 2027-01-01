@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page } from '$app/state';
 import * as m from '#lib/paraglide/messages.js';
-import { catalogueDetails, catalogueModel } from './catalogue-fixture';
+import { catalogueDetails, catalogueModel, storedModel } from './catalogue-fixture';
 import { makeLivery, makePrototype } from '../lib/features/prototypes/fixtures';
 
 const commands = vi.hoisted(() => ({
@@ -12,7 +12,8 @@ const commands = vi.hoisted(() => ({
   getSellers: vi.fn(),
   getPrototypes: vi.fn(),
   getLiveries: vi.fn(),
-  lookupCatalogueModel: vi.fn()
+  lookupCatalogueModel: vi.fn(),
+  findStoredModel: vi.fn()
 }));
 const collectionState = vi.hoisted(() => ({ addRailwayModel: vi.fn() }));
 
@@ -79,6 +80,7 @@ describe('AddCollectionItemDrawer catalogue lookup', () => {
     commands.getPrototypes.mockResolvedValue([]);
     commands.getLiveries.mockResolvedValue([]);
     commands.lookupCatalogueModel.mockResolvedValue(catalogueModel);
+    commands.findStoredModel.mockResolvedValue(null);
     collectionState.addRailwayModel.mockResolvedValue({
       ok: true,
       data: { modelAlreadyExisted: false, filledDetails: [] }
@@ -372,5 +374,77 @@ describe('AddCollectionItemDrawer catalogue lookup', () => {
     expect(descriptionInput().value).toBe('');
     expect(screen.queryByText(m.catalogue_lookup_success())).not.toBeInTheDocument();
     expect(lookupButton()).toBeEnabled();
+  });
+
+  it('tells how many copies of a stored model there are, and only shows its details', async () => {
+    commands.findStoredModel.mockResolvedValue(
+      storedModel([
+        { collectionItemId: 'trn:collection-item:first', isPreorder: false },
+        { collectionItemId: 'trn:collection-item:second', isPreorder: false },
+        { collectionItemId: 'trn:collection-item:third', isPreorder: true }
+      ])
+    );
+    const info = vi.spyOn(toaster, 'info');
+    collectionState.addRailwayModel.mockResolvedValue({
+      ok: true,
+      data: { modelAlreadyExisted: true, filledDetails: [] }
+    });
+    const { user, onSuccess } = await openWithModelCode();
+
+    expect(
+      await screen.findByText(new RegExp(m.stored_model_owned({ count: 2 })))
+    ).toHaveTextContent(m.stored_model_preordered({ count: 1 }));
+    expect(screen.getByRole('link', { name: m.stored_model_show() })).toHaveAttribute(
+      'href',
+      '/collection/first'
+    );
+    expect(descriptionInput()).toHaveValue('Set of two railcars');
+    expect(descriptionInput()).toBeDisabled();
+    expect(codeInput()).toBeEnabled();
+    expect(
+      screen.queryByRole('button', { name: m.catalogue_lookup_button() })
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: m.add_model_submit() }));
+
+    await waitFor(() => expect(onSuccess).toHaveBeenCalled());
+    const { railwayModel } = collectionState.addRailwayModel.mock.calls[0][0];
+    // The text stays in its language, and isn't saved as a translation
+    expect(railwayModel).toMatchObject({
+      description: { en: null, it: 'Set of two railcars', de: null, fr: null },
+      rollingStocks: []
+    });
+    expect(info).not.toHaveBeenCalled();
+  });
+
+  it('gives back what was entered when the code is no longer of a stored model', async () => {
+    commands.findStoredModel.mockImplementation((_manufacturer: string, code: string) =>
+      Promise.resolve(code === '1680' ? storedModel([]) : null)
+    );
+    const user = userEvent.setup();
+    render(Harness, { onSuccess: vi.fn() });
+    await user.type(descriptionInput(), 'Mine');
+    await user.click(await screen.findByRole('button', { name: /^manufacturer/i }));
+    await user.click(await screen.findByRole('button', { name: /ACME/ }));
+    await user.type(codeInput(), '1680');
+
+    expect(await screen.findByText(m.stored_model_known())).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: m.stored_model_show() })).not.toBeInTheDocument();
+    expect(descriptionInput()).toHaveValue('Set of two railcars');
+
+    await user.type(codeInput(), '9');
+
+    await waitFor(() => expect(descriptionInput()).toHaveValue('Mine'));
+    expect(descriptionInput()).toBeEnabled();
+    expect(screen.queryByText(m.stored_model_known())).not.toBeInTheDocument();
+    expect(lookupButton()).toBeEnabled();
+  });
+
+  it('asks for the description that a stored model lacks', async () => {
+    commands.findStoredModel.mockResolvedValue(storedModel([], ''));
+    await openWithModelCode();
+
+    expect(await screen.findByText(m.stored_model_known())).toBeInTheDocument();
+    expect(descriptionInput()).toBeEnabled();
   });
 });

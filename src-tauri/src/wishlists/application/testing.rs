@@ -13,6 +13,7 @@ use crate::collecting::domain::CollectionRepository;
 use crate::collecting::domain::CollectionUowExt;
 use crate::collecting::domain::CollectionView;
 use crate::collecting::domain::MockCollectionRepository;
+use crate::collecting::domain::ModelCopy;
 use crate::collecting::domain::OtherItemCounts;
 use crate::collecting::domain::UpdateCollectionItemInput;
 use crate::core::domain::Language;
@@ -150,6 +151,13 @@ impl<'a> CollectionRepository for CollectionRepoRef<'a> {
         self.inner.find_view(lang).await
     }
 
+    async fn find_copies(
+        &mut self,
+        railway_model_id: &RailwayModelId,
+    ) -> Result<Vec<ModelCopy>, DomainError> {
+        self.inner.find_copies(railway_model_id).await
+    }
+
     async fn count_other_items(&mut self) -> Result<OtherItemCounts, DomainError> {
         self.inner.count_other_items().await
     }
@@ -218,7 +226,7 @@ impl<'a> CollectionRepository for CollectionRepoRef<'a> {
 
     async fn add_owned_rolling_stock_for_collection_items(
         &mut self,
-        railway_model_id: &crate::catalog::domain::railway_model::RailwayModelId,
+        railway_model_id: &RailwayModelId,
         rolling_stock_id: &crate::catalog::domain::railway_model::RollingStockId,
     ) -> Result<Vec<crate::collecting::domain::OwnedRollingStockId>, DomainError> {
         self.inner

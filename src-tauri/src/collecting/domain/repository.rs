@@ -2,6 +2,7 @@ use crate::catalog::domain::railway_model::{RailwayModelId, RollingStockId};
 use crate::collecting::domain::Collection;
 use crate::collecting::domain::CollectionId;
 use crate::collecting::domain::CollectionItemId;
+use crate::collecting::domain::ModelCopy;
 use crate::collecting::domain::OtherItemCounts;
 use crate::collecting::domain::OwnedRollingStockId;
 use crate::collecting::domain::PurchaseDates;
@@ -29,6 +30,12 @@ pub trait CollectionRepository: Send + Sync {
 
     /// Counts what the user has besides the railway models.
     async fn count_other_items(&mut self) -> Result<OtherItemCounts, DomainError>;
+
+    /// Finds the copies of a model that are neither sold nor removed, the oldest first.
+    async fn find_copies(
+        &mut self,
+        railway_model_id: &RailwayModelId,
+    ) -> Result<Vec<ModelCopy>, DomainError>;
 
     /// Retrieves a collection aggregate by its identifier.
     ///

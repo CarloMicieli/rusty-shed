@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { StoredModel } from '#lib/utils/catalogue-extras.ts';
   import type { Snippet } from 'svelte';
   import * as m from '#lib/paraglide/messages.js';
   import { DrawerSectionCard, ModelDetails } from '#lib/components/drawer/index.ts';
@@ -24,6 +25,8 @@
     };
     isLoading?: boolean;
     disabled?: boolean;
+    /** Set when the model is stored already: what is known of it is only shown */
+    stored?: StoredModel | null;
     onQuickAddManufacturer?: () => void;
     /** Shown right below the manufacturer and the product code */
     lookup?: Snippet;
@@ -41,6 +44,7 @@
     errors = {},
     isLoading = false,
     disabled = false,
+    stored = null,
     onQuickAddManufacturer,
     lookup
   }: Props = $props();
@@ -58,6 +62,7 @@
     {manufacturers}
     {isLoading}
     {disabled}
+    {stored}
     {onQuickAddManufacturer}
     {lookup}
     {errors}

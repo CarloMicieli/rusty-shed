@@ -3,8 +3,8 @@ use crate::catalog::application::{SaveRailwayModel, SaveRailwayModelInput};
 use crate::catalog::interface::AddRailwayModelResult;
 use crate::collecting::application::AddCollectionItemInput as DomainAddCollectionItemInput;
 use crate::collecting::application::{
-    AddCollectionItem, GetCollection, GetOtherItemCounts, ReceivePreorder, ReceivePreorderInput,
-    RemoveCollectionItem, SellCollectionItem,
+    AddCollectionItem, FindStoredModel, GetCollection, GetOtherItemCounts, ReceivePreorder,
+    ReceivePreorderInput, RemoveCollectionItem, SellCollectionItem,
     SellCollectionItemInput as DomainSellCollectionItemInput, UpdateCollectionItem,
 };
 use crate::collecting::domain::CollectionUowExt;
@@ -12,7 +12,9 @@ use crate::collecting::domain::{
     BoxCondition, CollectionItemUpdate, ModelCondition, PreOrderInfo, PurchaseCondition, SaleTerms,
     UpdateCollectionItemInput,
 };
-use crate::collecting::domain::{CollectionItemId, CollectionView, OtherItemCounts};
+use crate::collecting::domain::{
+    CollectionItemId, CollectionView, OtherItemCounts, StoredModelView,
+};
 use crate::collecting::interface::command_args::{
     AddRailwayModelToCollectionArgs, ReceivePreorderArgs, SellCollectionItemArgs,
 };
@@ -76,6 +78,30 @@ pub async fn get_collection_item_details(
     lang: Language,
 ) -> Result<DetailedCollectionItemView, CommandError> {
     get_collection_item_details_inner(&state, railway_model_id, seller_id, lang).await
+}
+
+pub async fn find_stored_model_inner(
+    state: &AppState,
+    manufacturer_id: &str,
+    product_code: &str,
+    lang: Language,
+) -> Result<Option<StoredModelView>, CommandError> {
+    info!("Looking for a stored model: {manufacturer_id} {product_code}");
+    let mut session = state.read_session().await?;
+    Ok(FindStoredModel::execute(&mut session, manufacturer_id, product_code, lang).await?)
+}
+
+/// Find the model with this manufacturer and product code, if the catalog has it, and the copies
+/// of it in the collection.
+#[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
+pub async fn find_stored_model(
+    state: tauri::State<'_, AppState>,
+    manufacturer_id: String,
+    product_code: String,
+    lang: Language,
+) -> Result<Option<StoredModelView>, CommandError> {
+    find_stored_model_inner(&state, &manufacturer_id, &product_code, lang).await
 }
 
 pub async fn get_other_item_counts_inner(
@@ -1264,6 +1290,78 @@ mod tests {
             "purchaseDate": "2025-02-01"
         }))
         .expect("arguments should deserialize")
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures(
+            "../../../fixtures/test_collection.sql",
+            "../../../fixtures/test_seller.sql"
+        )
+    )]
+    async fn it_should_find_the_copies_of_a_stored_model_that_are_still_owned(pool: SqlitePool) {
+        let state = app_state(pool);
+        let manufacturer_id = catalogue_model_args("CAT 1").railway_model.manufacturer_id;
+        let find = async |code: &str| {
+            find_stored_model_inner(&state, &manufacturer_id, code, Language::English)
+                .await
+                .expect("the search should work")
+        };
+        assert!(find("CAT 1").await.is_none());
+
+        for _ in 0..3 {
+            add_railway_model_to_collection_inner(&state, catalogue_model_args("CAT 1"))
+                .await
+                .expect("model should be added");
+        }
+        let mut preorder = catalogue_model_args("CAT 1");
+        preorder.purchase_type = Some("PREORDER".to_string());
+        preorder.deposit_amount = Some(0);
+        preorder.deposit_currency = Some("EUR".to_string());
+        preorder.preorder_total_amount = Some(1000);
+        preorder.preorder_total_currency = Some("EUR".to_string());
+        add_railway_model_to_collection_inner(&state, preorder)
+            .await
+            .expect("pre-order should be added");
+
+        // Typed in another way, as when it is saved
+        let stored = find(" cat 1 ").await.expect("the model is stored");
+        assert_eq!(stored.model.product_code.to_string(), "CAT 1");
+        assert_eq!(stored.copies.len(), 4);
+        assert_eq!(
+            stored.copies.iter().filter(|copy| copy.is_preorder).count(),
+            1
+        );
+
+        let owned: Vec<_> = stored
+            .copies
+            .iter()
+            .filter(|copy| !copy.is_preorder)
+            .collect();
+        let sold = SellCollectionItemArgs {
+            item_id: owned[0].collection_item_id.to_string(),
+            sale_date: "2025-12-26".to_string(),
+            amount: 5000,
+            currency: "EUR".to_string(),
+            buyer_id: None,
+        };
+        sell_collection_item_inner(&state, sold)
+            .await
+            .expect("the item should be sold");
+        let removed = RemoveCollectionItemArgs {
+            collection_item_id: owned[1].collection_item_id.to_string(),
+            removed_date: "2025-12-26".to_string(),
+        };
+        remove_collection_item_inner(&state, removed)
+            .await
+            .expect("the item should be removed");
+
+        let left = find("CAT 1").await.expect("the model is stored").copies;
+        assert_eq!(left.len(), 2);
+        assert!(
+            left.iter()
+                .any(|copy| copy.collection_item_id == owned[2].collection_item_id)
+        );
     }
 
     #[sqlx::test(

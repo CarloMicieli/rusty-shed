@@ -21,6 +21,7 @@ mod purchase_info;
 mod purchase_info_id;
 mod remove_collection_item_input;
 mod repository;
+mod stored_model;
 
 pub use box_condition::BoxCondition;
 pub use collection::Collection;
@@ -50,6 +51,7 @@ pub use purchase_info_id::PurchaseInfoId;
 pub use remove_collection_item_input::RemoveCollectionItemInput;
 pub use repository::CollectionRepository;
 pub use repository::CollectionUowExt;
+pub use stored_model::{ModelCopy, StoredModelView};
 
 #[cfg(test)]
 pub use repository::MockCollectionRepository;

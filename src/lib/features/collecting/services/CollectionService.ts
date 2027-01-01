@@ -13,6 +13,7 @@ import {
   type RemoveCollectionItemArgs,
   type SellCollectionItemArgs,
   type SellerView,
+  type StoredModelView_Serialize,
   type UpdateCollectionItemArgs
 } from '#lib/bindings.ts';
 import { getLocale } from '#lib/paraglide/runtime.js';
@@ -58,6 +59,14 @@ export function sellItem(args: SellCollectionItemArgs): Promise<SafeResult<null>
 
 export function removeItem(args: RemoveCollectionItemArgs): Promise<SafeResult<CollectionItemId>> {
   return safeCmd(() => commands.removeCollectionItem(args));
+}
+
+/** The model that would be used for these two, with its copies; null when it would be a new one */
+export function findStoredModel(
+  manufacturerId: string,
+  productCode: string
+): Promise<SafeResult<StoredModelView_Serialize | null>> {
+  return safeCmd(() => commands.findStoredModel(manufacturerId, productCode, getLocale()));
 }
 
 export function getSellers(): Promise<SafeResult<SellerView[]>> {

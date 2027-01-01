@@ -1,4 +1,9 @@
-import type { CatalogueModelView_Serialize, RollingStockDetails_Serialize } from '#lib/bindings.ts';
+import type {
+  CatalogueModelView_Serialize,
+  ModelCopy,
+  RollingStockDetails_Serialize,
+  StoredModelView_Serialize
+} from '#lib/bindings.ts';
 
 export const catalogueDetails: RollingStockDetails_Serialize = {
   friendlyName: null,
@@ -52,3 +57,23 @@ export const catalogueModel: CatalogueModelView_Serialize = {
     }
   ]
 };
+
+/** The same model, once it is stored with its vehicle */
+export function storedModel(
+  copies: ModelCopy[],
+  description = 'Set of two railcars'
+): StoredModelView_Serialize {
+  const { scale, epoch, category, powerMethod } = catalogueModel;
+  return {
+    model: {
+      description,
+      descriptionLang: 'it',
+      scale,
+      epoch,
+      category,
+      powerMethod,
+      rollingStock: [{}]
+    } as StoredModelView_Serialize['model'],
+    copies
+  };
+}

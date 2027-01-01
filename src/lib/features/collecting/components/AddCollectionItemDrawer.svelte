@@ -21,7 +21,12 @@
     RollingStockFormEntry,
     PurchaseFormState
   } from '#lib/features/collecting/types/AddModelFormTypes.ts';
-  import { catalogueExtrasFor, descriptionTexts } from '#lib/utils/catalogue-extras.ts';
+  import {
+    catalogueExtrasFor,
+    descriptionTexts,
+    type CatalogueModel
+  } from '#lib/utils/catalogue-extras.ts';
+  import type { StoredModelDetails } from '../utils/storedModel';
   import {
     emptyRollingStock,
     toFormFields,
@@ -61,6 +66,8 @@
 
   // UI state
   let isSubmitting = $state(false);
+  /** What a stored model took the place of */
+  let beforeStored: Partial<AddModelFormState> | null = null;
   let saveError = $state<string | null>(null);
   let isLoadingData = $state(false);
   let showPurchaseSection = $state(false);
@@ -126,7 +133,10 @@
             cancel();
             return;
           }
-          if (result.data.modelAlreadyExisted) {
+          const { modelAlreadyExisted, filledDetails } = result.data;
+          // The form has already told that the model is stored
+          const wasShown = !!catalogueExtrasFor($form)?.stored && filledDetails.length === 0;
+          if (modelAlreadyExisted && !wasShown) {
             toaster.info(existingModelMessage(args.railwayModel.productCode, result.data), {
               duration: 8000
             });
@@ -156,6 +166,7 @@
   function handleOpen() {
     reset({ data: createDefaultFormState() });
     saveError = null;
+    beforeStored = null;
     showPurchaseSection = false;
     isRollingStockExpanded = false;
     void loadOptions();
@@ -194,6 +205,27 @@
     $form = { ...current, ...toFormFields(model) };
     isRollingStockExpanded = true;
     return true;
+  }
+
+  function handleStoredModelFound(details: StoredModelDetails, catalogue: CatalogueModel) {
+    const { description, category, scale, powerMethod, epoch, rollingStocks } = $form;
+    beforeStored = {
+      description,
+      category,
+      scale,
+      powerMethod,
+      epoch,
+      rollingStocks,
+      catalogue: $form.catalogue
+    };
+    // The vehicles entered so far are only of use to a model without any
+    const kept = catalogue.stored?.vehicleCount ? [] : rollingStocks;
+    $form = { ...$form, ...details, rollingStocks: kept, catalogue };
+  }
+
+  function handleStoredModelForgotten() {
+    $form = { ...$form, ...beforeStored };
+    beforeStored = null;
   }
 
   function toAddRailwayModelArgs(formState: AddModelFormState): AddRailwayModelToCollectionArgs {
@@ -314,6 +346,8 @@
       validationErrors={mappedErrors}
       isLoading={isLoadingData}
       onCatalogueModelFound={handleCatalogueModelFound}
+      onStoredModelFound={handleStoredModelFound}
+      onStoredModelForgotten={handleStoredModelForgotten}
       onAddRollingStock={handleAddRollingStock}
       onRemoveRollingStock={handleRemoveRollingStock}
       onTogglePurchaseSection={() => (showPurchaseSection = !showPurchaseSection)}

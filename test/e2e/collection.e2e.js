@@ -5,6 +5,7 @@ import {
   confirm,
   openDialog,
   goTo,
+  pick,
   press,
   pressUntil,
   navLink,
@@ -15,13 +16,15 @@ import {
 const notes = '//main//span[normalize-space(text())="Notes"]/following-sibling::';
 
 describe('Collection', () => {
+  let manufacturer;
+
   before(async () => {
     await startApp();
-    await addLocomotive({
+    ({ manufacturer } = await addLocomotive({
       productCode: 'E2E-COLL',
       description: 'Collected locomotive',
       roadNumber: 'E2E 101'
-    });
+    }));
     await browser.refresh();
   });
 
@@ -114,6 +117,26 @@ describe('Collection', () => {
 
     await browser.back();
     await browser.waitUntil(async () => (await path()) === '/collection');
+  });
+
+  it('tells that a model is owned already, and opens it', async () => {
+    const description = '#model-info-description';
+    await pressUntil('//main//button[contains(., "Add railway model")]', () =>
+      $(description).isExisting()
+    );
+    await pick('model-info-manufacturer', manufacturer);
+    await $('#model-info-product-code').setValue('e2e-coll');
+    await expect($('[role="dialog"]')).toHaveText(expect.stringContaining('You own 1 of these.'));
+    await expect($(description)).toHaveValue('Collected locomotive');
+    await expect($(description)).toBeDisabled();
+
+    await press($('//*[@role="dialog"]//a[normalize-space()="Show in the collection"]'));
+    await press($('//*[@role="alertdialog"]//button[normalize-space()="Discard"]'));
+    await expect($('main h1')).toHaveElementProperty(
+      'textContent',
+      expect.stringContaining('Collected locomotive')
+    );
+    await goTo('/collection');
   });
 
   it('asks before deleting a model with the keyboard', async () => {
