@@ -1,4 +1,4 @@
-import { commands } from '#lib/bindings.ts';
+import { commands, type AppInfo } from '#lib/bindings.ts';
 import type { SafeResult } from '#lib/shared/domain/index.ts';
 import { safeCmd } from '#lib/shared/services/index.ts';
 
@@ -8,6 +8,11 @@ export function showMainWindow(): Promise<SafeResult<null>> {
 
 export function getAppVersion(): Promise<SafeResult<string>> {
   return safeCmd(() => commands.getAppVersion());
+}
+
+/** The version, the authors, the description and the licence of the app */
+export function getAppInfo(): Promise<SafeResult<AppInfo>> {
+  return safeCmd(() => commands.getAppInfo());
 }
 
 /** Whether the database can be read. It changes nothing in it. */

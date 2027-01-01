@@ -7,6 +7,8 @@ import * as __TAURI_EVENT from "@tauri-apps/api/event";
 /** Commands */
 export const commands = {
 	getAppVersion: (options?: InvokeOptions) => __TAURI_INVOKE<string>("get_app_version", undefined, options),
+	/** What the app tells about itself: version, authors, description and licence. */
+	getAppInfo: (options?: InvokeOptions) => __TAURI_INVOKE<AppInfo>("get_app_info", undefined, options),
 	/** Return row counts and best-effort size estimates for application tables. */
 	getDbStats: (options?: InvokeOptions) => __TAURI_INVOKE<DatabaseTableStat_Serialize[]>("get_db_stats", undefined, options),
 	/** Return the latest persisted application log lines. */
@@ -1337,6 +1339,17 @@ export type AnalyzeImportPackageResponse = {
 	recordCounts: RecordCounts,
 	/**  List of images found in the archive */
 	imagesFound: string[],
+};
+
+/**  What the app tells about itself, as written in `Cargo.toml`. */
+export type AppInfo = {
+	version: string,
+	/**  The names of the authors, without their email addresses */
+	authors: string[],
+	/**  In English only */
+	description: string,
+	/**  The SPDX identifier of the licence */
+	license: string,
 };
 
 /**  Application theme preference */

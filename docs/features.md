@@ -148,6 +148,7 @@ The format of the archive is described in
 - Choose your currency, metric or imperial units, favourite scale and power system.
 - Manage manufacturers, railway companies and sellers. Mark your favourites to find them first, and
   merge duplicate manufacturers or sellers.
+- See the version, the author and the licence of the app.
 
 The app has layouts for desktop and phone. On a desktop, `Ctrl+N` records a purchase and `Ctrl+L`
 logs a service.
