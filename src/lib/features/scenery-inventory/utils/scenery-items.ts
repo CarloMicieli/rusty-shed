@@ -1,10 +1,16 @@
 import type { SceneryProductView, SceneryScale } from '#lib/bindings.ts';
 import { regionalManager } from '#lib/state/regional.svelte.ts';
 import * as m from '#lib/paraglide/messages.js';
+import type { SelectOption } from '#lib/types/select-option.ts';
 import { SCALE_DISPLAY_MAP, scaleOptions } from '#lib/utils/enum-options.ts';
 
 export function sceneryTitle(product: SceneryProductView): string {
   return product.description || `${product.manufacturerName} ${product.productCode}`;
+}
+
+export function sceneryOption(product: SceneryProductView): SelectOption {
+  const { id, manufacturerName, productCode } = product;
+  return { value: id, label: `${sceneryTitle(product)} · ${manufacturerName} ${productCode}` };
 }
 
 export function sceneryScaleLabel(scale: SceneryScale): string {

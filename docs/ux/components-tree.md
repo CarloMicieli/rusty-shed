@@ -154,8 +154,9 @@ Shown by the root layout in place of the app until the welcome is completed.
 ## Accessories (`src/routes/accessories/`)
 
 `/accessories` opens the tracks. **AccessoriesHeader** links the two pages as tabs. The header, the
-inventory tabs and dialogs and the purchase history are shared, under
-`src/lib/features/accessories/components/`.
+inventory tabs and dialogs, the drawer that adds a product and the purchase history are shared, under
+`src/lib/features/accessories/components/`. Without an inventory, the first one is created with the
+first product or purchase.
 
 ### Hierarchy
 
@@ -165,7 +166,7 @@ inventory tabs and dialogs and the purchase history are shared, under
   - **Children:**
     - **AccessoriesHeader**
     - **InventoryTabs**  
-      _Summary:_ Switches between inventories; its menu creates, renames and deletes them.
+      _Summary:_ Switches between inventories, when there are several; its menu creates, renames and deletes them.
     - **TrackTable**  
       _Summary:_ The pieces, with how many the user has and needs.
     - **QuantitiesDialog**  
@@ -178,6 +179,8 @@ inventory tabs and dialogs and the purchase history are shared, under
     - **CreateInventoryDialog**
     - **RenameInventoryDialog**
     - **AddTracksPurchaseDrawer**
+    - **AddTrackDrawer**  
+      _Summary:_ The shared **AddProductDrawer**: adds pieces to the stock, without a purchase.
 - **Scenery Page**
   - **Location:** src/routes/accessories/scenery/+page.svelte
   - **Summary:** Shows one scenery inventory at a time, with a search and the purchases below.
@@ -193,6 +196,8 @@ inventory tabs and dialogs and the purchase history are shared, under
       _Summary:_ Adds or edits a purchase; can open the product drawer on top.
     - **QuantityDialog**  
       _Summary:_ Corrects the stock of a product.
+    - **AddSceneryDrawer**  
+      _Summary:_ The shared **AddProductDrawer**: adds units to the stock, without a purchase.
 
 ---
 

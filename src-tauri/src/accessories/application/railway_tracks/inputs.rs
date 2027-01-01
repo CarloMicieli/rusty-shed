@@ -38,6 +38,15 @@ pub struct AddTrackPurchaseInput {
     pub purchase_date: NaiveDate,
 }
 
+/// Input used to add pieces of a track to the stock of a `TrackInventory`.
+#[derive(Debug, Clone)]
+pub struct AddTrackItemInput {
+    pub inventory_id: TrackInventoryId,
+    pub track_id: TrackId,
+    /// How many pieces to add to those already there.
+    pub quantity: i64,
+}
+
 /// Input used to change a purchase of a `TrackInventory`.
 #[derive(Debug, Clone)]
 pub struct UpdateTrackPurchaseInput {

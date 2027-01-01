@@ -99,7 +99,7 @@
     Object.assign(item, newPurchaseItem(kind), {
       uid,
       price,
-      inventoryId: options.onlyInventory(kind)
+      inventoryId: options.firstInventory(kind)
     });
   }
 </script>

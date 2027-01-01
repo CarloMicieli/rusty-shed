@@ -11,6 +11,7 @@
   import { FormCurrency, FormPrice } from '#lib/components/drawer/index.ts';
   import { regionalManager } from '#lib/state/regional.svelte.ts';
   import SearchableSelect from '#lib/components/SearchableSelect.svelte';
+  import { trackOption } from '../utils/track-items';
   import { SellerSelect } from '#lib/features/quick-add/index.ts';
 
   interface Props {
@@ -51,12 +52,7 @@
   const totalDisplay = $derived((totalCents / 100).toFixed(2));
   const currencySymbol = $derived(regionalManager.getCurrencySymbol(priceCurrency));
 
-  const productOptions = $derived(
-    products.map((p) => ({
-      value: p.track_id,
-      label: `${p.manufacturer_name} • ${p.description || p.product_code}`
-    }))
-  );
+  const productOptions = $derived(products.map(trackOption));
 
   // Auto-focus the quantity input when a product is selected
   $effect(() => {

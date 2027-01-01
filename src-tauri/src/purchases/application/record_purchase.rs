@@ -1,10 +1,11 @@
 use super::pricing::PurchaseQuote;
 use super::value_purchase::ValuePurchase;
+use crate::accessories::application::InventoryChoice;
 use crate::accessories::application::railway_tracks::{
-    AddTrackPurchaseInput, AddTrackPurchaseUseCase,
+    AddTrackPurchaseInput, AddTrackPurchaseUseCase, ChooseTrackInventoryUseCase,
 };
 use crate::accessories::application::scenery_kits::{
-    AddSceneryPurchaseUseCase, SceneryPurchaseInput,
+    AddSceneryPurchaseUseCase, ChooseSceneryInventoryUseCase, SceneryPurchaseInput,
 };
 use crate::accessories::domain::railway_tracks::{
     TrackId, TrackInventoryId, TrackPurchaseId, TracksInventoryUowExt,
@@ -58,14 +59,14 @@ pub enum PurchaseItem {
         price: MonetaryAmount,
     },
     Track {
-        inventory_id: TrackInventoryId,
+        inventory: InventoryChoice<TrackInventoryId>,
         track_id: TrackId,
         quantity: i64,
         /// Total amount paid.
         price: MonetaryAmount,
     },
     Scenery {
-        inventory_id: SceneryInventoryId,
+        inventory: InventoryChoice<SceneryInventoryId>,
         scenery_id: SceneryId,
         quantity: i64,
         /// Total amount paid.
@@ -135,7 +136,9 @@ impl RecordPurchase {
             + SellersUowExt
             + Send,
         P: IdProvider<DecoderPurchaseId>
+            + IdProvider<TrackInventoryId>
             + IdProvider<TrackPurchaseId>
+            + IdProvider<SceneryInventoryId>
             + IdProvider<SceneryPurchaseId>
             + IdProvider<SparePurchaseId>
             + IdProvider<CollectionItemId>
@@ -191,13 +194,19 @@ impl RecordPurchase {
                     recorded.push((PurchaseKind::Publication, publication_id.to_string()));
                 }
                 PurchaseItem::Track {
-                    inventory_id,
+                    inventory,
                     track_id,
                     quantity,
                     price,
                 } => {
+                    let id = ChooseTrackInventoryUseCase::execute(
+                        unit_of_work,
+                        id_provider.clone(),
+                        inventory,
+                    )
+                    .await?;
                     let input = AddTrackPurchaseInput {
-                        id: inventory_id,
+                        id,
                         track_id,
                         quantity,
                         price,
@@ -210,11 +219,17 @@ impl RecordPurchase {
                     recorded.push((PurchaseKind::Track, id.to_string()));
                 }
                 PurchaseItem::Scenery {
-                    inventory_id,
+                    inventory,
                     scenery_id,
                     quantity,
                     price,
                 } => {
+                    let inventory_id = ChooseSceneryInventoryUseCase::execute(
+                        unit_of_work,
+                        id_provider.clone(),
+                        inventory,
+                    )
+                    .await?;
                     let input = SceneryPurchaseInput {
                         scenery_id,
                         quantity,

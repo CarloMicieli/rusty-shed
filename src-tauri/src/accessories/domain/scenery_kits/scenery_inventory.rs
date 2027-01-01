@@ -3,7 +3,7 @@ use super::scenery_inventory_id::SceneryInventoryId;
 use super::scenery_purchase::SceneryPurchase;
 use super::scenery_purchase_id::SceneryPurchaseId;
 use crate::core::domain::domain_error::DomainError;
-use crate::core::domain::validation::ensure_max_count;
+use crate::core::domain::validation::{ensure_max_count, ensure_positive_count};
 
 /// Changes to a [`SceneryInventory`] still to be stored (ADR 0007).
 #[derive(Debug, Clone, PartialEq)]
@@ -12,6 +12,11 @@ pub enum SceneryInventoryEvent {
     Renamed,
     /// The stock of a product was set; zero takes the product out.
     ItemQuantitySet {
+        scenery_id: SceneryId,
+        quantity: i64,
+    },
+    /// Units were added to the stock without a purchase.
+    ItemAdded {
         scenery_id: SceneryId,
         quantity: i64,
     },
@@ -107,6 +112,16 @@ impl SceneryInventory {
                 scenery_id,
                 quantity,
             });
+        Ok(())
+    }
+
+    /// Adds units to those already in stock, without a purchase.
+    pub fn add_item(&mut self, scenery_id: SceneryId, quantity: i64) -> Result<(), DomainError> {
+        ensure_positive_count(quantity)?;
+        self.pending_events.push(SceneryInventoryEvent::ItemAdded {
+            scenery_id,
+            quantity,
+        });
         Ok(())
     }
 

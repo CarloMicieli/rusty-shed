@@ -1,3 +1,4 @@
+use crate::accessories::application::InventoryChoice;
 use crate::accessories::domain::railway_tracks::{TrackId, TrackInventoryId};
 use crate::accessories::domain::scenery_kits::{SceneryId, SceneryInventoryId};
 use crate::catalog::interface::SimplifiedRailwayModelArgs;
@@ -78,8 +79,12 @@ pub struct PublicationItemArgs {
 #[derive(Debug, Clone, Deserialize, specta::Type, Validate)]
 #[serde(rename_all = "camelCase")]
 pub struct TrackItemArgs {
+    /// The only one there is when missing.
     #[garde(skip)]
-    pub inventory_id: TrackInventoryId,
+    pub inventory_id: Option<TrackInventoryId>,
+    /// Name for the inventory to create when there is none yet; needed without an inventory.
+    #[garde(skip)]
+    pub new_inventory_name: Option<String>,
     #[garde(skip)]
     pub track_id: TrackId,
     #[garde(range(min = 1, max = MAX_COUNT))]
@@ -92,8 +97,12 @@ pub struct TrackItemArgs {
 #[derive(Debug, Clone, Deserialize, specta::Type, Validate)]
 #[serde(rename_all = "camelCase")]
 pub struct SceneryItemArgs {
+    /// The only one there is when missing.
     #[garde(skip)]
-    pub inventory_id: SceneryInventoryId,
+    pub inventory_id: Option<SceneryInventoryId>,
+    /// Name for the inventory to create when there is none yet; needed without an inventory.
+    #[garde(skip)]
+    pub new_inventory_name: Option<String>,
     #[garde(skip)]
     pub scenery_id: SceneryId,
     #[garde(range(min = 1, max = MAX_COUNT))]
@@ -154,13 +163,13 @@ impl TryFrom<PurchaseItemArgs> for PurchaseItem {
                 price: item.price,
             },
             PurchaseItemArgs::Track(item) => Self::Track {
-                inventory_id: item.inventory_id,
+                inventory: InventoryChoice::new(item.inventory_id, item.new_inventory_name)?,
                 track_id: item.track_id,
                 quantity: item.quantity.into(),
                 price: item.price,
             },
             PurchaseItemArgs::Scenery(item) => Self::Scenery {
-                inventory_id: item.inventory_id,
+                inventory: InventoryChoice::new(item.inventory_id, item.new_inventory_name)?,
                 scenery_id: item.scenery_id,
                 quantity: item.quantity.into(),
                 price: item.price,

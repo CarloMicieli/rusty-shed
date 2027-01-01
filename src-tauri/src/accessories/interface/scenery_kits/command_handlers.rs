@@ -1,12 +1,15 @@
+use crate::accessories::application::InventoryChoice;
 use crate::accessories::application::scenery_kits::{
-    AddSceneryPurchaseUseCase, CreateSceneryInventoryUseCase, CreateSceneryProductUseCase,
-    DeleteSceneryInventoryUseCase, DeleteSceneryPurchaseUseCase, RenameSceneryInventoryUseCase,
-    SetSceneryItemQuantityUseCase, UpdateSceneryProductUseCase, UpdateSceneryPurchaseUseCase,
+    AddSceneryItemUseCase, AddSceneryPurchaseUseCase, ChooseSceneryInventoryUseCase,
+    CreateSceneryInventoryUseCase, CreateSceneryProductUseCase, DeleteSceneryInventoryUseCase,
+    DeleteSceneryPurchaseUseCase, RenameSceneryInventoryUseCase, SetSceneryItemQuantityUseCase,
+    UpdateSceneryProductUseCase, UpdateSceneryPurchaseUseCase,
 };
 use crate::accessories::domain::scenery_kits::{SceneryId, SceneryInventoryId, SceneryPurchaseId};
 use crate::accessories::interface::scenery_kits::command_args::{
-    DeleteSceneryPurchaseArgs, NewSceneryInventoryArgs, RenameSceneryInventoryArgs,
-    SceneryProductArgs, SceneryPurchaseArgs, SetSceneryItemQuantityArgs,
+    AddSceneryItemArgs, DeleteSceneryPurchaseArgs, NewSceneryInventoryArgs,
+    RenameSceneryInventoryArgs, SceneryProductArgs, SceneryPurchaseArgs,
+    SetSceneryItemQuantityArgs,
 };
 use crate::core::infrastructure::error::CommandError;
 use crate::core::infrastructure::runtime_id_provider::RuntimeIdProvider;
@@ -112,22 +115,64 @@ pub async fn set_scenery_kit_item_quantity(
     set_scenery_kit_item_quantity_inner(&state, input).await
 }
 
+pub async fn add_scenery_kit_item_inner(
+    state: &AppState,
+    input: AddSceneryItemArgs,
+) -> Result<(), CommandError> {
+    info!("add_scenery_kit_item");
+    let inventory = InventoryChoice::new(input.inventory_id, input.new_inventory_name)?;
+    let mut unit_of_work = state.unit_of_work().await?;
+    let inventory_id = ChooseSceneryInventoryUseCase::execute(
+        &mut unit_of_work,
+        RuntimeIdProvider::new(),
+        inventory,
+    )
+    .await?;
+    AddSceneryItemUseCase::execute(
+        &mut unit_of_work,
+        &inventory_id,
+        input.scenery_id,
+        input.quantity,
+    )
+    .await?;
+    unit_of_work.commit().await?;
+    Ok(())
+}
+
+/// Add units of a scenery product to the stock, without a purchase.
+#[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
+pub async fn add_scenery_kit_item(
+    state: tauri::State<'_, AppState>,
+    input: AddSceneryItemArgs,
+) -> Result<(), CommandError> {
+    add_scenery_kit_item_inner(&state, input).await
+}
+
 pub async fn add_scenery_kit_purchase_inner(
     state: &AppState,
-    input: SceneryPurchaseArgs,
+    mut input: SceneryPurchaseArgs,
 ) -> Result<SceneryPurchaseId, CommandError> {
     info!("add_scenery_kit_purchase");
     input.validate()?;
+    let inventory =
+        InventoryChoice::new(input.inventory_id.take(), input.new_inventory_name.take())?;
     let quote = state
         .pricing()
         .quote([input.price.currency], input.purchase_date)
         .await?;
     let seller_id = input.seller_id.clone();
     let mut unit_of_work = state.unit_of_work().await?;
+    let inventory_id = ChooseSceneryInventoryUseCase::execute(
+        &mut unit_of_work,
+        RuntimeIdProvider::new(),
+        inventory,
+    )
+    .await?;
     let result = AddSceneryPurchaseUseCase::execute(
         &mut unit_of_work,
         RuntimeIdProvider::new(),
-        &input.inventory_id.clone(),
+        &inventory_id,
         input.into(),
     )
     .await?;
@@ -156,10 +201,14 @@ pub async fn add_scenery_kit_purchase(
 pub async fn update_scenery_kit_purchase_inner(
     state: &AppState,
     purchase_id: SceneryPurchaseId,
-    input: SceneryPurchaseArgs,
+    mut input: SceneryPurchaseArgs,
 ) -> Result<(), CommandError> {
     info!("update_scenery_kit_purchase");
     input.validate()?;
+    let inventory_id = input
+        .inventory_id
+        .take()
+        .ok_or_else(|| CommandError::validation_field("inventory_id", "required"))?;
     let current = state
         .read_session()
         .await?
@@ -174,7 +223,7 @@ pub async fn update_scenery_kit_purchase_inner(
     let mut unit_of_work = state.unit_of_work().await?;
     UpdateSceneryPurchaseUseCase::execute(
         &mut unit_of_work,
-        &input.inventory_id.clone(),
+        &inventory_id,
         purchase_id.clone(),
         input.into(),
     )

@@ -2451,6 +2451,131 @@ mod roundtrip {
         let _ = tokio::fs::remove_file(&archive_path).await;
     }
 
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_keep_the_scenery_of_both_devices_with_inventories_of_the_same_name(
+        pool: sqlx::SqlitePool,
+    ) {
+        seed_pool(&pool).await;
+        seed_scenery(&pool).await;
+        let media_dir = tempfile::tempdir().expect("media tempdir");
+        let archive_path = build_archive_with(&pool, media_dir.path(), &scenery_selection()).await;
+
+        let import_pool = fresh_import_pool().await;
+        for sql in [
+            "INSERT INTO manufacturers (id, name, status) \
+             VALUES ('trn:manufacturer:test-manufacturer', 'Test Manufacturer', 'ACTIVE')",
+            "INSERT INTO scenery_products (id, manufacturer_id, product_code, scale) \
+             VALUES ('trn:scenery:test-manufacturer:110100', 'trn:manufacturer:test-manufacturer', '110100', 'H0')",
+            "INSERT INTO scenery_inventories (id, name) \
+             VALUES ('trn:scenery-inventory:local', 'Village')",
+            "INSERT INTO scenery_inventory_items (inventory_id, scenery_id, quantity) \
+             VALUES ('trn:scenery-inventory:local', 'trn:scenery:test-manufacturer:110100', 7)",
+            "INSERT INTO scenery_purchases \
+             (id, inventory_id, scenery_id, quantity, price_amount, price_currency, purchase_date) \
+             VALUES ('trn:scenery-purchase:local', 'trn:scenery-inventory:local', \
+              'trn:scenery:test-manufacturer:110100', 7, 100, 'EUR', '2025-01-10')",
+        ] {
+            sqlx::query(sql).execute(&import_pool).await.expect("seed");
+        }
+        run_import(&import_pool, &archive_path, media_dir.path()).await;
+
+        let inventories: Vec<(String, String, i64, i64)> = sqlx::query_as(
+            "SELECT i.id, i.name, \
+             (SELECT SUM(quantity) FROM scenery_inventory_items WHERE inventory_id = i.id), \
+             (SELECT COUNT(*) FROM scenery_purchases WHERE inventory_id = i.id) \
+             FROM scenery_inventories i ORDER BY i.id",
+        )
+        .fetch_all(&import_pool)
+        .await
+        .unwrap();
+        let village = |id: &str, stock, purchases| {
+            let id = format!("trn:scenery-inventory:{id}");
+            (id, "Village".to_string(), stock, purchases)
+        };
+        assert_eq!(inventories, [village("local", 7, 1), village("main", 3, 2)]);
+
+        let _ = tokio::fs::remove_file(&archive_path).await;
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_keep_the_track_of_both_devices_with_inventories_of_the_same_name(
+        pool: sqlx::SqlitePool,
+    ) {
+        seed_pool(&pool).await;
+        let import_pool = fresh_import_pool().await;
+        sqlx::query(
+            "INSERT INTO manufacturers (id, name, status) \
+             VALUES ('trn:manufacturer:test-manufacturer', 'Test Manufacturer', 'ACTIVE')",
+        )
+        .execute(&import_pool)
+        .await
+        .expect("seed the manufacturer");
+        for (device, id, quantity) in [(&pool, "remote", 3), (&import_pool, "local", 7)] {
+            sqlx::query(
+                "INSERT INTO track_products \
+                 (id, track_id, manufacturer_id, product_code, track_type, track_code) \
+                 VALUES (?1, 'trn:track:test-manufacturer:24172', \
+                 'trn:manufacturer:test-manufacturer', '24172', 'STRAIGHT', 'CODE_83')",
+            )
+            .bind(id)
+            .execute(device)
+            .await
+            .expect("seed the product");
+            let inventory = format!("trn:track-inventory:{id}");
+            sqlx::query("INSERT INTO track_inventories (id, name) VALUES (?1, 'My track')")
+                .bind(&inventory)
+                .execute(device)
+                .await
+                .expect("seed the inventory");
+            sqlx::query(
+                "INSERT INTO track_inventory_items (inventory_id, track_id, quantity) \
+                 VALUES (?1, 'trn:track:test-manufacturer:24172', ?2)",
+            )
+            .bind(&inventory)
+            .bind(quantity)
+            .execute(device)
+            .await
+            .expect("seed the stock");
+            sqlx::query(
+                "INSERT INTO track_purchases \
+                 (id, inventory_id, track_id, quantity, price_amount, price_currency, purchase_date) \
+                 VALUES (?1, ?2, 'trn:track:test-manufacturer:24172', ?3, 599, 'EUR', '2025-01-10')",
+            )
+            .bind(format!("trn:track-purchase:{id}"))
+            .bind(&inventory)
+            .bind(quantity)
+            .execute(device)
+            .await
+            .expect("seed the purchase");
+        }
+        let media_dir = tempfile::tempdir().expect("media tempdir");
+        let selection = ExportEntitySelection {
+            include_track_inventory: true,
+            ..test_selection()
+        };
+        let archive_path = build_archive_with(&pool, media_dir.path(), &selection).await;
+        run_import(&import_pool, &archive_path, media_dir.path()).await;
+
+        let inventories: Vec<(String, i64, i64)> = sqlx::query_as(
+            "SELECT i.id, \
+             (SELECT SUM(quantity) FROM track_inventory_items WHERE inventory_id = i.id), \
+             (SELECT SUM(quantity) FROM track_purchases WHERE inventory_id = i.id) \
+             FROM track_inventories i ORDER BY i.id",
+        )
+        .fetch_all(&import_pool)
+        .await
+        .unwrap();
+        assert_eq!(
+            inventories,
+            [
+                ("trn:track-inventory:local".to_string(), 7, 7),
+                ("trn:track-inventory:remote".to_string(), 3, 3)
+            ]
+        );
+
+        let _ = tokio::fs::remove_file(&archive_path).await;
+    }
+
     /// 100 couplers bought, 4 of them used by a service and 6 by a vehicle no longer here.
     async fn seed_spare_parts(pool: &sqlx::SqlitePool) {
         for sql in [

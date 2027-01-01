@@ -33,8 +33,10 @@ pub struct NewTrackInventoryArgs {
 #[serde(rename_all = "camelCase")]
 #[garde(allow_unvalidated)]
 pub struct AddTrackPurchaseArgs {
-    /// Inventory ID to which the purchase is added
-    pub id: TrackInventoryId,
+    /// Inventory ID to which the purchase is added; the only one there is when missing
+    pub id: Option<TrackInventoryId>,
+    /// Name for the inventory to create when there is none yet; needed without an inventory
+    pub new_inventory_name: Option<String>,
     /// Track ID of the purchased track
     pub track_id: TrackId,
     /// Quantity of tracks purchased
@@ -46,6 +48,20 @@ pub struct AddTrackPurchaseArgs {
     /// Date of the purchase
     #[garde(custom(validate_not_future_date))]
     pub purchase_date: NaiveDate,
+}
+
+/// Command argument to add pieces of a track to the stock, without a purchase
+#[derive(Debug, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AddTrackItemArgs {
+    /// Inventory ID to which the pieces are added; the only one there is when missing
+    pub inventory_id: Option<TrackInventoryId>,
+    /// Name for the inventory to create when there is none yet; needed without an inventory
+    pub new_inventory_name: Option<String>,
+    /// Track ID of the pieces
+    pub track_id: TrackId,
+    /// How many pieces to add to those already there
+    pub quantity: i64,
 }
 
 /// Command argument to change a purchase of an inventory
@@ -173,20 +189,19 @@ impl TryFrom<NewTrackInventoryArgs> for NewTrackInventoryInput {
     }
 }
 
-impl TryFrom<AddTrackPurchaseArgs> for AddTrackPurchaseInput {
-    type Error = CommandError;
-
-    fn try_from(value: AddTrackPurchaseArgs) -> Result<Self, Self::Error> {
+impl AddTrackPurchaseArgs {
+    /// The purchase in the inventory `id`, which may have just been created.
+    pub fn into_input(self, id: TrackInventoryId) -> Result<AddTrackPurchaseInput, CommandError> {
         Ok(AddTrackPurchaseInput {
-            id: value.id,
-            track_id: value.track_id,
-            quantity: value.quantity,
-            price: value
+            id,
+            track_id: self.track_id,
+            quantity: self.quantity,
+            price: self
                 .unit_price
-                .times(value.quantity)
+                .times(self.quantity)
                 .map_err(|e| CommandError::validation_field("unit_price", e.to_string()))?,
-            seller_id: value.seller_id,
-            purchase_date: value.purchase_date,
+            seller_id: self.seller_id,
+            purchase_date: self.purchase_date,
         })
     }
 }
@@ -293,7 +308,8 @@ mod tests {
     #[test]
     fn it_should_convert_add_purchase_args_to_input() {
         let args = AddTrackPurchaseArgs {
-            id: TrackInventoryId::default(),
+            id: None,
+            new_inventory_name: Some("My track".to_string()),
             track_id: TrackId::try_from("trn:track:acme:p-100").unwrap(),
             quantity: 3,
             unit_price: MonetaryAmount::new(100, Currency::EUR),
@@ -301,7 +317,10 @@ mod tests {
             purchase_date: NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
         };
 
-        let input: AddTrackPurchaseInput = args.try_into().expect("conversion");
+        let id = TrackInventoryId::default();
+        let input = args.into_input(id.clone()).expect("conversion");
+
+        assert_eq!(input.id, id);
 
         assert_eq!(input.quantity, 3);
         assert_eq!(input.price, MonetaryAmount::new(300, Currency::EUR));

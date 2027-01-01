@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte';
+  import PackagePlus from '@lucide/svelte/icons/package-plus';
   import Plus from '@lucide/svelte/icons/plus';
   import Trees from '@lucide/svelte/icons/trees';
   import type { SceneryInventoryItemView, SceneryPurchaseView } from '#lib/bindings.ts';
@@ -12,6 +13,7 @@
     PurchaseHistory,
     RenameInventoryDialog
   } from '#lib/features/accessories/index.ts';
+  import AddSceneryDrawer from '#lib/features/scenery-inventory/components/AddSceneryDrawer.svelte';
   import QuantityDialog from '#lib/features/scenery-inventory/components/QuantityDialog.svelte';
   import SceneryDetailsDrawer from '#lib/features/scenery-inventory/components/SceneryDetailsDrawer.svelte';
   import SceneryProductDrawer from '#lib/features/scenery-inventory/components/SceneryProductDrawer.svelte';
@@ -43,6 +45,10 @@
   const inventories = $derived(scenery.inventories);
   const inventory = $derived(scenery.inventory);
 
+  /** Nothing was saved yet: the first inventory is created with the first product */
+  const isEmpty = $derived(inventories?.length === 0);
+
+  let addOpen = $state(false);
   let createOpen = $state(false);
   let renameOpen = $state(false);
   let purchaseOpen = $state(false);
@@ -150,12 +156,20 @@
 <div class="mb-10 flex flex-col">
   <AccessoriesHeader title={m.app_scenery()} description={m.scenery_subtitle()}>
     {#snippet actions()}
-      {#if inventory}
-        <HeaderAction
-          label={m.track_inventory_detail_add_purchase()}
-          icon={Plus}
-          onclick={() => addPurchase()}
-        />
+      {#if inventory || isEmpty}
+        <div class="flex items-center gap-2">
+          <HeaderAction
+            label={m.accessories_add_product()}
+            icon={PackagePlus}
+            variant="outline"
+            onclick={() => (addOpen = true)}
+          />
+          <HeaderAction
+            label={m.track_inventory_detail_add_purchase()}
+            icon={Plus}
+            onclick={() => addPurchase()}
+          />
+        </div>
       {/if}
     {/snippet}
   </AccessoriesHeader>
@@ -187,13 +201,13 @@
           {m.maintenance_error_retry()}
         </Button>
       </div>
-    {:else if inventories?.length === 0}
+    {:else if isEmpty}
       <EmptyState
         icon={Trees}
         title={m.scenery_empty_title()}
         description={m.scenery_empty_message()}
-        ctaLabel={m.track_inventories_create_button()}
-        onCta={() => (createOpen = true)}
+        ctaLabel={m.scenery_add_first_product()}
+        onCta={() => (addOpen = true)}
       />
     {:else if !inventory}
       <div class="space-y-3" role="status" aria-label={m.scenery_loading()}>
@@ -212,7 +226,7 @@
           title={m.track_inventory_detail_empty_items()}
           description={m.scenery_empty_hint()}
           ctaLabel={m.scenery_add_first_product()}
-          onCta={() => addPurchase()}
+          onCta={() => (addOpen = true)}
         />
       {:else}
         <Input
@@ -253,6 +267,9 @@
   </div>
 </div>
 
+{#if addOpen}
+  <AddSceneryDrawer onClose={() => (addOpen = false)} />
+{/if}
 <CreateInventoryDialog
   bind:open={createOpen}
   title={m.scenery_create_dialog_title()}
@@ -285,7 +302,7 @@
 />
 <SceneryPurchaseDrawer
   bind:open={purchaseOpen}
-  inventoryId={activeId ?? ''}
+  inventoryId={activeId}
   purchase={editedPurchase}
   productId={purchasedProductId}
 />

@@ -12,6 +12,7 @@ const commands = vi.hoisted(() => ({
   setSceneryKitItemQuantity: vi.fn(),
   createSceneryKitProduct: vi.fn(),
   updateSceneryKitProduct: vi.fn(),
+  addSceneryKitItem: vi.fn(),
   addSceneryKitPurchase: vi.fn(),
   updateSceneryKitPurchase: vi.fn(),
   deleteSceneryKitPurchase: vi.fn(),
@@ -137,6 +138,7 @@ describe('routes/accessories/scenery/+page.svelte', () => {
       'setSceneryKitItemQuantity',
       'deleteSceneryKitInventory',
       'updateSceneryKitProduct',
+      'addSceneryKitItem',
       'addSceneryKitPurchase',
       'updateSceneryKitPurchase',
       'deleteSceneryKitPurchase'
@@ -157,7 +159,7 @@ describe('routes/accessories/scenery/+page.svelte', () => {
   it('invites to create the first inventory', async () => {
     commands.getSceneryKitInventories.mockResolvedValue([]);
     await renderPage();
-    expect(screen.getByText('No scenery inventories yet')).toBeInTheDocument();
+    expect(screen.getByText('No scenery yet')).toBeInTheDocument();
   });
 
   it('shows a failure and tries again', async () => {
@@ -283,6 +285,66 @@ describe('routes/accessories/scenery/+page.svelte', () => {
         purchaseDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/)
       })
     );
+  });
+
+  it('adds what the user already has, without a purchase', async () => {
+    await renderPage();
+    await fireEvent.click(screen.getByRole('button', { name: 'Add product' }));
+    const drawer = within(await screen.findByRole('dialog', { name: 'Add product' }));
+    await drawer.findByLabelText(/Product/);
+    expect(drawer.queryByLabelText(/Price|Seller|Date/)).not.toBeInTheDocument();
+
+    await fireEvent.input(drawer.getByLabelText(/Quantity/), { target: { value: '0' } });
+    await fireEvent.click(drawer.getByRole('button', { name: 'Add product' }));
+    await waitFor(() => expect(drawer.getByLabelText(/Product/)).toBeInvalid());
+    expect(drawer.getByLabelText(/Quantity/)).toBeInvalid();
+    expect(commands.addSceneryKitItem).not.toHaveBeenCalled();
+
+    await fireEvent.click(drawer.getByLabelText(/Product/));
+    await fireEvent.click(await screen.findByRole('button', { name: /^Station 110 · / }));
+    await fireEvent.input(drawer.getByLabelText(/Quantity/), { target: { value: '3' } });
+    commands.addSceneryKitItem.mockRejectedValueOnce(new Error('locked'));
+    await fireEvent.click(drawer.getByRole('button', { name: 'Add product' }));
+    expect(await drawer.findByText(/^Could not add the product/)).toBeInTheDocument();
+
+    await fireEvent.click(drawer.getByRole('button', { name: 'Add product' }));
+    await waitFor(() =>
+      expect(commands.addSceneryKitItem).toHaveBeenLastCalledWith({
+        inventoryId: 'main',
+        sceneryId: KIT,
+        quantity: 3
+      })
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Add product' })).not.toBeInTheDocument()
+    );
+    expect(commands.getSceneryKitInventory).toHaveBeenCalledTimes(2);
+    expect(commands.addSceneryKitPurchase).not.toHaveBeenCalled();
+  });
+
+  it('opens the inventory created with the first purchase', async () => {
+    commands.getSceneryKitInventories.mockResolvedValueOnce([]);
+    commands.getSceneryKitInventories.mockResolvedValue([listItem('new', 'My scenery')]);
+    await renderPage();
+    const drawer = await openPurchase();
+    await fireEvent.click(drawer.getByLabelText(/Product/));
+    await fireEvent.click(await screen.findByRole('button', { name: /^Station 110 · / }));
+    const price = drawer.getByLabelText(/Price/);
+    await fireEvent.input(price, { target: { value: '10' } });
+    await fireEvent.blur(price);
+    await fireEvent.click(drawer.getByRole('button', { name: 'Add purchase' }));
+
+    await waitFor(() =>
+      expect(commands.addSceneryKitPurchase).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ inventoryId: null, newInventoryName: 'My scenery' })
+      )
+    );
+    await waitFor(() =>
+      expect(commands.getSceneryKitInventory).toHaveBeenCalledExactlyOnceWith('new', 'en')
+    );
+    // There is nothing to switch to
+    expect(screen.queryByRole('button', { name: 'My scenery' })).not.toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'More actions' })).toBeInTheDocument();
   });
 
   it('keeps the total of an edited purchase', async () => {

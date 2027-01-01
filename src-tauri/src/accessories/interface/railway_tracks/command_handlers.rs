@@ -1,15 +1,17 @@
+use crate::accessories::application::InventoryChoice;
 use crate::accessories::application::railway_tracks::{
-    AddTrackPurchaseInput, AddTrackPurchaseUseCase, CreateTrackInventoryUseCase,
-    CreateTrackProductInput, CreateTrackProductUseCase, DeleteTrackInventoryUseCase,
-    DeleteTrackPurchaseUseCase, NewTrackInventoryInput, RenameTrackInventoryInput,
-    RenameTrackInventoryUseCase, SetTrackItemQuantitiesInput, SetTrackItemQuantitiesUseCase,
-    UpdateTrackProductUseCase, UpdateTrackPurchaseInput, UpdateTrackPurchaseUseCase,
+    AddTrackItemInput, AddTrackItemUseCase, AddTrackPurchaseUseCase, ChooseTrackInventoryUseCase,
+    CreateTrackInventoryUseCase, CreateTrackProductInput, CreateTrackProductUseCase,
+    DeleteTrackInventoryUseCase, DeleteTrackPurchaseUseCase, NewTrackInventoryInput,
+    RenameTrackInventoryInput, RenameTrackInventoryUseCase, SetTrackItemQuantitiesInput,
+    SetTrackItemQuantitiesUseCase, UpdateTrackProductUseCase, UpdateTrackPurchaseInput,
+    UpdateTrackPurchaseUseCase,
 };
 use crate::accessories::domain::railway_tracks::{TrackId, TrackInventoryId, TrackPurchaseId};
 use crate::accessories::interface::railway_tracks::command_args::{
-    AddTrackPurchaseArgs, CreateTrackProductArgs, DeleteTrackPurchaseArgs, NewTrackInventoryArgs,
-    RenameTrackInventoryArgs, SetTrackItemQuantitiesArgs, UpdateTrackProductArgs,
-    UpdateTrackPurchaseArgs,
+    AddTrackItemArgs, AddTrackPurchaseArgs, CreateTrackProductArgs, DeleteTrackPurchaseArgs,
+    NewTrackInventoryArgs, RenameTrackInventoryArgs, SetTrackItemQuantitiesArgs,
+    UpdateTrackProductArgs, UpdateTrackPurchaseArgs,
 };
 use crate::core::infrastructure::error::CommandError;
 use crate::core::infrastructure::runtime_id_provider::RuntimeIdProvider;
@@ -90,23 +92,62 @@ pub async fn rename_railway_track_inventory(
     rename_railway_track_inventory_inner(&state, input).await
 }
 
+pub async fn add_railway_track_item_inner(
+    state: &AppState,
+    input: AddTrackItemArgs,
+) -> Result<(), CommandError> {
+    info!("Adding track to the stock: {:?}", input);
+    let inventory = InventoryChoice::new(input.inventory_id, input.new_inventory_name)?;
+
+    let mut unit_of_work = state.unit_of_work().await?;
+    let inventory_id = ChooseTrackInventoryUseCase::execute(
+        &mut unit_of_work,
+        RuntimeIdProvider::new(),
+        inventory,
+    )
+    .await?;
+    let input = AddTrackItemInput {
+        inventory_id,
+        track_id: input.track_id,
+        quantity: input.quantity,
+    };
+    AddTrackItemUseCase::execute(&mut unit_of_work, input).await?;
+    unit_of_work.commit().await?;
+
+    Ok(())
+}
+
+/// Command handler to add pieces of a track to the stock, without a purchase.
+#[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
+pub async fn add_railway_track_item(
+    state: tauri::State<'_, AppState>,
+    input: AddTrackItemArgs,
+) -> Result<(), CommandError> {
+    add_railway_track_item_inner(&state, input).await
+}
+
 pub async fn add_railway_track_purchase_inner(
     state: &AppState,
-    input: AddTrackPurchaseArgs,
+    mut input: AddTrackPurchaseArgs,
 ) -> Result<TrackPurchaseId, CommandError> {
     info!("Adding track purchase: {:?}", input);
     input.validate()?;
 
-    let input: AddTrackPurchaseInput = input.try_into()?;
+    let inventory = InventoryChoice::new(input.id.take(), input.new_inventory_name.take())?;
     let quote = state
         .pricing()
-        .quote([input.price.currency], input.purchase_date)
+        .quote([input.unit_price.currency], input.purchase_date)
         .await?;
 
     let seller_id = input.seller_id.clone();
     let mut unit_of_work = state.unit_of_work().await?;
     let id_provider = RuntimeIdProvider::new();
 
+    let inventory_id =
+        ChooseTrackInventoryUseCase::execute(&mut unit_of_work, id_provider.clone(), inventory)
+            .await?;
+    let input = input.into_input(inventory_id)?;
     let id = AddTrackPurchaseUseCase::execute(&mut unit_of_work, id_provider, input).await?;
     ValuePurchase::execute(&mut unit_of_work, PurchaseKind::Track, id.as_ref(), &quote).await?;
     FavouriteFrequentSeller::execute(&mut unit_of_work, seller_id.as_ref()).await?;
@@ -437,10 +478,8 @@ mod tests {
     async fn it_should_persist_a_purchase_and_return_its_id(pool: SqlitePool) {
         let state = app_state(pool.clone());
         let input = AddTrackPurchaseArgs {
-            id: TrackInventoryId::try_from(
-                "trn:track-inventory:00000000-0000-0000-0000-000000000001",
-            )
-            .expect("valid inventory id"),
+            id: Some(inventory_id()),
+            new_inventory_name: None,
             track_id: TrackId::try_from("trn:track:acme:60100").expect("valid track id"),
             quantity: 2,
             unit_price: MonetaryAmount::new(617, Currency::EUR),
@@ -731,7 +770,8 @@ mod tests {
         add_railway_track_purchase_inner(
             state,
             AddTrackPurchaseArgs {
-                id: inventory_id(),
+                id: Some(inventory_id()),
+                new_inventory_name: None,
                 track_id: track("60100"),
                 quantity,
                 unit_price: MonetaryAmount::new(1000, Currency::EUR),
@@ -768,7 +808,8 @@ mod tests {
         let added = add_railway_track_purchase_inner(
             &state,
             AddTrackPurchaseArgs {
-                id: inventory_id(),
+                id: Some(inventory_id()),
+                new_inventory_name: None,
                 track_id: track("60100"),
                 quantity: 5,
                 unit_price: MonetaryAmount::new(1000, Currency::EUR),
@@ -789,6 +830,94 @@ mod tests {
         assert!(matches!(added, Err(CommandError::ValidationError { .. })));
         assert!(matches!(updated, Err(CommandError::ValidationError { .. })));
         assert_eq!(stock(&pool, "60100").await, before);
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../../fixtures/test_tracks_inventory.sql")
+    )]
+    async fn it_should_create_the_first_inventory_only_when_something_is_saved(pool: SqlitePool) {
+        sqlx::query("DELETE FROM track_inventories")
+            .execute(&pool)
+            .await
+            .expect("delete");
+        let state = app_state(pool.clone());
+        let pieces = |code: &str, quantity, name: &str| AddTrackItemArgs {
+            inventory_id: None,
+            new_inventory_name: Some(name.to_string()),
+            track_id: track(code),
+            quantity,
+        };
+        let names = async || {
+            sqlx::query_scalar::<_, String>("SELECT name FROM track_inventories")
+                .fetch_all(&pool)
+                .await
+                .expect("names")
+        };
+
+        for refused in [
+            pieces("unknown", 1, "My track"),
+            pieces("60100", 0, "My track"),
+        ] {
+            add_railway_track_item_inner(&state, refused)
+                .await
+                .expect_err("it can't be added");
+        }
+        assert!(names().await.is_empty());
+
+        add_railway_track_item_inner(&state, pieces("60100", 4, "My track"))
+            .await
+            .expect("add the pieces");
+        let bought = AddTrackPurchaseArgs {
+            id: None,
+            new_inventory_name: Some("Another name".to_string()),
+            track_id: track("60100"),
+            quantity: 2,
+            unit_price: MonetaryAmount::new(1000, Currency::EUR),
+            seller_id: None,
+            purchase_date: NaiveDate::from_ymd_opt(2025, 1, 1).expect("valid date"),
+        };
+        add_railway_track_purchase_inner(&state, bought)
+            .await
+            .expect("add the purchase");
+
+        assert_eq!(names().await, ["My track"]);
+        let quantities: Vec<i64> = sqlx::query_scalar("SELECT quantity FROM track_inventory_items")
+            .fetch_all(&pool)
+            .await
+            .expect("quantities");
+        assert_eq!(quantities, [6]);
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../../fixtures/test_tracks_inventory.sql")
+    )]
+    async fn it_should_add_pieces_without_a_purchase(pool: SqlitePool) {
+        let state = app_state(pool.clone());
+        let purchases = async || {
+            sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM track_purchases")
+                .fetch_one(&pool)
+                .await
+                .expect("purchases")
+        };
+        let bought = purchases().await;
+        let before = stock(&pool, "60100").await;
+        for _ in 0..2 {
+            let args = AddTrackItemArgs {
+                inventory_id: Some(inventory_id()),
+                new_inventory_name: None,
+                track_id: track("60100"),
+                quantity: 3,
+            };
+            add_railway_track_item_inner(&state, args)
+                .await
+                .expect("add the pieces");
+        }
+
+        let quantity = |stock: Option<i64>| stock.unwrap_or_default();
+        assert_eq!(quantity(stock(&pool, "60100").await), quantity(before) + 6);
+        assert_eq!(purchases().await, bought);
     }
 
     fn removal(purchase_id: &TrackPurchaseId) -> DeleteTrackPurchaseArgs {

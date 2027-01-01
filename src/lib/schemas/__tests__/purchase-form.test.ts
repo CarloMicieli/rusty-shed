@@ -222,6 +222,14 @@ describe('toRecordPurchaseArgs', () => {
       },
       { type: 'SPARE_PART', spareProductId: 'product', quantity: 3, unitPrice: unit }
     ]);
+    const first = (['TRACK', 'SCENERY'] as const).map((kind) =>
+      product(kind, { inventoryId: null })
+    );
+    expect(paths(form(first))).toEqual([]);
+    expect(toRecordPurchaseArgs(form(first)).items).toMatchObject([
+      { inventoryId: null, newInventoryName: 'My track' },
+      { inventoryId: null, newInventoryName: 'My scenery' }
+    ]);
     // A publication has no quantity
     expect(items.map(itemAmount)).toEqual([1500, 500, 1500, 1500, 1500]);
   });

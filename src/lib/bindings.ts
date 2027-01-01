@@ -407,6 +407,8 @@ export const commands = {
 	 * nothing on success.
 	 */
 	renameRailwayTrackInventory: (input: RenameTrackInventoryArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("rename_railway_track_inventory", { input }, options),
+	/** Command handler to add pieces of a track to the stock, without a purchase. */
+	addRailwayTrackItem: (input: AddTrackItemArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("add_railway_track_item", { input }, options),
 	/**
 	 * Command handler to add a purchase to an existing track inventory.
 	 *
@@ -524,6 +526,8 @@ export const commands = {
 	deleteSceneryKitInventory: (id: SceneryInventoryId, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_scenery_kit_inventory", { id }, options),
 	/** Set the stock of a scenery product; zero takes it out of the inventory. */
 	setSceneryKitItemQuantity: (input: SetSceneryItemQuantityArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_scenery_kit_item_quantity", { input }, options),
+	/** Add units of a scenery product to the stock, without a purchase. */
+	addSceneryKitItem: (input: AddSceneryItemArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("add_scenery_kit_item", { input }, options),
 	/** Register a purchase, adding its units to the stock, and return its id. */
 	addSceneryKitPurchase: (input: SceneryPurchaseArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<SceneryPurchaseId>("add_scenery_kit_purchase", { input }, options),
 	/** Change a purchase and correct the stock accordingly. */
@@ -1201,6 +1205,31 @@ export type AddRollingStockToModelArgs_Serialize = {
 	rollingStock: RollingStockInput_Serialize,
 };
 
+/**  Command argument to add units of a product to the stock, without a purchase. */
+export type AddSceneryItemArgs = AddSceneryItemArgs_Serialize | AddSceneryItemArgs_Deserialize;
+
+/**  Command argument to add units of a product to the stock, without a purchase. */
+export type AddSceneryItemArgs_Deserialize = {
+	/**  The only one there is when missing. */
+	inventoryId?: SceneryInventoryId | null,
+	/**  Name for the inventory to create when there is none yet; needed without an inventory. */
+	newInventoryName?: string | null,
+	sceneryId: SceneryId,
+	/**  Added to the units already there. */
+	quantity: number,
+};
+
+/**  Command argument to add units of a product to the stock, without a purchase. */
+export type AddSceneryItemArgs_Serialize = {
+	/**  The only one there is when missing. */
+	inventoryId: SceneryInventoryId | null,
+	/**  Name for the inventory to create when there is none yet; needed without an inventory. */
+	newInventoryName: string | null,
+	sceneryId: SceneryId,
+	/**  Added to the units already there. */
+	quantity: number,
+};
+
 /**  Arguments structure for adding an item to a wishlist. */
 export type AddToWishlistArgs = AddToWishlistArgs_Serialize | AddToWishlistArgs_Deserialize;
 
@@ -1244,13 +1273,42 @@ export type AddToWishlistArgs_Serialize = {
 	addedDate: string | null,
 };
 
+/**  Command argument to add pieces of a track to the stock, without a purchase */
+export type AddTrackItemArgs = AddTrackItemArgs_Serialize | AddTrackItemArgs_Deserialize;
+
+/**  Command argument to add pieces of a track to the stock, without a purchase */
+export type AddTrackItemArgs_Deserialize = {
+	/**  Inventory ID to which the pieces are added; the only one there is when missing */
+	inventoryId?: TrackInventoryId | null,
+	/**  Name for the inventory to create when there is none yet; needed without an inventory */
+	newInventoryName?: string | null,
+	/**  Track ID of the pieces */
+	trackId: TrackId,
+	/**  How many pieces to add to those already there */
+	quantity: number,
+};
+
+/**  Command argument to add pieces of a track to the stock, without a purchase */
+export type AddTrackItemArgs_Serialize = {
+	/**  Inventory ID to which the pieces are added; the only one there is when missing */
+	inventoryId: TrackInventoryId | null,
+	/**  Name for the inventory to create when there is none yet; needed without an inventory */
+	newInventoryName: string | null,
+	/**  Track ID of the pieces */
+	trackId: TrackId,
+	/**  How many pieces to add to those already there */
+	quantity: number,
+};
+
 /**  Command argument to add a track purchase to an inventory */
 export type AddTrackPurchaseArgs = AddTrackPurchaseArgs_Serialize | AddTrackPurchaseArgs_Deserialize;
 
 /**  Command argument to add a track purchase to an inventory */
 export type AddTrackPurchaseArgs_Deserialize = {
-	/**  Inventory ID to which the purchase is added */
-	id: TrackInventoryId,
+	/**  Inventory ID to which the purchase is added; the only one there is when missing */
+	id?: TrackInventoryId | null,
+	/**  Name for the inventory to create when there is none yet; needed without an inventory */
+	newInventoryName?: string | null,
 	/**  Track ID of the purchased track */
 	trackId: TrackId,
 	/**  Quantity of tracks purchased */
@@ -1265,8 +1323,10 @@ export type AddTrackPurchaseArgs_Deserialize = {
 
 /**  Command argument to add a track purchase to an inventory */
 export type AddTrackPurchaseArgs_Serialize = {
-	/**  Inventory ID to which the purchase is added */
-	id: TrackInventoryId,
+	/**  Inventory ID to which the purchase is added; the only one there is when missing */
+	id: TrackInventoryId | null,
+	/**  Name for the inventory to create when there is none yet; needed without an inventory */
+	newInventoryName: string | null,
 	/**  Track ID of the purchased track */
 	trackId: TrackId,
 	/**  Quantity of tracks purchased */
@@ -5719,9 +5779,9 @@ export type PurchaseItemArgs_Deserialize = {
 	type: "PUBLICATION",
 } & PublicationItemArgs | {
 	type: "TRACK",
-} & TrackItemArgs | {
+} & TrackItemArgs_Deserialize | {
 	type: "SCENERY",
-} & SceneryItemArgs | {
+} & SceneryItemArgs_Deserialize | {
 	type: "SPARE_PART",
 } & SparePartItemArgs;
 
@@ -5734,9 +5794,9 @@ export type PurchaseItemArgs_Serialize = {
 	type: "PUBLICATION",
 } & PublicationItemArgs | {
 	type: "TRACK",
-} & TrackItemArgs | {
+} & TrackItemArgs_Serialize | {
 	type: "SCENERY",
-} & SceneryItemArgs | {
+} & SceneryItemArgs_Serialize | {
 	type: "SPARE_PART",
 } & SparePartItemArgs;
 
@@ -6878,8 +6938,24 @@ export type SceneryInventoryView_Serialize = {
 	purchases: SceneryPurchaseView_Serialize[],
 };
 
-export type SceneryItemArgs = {
-	inventoryId: SceneryInventoryId,
+export type SceneryItemArgs = SceneryItemArgs_Serialize | SceneryItemArgs_Deserialize;
+
+export type SceneryItemArgs_Deserialize = {
+	/**  The only one there is when missing. */
+	inventoryId?: SceneryInventoryId | null,
+	/**  Name for the inventory to create when there is none yet; needed without an inventory. */
+	newInventoryName?: string | null,
+	sceneryId: SceneryId,
+	quantity: number,
+	/**  Total amount paid. */
+	price: MonetaryAmount,
+};
+
+export type SceneryItemArgs_Serialize = {
+	/**  The only one there is when missing. */
+	inventoryId: SceneryInventoryId | null,
+	/**  Name for the inventory to create when there is none yet; needed without an inventory. */
+	newInventoryName: string | null,
 	sceneryId: SceneryId,
 	quantity: number,
 	/**  Total amount paid. */
@@ -7008,7 +7084,10 @@ export type SceneryPurchaseArgs = SceneryPurchaseArgs_Serialize | SceneryPurchas
 
 /**  Command argument with the content of a purchase. */
 export type SceneryPurchaseArgs_Deserialize = {
-	inventoryId: SceneryInventoryId,
+	/**  The only one there is when missing; needed to change a purchase. */
+	inventoryId?: SceneryInventoryId | null,
+	/**  Name for the inventory to create when there is none yet; needed without an inventory. */
+	newInventoryName?: string | null,
 	sceneryId: SceneryId,
 	quantity: number,
 	/**  Total amount paid. */
@@ -7019,7 +7098,10 @@ export type SceneryPurchaseArgs_Deserialize = {
 
 /**  Command argument with the content of a purchase. */
 export type SceneryPurchaseArgs_Serialize = {
-	inventoryId: SceneryInventoryId,
+	/**  The only one there is when missing; needed to change a purchase. */
+	inventoryId: SceneryInventoryId | null,
+	/**  Name for the inventory to create when there is none yet; needed without an inventory. */
+	newInventoryName: string | null,
 	sceneryId: SceneryId,
 	quantity: number,
 	/**  Total amount paid. */
@@ -7949,8 +8031,24 @@ export type TrackInventoryView_Serialize = {
 	purchases: TrackPurchaseView_Serialize[],
 };
 
-export type TrackItemArgs = {
-	inventoryId: TrackInventoryId,
+export type TrackItemArgs = TrackItemArgs_Serialize | TrackItemArgs_Deserialize;
+
+export type TrackItemArgs_Deserialize = {
+	/**  The only one there is when missing. */
+	inventoryId?: TrackInventoryId | null,
+	/**  Name for the inventory to create when there is none yet; needed without an inventory. */
+	newInventoryName?: string | null,
+	trackId: TrackId,
+	quantity: number,
+	/**  Total amount paid. */
+	price: MonetaryAmount,
+};
+
+export type TrackItemArgs_Serialize = {
+	/**  The only one there is when missing. */
+	inventoryId: TrackInventoryId | null,
+	/**  Name for the inventory to create when there is none yet; needed without an inventory. */
+	newInventoryName: string | null,
 	trackId: TrackId,
 	quantity: number,
 	/**  Total amount paid. */

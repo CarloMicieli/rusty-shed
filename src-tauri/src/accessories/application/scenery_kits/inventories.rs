@@ -1,4 +1,5 @@
 use super::inputs::{NewSceneryInventoryInput, SceneryPurchaseInput};
+use crate::accessories::application::InventoryChoice;
 use crate::accessories::domain::scenery_kits::views::{
     SceneryInventoryListItem, SceneryInventoryView,
 };
@@ -40,6 +41,35 @@ impl CreateSceneryInventoryUseCase {
             .scenery_inventories_repo()
             .save(&mut inventory)
             .await?;
+        Ok(inventory.id)
+    }
+}
+
+/// Use case to find the inventory that scenery goes to, creating the first one when it is needed.
+pub struct ChooseSceneryInventoryUseCase;
+
+impl ChooseSceneryInventoryUseCase {
+    /// Runs in the transaction of what is added, so that a failure leaves no empty inventory.
+    #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
+    pub async fn execute<U, P>(
+        unit_of_work: &mut U,
+        id_provider: P,
+        choice: InventoryChoice<SceneryInventoryId>,
+    ) -> Result<SceneryInventoryId, DomainError>
+    where
+        U: SceneryInventoryUowExt,
+        P: IdProvider<SceneryInventoryId>,
+    {
+        let name = match choice {
+            InventoryChoice::Existing(id) => return Ok(id),
+            InventoryChoice::Default { name } => name,
+        };
+        let mut repo = unit_of_work.scenery_inventories_repo();
+        if let Some(inventory) = repo.find_all_summaries().await?.into_iter().next() {
+            return Ok(inventory.id);
+        }
+        let mut inventory = SceneryInventory::new(id_provider.next_id(), &name, None)?;
+        repo.save(&mut inventory).await?;
         Ok(inventory.id)
     }
 }
@@ -100,6 +130,27 @@ impl SetSceneryItemQuantityUseCase {
         let mut repo = unit_of_work.scenery_inventories_repo();
         let mut inventory = load(repo.as_mut(), id).await?;
         inventory.set_item_quantity(scenery_id, quantity)?;
+        repo.save(&mut inventory).await
+    }
+}
+
+/// Use case to add units of a product to the stock, without a purchase.
+pub struct AddSceneryItemUseCase;
+
+impl AddSceneryItemUseCase {
+    #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
+    pub async fn execute<U>(
+        unit_of_work: &mut U,
+        id: &SceneryInventoryId,
+        scenery_id: SceneryId,
+        quantity: i64,
+    ) -> Result<(), DomainError>
+    where
+        U: SceneryInventoryUowExt,
+    {
+        let mut repo = unit_of_work.scenery_inventories_repo();
+        let mut inventory = load(repo.as_mut(), id).await?;
+        inventory.add_item(scenery_id, quantity)?;
         repo.save(&mut inventory).await
     }
 }

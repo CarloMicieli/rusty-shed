@@ -53,6 +53,10 @@ impl<'conn> SqliteSceneryInventoryRepository<'conn> {
                 scenery_id,
                 quantity,
             } => self.set_stock(id, scenery_id, *quantity).await?,
+            SceneryInventoryEvent::ItemAdded {
+                scenery_id,
+                quantity,
+            } => self.move_stock(id, scenery_id, *quantity).await?,
             SceneryInventoryEvent::PurchaseAdded { purchase } => {
                 sqlx::query(
                     "INSERT INTO scenery_purchases \

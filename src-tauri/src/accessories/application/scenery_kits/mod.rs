@@ -4,9 +4,10 @@ mod products;
 
 pub use inputs::{NewSceneryInventoryInput, SceneryPurchaseInput};
 pub use inventories::{
-    AddSceneryPurchaseUseCase, CreateSceneryInventoryUseCase, DeleteSceneryInventoryUseCase,
-    DeleteSceneryPurchaseUseCase, GetSceneryInventoriesQuery, GetSceneryInventoryQuery,
-    RenameSceneryInventoryUseCase, SetSceneryItemQuantityUseCase, UpdateSceneryPurchaseUseCase,
+    AddSceneryItemUseCase, AddSceneryPurchaseUseCase, ChooseSceneryInventoryUseCase,
+    CreateSceneryInventoryUseCase, DeleteSceneryInventoryUseCase, DeleteSceneryPurchaseUseCase,
+    GetSceneryInventoriesQuery, GetSceneryInventoryQuery, RenameSceneryInventoryUseCase,
+    SetSceneryItemQuantityUseCase, UpdateSceneryPurchaseUseCase,
 };
 pub use products::{
     CreateSceneryProductUseCase, GetSceneryProductQuery, GetSceneryProductsQuery,

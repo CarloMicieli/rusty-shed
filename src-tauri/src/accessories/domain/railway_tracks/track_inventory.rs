@@ -6,7 +6,7 @@ use super::track_purchase_id::TrackPurchaseId;
 use super::track_quantity::TrackQuantity;
 use crate::core::domain::domain_error::DomainError;
 use crate::core::domain::metadata::Metadata;
-use crate::core::domain::validation::ensure_max_count;
+use crate::core::domain::validation::{ensure_max_count, ensure_positive_count};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::mem;
@@ -144,6 +144,13 @@ impl TrackInventory {
 
         self.push_event(TrackInventoryEvent::ItemQuantitySet { track_id, quantity });
         Ok(())
+    }
+
+    /// Adds pieces to those already in stock, without a purchase.
+    pub fn add_item(&mut self, track_id: TrackId, quantity: i64) -> Result<(), DomainError> {
+        ensure_positive_count(quantity)?;
+        let current = self.inventory.get(&track_id).map_or(0, |it| it.quantity);
+        self.set_item_quantity(track_id, current + quantity)
     }
 
     /// Sets the required quantity for an inventory item.

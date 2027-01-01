@@ -25,14 +25,15 @@
   import { getErrorMessage } from '#lib/shared/domain/index.ts';
   import { focusFirstError } from '#lib/utils/first-error.ts';
   import { getSceneryInventoryContext } from '../SceneryInventoryState.svelte';
-  import { sceneryTitle } from '../utils/scenery-items';
+  import { sceneryOption } from '../utils/scenery-items';
   import { SceneryPurchaseOptions } from './SceneryFormStates.svelte';
   import SceneryProductDrawer from './SceneryProductDrawer.svelte';
   import { SellerSelect } from '#lib/features/quick-add/index.ts';
 
   interface Props {
     open?: boolean;
-    inventoryId: string;
+    /** Where it goes; without one, the first inventory is created */
+    inventoryId: string | null;
     /** The purchase to edit; a new one is added when missing */
     purchase?: SceneryPurchaseView | null;
     /** The product already chosen for a new purchase */
@@ -170,10 +171,7 @@
         <FormSelect
           id="scenery-purchase-product"
           label={m.scenery_product()}
-          options={options.products.map((product) => ({
-            value: product.id,
-            label: `${sceneryTitle(product)} · ${product.manufacturerName} ${product.productCode}`
-          }))}
+          options={options.products.map(sceneryOption)}
           bind:value={$form.sceneryId}
           placeholder={m.scenery_product_placeholder()}
           error={$errors.sceneryId?.[0]}

@@ -73,7 +73,8 @@ fn purchase(
     quantity: i64,
 ) -> SceneryPurchaseArgs {
     SceneryPurchaseArgs {
-        inventory_id: inventory_id.clone(),
+        inventory_id: Some(inventory_id.clone()),
+        new_inventory_name: None,
         scenery_id: scenery_id.clone(),
         quantity,
         price: MonetaryAmount::new(quantity * 1000, Currency::EUR),
@@ -454,4 +455,88 @@ async fn it_should_refuse_a_purchase_in_the_future(pool: SqlitePool) {
     assert!(matches!(added, Err(CommandError::ValidationError { .. })));
     assert!(matches!(updated, Err(CommandError::ValidationError { .. })));
     assert_eq!(stock(&state, &inventory).await, [("110100".to_string(), 1)]);
+}
+
+async fn inventory_names(pool: &SqlitePool) -> Vec<String> {
+    sqlx::query_scalar("SELECT name FROM scenery_inventories ORDER BY name")
+        .fetch_all(pool)
+        .await
+        .expect("inventories")
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn it_should_create_the_first_inventory_only_when_something_is_saved(pool: SqlitePool) {
+    let (state, first) = setup(&pool).await;
+    delete_scenery_kit_inventory_inner(&state, first.clone())
+        .await
+        .unwrap();
+    let kit = station(&state).await;
+    let bought = |scenery_id: &SceneryId, name: Option<&str>| SceneryPurchaseArgs {
+        inventory_id: None,
+        new_inventory_name: name.map(str::to_string),
+        ..purchase(&first, scenery_id, 2)
+    };
+    let counted = |quantity, name: &str| AddSceneryItemArgs {
+        inventory_id: None,
+        new_inventory_name: Some(name.to_string()),
+        scenery_id: kit.clone(),
+        quantity,
+    };
+
+    // Nothing is left behind by what could not be saved
+    let unknown = SceneryId::try_from("trn:scenery:faller:unknown").unwrap();
+    add_scenery_kit_purchase_inner(&state, bought(&unknown, Some("My scenery")))
+        .await
+        .expect_err("unknown product");
+    add_scenery_kit_purchase_inner(&state, bought(&kit, None))
+        .await
+        .expect_err("no inventory and no name");
+    add_scenery_kit_item_inner(&state, counted(0, "My scenery"))
+        .await
+        .expect_err("nothing to add");
+    assert!(inventory_names(&pool).await.is_empty());
+
+    add_scenery_kit_purchase_inner(&state, bought(&kit, Some("My scenery")))
+        .await
+        .unwrap();
+    add_scenery_kit_item_inner(&state, counted(3, "Another name"))
+        .await
+        .unwrap();
+    assert_eq!(inventory_names(&pool).await, ["My scenery"]);
+
+    let inventories = get_scenery_kit_inventories_inner(&state).await.unwrap();
+    assert_eq!(
+        stock(&state, &inventories[0].id).await,
+        [("110100".to_string(), 5)]
+    );
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn it_should_add_stock_to_the_chosen_inventory_without_a_purchase(pool: SqlitePool) {
+    let (state, id) = setup(&pool).await;
+    let other = NewSceneryInventoryArgs {
+        name: "Other".to_string(),
+        description: None,
+    };
+    let other = create_scenery_kit_inventory_inner(&state, other)
+        .await
+        .unwrap();
+    let kit = station(&state).await;
+    for quantity in [2, 3] {
+        let args = AddSceneryItemArgs {
+            inventory_id: Some(id.clone()),
+            new_inventory_name: None,
+            scenery_id: kit.clone(),
+            quantity,
+        };
+        add_scenery_kit_item_inner(&state, args).await.unwrap();
+    }
+
+    assert_eq!(stock(&state, &id).await, [("110100".to_string(), 5)]);
+    assert!(stock(&state, &other).await.is_empty());
+    let purchases: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM scenery_purchases")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(purchases, 0);
 }

@@ -84,11 +84,14 @@ work done on them, the trains you run and what you spend. This page lists what t
 - Organize your track pieces into inventories.
 - Compare the pieces you have with those you need, and see what is still to buy.
 - Keep the purchase history and an image of each piece.
+- Add the pieces you already have with just a quantity: no price, seller or date. The first
+  inventory is created for you, and you can add others when you need them.
 
 ### Scenery
 
 - Organize buildings, kits and landscape materials into inventories.
 - Keep their stock, purchases, dimensions and images.
+- Add the products you already have with just a quantity, as with the track.
 
 ### Train formations
 

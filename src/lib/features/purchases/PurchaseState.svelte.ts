@@ -75,11 +75,11 @@ export class PurchaseState {
     return this.#inventories[kind];
   }
 
-  /** The inventory to start with: there is nothing to choose when there is only one */
-  onlyInventory(kind: PurchaseKind): string {
+  /** The inventory to start with: blank to choose one, null when none exists yet */
+  firstInventory(kind: PurchaseKind): string | null {
     if (kind !== 'TRACK' && kind !== 'SCENERY') return '';
     const inventories = this.#inventories[kind];
-    return inventories.length === 1 ? inventories[0].value : '';
+    return inventories.length > 1 ? '' : (inventories[0]?.value ?? null);
   }
 
   /** Returns the first failure: a purchase can't be entered when a list is missing */

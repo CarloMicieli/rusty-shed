@@ -55,6 +55,11 @@ const track = {
   with_roadbed: false
 };
 
+const several = [
+  { id: 'trn:track-inventory:layout', name: 'Layout' },
+  { id: 'trn:track-inventory:box', name: 'Box' }
+];
+
 const onClose = vi.fn();
 const onSaved = vi.fn();
 
@@ -383,20 +388,38 @@ describe('PurchaseDrawer', () => {
   it('chooses the only inventory, and asks for scale and power method only with models', async () => {
     await open();
     expect(screen.getByLabelText('Default Scale *')).toBeInTheDocument();
-    await select('Product type *', 'Track');
-    expect(screen.getByLabelText('Inventory *')).toHaveTextContent('Layout');
-    expect(screen.queryByLabelText('Default Scale *')).not.toBeInTheDocument();
-    await select('Product type *', 'Scenery');
-    expect(screen.getByLabelText('Inventory *')).not.toHaveTextContent('Layout');
+    for (const kind of ['Track', 'Scenery']) {
+      await select('Product type *', kind);
+      expect(screen.queryByLabelText('Inventory *')).not.toBeInTheDocument();
+      expect(screen.queryByLabelText('Default Scale *')).not.toBeInTheDocument();
+    }
   });
 
-  it('creates an inventory where there is none', async () => {
-    commands.getRailwayTrackInventories.mockResolvedValue([]);
+  it.each([
+    ['the only inventory', [{ id: 'layout', name: 'Layout' }], { inventoryId: 'layout' }],
+    ['the first inventory to create', [], { inventoryId: null, newInventoryName: 'My track' }]
+  ])('saves tracks in %s', async (_name, inventories, expected) => {
+    commands.getRailwayTrackInventories.mockResolvedValue(inventories);
+    await open();
+    await select('Product type *', 'Track');
+    await pick('Product *', /Straight/);
+    await type('Unit Price *', '3');
+    await click('Save purchase');
+    await waitFor(() => expect(commands.recordPurchase).toHaveBeenCalledOnce());
+    const [args] = commands.recordPurchase.mock.calls[0] as [RecordPurchaseArgs_Deserialize];
+    expect(args.items).toEqual([
+      expect.objectContaining({ type: 'TRACK', trackId: track.track_id, ...expected })
+    ]);
+  });
+
+  it('chooses an inventory among several, or a new one', async () => {
+    commands.getRailwayTrackInventories.mockResolvedValue(several);
     commands.createRailwayTrackInventory
       .mockRejectedValueOnce(new Error('Disk full'))
       .mockResolvedValue('trn:track-inventory:new');
     await open();
     await select('Product type *', 'Track');
+    expect(screen.getByLabelText('Inventory *')).not.toHaveTextContent('Layout');
     await click('New inventory');
     const dialog = within(await screen.findByRole('dialog', { name: /Create track inventory/i }));
     await fireEvent.input(dialog.getAllByRole('textbox')[0], { target: { value: 'Attic' } });
@@ -408,7 +431,7 @@ describe('PurchaseDrawer', () => {
   });
 
   it('closes only the inventory dialog on Escape', async () => {
-    commands.getRailwayTrackInventories.mockResolvedValue([]);
+    commands.getRailwayTrackInventories.mockResolvedValue(several);
     await open();
     await select('Product type *', 'Track');
     await click('New inventory');

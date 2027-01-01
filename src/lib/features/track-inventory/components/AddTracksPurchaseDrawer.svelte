@@ -27,7 +27,8 @@
 
   interface Props {
     open?: boolean;
-    inventoryId: string;
+    /** Where it goes; without one, the first inventory is created */
+    inventoryId: string | null;
     /** The purchase to edit; a new one is added when missing */
     purchase?: TrackPurchaseView | null;
     onClose?: () => void;
@@ -81,18 +82,19 @@
         purchaseDate
       };
       const price = { amount: priceAmount ?? 0, currency: $form.priceCurrency };
-      const result = purchase
-        ? await tracks.updatePurchase({
-            ...values,
-            inventoryId,
-            purchaseId: purchase.id,
-            price
-          })
-        : await tracks.addPurchase({
-            ...values,
-            id: inventoryId,
-            unitPrice: price
-          });
+      const result =
+        purchase && inventoryId
+          ? await tracks.updatePurchase({
+              ...values,
+              inventoryId,
+              purchaseId: purchase.id,
+              price
+            })
+          : await tracks.addPurchase({
+              ...values,
+              id: inventoryId,
+              unitPrice: price
+            });
       isSubmitting = false;
 
       if (result.ok) {

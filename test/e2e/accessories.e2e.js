@@ -2,7 +2,6 @@ import { readFileSync } from 'node:fs';
 import { $, browser, expect } from '@wdio/globals';
 import {
   buttonIn,
-  dialog,
   fill,
   goTo,
   invoke,
@@ -13,11 +12,12 @@ import {
   startApp
 } from './support.js';
 
-/** Creates the first inventory, from the empty page */
-async function createInventory(title, name) {
-  const drawer = await openDialog('//main//button[normalize-space()="Create inventory"]', title);
-  await $('#inventory-name').setValue(name);
-  await press(buttonIn(drawer, 'Create'));
+/** Adds what is already at home, from the empty page: the inventory is created with it */
+async function addFirst(button, product, quantity) {
+  const drawer = await openDialog(`//main//button[normalize-space()="${button}"]`, 'Add product');
+  await pick('add-product-product', product);
+  await fill({ '#add-product-quantity': String(quantity) });
+  await press(buttonIn(drawer, 'Add product'));
   await drawer.waitForExist({ reverse: true });
 }
 
@@ -65,9 +65,9 @@ describe('Accessories', () => {
 
   it('counts the pieces of track', async () => {
     await goTo('/accessories/tracks');
-    await createInventory('Create track inventory', 'E2E Tracks');
+    await addFirst('Add first piece', 'E2E straight', 1);
     const drawer = await openDialog(
-      '//main//button[normalize-space()="Add first piece"]',
+      '//button[normalize-space()="Add purchase"]',
       'Add track purchase'
     );
     await pick('track-product-select', 'E2E straight');
@@ -76,7 +76,8 @@ describe('Accessories', () => {
     await drawer.waitForExist({ reverse: true });
 
     const quantity = '//main//button[starts-with(@aria-label, "Edit quantities: E2E straight")]';
-    await expect($(quantity)).toHaveText('4');
+    // Those of the purchase come on top of the first one
+    await expect($(quantity)).toHaveText('5');
     await changeQuantity(quantity, 'Edit quantities', 6);
   });
 
@@ -105,16 +106,7 @@ describe('Accessories', () => {
 
   it('counts the scenery kits', async () => {
     await goTo('/accessories/scenery');
-    await createInventory('Create scenery inventory', 'E2E Scenery');
-    await openDialog(
-      '//main//button[normalize-space()="Add first product"]',
-      'Add scenery purchase'
-    );
-    const drawer = dialog('Add scenery purchase');
-    await pick('scenery-purchase-product', 'E2E station');
-    await fill({ '#scenery-purchase-quantity': '2', '#scenery-purchase-price': '25.00' });
-    await press(buttonIn(drawer, 'Add purchase'));
-    await drawer.waitForExist({ reverse: true });
+    await addFirst('Add first product', 'E2E station', 2);
 
     const quantity = '//main//button[starts-with(@aria-label, "Change stock: E2E station")]';
     await expect($(quantity)).toHaveText('2');

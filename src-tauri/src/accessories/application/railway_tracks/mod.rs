@@ -1,7 +1,9 @@
 #![allow(dead_code)]
 #![allow(unused_imports)]
 
+mod add_item;
 mod add_purchase;
+mod choose_inventory;
 mod create_track_inventory;
 mod create_track_product;
 mod delete_purchase;
@@ -15,7 +17,9 @@ mod set_item_quantities;
 mod update_purchase;
 mod update_track_product;
 
+pub use add_item::AddTrackItemUseCase;
 pub use add_purchase::AddTrackPurchaseUseCase;
+pub use choose_inventory::ChooseTrackInventoryUseCase;
 pub use create_track_inventory::CreateTrackInventoryUseCase;
 pub use create_track_product::CreateTrackProductUseCase;
 pub use delete_purchase::DeleteTrackPurchaseUseCase;
@@ -23,6 +27,7 @@ pub use delete_track_inventory::DeleteTrackInventoryUseCase;
 pub use get_track_inventories::GetTrackInventoriesQuery;
 pub use get_track_inventory::GetTrackInventoryQuery;
 pub use get_track_products::GetTrackProductsQuery;
+pub use inputs::AddTrackItemInput;
 pub use inputs::AddTrackPurchaseInput;
 pub use inputs::CreateTrackProductInput;
 pub use inputs::NewTrackInventoryInput;
