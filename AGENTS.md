@@ -7,7 +7,7 @@
   - **Layers**: Domain (Logic/Traits), Application (Services), Infrastructure (Adapters/Tauri Commands).
 - **Localization (i18n)**:
   - **No Hardcoded Strings**: All user-facing text must use **Paraglide-JS**.
-  - **Dual-Language**: Every new key **must** be defined in both English (`en`) and Italian (`it`) before a task is considered complete.
+  - **Four Languages**: Every new key **must** be defined in English (`en`), Italian (`it`), German (`de`) and French (`fr`) before a task is considered complete.
 - **Error Handling**: No `unwrap()` in Rust. Use `Result` mapping with custom serializable error enums for the frontend.
 - **Rust Tests**:
   - Name every test `it_should_<behaviour>`.
@@ -32,7 +32,7 @@ A task is **Complete** only when this sequence passes with **zero** errors/warni
 2. **Implement**:
    - **Backend**: Logic in Domain/Application before Infrastructure.
    - **Frontend**: Modular structure. Ensure shadcn components are Runes-compliant.
-   - **i18n**: Add keys to messages/en.json and messages/it.json.
+   - **i18n**: Add keys to messages/en.json, messages/it.json, messages/de.json and messages/fr.json.
 3. **Sync Bindings**: If Rust types or commands change, run `pnpm specta:generate` and verify the `.ts` binding updates.
 4. **Format & Lint**: Run project formatters. **Clippy warnings are errors** (`cargo clippy -- -D warnings`).
 5. **Verify**: Run `pnpm svelte-check`, Vitest, and Cargo tests.
