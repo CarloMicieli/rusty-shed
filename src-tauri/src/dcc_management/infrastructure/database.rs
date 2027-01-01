@@ -16,11 +16,12 @@ pub(super) const OWNED_ITEM: &str = "ci.removed_date IS NULL
                 AND pi.purchase_type IN ('PREORDER', 'SOLD')
           )";
 
-/// A vehicle that answers to its address: its decoder drives it, or it came with one that is not
-/// on record. An address left without a decoder in any other vehicle doesn't count.
-const HAS_ADDRESS: &str = "ors.dcc_address IS NOT NULL
-          AND CASE
-              WHEN d.id IS NULL THEN rs.control IN ('DCC_SOUND', 'DCC_FITTED')
+/// A vehicle on the roster: a decoder drives it, with or without an address, or it came with one
+/// that is not on record and has an address. An address left without a decoder in any other vehicle
+/// doesn't count.
+const ON_ROSTER: &str = "CASE
+              WHEN d.id IS NULL THEN ors.dcc_address IS NOT NULL
+                   AND COALESCE(rs.control IN ('DCC_SOUND', 'DCC_FITTED'), 0)
               ELSE d.decoder_type != 'FUNCTION'
           END";
 
@@ -59,7 +60,7 @@ pub async fn find_digital_rolling_stock_by_id(
             ors.installed_decoder_id
         FROM owned_rolling_stocks ors
         WHERE ors.id = ?1
-          AND ors.dcc_address IS NOT NULL
+          AND (ors.dcc_address IS NOT NULL OR ors.installed_decoder_id IS NOT NULL)
         LIMIT 1
     "#;
 
@@ -131,14 +132,14 @@ pub async fn update_digital_rolling_stock_decoder(
     Ok(())
 }
 
-/// Update the `dcc_address` for an existing digital rolling stock row.
+/// Update the `dcc_address` for an existing digital rolling stock row, or clear it with `None`.
 ///
 /// # Errors
 /// Propagates any [`sqlx::Error`] from the underlying query.
 pub async fn update_digital_rolling_stock_address(
     executor: &mut sqlx::SqliteConnection,
     id: &DigitalRollingStockId,
-    dcc_address: u16,
+    dcc_address: Option<u16>,
 ) -> Result<(), sqlx::Error> {
     let sql = r#"
         UPDATE owned_rolling_stocks
@@ -182,8 +183,8 @@ pub async fn clear_digital_rolling_stock(
 
 /// Run the enriched JOIN query that backs the `DigitalRollingStockView` list.
 ///
-/// Lists the vehicles the user has at home that have both a decoder and an
-/// address. Excludes `FUNCTION`-type decoders and orders by `dcc_address ASC`.
+/// Lists the vehicles the user has at home that have a decoder, those without an
+/// address last. Excludes `FUNCTION`-type decoders and orders by `dcc_address ASC`.
 ///
 /// # Errors
 /// Propagates any [`sqlx::Error`] from the underlying query.
@@ -228,9 +229,9 @@ pub async fn find_all_digital_rolling_stocks_view(
                     ORDER BY language_code <> ?1, language_code <> 'en', language_code
                     LIMIT 1
                 )
-        WHERE {HAS_ADDRESS}
+        WHERE {ON_ROSTER}
           AND {OWNED_ITEM}
-        ORDER BY ors.dcc_address ASC
+        ORDER BY ors.dcc_address IS NULL, ors.dcc_address ASC
     "#
     );
 
@@ -330,7 +331,7 @@ pub async fn find_installable_rolling_stocks(
             rsd.series_code,
             rsd.railway_company_name,
             CASE
-                WHEN {HAS_ADDRESS} THEN 1
+                WHEN {ON_ROSTER} THEN 1
                 ELSE 0
             END AS has_decoder,
             rs.dcc_interface,

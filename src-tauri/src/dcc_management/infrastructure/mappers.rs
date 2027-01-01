@@ -10,12 +10,18 @@ use crate::dcc_management::infrastructure::entities::{
 };
 use crate::prototypes::domain::classification::RollingStockCategory;
 
+fn address_from_row(address: Option<u16>) -> Result<Option<DccAddress>, DomainError> {
+    address
+        .map(DccAddress::new)
+        .transpose()
+        .map_err(|e| DomainError::validation(e.to_string()))
+}
+
 impl TryFrom<DigitalRollingStockRow> for DigitalRollingStock {
     type Error = DomainError;
 
     fn try_from(row: DigitalRollingStockRow) -> Result<Self, Self::Error> {
-        let dcc_address =
-            DccAddress::new(row.dcc_address).map_err(|e| DomainError::validation(e.to_string()))?;
+        let dcc_address = address_from_row(row.dcc_address)?;
 
         Ok(DigitalRollingStock::reconstitute(
             row.id,
@@ -43,8 +49,7 @@ impl TryFrom<EnrichedRow> for DigitalRollingStockView {
     type Error = DomainError;
 
     fn try_from(row: EnrichedRow) -> Result<Self, Self::Error> {
-        let dcc_address =
-            DccAddress::new(row.dcc_address).map_err(|e| DomainError::validation(e.to_string()))?;
+        let dcc_address = address_from_row(row.dcc_address)?;
 
         // The columns come from the same joined row: all of them are there, or none
         let decoder = match (

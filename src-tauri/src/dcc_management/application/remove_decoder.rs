@@ -64,7 +64,7 @@ mod tests {
         let existing = DigitalRollingStock::reconstitute(
             id.clone(),
             OwnedRollingStockId::from(Uuid::new_v4()),
-            DccAddress::new(10).expect("valid address"),
+            Some(DccAddress::new(10).expect("valid address")),
             Some(DecoderId::try_from("trn:decoder:acme:d-100").expect("valid decoder id")),
         );
 

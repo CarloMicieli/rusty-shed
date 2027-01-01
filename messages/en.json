@@ -226,6 +226,8 @@
   "dcc_management_remove_address_description": "Address {address} of {vehicle} is free again.",
   "dcc_management_success_address_removed": "Address removed",
   "dcc_management_error_remove_address": "Could not remove the address",
+  "dcc_management_address_clear_hint": "Leave it empty to remove the address.",
+  "dcc_management_remove_description_no_address": "{vehicle} loses its decoder.",
   "dcc_management_type_sound": "Sound",
   "dcc_management_type_multi_protocol": "Multi-protocol",
   "dcc_management_type_function": "Function",

@@ -70,7 +70,8 @@ pub struct UpdateDigitalRollingStockArgs {
     pub id: String,
     /// The decoder id, or none for an unknown decoder that came with the vehicle.
     pub decoder_id: Option<String>,
-    pub dcc_address: u16,
+    /// The DCC address, or none to clear it and keep the decoder.
+    pub dcc_address: Option<u16>,
 }
 
 /// Arguments for removing a decoder.
@@ -154,11 +155,13 @@ impl TryFrom<UpdateDigitalRollingStockArgs> for UpdateDigitalRollingStockInput {
         let decoder_id = input
             .decoder_id
             .and_then(|id| ctx.validate_try_from::<DecoderId>("decoder_id", id));
-        let dcc_address = ctx.collect("dcc_address", DccAddress::new(input.dcc_address));
+        let dcc_address = input
+            .dcc_address
+            .and_then(|address| ctx.collect("dcc_address", DccAddress::new(address)));
 
         ctx.finish()?;
 
-        let (Some(id), Some(dcc_address)) = (id, dcc_address) else {
+        let Some(id) = id else {
             return Err(DomainError::validation(
                 "decoder input is incomplete after validation",
             ));
@@ -218,9 +221,10 @@ mod tests {
             dcc_address,
         };
 
-        assert!(UpdateDigitalRollingStockInput::try_from(args(500)).is_ok());
+        assert!(UpdateDigitalRollingStockInput::try_from(args(Some(500))).is_ok());
+        assert!(UpdateDigitalRollingStockInput::try_from(args(None)).is_ok());
         assert!(matches!(
-            UpdateDigitalRollingStockInput::try_from(args(0)),
+            UpdateDigitalRollingStockInput::try_from(args(Some(0))),
             Err(DomainError::ValidationError { .. })
         ));
     }

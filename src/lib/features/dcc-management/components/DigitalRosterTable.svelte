@@ -2,6 +2,7 @@
   import { resolve } from '$app/paths';
   import Cpu from '@lucide/svelte/icons/cpu';
   import Pencil from '@lucide/svelte/icons/pencil';
+  import Eraser from '@lucide/svelte/icons/eraser';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import { Button } from '#lib/components/index.ts';
   import ActionMenu from '#lib/components/ActionMenu.svelte';
@@ -15,7 +16,7 @@
     /** Vehicles whose address is also used by another one */
     duplicates: ReadonlySet<string>;
     onSetUp: (vehicle: DigitalVehicle) => void;
-    onRemove: (vehicle: DigitalVehicle) => void;
+    onRemove: (vehicle: DigitalVehicle, what: 'address' | 'decoder') => void;
   }
 
   const { groups, duplicates, onSetUp, onRemove }: Props = $props();
@@ -25,6 +26,28 @@
   const cellClass = 'border-b border-border px-3 py-2 align-middle';
   const vehicleHref = (vehicle: DigitalVehicle) =>
     resolve(`collection/${vehicle.collectionItemId.split(':').pop() ?? ''}`);
+
+  function actionsOf(vehicle: DigitalVehicle) {
+    const hasAddress = vehicle.address !== null;
+    return [
+      hasAddress && {
+        label: m.dcc_management_edit(),
+        icon: Pencil,
+        onSelect: () => onSetUp(vehicle)
+      },
+      hasAddress && {
+        label: m.dcc_management_remove_address(),
+        icon: Eraser,
+        onSelect: () => onRemove(vehicle, 'address')
+      },
+      vehicle.decoderId !== null && {
+        label: m.dcc_management_remove_decoder(),
+        icon: Trash2,
+        destructive: true,
+        onSelect: () => onRemove(vehicle, 'decoder')
+      }
+    ].filter((action) => action !== false);
+  }
 </script>
 
 <!-- Columns follow the space the table gets, not the window, as the sidebar varies -->
@@ -111,41 +134,30 @@
             <td class="{cellClass} hidden @3xl:table-cell">{vehicle.company ?? '—'}</td>
             <td class="{cellClass} hidden @2xl:table-cell">{vehicle.equipment ?? '—'}</td>
             <td class="{cellClass} text-right">
-              {#if vehicle.address !== null}
-                <ActionMenu
-                  label={`${m.maintenance_more_actions()}: ${vehicle.title}`}
-                  actions={[
-                    {
-                      label: m.dcc_management_edit(),
-                      icon: Pencil,
-                      onSelect: () => onSetUp(vehicle)
-                    },
-                    {
-                      label: vehicle.decoderId
-                        ? m.dcc_management_remove_decoder()
-                        : m.dcc_management_remove_address(),
-                      icon: Trash2,
-                      destructive: true,
-                      onSelect: () => onRemove(vehicle)
-                    }
-                  ]}
-                />
-              {:else}
-                {const label = $derived(
-                  group.id === 'ready'
-                    ? m.dcc_management_install_decoder()
-                    : m.dcc_management_set_address()
-                )}
-                <Button
-                  variant="outline"
-                  class="h-11 md:h-9"
-                  aria-label={`${label}: ${vehicle.title}`}
-                  onclick={() => onSetUp(vehicle)}
-                >
-                  <Cpu size={18} aria-hidden="true" />
-                  <span class="hidden @xl:inline">{label}</span>
-                </Button>
-              {/if}
+              <div class="flex items-center justify-end gap-1">
+                {#if vehicle.address === null}
+                  {const label = $derived(
+                    group.id === 'ready'
+                      ? m.dcc_management_install_decoder()
+                      : m.dcc_management_set_address()
+                  )}
+                  <Button
+                    variant="outline"
+                    class="h-11 md:h-9"
+                    aria-label={`${label}: ${vehicle.title}`}
+                    onclick={() => onSetUp(vehicle)}
+                  >
+                    <Cpu size={18} aria-hidden="true" />
+                    <span class="hidden @xl:inline">{label}</span>
+                  </Button>
+                {/if}
+                {#if vehicle.address !== null || vehicle.decoderId !== null}
+                  <ActionMenu
+                    label={`${m.maintenance_more_actions()}: ${vehicle.title}`}
+                    actions={actionsOf(vehicle)}
+                  />
+                {/if}
+              </div>
             </td>
           </tr>
         {/each}

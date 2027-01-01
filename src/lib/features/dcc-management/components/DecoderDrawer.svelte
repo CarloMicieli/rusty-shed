@@ -14,6 +14,7 @@
   import {
     decoderInstallSchema,
     factoryDecoderSchema,
+    withOptionalAddress,
     type DecoderInstallFormData
   } from '#lib/schemas/decoder-install-form.ts';
   import { getErrorMessage } from '#lib/shared/domain/index.ts';
@@ -45,7 +46,7 @@
   const title = $derived.by(() => {
     if (isEdit) return m.dcc_management_edit();
     // The vehicle already has a decoder: only its address is missing
-    return vehicle?.usesStock === false
+    return vehicle && (vehicle.decoderId !== null || !vehicle.usesStock)
       ? m.dcc_management_set_address()
       : m.dcc_management_install_decoder();
   });
@@ -61,7 +62,10 @@
         findVehicle(values.vehicleId)?.usesStock === false
           ? factoryDecoderSchema
           : decoderInstallSchema;
-      const issues = schema.safeParse(values).error?.issues ?? [];
+      const result = isEdit
+        ? withOptionalAddress(schema).safeParse(values)
+        : schema.safeParse(values);
+      const issues = result.error?.issues ?? [];
       const messageFor = (field: keyof FormValues) =>
         issues.find((issue) => issue.path[0] === field)?.message;
       return {
@@ -146,7 +150,7 @@
     if (isSubmitting || isLoading) return;
     form.touch();
     const { decoderId, address } = form.values;
-    if (!form.isValid || addressOwner || !selectedVehicle || address === null) return;
+    if (!form.isValid || addressOwner || !selectedVehicle) return;
 
     isSubmitting = true;
     error = null;
@@ -156,9 +160,10 @@
       error = getErrorMessage(result.error);
       return;
     }
-    const installed = decoderId
-      ? m.dcc_management_success_installed()
-      : m.dcc_management_success_address();
+    const installed =
+      decoderId && !vehicle?.decoderId
+        ? m.dcc_management_success_installed()
+        : m.dcc_management_success_address();
     toaster.success({
       title: isEdit ? m.dcc_management_success_updated() : installed,
       duration: 3000
@@ -263,7 +268,13 @@
         form.values.address = Number.isNaN(number) ? null : number;
       }}
       error={addressError}
+      aria-describedby={isEdit ? 'decoder-address-hint' : undefined}
     />
+    {#if isEdit}
+      <p id="decoder-address-hint" class="-mt-5 text-xs text-muted-foreground">
+        {m.dcc_management_address_clear_hint()}
+      </p>
+    {/if}
   </form>
 
   {#snippet footer({ requestClose })}

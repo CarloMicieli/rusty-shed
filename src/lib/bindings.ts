@@ -3043,8 +3043,11 @@ export type DigitalRollingStockView_Deserialize = {
 	id: DigitalRollingStockId,
 	/**  The associated owned rolling stock identifier */
 	owned_rolling_stock_id: OwnedRollingStockId,
-	/**  The DCC address assigned to the digital rolling stock */
-	dcc_address: DccAddress,
+	/**
+	 *  The DCC address assigned to the digital rolling stock, or `None` when only its decoder is
+	 *  there
+	 */
+	dcc_address?: DccAddress | null,
 	/**  The decoder of the vehicle, or `None` for an unknown one that came with it */
 	decoder?: DecoderView | null,
 	/**  True if the decoder was taken from the stock, and goes back to it when removed */
@@ -3080,8 +3083,11 @@ export type DigitalRollingStockView_Serialize = {
 	id: DigitalRollingStockId,
 	/**  The associated owned rolling stock identifier */
 	owned_rolling_stock_id: OwnedRollingStockId,
-	/**  The DCC address assigned to the digital rolling stock */
-	dcc_address: DccAddress,
+	/**
+	 *  The DCC address assigned to the digital rolling stock, or `None` when only its decoder is
+	 *  there
+	 */
+	dcc_address: DccAddress | null,
 	/**  The decoder of the vehicle, or `None` for an unknown one that came with it */
 	decoder: DecoderView | null,
 	/**  True if the decoder was taken from the stock, and goes back to it when removed */
@@ -3106,15 +3112,15 @@ export type DigitalRollingStockView_Serialize = {
 	railway_model_id: RailwayModelId,
 };
 
-/**  The DCC address of a vehicle (owned rolling stock) and the decoder that answers to it. */
+/**  The decoder of a vehicle (owned rolling stock) and the DCC address that it answers to. */
 export type DigitalSetup = DigitalSetup_Serialize | DigitalSetup_Deserialize;
 
-/**  The DCC address of a vehicle (owned rolling stock) and the decoder that answers to it. */
+/**  The decoder of a vehicle (owned rolling stock) and the DCC address that it answers to. */
 export type DigitalSetup_Deserialize = {
 	/**  The interface of the decoder (socket/plug type), when the decoder is known. */
 	interface?: DccInterface | null,
-	/**  The DCC address assigned to the decoder. */
-	dcc_address: number,
+	/**  The DCC address assigned to the decoder, or `None` when it has none. */
+	dcc_address?: number | null,
 	/**
 	 *  The installed decoder id (URN) referencing the `decoders` master table. `None` when the
 	 *  vehicle came with a decoder and nobody knows which one.
@@ -3122,12 +3128,12 @@ export type DigitalSetup_Deserialize = {
 	installed_decoder_id?: DecoderId | null,
 };
 
-/**  The DCC address of a vehicle (owned rolling stock) and the decoder that answers to it. */
+/**  The decoder of a vehicle (owned rolling stock) and the DCC address that it answers to. */
 export type DigitalSetup_Serialize = {
 	/**  The interface of the decoder (socket/plug type), when the decoder is known. */
 	interface: DccInterface | null,
-	/**  The DCC address assigned to the decoder. */
-	dcc_address: number,
+	/**  The DCC address assigned to the decoder, or `None` when it has none. */
+	dcc_address: number | null,
 	/**
 	 *  The installed decoder id (URN) referencing the `decoders` master table. `None` when the
 	 *  vehicle came with a decoder and nobody knows which one.
@@ -8109,7 +8115,8 @@ export type UpdateDigitalRollingStockArgs_Deserialize = {
 	id: string,
 	/**  The decoder id, or none for an unknown decoder that came with the vehicle. */
 	decoderId?: string | null,
-	dccAddress: number,
+	/**  The DCC address, or none to clear it and keep the decoder. */
+	dccAddress?: number | null,
 };
 
 /**  Arguments for changing the decoder and the DCC address of a vehicle. */
@@ -8118,7 +8125,8 @@ export type UpdateDigitalRollingStockArgs_Serialize = {
 	id: string,
 	/**  The decoder id, or none for an unknown decoder that came with the vehicle. */
 	decoderId: string | null,
-	dccAddress: number,
+	/**  The DCC address, or none to clear it and keep the decoder. */
+	dccAddress: number | null,
 };
 
 /**  Input payload for updating a manufacturer. */

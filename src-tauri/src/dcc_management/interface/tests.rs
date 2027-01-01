@@ -67,12 +67,12 @@ async fn change(state: &AppState, decoder: impl Into<Option<&str>>) -> Result<()
 async fn update(
     state: &AppState,
     decoder: impl Into<Option<&str>>,
-    dcc_address: u16,
+    dcc_address: impl Into<Option<u16>>,
 ) -> Result<(), CommandError> {
     let args = UpdateDigitalRollingStockArgs {
         id: VEHICLE.to_string(),
         decoder_id: decoder.into().map(str::to_string),
-        dcc_address,
+        dcc_address: dcc_address.into(),
     };
     update_digital_rolling_stock_inner(state, args).await
 }
@@ -328,7 +328,7 @@ async fn it_should_change_decoder_and_address_together_or_not_at_all(pool: Sqlit
             .remove(0);
         (
             view.decoder.expect("a decoder").product_code,
-            *view.dcc_address,
+            *view.dcc_address.expect("an address"),
         )
     };
     let before = vehicle().await;
@@ -362,7 +362,7 @@ async fn it_should_save_the_address_of_a_factory_fitted_vehicle_without_its_deco
             .into_iter()
             .map(|view| {
                 let decoder = view.decoder.map(|decoder| decoder.product_code);
-                (decoder, *view.dcc_address)
+                (decoder, *view.dcc_address.expect("an address"))
             })
             .collect::<Vec<_>>()
     };
@@ -385,6 +385,53 @@ async fn it_should_save_the_address_of_a_factory_fitted_vehicle_without_its_deco
 
     remove(&state).await;
     assert!(vehicles().await.is_empty());
+}
+
+#[sqlx::test(
+    migrations = "./migrations",
+    fixtures("../../../fixtures/test_dcc_management.sql")
+)]
+async fn it_should_set_change_and_clear_the_address_of_a_decoder(pool: SqlitePool) {
+    let state = state(&pool).await;
+    remove(&state).await;
+    buy(&state, DECODER, 1).await;
+    let vehicle = async || {
+        let view = get_digital_rolling_stocks_inner(&state, Language::English)
+            .await
+            .expect("views")
+            .remove(0);
+        (
+            view.decoder.expect("a decoder").product_code,
+            view.dcc_address.map(|address| *address),
+            view.decoder_from_stock,
+        )
+    };
+    let with_address = |address| ("D-100".to_string(), address, true);
+
+    install(&state, DECODER).await.expect("set");
+    assert_eq!(vehicle().await, with_address(Some(3)));
+    update(&state, DECODER, 77).await.expect("change");
+    assert_eq!(vehicle().await, with_address(Some(77)));
+
+    update(&state, DECODER, None).await.expect("clear");
+    assert_eq!(vehicle().await, with_address(None));
+    let stored: Option<i64> =
+        sqlx::query_scalar("SELECT dcc_address FROM owned_rolling_stocks WHERE id = ?1")
+            .bind(VEHICLE)
+            .fetch_one(&pool)
+            .await
+            .expect("the vehicle");
+    assert_eq!(stored, None);
+    // The decoder is still in the vehicle
+    assert_eq!(stock(&state).await, [row("D-100", 0, 1, 1)]);
+
+    install(&state, DECODER).await.expect("set again");
+    assert_eq!(vehicle().await, with_address(Some(3)));
+    assert_eq!(stock(&state).await, [row("D-100", 0, 1, 1)]);
+
+    update(&state, DECODER, None).await.expect("clear again");
+    remove(&state).await;
+    assert_eq!(stock(&state).await, [row("D-100", 1, 0, 1)]);
 }
 
 #[sqlx::test(

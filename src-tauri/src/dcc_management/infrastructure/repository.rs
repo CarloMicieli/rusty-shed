@@ -77,7 +77,7 @@ impl<'conn> SqliteDigitalRollingStockRepository<'conn> {
                 database::update_digital_rolling_stock_address(
                     &mut *self.executor,
                     id,
-                    *dcc_address,
+                    dcc_address.map(|address| *address),
                 )
                 .await
                 .map_err(DomainError::from)?;
@@ -318,7 +318,7 @@ mod tests {
             "trn:owned-rolling-stock:11111111-1111-1111-1111-111111111111"
         );
         assert_eq!(saved.owned_rolling_stock_id, owned_id);
-        assert_eq!(saved.dcc_address, dcc_address);
+        assert_eq!(saved.dcc_address, Some(dcc_address));
         assert_eq!(saved.decoder_id, Some(decoder_id));
     }
 
@@ -376,7 +376,7 @@ mod tests {
             .await
             .expect("query should run")
             .expect("aggregate should exist");
-        drs.change_dcc_address(DccAddress::new(501).expect("valid dcc address"));
+        drs.change_dcc_address(Some(DccAddress::new(501).expect("valid dcc address")));
 
         repo.save(drs)
             .await
@@ -613,7 +613,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_dcc_management.sql")
     )]
-    async fn it_should_list_a_decoder_without_address_as_still_to_set_up(pool: SqlitePool) {
+    async fn it_should_keep_a_decoder_without_address_on_the_roster(pool: SqlitePool) {
         sqlx::query("UPDATE owned_rolling_stocks SET dcc_address = NULL")
             .execute(&pool)
             .await
@@ -625,13 +625,15 @@ mod tests {
             .find_all_digital_rolling_stocks(Language::English)
             .await
             .expect("views");
-        assert!(views.is_empty());
+        assert_eq!(views.len(), 1);
+        assert_eq!(views[0].dcc_address, None);
+        assert!(views[0].decoder.is_some());
         let installable = repo
             .find_installable_rolling_stocks(Language::English)
             .await
             .expect("views");
         assert_eq!(installable.len(), 1);
-        assert!(!installable[0].has_decoder);
+        assert!(installable[0].has_decoder);
     }
 
     #[sqlx::test(

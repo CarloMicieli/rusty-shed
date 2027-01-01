@@ -64,4 +64,25 @@ describe('DCC', () => {
     await browser.refresh();
     await expect(row.$('./td[1]')).toHaveText('4711');
   });
+
+  it('removes the address and keeps the decoder', async () => {
+    const before = await available();
+    const row = $('//main//tr[contains(., "Digital locomotive")]');
+    const drawer = await openDialog(
+      '//main//button[starts-with(@aria-label, "Edit address or decoder: 4711")]',
+      'Edit address or decoder'
+    );
+    // Typed, as clearing the field from the driver doesn't tell the form
+    await $('#decoder-address').click();
+    await browser.keys('End');
+    for (const _digit of '4711') await browser.keys('Backspace');
+    await expect($('#decoder-address')).toHaveValue('');
+    await press(buttonIn(drawer, 'Save'));
+    await drawer.waitForExist({ reverse: true });
+
+    await browser.refresh();
+    await expect(row.$('.//button[starts-with(@aria-label, "Set address")]')).toBeDisplayed();
+    await expect(row).toHaveText(expect.stringContaining(decoder.productCode));
+    expect(await available()).toBe(before);
+  });
 });

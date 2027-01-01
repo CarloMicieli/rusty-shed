@@ -15,4 +15,11 @@ export const factoryDecoderSchema = decoderInstallSchema.extend({
   decoderId: z.string().nullable()
 });
 
+/** For a vehicle that has an address, which can be cleared */
+export function withOptionalAddress<
+  T extends typeof decoderInstallSchema | typeof factoryDecoderSchema
+>(schema: T) {
+  return schema.extend({ address: decoderInstallSchema.shape.address.nullable() });
+}
+
 export type DecoderInstallFormData = z.infer<typeof decoderInstallSchema>;

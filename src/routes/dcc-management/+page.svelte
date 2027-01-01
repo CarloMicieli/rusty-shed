@@ -30,7 +30,8 @@
 
   /** The open drawer; without a vehicle, the user chooses one in it */
   let drawer = $state.raw<{ vehicle: DigitalVehicle | null } | null>(null);
-  let toRemove = $state.raw<DigitalVehicle | null>(null);
+  /** What to remove from a vehicle, once confirmed */
+  let removal = $state.raw<{ vehicle: DigitalVehicle; what: 'address' | 'decoder' } | null>(null);
   let tab = $state('vehicles');
   /** The open purchase form; without a purchase, it records a new one */
   let purchaseDrawer = $state.raw<{ purchase: DecoderPurchaseView | null } | null>(null);
@@ -95,19 +96,24 @@
   }
 
   async function handleRemove() {
-    const vehicle = toRemove;
-    toRemove = null;
-    if (!vehicle) return;
-    const result = await roster.removeDecoder(vehicle);
+    const confirmed = removal;
+    removal = null;
+    if (!confirmed) return;
+    const { vehicle, what } = confirmed;
+    const result = await (what === 'decoder'
+      ? roster.removeDecoder(vehicle)
+      : roster.clearAddress(vehicle));
     if (result.ok) {
-      const title = vehicle.decoderId
-        ? m.dcc_management_success_removed()
-        : m.dcc_management_success_address_removed();
+      const title =
+        what === 'decoder'
+          ? m.dcc_management_success_removed()
+          : m.dcc_management_success_address_removed();
       toaster.success({ title, duration: 3000 });
     } else {
-      const title = vehicle.decoderId
-        ? m.dcc_management_error_remove()
-        : m.dcc_management_error_remove_address();
+      const title =
+        what === 'decoder'
+          ? m.dcc_management_error_remove()
+          : m.dcc_management_error_remove_address();
       toaster.error({ title });
     }
   }
@@ -220,7 +226,7 @@
                 groups={roster.groups}
                 {duplicates}
                 onSetUp={(vehicle) => (drawer = { vehicle })}
-                onRemove={(vehicle) => (toRemove = vehicle)}
+                onRemove={(vehicle, what) => (removal = { vehicle, what })}
               />
             {:else}
               <div
@@ -296,27 +302,32 @@
   </AlertDialog.Root>
 {/if}
 
-{#if toRemove}
-  {const texts = $derived({ vehicle: toRemove.title, address: String(toRemove.address) })}
-  <AlertDialog.Root open onOpenChange={(open) => !open && (toRemove = null)}>
+{#if removal}
+  {const { vehicle, what } = $derived(removal)}
+  {const texts = $derived({ vehicle: vehicle.title, address: String(vehicle.address) })}
+  <AlertDialog.Root open onOpenChange={(open) => !open && (removal = null)}>
     <AlertDialog.Content>
       <AlertDialog.Header>
         <AlertDialog.Title>
-          {toRemove.decoderId
+          {what === 'decoder'
             ? m.dcc_management_remove_title()
             : m.dcc_management_remove_address_title()}
         </AlertDialog.Title>
         <AlertDialog.Description>
-          {toRemove.decoderId
-            ? m.dcc_management_remove_description(texts)
-            : m.dcc_management_remove_address_description(texts)}
-          {#if toRemove.fromStock}{m.dcc_management_removed_to_stock()}{/if}
+          {#if what === 'address'}
+            {m.dcc_management_remove_address_description(texts)}
+          {:else}
+            {vehicle.address === null
+              ? m.dcc_management_remove_description_no_address({ vehicle: vehicle.title })
+              : m.dcc_management_remove_description(texts)}
+            {#if vehicle.fromStock}{m.dcc_management_removed_to_stock()}{/if}
+          {/if}
         </AlertDialog.Description>
       </AlertDialog.Header>
       <AlertDialog.Footer>
         <AlertDialog.Cancel>{m.common_cancel()}</AlertDialog.Cancel>
         <AlertDialog.Action onclick={() => void handleRemove()}>
-          {toRemove.decoderId
+          {what === 'decoder'
             ? m.dcc_management_remove_decoder()
             : m.dcc_management_remove_address()}
         </AlertDialog.Action>

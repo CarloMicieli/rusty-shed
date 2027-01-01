@@ -10,6 +10,7 @@ pub struct UpdateDigitalRollingStockUseCase;
 
 impl UpdateDigitalRollingStockUseCase {
     /// Saves both, or none when one is refused. What is the same as before doesn't change.
+    /// Without an address, the vehicle keeps its decoder and its address is free again.
     ///
     /// # Errors
     /// - [`DomainError::NotFound`] when the rolling stock has no decoder, or a decoder is unknown.
@@ -29,14 +30,16 @@ impl UpdateDigitalRollingStockUseCase {
             takes_from_stock(unit_of_work, &vehicle_id, input.decoder_id.as_ref()).await?;
 
         let mut repo = unit_of_work.digital_rolling_stocks_repository();
-        let duplicate = repo
-            .check_address_exists(input.dcc_address, Some(input.id.clone()))
-            .await?;
-        if duplicate.is_duplicate {
-            return Err(DomainError::conflict(
-                RefusalReason::AddressInUse,
-                format!("DCC address {} is already in use", *input.dcc_address),
-            ));
+        if let Some(address) = input.dcc_address {
+            let duplicate = repo
+                .check_address_exists(address, Some(input.id.clone()))
+                .await?;
+            if duplicate.is_duplicate {
+                return Err(DomainError::conflict(
+                    RefusalReason::AddressInUse,
+                    format!("DCC address {} is already in use", *address),
+                ));
+            }
         }
 
         let mut rolling_stock = repo
@@ -59,7 +62,8 @@ pub struct UpdateDigitalRollingStockInput {
     pub id: DigitalRollingStockId,
     /// `None` for an unknown one that came with the vehicle
     pub decoder_id: Option<DecoderId>,
-    pub dcc_address: DccAddress,
+    /// `None` to clear it
+    pub dcc_address: Option<DccAddress>,
 }
 
 #[cfg(test)]
@@ -67,7 +71,9 @@ mod tests {
     use super::*;
     use crate::dcc_management::application::CheckDuplicateAddressResult;
     use crate::dcc_management::application::testing::{FakeUow, stock_of};
-    use crate::dcc_management::domain::{DigitalRollingStock, MockDigitalRollingStockRepository};
+    use crate::dcc_management::domain::{
+        DigitalRollingStock, DigitalRollingStockEvent, MockDigitalRollingStockRepository,
+    };
     use rstest::rstest;
     use uuid::Uuid;
 
@@ -86,7 +92,7 @@ mod tests {
         UpdateDigitalRollingStockInput {
             id: DigitalRollingStockId::from_uuid(Uuid::new_v4()),
             decoder_id: Some(decoder(decoder_id)),
-            dcc_address: address(dcc_address),
+            dcc_address: Some(address(dcc_address)),
         }
     }
 
@@ -120,14 +126,14 @@ mod tests {
             Ok(Some(DigitalRollingStock::reconstitute(
                 id.clone(),
                 OwnedRollingStockId::from(Uuid::new_v4()),
-                address(10),
+                Some(address(10)),
                 Some(decoder(OLD)),
             )))
         });
         mock.expect_save()
             .times(1)
             .withf(move |saved: &DigitalRollingStock| {
-                saved.dcc_address == address(dcc_address)
+                saved.dcc_address == Some(address(dcc_address))
                     && saved.decoder_id == Some(decoder(decoder_id))
                     && saved.pending_events.len() == events
             })
@@ -135,6 +141,39 @@ mod tests {
         let mut uow = FakeUow::new(mock).with_stock(stock_of(1));
 
         UpdateDigitalRollingStockUseCase::execute(&mut uow, input(decoder_id, dcc_address))
+            .await
+            .expect("should save");
+    }
+
+    #[tokio::test]
+    async fn it_should_clear_the_address_and_keep_the_decoder() {
+        // No address to look for among the other vehicles
+        let mut mock = MockDigitalRollingStockRepository::new();
+        mock.expect_find_by_id().times(1).returning(|id| {
+            Ok(Some(DigitalRollingStock::reconstitute(
+                id.clone(),
+                OwnedRollingStockId::from(Uuid::new_v4()),
+                Some(address(10)),
+                Some(decoder(OLD)),
+            )))
+        });
+        mock.expect_save()
+            .times(1)
+            .withf(|saved: &DigitalRollingStock| {
+                saved.decoder_id == Some(decoder(OLD))
+                    && matches!(
+                        saved.pending_events.as_slice(),
+                        [DigitalRollingStockEvent::DccAddressChanged { dcc_address: None }]
+                    )
+            })
+            .returning(|_| Ok(()));
+        let mut uow = FakeUow::new(mock).with_stock(stock_of(1));
+        let input = UpdateDigitalRollingStockInput {
+            dcc_address: None,
+            ..input(OLD, 10)
+        };
+
+        UpdateDigitalRollingStockUseCase::execute(&mut uow, input)
             .await
             .expect("should save");
     }

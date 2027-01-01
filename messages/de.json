@@ -226,6 +226,8 @@
   "dcc_management_remove_address_description": "Die Adresse {address} von {vehicle} wird wieder frei.",
   "dcc_management_success_address_removed": "Adresse entfernt",
   "dcc_management_error_remove_address": "Die Adresse konnte nicht entfernt werden",
+  "dcc_management_address_clear_hint": "Lassen Sie das Feld leer, um die Adresse zu entfernen.",
+  "dcc_management_remove_description_no_address": "{vehicle} verliert den Decoder.",
   "dcc_management_type_sound": "Sound",
   "dcc_management_type_multi_protocol": "Multiprotokoll",
   "dcc_management_type_function": "Funktion",

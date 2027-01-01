@@ -9,7 +9,7 @@ use crate::dcc_management::domain::{DecoderId, DecoderType, DigitalProtocol};
 pub struct DigitalRollingStockRow {
     pub id: DigitalRollingStockId,
     pub owned_rolling_stock_id: OwnedRollingStockId,
-    pub dcc_address: u16,
+    pub dcc_address: Option<u16>,
     pub installed_decoder_id: Option<DecoderId>,
 }
 
@@ -39,7 +39,7 @@ pub struct ManufacturerNameRow {
 pub struct EnrichedRow {
     pub id: DigitalRollingStockId,
     pub owned_rolling_stock_id: OwnedRollingStockId,
-    pub dcc_address: u16,
+    pub dcc_address: Option<u16>,
     pub decoder_from_stock: bool,
     pub decoder_id: Option<DecoderId>,
     pub decoder_product_code: Option<String>,

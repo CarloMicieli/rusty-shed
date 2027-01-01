@@ -19,8 +19,9 @@ pub struct DigitalRollingStockView {
     pub id: DigitalRollingStockId,
     /// The associated owned rolling stock identifier
     pub owned_rolling_stock_id: OwnedRollingStockId,
-    /// The DCC address assigned to the digital rolling stock
-    pub dcc_address: DccAddress,
+    /// The DCC address assigned to the digital rolling stock, or `None` when only its decoder is
+    /// there
+    pub dcc_address: Option<DccAddress>,
     /// The decoder of the vehicle, or `None` for an unknown one that came with it
     pub decoder: Option<DecoderView>,
     /// True if the decoder was taken from the stock, and goes back to it when removed
