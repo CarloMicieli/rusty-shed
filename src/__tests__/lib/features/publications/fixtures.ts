@@ -19,6 +19,7 @@ export function makeBook(
     authors?: string[];
     publisher?: string;
     isbn?: string | null;
+    publicationYear?: number;
     coverPrice?: MonetaryAmount;
     description?: LocalizedField;
   } = {}
@@ -35,7 +36,8 @@ export function makeBook(
         authors: overrides.authors ?? ['O. S. Nock'],
         publisher: overrides.publisher ?? 'Ian Allan',
         isbn: overrides.isbn ?? null,
-        edition: null
+        edition: null,
+        publicationYear: overrides.publicationYear ?? null
       }
     },
     description: overrides.description ?? null,

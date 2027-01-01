@@ -25,6 +25,11 @@ const STATUSES: Record<PublicationStatus | 'NONE', () => string> = {
   NONE: m.publications_status_none
 };
 
+/** When it came out, which is not known for every book */
+function publicationYear({ details }: Publication): number | null {
+  return details.type === 'BOOK' ? (details.publicationYear ?? null) : details.period.year;
+}
+
 /** What the publications can be filtered by */
 export const PUBLICATION_FACETS: readonly Facet<PublicationView>[] = [
   {
@@ -45,6 +50,12 @@ export const PUBLICATION_FACETS: readonly Facet<PublicationView>[] = [
         ? `${m.publications_status()}: ${m.publications_status_none()}`
         : STATUSES[value as keyof typeof STATUSES](),
     order: Object.keys(STATUSES)
+  },
+  {
+    id: 'year',
+    title: m.publications_year,
+    valueOf: ({ publication }) => publicationYear(publication)?.toString() ?? null,
+    descending: true
   }
 ];
 

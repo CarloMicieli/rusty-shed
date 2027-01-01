@@ -1,3 +1,4 @@
+use super::publication_period::PUBLICATION_YEARS;
 use super::{
     Isbn, MagazineSeries, Ownership, PublicationId, PublicationLanguage, PublicationPeriod,
     PublicationPurchaseView, id_segment, optional, required,
@@ -16,6 +17,8 @@ pub struct Book {
     pub publisher: String,
     pub isbn: Option<Isbn>,
     pub edition: Option<String>,
+    /// The year it came out, not the one it was bought in.
+    pub publication_year: Option<i32>,
 }
 
 impl Book {
@@ -25,6 +28,7 @@ impl Book {
         publisher: &str,
         isbn: Option<String>,
         edition: Option<String>,
+        publication_year: Option<i32>,
     ) -> Result<Self, DomainError> {
         let authors: Vec<String> = authors
             .into_iter()
@@ -35,12 +39,18 @@ impl Book {
                 "At least one author is required",
             ));
         }
+        if publication_year.is_some_and(|year| !PUBLICATION_YEARS.contains(&year)) {
+            return Err(DomainError::validation_general(
+                "The publication year is not valid",
+            ));
+        }
         Ok(Self {
             title: required(title, "Title")?,
             authors,
             publisher: required(publisher, "Publisher")?,
             isbn: optional(isbn).map(|isbn| Isbn::parse(&isbn)).transpose()?,
             edition: optional(edition),
+            publication_year,
         })
     }
 }
@@ -191,6 +201,7 @@ mod tests {
             " Ian Allan ",
             isbn.map(str::to_string),
             Some(" ".to_string()),
+            None,
         )
     }
 
@@ -214,6 +225,17 @@ mod tests {
         assert!(book(" ", &["A"], None).is_err());
         assert!(book("Steam", &[" "], None).is_err());
         assert!(book("Steam", &["A"], Some("123")).is_err());
+    }
+
+    #[rstest]
+    #[case(1799, false)]
+    #[case(1800, true)]
+    #[case(9999, true)]
+    #[case(10_000, false)]
+    fn it_should_only_accept_a_year_with_four_digits(#[case] year: i32, #[case] is_valid: bool) {
+        let authors = vec!["A".to_string()];
+        let book = Book::new("Steam", authors, "P", None, None, Some(year));
+        assert_eq!(book.is_ok(), is_valid);
     }
 
     #[rstest]

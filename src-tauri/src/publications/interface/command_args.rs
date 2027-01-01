@@ -29,6 +29,8 @@ pub struct BookArgs {
     /// ISBN-10 or ISBN-13.
     pub isbn: Option<String>,
     pub edition: Option<String>,
+    /// The year it came out.
+    pub publication_year: Option<i32>,
 }
 
 #[derive(Debug, Clone, Deserialize, specta::Type)]
@@ -98,6 +100,7 @@ impl From<PublicationArgs> for PublicationInput {
                     publisher: book.publisher,
                     isbn: book.isbn,
                     edition: book.edition,
+                    publication_year: book.publication_year,
                 },
                 PublicationDetailsArgs::Magazine(issue) => PublicationDetailsInput::Magazine {
                     series_name: issue.series_name,

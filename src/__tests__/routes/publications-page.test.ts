@@ -174,6 +174,29 @@ describe('routes/publications/+page.svelte', () => {
     expect(titles()).toHaveLength(4);
   });
 
+  it('filters books and magazine issues by the year they came out', async () => {
+    commands.getPublications.mockResolvedValue([
+      ...views,
+      makeBook('Diesel', owned(), { publicationYear: 1998 }),
+      makeBook('Electric', null, { publicationYear: 2025 }),
+      makeIssue('iTreni', '12', { kind: 'year', year: 1998 })
+    ]);
+    const { unmount } = await renderPage();
+    const years = publications.filters.groups.find(({ id }) => id === 'year');
+    expect(years?.options.map(({ label }) => label)).toEqual(['2025', '1998']);
+
+    await choose('Year', '1998');
+    expect(titles()).toEqual(['Diesel', 'iTreni no. 12']);
+    await choose('Status', 'Owned');
+    expect(titles()).toEqual(['Diesel']);
+
+    unmount();
+    await renderPage();
+    expect(titles()).toEqual(['Diesel']);
+    await click('Clear all');
+    expect(titles()).toHaveLength(7);
+  });
+
   it('sorts by the header of a column, and reverses it', async () => {
     await renderPage();
     const header = () => screen.getByRole('columnheader', { name: 'Period' });
@@ -220,7 +243,8 @@ describe('routes/publications/+page.svelte', () => {
             authors: ['First', 'Second'],
             publisher: 'Ian Allan',
             isbn: '0-306-40615-2',
-            edition: null
+            edition: null,
+            publicationYear: null
           }
         },
         ownership: { status: 'OWNED', acquiredAt: null, notes: null },

@@ -1249,7 +1249,13 @@
             },
             "publisher": { "type": "string", "pattern": "\\S" },
             "isbn": { "type": "string", "description": "ISBN-10 or ISBN-13" },
-            "edition": { "type": "string" }
+            "edition": { "type": "string" },
+            "publicationYear": {
+              "type": "integer",
+              "minimum": 1800,
+              "maximum": 9999,
+              "description": "Year the book came out"
+            }
           },
           "additionalProperties": false
         },

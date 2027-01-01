@@ -1555,6 +1555,7 @@
   "publications_isbn": "ISBN",
   "publications_isbn_hint": "10 ou 13 chiffres, avec ou sans tirets",
   "publications_edition": "Édition",
+  "publications_publication_year": "Année de publication",
   "publications_language": "Langue",
   "publications_language_placeholder": "Choisissez une langue",
   "publications_pages": "Pages",

@@ -23,7 +23,8 @@ const args = {
     authors: ['First'],
     publisher: 'Ian Allan',
     isbn: null,
-    edition: null
+    edition: null,
+    publicationYear: null
   }
 };
 const refusal = { DatabaseError: { message: 'Disk full', error_id: 'e-1' } };

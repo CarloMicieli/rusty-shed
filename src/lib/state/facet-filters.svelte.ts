@@ -12,6 +12,8 @@ export interface Facet<T> {
   chip?: (value: string) => string;
   /** The order of the options; by label when missing */
   order?: readonly string[];
+  /** Turns the order by label around, such as for years with the newest first */
+  descending?: boolean;
 }
 
 // Numeric, so that E.9 comes before E.10
@@ -83,14 +85,14 @@ export class FacetFilters<T> {
     this.#selected = {};
   }
 
-  #valuesOf({ valueOf, label, order }: Facet<T>): string[] {
+  #valuesOf({ valueOf, label, order, descending }: Facet<T>): string[] {
     const found = this.#items()
       .map(valueOf)
       .filter((value) => value !== null)
       .filter((value, index, all) => all.indexOf(value) === index);
     const name = (value: string) => label?.(value) ?? value;
-    return order
-      ? order.filter((value) => found.includes(value))
-      : found.sort((a, b) => collator.compare(name(a), name(b)));
+    if (order) return order.filter((value) => found.includes(value));
+    const direction = descending ? -1 : 1;
+    return found.sort((a, b) => direction * collator.compare(name(a), name(b)));
   }
 }

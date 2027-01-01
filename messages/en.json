@@ -1555,6 +1555,7 @@
   "publications_isbn": "ISBN",
   "publications_isbn_hint": "10 or 13 digits, with or without hyphens",
   "publications_edition": "Edition",
+  "publications_publication_year": "Publication year",
   "publications_language": "Language",
   "publications_language_placeholder": "Choose a language",
   "publications_pages": "Pages",

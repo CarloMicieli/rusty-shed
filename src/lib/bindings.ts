@@ -1494,6 +1494,8 @@ export type BookArgs_Deserialize = {
 	/**  ISBN-10 or ISBN-13. */
 	isbn?: string | null,
 	edition?: string | null,
+	/**  The year it came out. */
+	publicationYear?: number | null,
 };
 
 export type BookArgs_Serialize = {
@@ -1503,6 +1505,8 @@ export type BookArgs_Serialize = {
 	/**  ISBN-10 or ISBN-13. */
 	isbn: string | null,
 	edition: string | null,
+	/**  The year it came out. */
+	publicationYear: number | null,
 };
 
 export type Book_Deserialize = {
@@ -1512,6 +1516,8 @@ export type Book_Deserialize = {
 	publisher: string,
 	isbn?: Isbn | null,
 	edition?: string | null,
+	/**  The year it came out, not the one it was bought in. */
+	publicationYear?: number | null,
 };
 
 export type Book_Serialize = {
@@ -1521,6 +1527,8 @@ export type Book_Serialize = {
 	publisher: string,
 	isbn: Isbn | null,
 	edition: string | null,
+	/**  The year it came out, not the one it was bought in. */
+	publicationYear: number | null,
 };
 
 /**

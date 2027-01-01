@@ -1,5 +1,9 @@
 use crate::core::domain::domain_error::DomainError;
 use serde::{Deserialize, Serialize};
+use std::ops::RangeInclusive;
+
+/// The years a publication can have come out in.
+pub(super) const PUBLICATION_YEARS: RangeInclusive<i32> = 1800..=9999;
 
 /// The period an issue of a magazine covers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
@@ -46,7 +50,7 @@ impl PublicationPeriod {
 
     pub fn validated(self) -> Result<Self, DomainError> {
         let months = 1..=12;
-        let valid = (1800..=9999).contains(&self.year())
+        let valid = PUBLICATION_YEARS.contains(&self.year())
             && match self {
                 Self::Month { month, .. } => months.contains(&month),
                 Self::MonthRange { start, end, .. } => {

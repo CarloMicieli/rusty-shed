@@ -225,6 +225,16 @@
           bind:value={$form.edition}
           disabled={isSaving}
         />
+        <FormInput
+          id="publication-book-year"
+          type="number"
+          min="1800"
+          max="9999"
+          label={m.publications_publication_year()}
+          bind:value={$form.publicationYear}
+          error={$errors.publicationYear?.[0]}
+          disabled={isSaving}
+        />
         <div>
           <FormInput
             id="publication-isbn"
