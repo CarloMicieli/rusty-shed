@@ -6,7 +6,6 @@
   import LayoutGrid from '@lucide/svelte/icons/layout-grid';
   import Rows3 from '@lucide/svelte/icons/rows-3';
   import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
-  import { getGlobalDrawers } from '#lib/state/global-drawers.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { onMount } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
@@ -29,17 +28,15 @@
   import FilterSheet from './components/FilterSheet.svelte';
   import FilterChip from '#lib/components/FilterChip.svelte';
   import FilterMenu from './components/FilterMenu.svelte';
-  import CollectionItemPanel from './components/CollectionItemPanel.svelte';
   import {
     buildFilterGroups,
     statusFilterLabel,
     type FilterGroupsProps
   } from './utils/filter-groups';
+  import CollectionSortMenu from './components/CollectionSortMenu.svelte';
   import CollectionTableView from './components/CollectionTableView.svelte';
   import AddCollectionItemDrawer from './components/AddCollectionItemDrawer.svelte';
   import EmptyState from '#lib/components/EmptyState.svelte';
-
-  const drawers = getGlobalDrawers();
 
   // Matches the breakpoint where the navigation sidebar appears
   const isWide = new MediaQuery('min-width: 1024px');
@@ -47,7 +44,7 @@
   function useCollectionUI() {
     let showDrawer = $state(false);
     let showFilterSheet = $state(false);
-    // Until the user picks one: table where there is room for the details panel
+    // Until the user picks one: table where there is room for its columns
     let chosenView = $state<'grid' | 'table' | null>(null);
     const viewMode = $derived(chosenView ?? (isWide.current ? 'table' : 'grid'));
     let editing = $state<CollectionItemView | null>(null);
@@ -208,13 +205,6 @@
       remove: () => collectionService.toggleTag(tag)
     }))
   ]);
-
-  let selectedId = $state<string | null>(null);
-  const showPanel = $derived(isWide.current && ui.viewMode === 'table');
-  // Falls back to the first result when the selected model is filtered out
-  const selectedItem = $derived(
-    filteredItems.find((item) => item.id === selectedId) ?? filteredItems[0] ?? null
-  );
 </script>
 
 {#snippet LoadingSkeleton()}
@@ -331,6 +321,11 @@
         <p class="text-sm whitespace-nowrap text-muted-foreground md:ml-auto" aria-live="polite">
           {m.collection_result_count({ count: filteredItems.length })}
         </p>
+        <CollectionSortMenu
+          sort={collectionService.sort}
+          onSort={collectionService.sortBy}
+          onReverse={collectionService.reverseSort}
+        />
         <div class="ml-auto flex gap-1 rounded-lg border border-border p-0.5 md:ml-0">
           {@render ViewButton('grid', m.view_grid(), LayoutGrid)}
           {@render ViewButton('table', m.view_table(), Rows3)}
@@ -392,29 +387,12 @@
           </div>
         {/snippet}
       </VirtualGrid>
-    {:else if showPanel}
-      <div class="flex items-start gap-6">
-        <div class="min-w-0 flex-1">
-          <CollectionTableView
-            items={filteredItems}
-            selectedId={selectedItem?.id ?? null}
-            onRowClick={(item) => (selectedId = item.id)}
-            onRowOpen={openItem}
-          />
-        </div>
-        {#if selectedItem}
-          <div class="sticky top-0 w-72 shrink-0 xl:w-80">
-            <CollectionItemPanel
-              item={selectedItem}
-              onOpen={openItem}
-              onLogMaintenance={drawers.logMaintenance}
-              onDelete={({ id }) => void deleteItem(id)}
-            />
-          </div>
-        {/if}
-      </div>
     {:else}
-      <CollectionTableView items={filteredItems} onRowClick={openItem} />
+      <CollectionTableView
+        items={filteredItems}
+        sort={collectionService.sort}
+        onSort={collectionService.toggleSort}
+      />
     {/if}
   </div>
 </div>

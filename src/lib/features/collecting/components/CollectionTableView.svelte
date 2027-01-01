@@ -1,66 +1,87 @@
 <script lang="ts">
+  import { goto } from '$app/navigation';
+  import { resolve } from '$app/paths';
   import type { CollectionItemView } from '#lib/bindings.ts';
   import * as m from '#lib/paraglide/messages.js';
   import ModelThumbnail from '#lib/components/ModelThumbnail.svelte';
+  import SortHeader from '#lib/components/SortHeader.svelte';
+  import { regionalManager } from '#lib/state/regional.svelte.ts';
+  import { categoryLabel } from '#lib/utils/enum-options.ts';
+  import {
+    collectionSortLabel,
+    type CollectionSort,
+    type CollectionSortKey
+  } from '../utils/collection-sort';
   import { itemCompanies, itemStatusLabel } from '../utils/item-status';
 
   interface Props {
     items: CollectionItemView[];
-    /** Row shown in the details panel; leave out when clicking a row opens the model */
-    selectedId?: string | null;
-    onRowClick: (item: CollectionItemView) => void;
-    onRowOpen?: (item: CollectionItemView) => void;
+    sort: CollectionSort | null;
+    onSort: (key: CollectionSortKey) => void;
   }
 
-  const { items, selectedId, onRowClick, onRowOpen }: Props = $props();
+  const { items, sort, onSort }: Props = $props();
 
-  const headClass =
-    'border-b border-border px-3 py-2 text-left text-xs font-medium text-muted-foreground';
   const cellClass = 'border-b border-border px-3 py-2 align-middle';
+  const itemHref = (item: CollectionItemView) =>
+    resolve(`collection/${item.id.split(':').pop() ?? ''}`);
+
+  /** The whole row opens the model; its link already does by itself */
+  function openRow(event: MouseEvent, item: CollectionItemView) {
+    if (event.target instanceof Element && event.target.closest('a')) return;
+    void goto(itemHref(item));
+  }
 </script>
 
-<!-- Columns follow the space the table gets, not the window, as the panel and sidebar vary -->
+{#snippet header(key: CollectionSortKey, className = '')}
+  <SortHeader {key} label={collectionSortLabel(key)} {sort} {onSort} class={className} />
+{/snippet}
+
+<!-- Columns follow the space the table gets, not the window, as the sidebar varies -->
 <div class="@container w-full">
   <table class="w-full border-separate border-spacing-0 text-sm">
     <thead>
       <tr>
-        <th scope="col" class="{headClass} w-22">{m.collection_table_photo()}</th>
-        <th scope="col" class={headClass}>{m.collection_table_model()}</th>
-        <th scope="col" class="{headClass} hidden @2xl:table-cell">
-          {m.collection_table_company()}
+        <th
+          scope="col"
+          class="w-22 border-b border-border px-3 text-left text-xs font-medium text-muted-foreground"
+        >
+          {m.collection_table_photo()}
         </th>
-        <th scope="col" class="{headClass} hidden @xl:table-cell">{m.depot_era()}</th>
-        <th scope="col" class="{headClass} hidden @xl:table-cell">{m.depot_scale()}</th>
-        <th scope="col" class={headClass}>{m.collection_filter_status()}</th>
+        {@render header('model')}
+        {@render header('category', 'hidden @3xl:table-cell')}
+        {@render header('company', 'hidden @2xl:table-cell')}
+        {@render header('epoch', 'hidden @xl:table-cell')}
+        {@render header('scale', 'hidden @xl:table-cell')}
+        {@render header('addedDate', 'hidden @4xl:table-cell')}
+        {@render header('status')}
       </tr>
     </thead>
     <tbody>
       {#each items as item (item.id)}
         {const model = $derived(item.railwayModel)}
-        {const selected = $derived(item.id === selectedId)}
-        <!-- The button in the row handles the keyboard; its click bubbles up to here -->
-        <tr
-          class={['cursor-pointer', selected ? 'bg-primary/15' : 'hover:bg-muted/50']}
-          onclick={() => onRowClick(item)}
-          ondblclick={() => onRowOpen?.(item)}
-        >
+        <tr class="cursor-pointer hover:bg-muted/50" onclick={(event) => openRow(event, item)}>
           <td class={cellClass}><ModelThumbnail modelId={model.railwayModelId} /></td>
+          <!-- Long words may break, or they would push the table past a phone screen -->
           <th scope="row" class="{cellClass} text-left font-normal wrap-anywhere">
-            <button
-              type="button"
-              class="w-full cursor-pointer rounded-sm text-left"
-              aria-pressed={selectedId === undefined ? undefined : selected}
+            <a
+              href={itemHref(item)}
+              class="line-clamp-2 rounded-sm font-medium text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <span class="line-clamp-2 font-medium text-foreground">{model.description}</span>
-              <span class="block text-xs text-muted-foreground">
-                {model.manufacturer}
-                <span class="font-mono">{model.productCode}</span>
-              </span>
-            </button>
+              {model.description}
+            </a>
+            <span class="block text-xs text-muted-foreground">
+              {model.manufacturer}
+              <span class="font-mono">{model.productCode}</span>
+            </span>
           </th>
+          <td class="{cellClass} hidden @3xl:table-cell">{categoryLabel(model.category)}</td>
           <td class="{cellClass} hidden @2xl:table-cell">{itemCompanies(item) || '—'}</td>
           <td class="{cellClass} hidden @xl:table-cell">{model.epoch}</td>
           <td class="{cellClass} hidden @xl:table-cell">{model.scale}</td>
+          <td class="{cellClass} hidden whitespace-nowrap @4xl:table-cell">
+            {regionalManager.formatDate(item.addedDate)}
+          </td>
           <td class="{cellClass} whitespace-nowrap">{itemStatusLabel(item)}</td>
         </tr>
       {/each}

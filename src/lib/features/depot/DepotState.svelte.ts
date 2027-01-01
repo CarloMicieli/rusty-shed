@@ -2,6 +2,7 @@ import { createContext } from 'svelte';
 import type { DepotView } from '#lib/bindings.ts';
 import type { NormalizedError } from '#lib/shared/domain/index.ts';
 import { logged } from '#lib/shared/services/index.ts';
+import { toggledSort } from '#lib/utils/sorting.ts';
 import { getDepot } from './services/DepotService';
 import {
   DEPOT_GROUPS,
@@ -124,7 +125,7 @@ export class DepotState {
 
   /** Sorts by the column, or reverses it when it already is the one in use */
   toggleSort(key: DepotSortKey) {
-    this.#sort = { key, descending: this.#sort.key === key && !this.#sort.descending };
+    this.#sort = toggledSort(this.#sort, key);
   }
 }
 
