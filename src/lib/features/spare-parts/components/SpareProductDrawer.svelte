@@ -121,17 +121,26 @@
         disabled={isSaving}
         required
       />
-      <FormSelect
-        id="spare-product-manufacturer"
-        label={m.scenery_manufacturer()}
-        options={manufacturerOptions(editor.manufacturers)}
-        bind:value={$form.manufacturerId}
-        placeholder={m.wishlist_modal_manufacturer_placeholder()}
-        error={$errors.manufacturerId?.[0]}
-        disabled={isSaving}
-        isSearchable
-        required
-      />
+      <div class="grid gap-4 sm:grid-cols-2">
+        <FormSelect
+          id="spare-product-manufacturer"
+          label={m.scenery_manufacturer()}
+          options={manufacturerOptions(editor.manufacturers)}
+          bind:value={$form.manufacturerId}
+          placeholder={m.wishlist_modal_manufacturer_placeholder()}
+          error={$errors.manufacturerId?.[0]}
+          disabled={isSaving}
+          isSearchable
+          required
+        />
+        <FormInput
+          id="spare-product-code"
+          label={m.scenery_product_code()}
+          bind:value={$form.productCode}
+          error={$errors.productCode?.[0]}
+          disabled={isSaving}
+        />
+      </div>
       <div class="grid gap-4 sm:grid-cols-2">
         <FormSelect
           id="spare-product-type"

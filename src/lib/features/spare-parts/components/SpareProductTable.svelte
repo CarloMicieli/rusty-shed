@@ -6,7 +6,7 @@
   import type { SpareProductView } from '#lib/bindings.ts';
   import ActionMenu from '#lib/components/ActionMenu.svelte';
   import * as m from '#lib/paraglide/messages.js';
-  import { sparePartTypeLabel } from '../utils/spare-parts';
+  import { sparePartTypeLabel, spareProductMaker } from '../utils/spare-parts';
 
   interface Props {
     products: SpareProductView[];
@@ -51,7 +51,7 @@
             >
               <span class="line-clamp-2 text-base font-medium text-foreground">{product.name}</span>
             </button>
-            <span class="line-clamp-1 text-muted-foreground">{product.manufacturerName}</span>
+            <span class="line-clamp-1 text-muted-foreground">{spareProductMaker(product)}</span>
           </th>
           <td class="{cellClass} hidden @2xl:table-cell">{sparePartTypeLabel(product.partType)}</td>
           <td class="{cellClass} hidden tabular-nums @2xl:table-cell">{product.packageSize}</td>

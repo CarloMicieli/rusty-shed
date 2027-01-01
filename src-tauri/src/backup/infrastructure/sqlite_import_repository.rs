@@ -1550,12 +1550,13 @@ impl SqliteImportRepository {
             if is_new {
                 let result = sqlx::query(
                     "INSERT INTO spare_products \
-                     (id, name, manufacturer_id, description, part_type, package_size) \
-                     VALUES (?, ?, ?, ?, ?, ?)",
+                     (id, name, manufacturer_id, product_code, description, part_type, package_size) \
+                     VALUES (?, ?, ?, ?, ?, ?, ?)",
                 )
                 .bind(&id)
                 .bind(&product.name)
                 .bind(&product.manufacturer_id)
+                .bind(&product.product_code)
                 .bind(&product.description)
                 .bind(&product.part_type)
                 .bind(product.package_size)

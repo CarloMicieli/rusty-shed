@@ -25,11 +25,16 @@ export function sparePartTypeOptions(): { value: SparePartType; label: string }[
   return SPARE_PART_TYPES.map((value) => ({ value, label: sparePartTypeLabel(value) }));
 }
 
-export function spareProductTitle(product: SpareProductView): string {
-  return `${product.name} · ${product.manufacturerName}`;
+/** The manufacturer, with the code of the product when it is known */
+export function spareProductMaker(product: SpareProductView): string {
+  return [product.manufacturerName, product.productCode].filter(Boolean).join(' ');
 }
 
-/** The products that have every word of the query in their name or manufacturer */
+export function spareProductTitle(product: SpareProductView): string {
+  return `${product.name} · ${spareProductMaker(product)}`;
+}
+
+/** The products that have every word of the query in their name, manufacturer or code */
 export function filterSpareProducts(
   products: SpareProductView[],
   query: string

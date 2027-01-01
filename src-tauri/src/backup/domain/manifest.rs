@@ -612,6 +612,8 @@ pub struct SpareProductRecord {
     pub name: String,
     pub manufacturer_id: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub product_code: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
     pub part_type: String,
     /// Pieces in one package

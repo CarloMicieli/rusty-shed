@@ -43,6 +43,7 @@ const spareProduct = {
   name: 'Close couplers',
   manufacturerId: 'trn:manufacturer:roco',
   manufacturerName: 'Roco',
+  productCode: null,
   description: null,
   partType: 'COUPLERS',
   packageSize: 50,

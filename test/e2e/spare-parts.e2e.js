@@ -53,9 +53,11 @@ describe('Spare parts', () => {
     });
     await $('#spare-product-name').setValue('Close couplers');
     await pick('spare-product-manufacturer', manufacturer);
+    await $('#spare-product-code').setValue('40270');
     await $('#spare-product-package-size').setValue('50');
     await press(buttonIn(product, 'Save'));
     await expectStock(0);
+    await expect($('//main//tr[contains(., "40270")]')).toBeExisting();
 
     await press($('//main//button[normalize-space()="Add purchase"]'));
     const purchase = dialog('Add spare parts purchase');

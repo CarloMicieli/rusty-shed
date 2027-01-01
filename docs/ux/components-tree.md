@@ -329,7 +329,7 @@ Both pages log services through the **LogMaintenanceDrawer** of the root layout.
 
 - **Spare Parts Page**
   - **Location:** src/routes/spare-parts/+page.svelte
-  - **Summary:** Lists the spare parts with the pieces in stock, with a search.
+  - **Summary:** Lists the spare parts with the pieces in stock, with a search by name, code or manufacturer.
   - **Children:**
     - **PageHeader**, **EmptyState**
     - **SpareProductTable**  

@@ -2597,9 +2597,10 @@ mod roundtrip {
             "INSERT INTO maintenance_events (id, maintenance_card_id, date_performed, maintenance_type) \
              SELECT 'trn:maintenance-event:couplers', id, '2025-03-01', 'COUPLER_CHANGE' \
              FROM maintenance_cards",
-            "INSERT INTO spare_products (id, name, manufacturer_id, description, part_type, package_size) \
+            "INSERT INTO spare_products \
+             (id, name, manufacturer_id, product_code, description, part_type, package_size) \
              VALUES ('trn:spare-product:1', 'Close couplers', 'trn:manufacturer:test-manufacturer', \
-                     'NEM 362', 'COUPLERS', 10)",
+                     '40270', 'NEM 362', 'COUPLERS', 10)",
             "INSERT INTO spare_purchases \
              (id, spare_product_id, seller_id, quantity, package_size, unit_price_amount, \
               price_currency, purchase_date) \
@@ -2646,7 +2647,7 @@ mod roundtrip {
         assert_eq!(result.added.spare_products, 1);
         assert!(result.issues.is_empty(), "{:?}", result.issues);
         for sql in [
-            "SELECT id || name || manufacturer_id || description || part_type || package_size \
+            "SELECT id || name || manufacturer_id || product_code || description || part_type || package_size \
              FROM spare_products",
             "SELECT id || spare_product_id || seller_id || quantity || '/' || package_size || '/' \
              || unit_price_amount || price_currency || purchase_date FROM spare_purchases",

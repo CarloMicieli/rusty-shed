@@ -33,6 +33,7 @@ fn product(name: &str, package_size: u32) -> SpareProductArgs {
     SpareProductArgs {
         name: name.to_string(),
         manufacturer_id: "trn:manufacturer:acme".try_into().unwrap(),
+        product_code: None,
         description: None,
         part_type: SparePartType::Couplers,
         package_size,
@@ -265,6 +266,25 @@ async fn it_should_keep_past_purchases_of_a_changed_product(pool: SqlitePool) {
     assert!(matches!(result, Err(CommandError::Conflict { .. })));
     let result = create_spare_product_inner(&state, product("Other", 0)).await;
     assert!(matches!(result, Err(CommandError::ValidationError { .. })));
+}
+
+#[sqlx::test(fixtures("../../../fixtures/test_maintenance.sql"))]
+async fn it_should_change_and_remove_the_code_of_a_product(pool: SqlitePool) {
+    let (state, id) = setup(&pool).await;
+    for (code, stored) in [(Some(" 40270 "), Some("40270")), (Some(" "), None)] {
+        let args = UpdateSpareProductArgs {
+            id: id.clone(),
+            product: SpareProductArgs {
+                product_code: code.map(str::to_string),
+                ..product("Close couplers", 50)
+            },
+        };
+        update_spare_product_inner(&state, args)
+            .await
+            .expect("update");
+        let products = get_spare_products_inner(&state).await.expect("products");
+        assert_eq!(products[0].product_code.as_deref(), stored);
+    }
 }
 
 #[sqlx::test(fixtures("../../../fixtures/test_maintenance.sql"))]

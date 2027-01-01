@@ -28,6 +28,7 @@ export function spareProductSchema() {
       .regex(/\S/, m.spare_parts_validation_name())
       .max(200, m.spare_parts_validation_name_length()),
     manufacturerId: z.string().min(1, m.track_product_validation_manufacturer()),
+    productCode: z.string().trim().max(20, m.purchase_validation_product_code_length()).default(''),
     description: z.string().max(2000, m.spare_parts_validation_description_length()).default(''),
     partType: z.string().min(1),
     packageSize: count()
@@ -40,6 +41,7 @@ export function spareProductForm(product: SpareProductView | null): SpareProduct
   return {
     name: product?.name ?? '',
     manufacturerId: product?.manufacturerId ?? '',
+    productCode: product?.productCode ?? '',
     description: product?.description ?? '',
     partType: product?.partType ?? ('COUPLERS' satisfies SparePartType),
     packageSize: product?.packageSize ?? null
@@ -52,6 +54,7 @@ export function toSpareProductArgs(form: SpareProductForm): SpareProductArgs | n
   return {
     name: form.name.trim(),
     manufacturerId: form.manufacturerId,
+    productCode: form.productCode.trim() || null,
     description: form.description.trim() || null,
     partType: form.partType as SparePartType,
     packageSize: form.packageSize

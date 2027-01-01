@@ -21,6 +21,9 @@ pub struct SpareProductArgs {
     pub name: String,
     #[garde(skip)]
     pub manufacturer_id: ManufacturerId,
+    /// The code that the manufacturer sells it with.
+    #[garde(length(chars, max = 20))]
+    pub product_code: Option<String>,
     #[garde(length(max = 2000))]
     pub description: Option<String>,
     #[garde(skip)]
@@ -121,6 +124,7 @@ impl From<SpareProductArgs> for SpareProductDetails {
         Self {
             name: args.name,
             manufacturer_id: args.manufacturer_id,
+            product_code: args.product_code,
             description: args.description,
             part_type: args.part_type,
             package_size: args.package_size,

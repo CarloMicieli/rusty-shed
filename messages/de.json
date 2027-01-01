@@ -1804,7 +1804,7 @@
   "spare_parts_empty_message": "Fügen Sie ein Produkt und dessen Käufe hinzu, um zu wissen, wie viele Teile Sie haben",
   "spare_parts_loading": "Ersatzteile werden geladen...",
   "spare_parts_error_load": "Die Ersatzteile konnten nicht geladen werden",
-  "spare_parts_search": "Nach Name oder Hersteller suchen",
+  "spare_parts_search": "Nach Name, Artikelnummer oder Hersteller suchen",
   "spare_parts_name": "Name",
   "spare_parts_type": "Art",
   "spare_parts_type_couplers": "Kupplungen",

@@ -925,8 +925,17 @@ async fn export_spare_parts_if_needed(
     }
     let db_error = |e: sqlx::Error| ExportError::DatabaseError(e.to_string());
 
-    let product_rows: Vec<(String, String, String, Option<String>, String, i64)> = sqlx::query_as(
-        "SELECT id, name, manufacturer_id, description, part_type, package_size \
+    type ProductRow = (
+        String,
+        String,
+        String,
+        Option<String>,
+        Option<String>,
+        String,
+        i64,
+    );
+    let product_rows: Vec<ProductRow> = sqlx::query_as(
+        "SELECT id, name, manufacturer_id, product_code, description, part_type, package_size \
          FROM spare_products ORDER BY id",
     )
     .fetch_all(pool)
@@ -935,7 +944,9 @@ async fn export_spare_parts_if_needed(
 
     let mut referenced_seller_ids = std::collections::HashSet::new();
     let mut products: Vec<Value> = Vec::with_capacity(product_rows.len());
-    for (id, name, manufacturer_id, description, part_type, package_size) in product_rows {
+    for (id, name, manufacturer_id, product_code, description, part_type, package_size) in
+        product_rows
+    {
         let purchase_rows: Vec<SparePurchaseRow> = sqlx::query_as(
             "SELECT id, quantity, package_size, unit_price_amount, price_currency, seller_id, \
                         purchase_date \
@@ -982,6 +993,7 @@ async fn export_spare_parts_if_needed(
             "id": id,
             "name": name,
             "manufacturerId": manufacturer_id,
+            "productCode": product_code,
             "description": description,
             "partType": part_type,
             "packageSize": package_size,

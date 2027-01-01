@@ -88,12 +88,14 @@ describe('routes/spare-parts/+page.svelte', () => {
 
     await fireEvent.click(drawer.getByLabelText(/Manufacturer/));
     await fireEvent.click(await screen.findByRole('button', { name: 'Roco' }));
+    await fireEvent.input(drawer.getByLabelText('Product code'), { target: { value: '40270' } });
     await fireEvent.input(drawer.getByLabelText(/Pieces per package/), { target: { value: '50' } });
     await fireEvent.click(drawer.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
       expect(commands.createSpareProduct).toHaveBeenCalledExactlyOnceWith({
         name: 'NEM 362',
         manufacturerId: 'roco',
+        productCode: '40270',
         description: null,
         partType: 'COUPLERS',
         packageSize: 50

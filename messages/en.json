@@ -1804,7 +1804,7 @@
   "spare_parts_empty_message": "Add a product, then its purchases, to know how many pieces you have",
   "spare_parts_loading": "Loading the spare parts...",
   "spare_parts_error_load": "Could not load the spare parts",
-  "spare_parts_search": "Search by name or manufacturer",
+  "spare_parts_search": "Search by name, code or manufacturer",
   "spare_parts_name": "Name",
   "spare_parts_type": "Type",
   "spare_parts_type_couplers": "Couplers",

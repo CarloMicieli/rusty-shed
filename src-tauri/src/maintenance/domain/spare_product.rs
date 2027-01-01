@@ -35,6 +35,7 @@ pub enum SpareProductEvent {
 pub struct SpareProductDetails {
     pub name: String,
     pub manufacturer_id: ManufacturerId,
+    pub product_code: Option<String>,
     pub description: Option<String>,
     pub part_type: SparePartType,
     /// Pieces in one package.
@@ -52,12 +53,16 @@ impl SpareProductDetails {
                 "Package size must be greater than zero",
             ));
         }
-        self.description = self
-            .description
-            .map(|text| text.trim().to_string())
-            .filter(|text| !text.is_empty());
+        self.product_code = trimmed(self.product_code);
+        self.description = trimmed(self.description);
         Ok(self)
     }
+}
+
+/// A text without the spaces around it, or `None` when nothing is left.
+fn trimmed(text: Option<String>) -> Option<String> {
+    text.map(|text| text.trim().to_string())
+        .filter(|text| !text.is_empty())
 }
 
 /// Aggregate for a product bought in packages and used piece by piece.
@@ -235,6 +240,7 @@ mod tests {
         SpareProductDetails {
             name: " Close couplers ".to_string(),
             manufacturer_id: "trn:manufacturer:roco".try_into().expect("valid id"),
+            product_code: Some(" 40270 ".to_string()),
             description: Some("  ".to_string()),
             part_type: SparePartType::Couplers,
             package_size,
@@ -271,6 +277,7 @@ mod tests {
     fn it_should_trim_texts_and_drop_blank_ones() {
         let product = SpareProduct::new(SpareProductId::default(), details(50)).expect("valid");
         assert_eq!(product.details.name, "Close couplers");
+        assert_eq!(product.details.product_code.as_deref(), Some("40270"));
         assert_eq!(product.details.description, None);
         assert!(SpareProduct::new(SpareProductId::default(), details(0)).is_err());
     }

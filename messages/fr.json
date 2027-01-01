@@ -1804,7 +1804,7 @@
   "spare_parts_empty_message": "Ajoutez un produit, puis ses achats, pour savoir combien de pièces vous avez",
   "spare_parts_loading": "Chargement des pièces détachées...",
   "spare_parts_error_load": "Impossible de charger les pièces détachées",
-  "spare_parts_search": "Rechercher par nom ou fabricant",
+  "spare_parts_search": "Rechercher par nom, référence ou fabricant",
   "spare_parts_name": "Nom",
   "spare_parts_type": "Type",
   "spare_parts_type_couplers": "Attelages",
