@@ -1,5 +1,6 @@
 mod add_collection_item;
 mod get_collection;
+mod get_other_item_counts;
 mod receive_preorder;
 mod record_acquisition;
 mod remove_collection_item;
@@ -12,6 +13,7 @@ pub use crate::collecting::domain::RemoveCollectionItemInput;
 pub use add_collection_item::AddCollectionItem;
 pub use add_collection_item::AddCollectionItemInput;
 pub use get_collection::GetCollection;
+pub use get_other_item_counts::GetOtherItemCounts;
 pub use receive_preorder::ReceivePreorder;
 pub use receive_preorder::ReceivePreorderInput;
 pub use record_acquisition::AcquisitionItemInput;

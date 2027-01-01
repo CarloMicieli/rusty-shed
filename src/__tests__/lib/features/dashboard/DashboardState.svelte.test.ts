@@ -27,6 +27,14 @@ const loads = [
     newer: { totalSpent: 2 }
   },
   {
+    name: 'other items',
+    command: 'get_other_item_counts',
+    load: (state: DashboardState) => state.loadOtherItems(),
+    read: (state: DashboardState): unknown => state.otherItems,
+    older: { trackPieces: 1 },
+    newer: { trackPieces: 2 }
+  },
+  {
     name: 'due services',
     command: 'get_maintenance_dashboard',
     load: (state: DashboardState) => state.loadDueMaintenance(),
@@ -45,6 +53,7 @@ describe('DashboardState', () => {
   it('starts with nothing', () => {
     const state = new DashboardState();
     expect(state.budget).toBeNull();
+    expect(state.otherItems).toBeNull();
     expect(state.dueMaintenance).toEqual([]);
     expect(state.dueMaintenanceFailed).toBe(false);
   });

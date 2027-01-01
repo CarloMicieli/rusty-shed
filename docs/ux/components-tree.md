@@ -37,6 +37,12 @@ Shown by the root layout in place of the app until the welcome is completed.
     - **PageHeader**  
       _Location:_ src/lib/components/PageHeader.svelte  
       _Summary:_ The section, title, description and actions of a page. In small windows only the title and the actions are shown, in the **PageBar** (src/lib/components/PageBar.svelte) of the layout, with the icons of the **HeaderAction**s.
+    - **CollectionStats**  
+      _Location:_ src/lib/features/dashboard/components/CollectionStats.svelte  
+      _Summary:_ A **StatTile** for each of models, publications, track and scenery kits.
+    - **StatTile**  
+      _Location:_ src/lib/features/dashboard/components/StatTile.svelte  
+      _Summary:_ A figure with its label, and optionally an icon and a note. Also used for the preorders and the budget left.
     - **SpendingChart**  
       _Location:_ src/lib/features/dashboard/components/SpendingChart.svelte  
       _Summary:_ The spending of each month of this year, linking to Finance. Also shown when nothing was spent.

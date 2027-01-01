@@ -1,5 +1,9 @@
 import { createContext } from 'svelte';
-import type { BudgetDashboardSummary, MaintenanceCardView } from '#lib/bindings.ts';
+import type {
+  BudgetDashboardSummary,
+  MaintenanceCardView,
+  OtherItemCounts
+} from '#lib/bindings.ts';
 import { logged } from '#lib/shared/services/index.ts';
 import * as service from './services/DashboardService';
 
@@ -10,14 +14,21 @@ import * as service from './services/DashboardService';
  */
 export class DashboardState {
   #budget = $state.raw<BudgetDashboardSummary | null>(null);
+  #otherItems = $state.raw<OtherItemCounts | null>(null);
   #dueMaintenance = $state.raw<MaintenanceCardView[]>([]);
   #dueMaintenanceFailed = $state(false);
   #budgetRequest = 0;
+  #otherItemsRequest = 0;
   #maintenanceRequest = 0;
 
   /** Null until it is loaded for the first time */
   get budget(): BudgetDashboardSummary | null {
     return this.#budget;
+  }
+
+  /** What there is besides models. Null until it is loaded for the first time */
+  get otherItems(): OtherItemCounts | null {
+    return this.#otherItems;
   }
 
   get dueMaintenance(): MaintenanceCardView[] {
@@ -37,6 +48,16 @@ export class DashboardState {
       service.getBudgetSummary()
     );
     if (request === this.#budgetRequest && result.ok) this.#budget = result.data;
+  }
+
+  /** When the items can't be counted, the last counts stay. */
+  async loadOtherItems(): Promise<void> {
+    const request = ++this.#otherItemsRequest;
+    const result = await logged(
+      '[Dashboard] Failed to count the publications, track and scenery kits',
+      service.getOtherItemCounts()
+    );
+    if (request === this.#otherItemsRequest && result.ok) this.#otherItems = result.data;
   }
 
   async loadDueMaintenance(): Promise<void> {

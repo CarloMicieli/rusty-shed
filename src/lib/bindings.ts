@@ -171,6 +171,8 @@ export const commands = {
 	 * - `Err(CommandError)` when the use-case returns an error.
 	 */
 	getCollection: (lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<CollectionView_Serialize>("get_collection", { lang }, options),
+	/** Count the publications, track and scenery kits of the user. */
+	getOtherItemCounts: (options?: InvokeOptions) => __TAURI_INVOKE<OtherItemCounts>("get_other_item_counts", undefined, options),
 	/**
 	 * Tauri command to retrieve the depot: the vehicles the user has at home.
 	 *
@@ -4777,6 +4779,21 @@ export type NewTrackInventoryArgs_Serialize = {
 	name: string,
 	/**  Description of the track inventory */
 	description: string | null,
+};
+
+/**
+ *  How much the user has besides the railway models.
+ *
+ *  Spare parts and decoders are components, not collectible items, and are not counted.
+ */
+export type OtherItemCounts = {
+	ownedPublications: number,
+	/**  The publications on the want list */
+	wantedPublications: number,
+	/**  The pieces in stock, over all the track inventories */
+	trackPieces: number,
+	/**  The kits in stock, over all the scenery inventories */
+	sceneryKits: number,
 };
 
 /**  The values of a rolling stock that differ from those of its prototype. */

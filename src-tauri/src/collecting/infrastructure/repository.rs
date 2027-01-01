@@ -4,7 +4,7 @@ use crate::collecting::domain::{
     BoxCondition, Collection, CollectionEvent, CollectionId, CollectionItem, ModelCondition,
     OwnedRollingStock, OwnedRollingStockId, PurchaseCondition, PurchaseDates, PurchaseInfoId,
 };
-use crate::collecting::domain::{CollectionItemId, CollectionSummary};
+use crate::collecting::domain::{CollectionItemId, CollectionSummary, OtherItemCounts};
 use crate::collecting::domain::{
     CollectionItemUpdate, CollectionRepository, CollectionUowExt, SaleTerms,
     UpdateCollectionItemInput,
@@ -658,6 +658,27 @@ impl<'conn> CollectionRepository for SqliteCollectionRepository<'conn> {
     }
 
     /// Saves the current state of the collection.
+    async fn count_other_items(&mut self) -> Result<OtherItemCounts, DomainError> {
+        let (owned_publications, wanted_publications, track_pieces, scenery_kits) =
+            sqlx::query_as::<_, (u32, u32, u32, u32)>(
+                "SELECT \
+                     (SELECT COUNT(*) FROM user_publications WHERE status = 'OWNED'), \
+                     (SELECT COUNT(*) FROM user_publications WHERE status = 'WANTED'), \
+                     (SELECT COALESCE(SUM(quantity), 0) FROM track_inventory_items), \
+                     (SELECT COALESCE(SUM(quantity), 0) FROM scenery_inventory_items)",
+            )
+            .fetch_one(&mut *self.executor)
+            .await
+            .with_domain_context("Error counting the items other than models")?;
+
+        Ok(OtherItemCounts {
+            owned_publications,
+            wanted_publications,
+            track_pieces,
+            scenery_kits,
+        })
+    }
+
     async fn save(&mut self, collection: &mut Collection) -> Result<(), DomainError> {
         let pending_events = collection.pending_events.clone();
         for envelope in &pending_events {

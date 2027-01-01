@@ -14,7 +14,8 @@ work done on them, the trains you run and what you spend. This page lists what t
 
 ## Home
 
-- See the size and the value of your collection at a glance. The value can be hidden.
+- See the size and the value of your collection at a glance: models, publications, track and
+  scenery kits. The value can be hidden.
 - See what needs attention: services that are due and preorders about to arrive.
 - Find your latest arrivals, the budget left and a chart of your spending by year.
 
