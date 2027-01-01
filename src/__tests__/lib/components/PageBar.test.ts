@@ -59,6 +59,16 @@ describe('PageBar', () => {
     expect(screen.getByRole('heading')).toHaveTextContent('Books');
   });
 
+  it('has the name of the app on the home page, in place of its title', () => {
+    route.pathname = '/dashboard';
+    render(PageBarHarness, { ...props, title: 'Home', hasHeader: true });
+
+    const bar = screen.getByRole('banner');
+    expect(bar).toContainElement(screen.getByRole('heading', { name: 'Rusty Shed' }));
+    expect(screen.queryByText('Home')).not.toBeInTheDocument();
+    expect(bar).toContainElement(screen.getByRole('button', { name: 'Add publication' }));
+  });
+
   it('leaves everything to the header of the page in a large window', () => {
     query.isWide = true;
     render(PageBarHarness, { ...props, hasHeader: true });

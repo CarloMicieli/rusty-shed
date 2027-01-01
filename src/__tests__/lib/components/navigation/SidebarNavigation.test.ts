@@ -199,8 +199,15 @@ describe('SidebarNavigation', () => {
   it('displays app name and version info', () => {
     render(SidebarNavigation);
 
-    expect(screen.getByText('Rusty Shed')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Rusty Shed' })).toBeTruthy();
     expect(screen.getByText(/v\./)).toBeTruthy();
+  });
+
+  it('has only the logo of the app when collapsed', () => {
+    const { container } = render(SidebarNavigation, { collapsed: true });
+
+    expect(screen.queryByRole('heading')).toBeNull();
+    expect(container.querySelector('svg[viewBox="0 0 48 48"]')).toBeTruthy();
   });
 
   it('has keyboard-accessible navigation items', () => {

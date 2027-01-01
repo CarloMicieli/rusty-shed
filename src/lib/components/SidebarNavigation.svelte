@@ -14,6 +14,7 @@
   import { isActive, isMoreButtonActive } from './navigation/utils';
   import SidebarMoreMenu from './navigation/SidebarMoreMenu.svelte';
   import type { SidebarNavigationProps } from './navigation/types';
+  import AppBrand from './AppBrand.svelte';
   import AppLogo from './AppLogo.svelte';
 
   let { collapsed = false, onToggle }: SidebarNavigationProps = $props();
@@ -69,15 +70,11 @@
   <!-- Content -->
   <div class="relative z-10 flex h-full flex-col p-4">
     <!-- Logo -->
-    <div class="mb-4 flex items-center {collapsed ? 'justify-center px-0' : 'gap-3 px-4'}">
-      <AppLogo size={32} class="shrink-0 text-sidebar-primary" />
-      {#if !collapsed}
-        <h1
-          class="text-xl font-bold tracking-tight text-sidebar-primary uppercase"
-          style="filter: drop-shadow(0 1px 2px var(--sidebar-name-shadow));"
-        >
-          {m.app_name()}
-        </h1>
+    <div class="mb-4 flex h-9 items-center {collapsed ? 'justify-center' : 'px-4'}">
+      {#if collapsed}
+        <AppLogo size={32} class="shrink-0 text-sidebar-primary" />
+      {:else}
+        <AppBrand />
       {/if}
     </div>
 
