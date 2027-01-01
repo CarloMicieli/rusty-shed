@@ -88,7 +88,7 @@
   <!-- Section Header -->
   <button
     type="button"
-    class="flex w-full items-center justify-between px-4 py-3 text-left transition-all duration-300 hover:bg-muted"
+    class="flex min-h-11 w-full items-center justify-between px-4 py-3 text-left transition-all duration-300 hover:bg-muted"
     onclick={onToggle}
     aria-expanded={expanded}
   >
@@ -124,7 +124,8 @@
           <div class="flex gap-1 rounded-lg border border-border/60 p-0.5">
             <button
               type="button"
-              class="flex-1 rounded px-2 py-1 text-xs transition-colors {purchase.purchaseType ===
+              aria-pressed={purchase.purchaseType === 'STANDARD'}
+              class="min-h-11 flex-1 rounded px-2 py-1 text-xs transition-colors sm:min-h-8 {purchase.purchaseType ===
               'STANDARD'
                 ? 'bg-primary/15 font-medium text-foreground'
                 : 'text-muted-foreground hover:text-foreground'}"
@@ -139,7 +140,8 @@
             </button>
             <button
               type="button"
-              class="flex-1 rounded px-2 py-1 text-xs transition-colors {purchase.purchaseType ===
+              aria-pressed={purchase.purchaseType === 'PREORDER'}
+              class="min-h-11 flex-1 rounded px-2 py-1 text-xs transition-colors sm:min-h-8 {purchase.purchaseType ===
               'PREORDER'
                 ? 'bg-primary/15 font-medium text-foreground'
                 : 'text-muted-foreground hover:text-foreground'}"

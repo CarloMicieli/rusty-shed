@@ -154,6 +154,31 @@ describe('Navigation', () => {
       await drawer.waitForExist({ reverse: true });
       await browser.waitUntil(isHeaderReachable);
     });
+
+    it('has controls for a finger in the form of a model', async () => {
+      await browser.setWindowSize(1024, 768);
+      await goTo('/wishlists');
+      await browser.setWindowSize(390, 844);
+      await browser.waitUntil(() => browser.execute(() => window.innerWidth === 390));
+      const drawer = await openDialog('//nav//button[normalize-space()="Add"]', 'Add');
+      await press(drawer.$('.//*[self::button or self::a][contains(., "Wishlist item")]'));
+      await $('#model-info-product-code').waitForExist();
+
+      const sizes = await browser.execute(() => {
+        const form = document.querySelector('#model-info-product-code').closest('[role="dialog"]');
+        return [...form.querySelectorAll('button, input:not([type="hidden"]), textarea')]
+          .filter((control) => control.offsetWidth > 0 && !control.closest('[aria-hidden="true"]'))
+          .map((control) => ({
+            name: control.id || control.getAttribute('aria-label') || control.textContent.trim(),
+            width: control.offsetWidth,
+            height: control.offsetHeight
+          }));
+      });
+      expect(sizes.length).toBeGreaterThan(20);
+      expect(sizes.filter(({ width, height }) => width < 44 || height < 44)).toEqual([]);
+      await browser.keys('Escape');
+      await $('#model-info-product-code').waitForExist({ reverse: true });
+    });
   });
 
   it('has a sidebar without a scrollbar when debug is not in it', async () => {

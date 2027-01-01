@@ -127,7 +127,7 @@
     <div class="overflow-hidden rounded-lg border border-border bg-card">
       <CollapsiblePrimitive.Trigger
         type="button"
-        class="flex w-full items-center justify-between px-4 py-3 text-left transition-all duration-300 hover:bg-muted"
+        class="flex min-h-11 w-full items-center justify-between px-4 py-3 text-left transition-all duration-300 hover:bg-muted"
       >
         <div class="flex items-center gap-3">
           <TrainFront size={14} class="text-muted-foreground" />

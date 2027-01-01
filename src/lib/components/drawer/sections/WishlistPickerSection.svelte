@@ -98,7 +98,7 @@
     <Popover.Root bind:open onOpenChange={handleOpenChange}>
       <Popover.Trigger
         {id}
-        class="flex h-10 w-full items-center justify-between rounded-sm border border-border bg-background px-3 text-sm text-foreground shadow-sm transition-colors hover:bg-accent/50 focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive"
+        class="flex h-11 w-full items-center justify-between rounded-sm border border-border bg-background px-3 text-sm text-foreground shadow-sm transition-colors hover:bg-accent/50 focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive sm:h-10"
         disabled={isTriggerDisabled}
         aria-invalid={errors.wishlistId ? 'true' : undefined}
         aria-describedby={errors.wishlistId ? `${id}-error` : undefined}
@@ -126,7 +126,7 @@
             type="text"
             placeholder={m.wishlist_picker_search_placeholder()}
             bind:value={searchQuery}
-            class="h-9 w-full bg-background py-2 text-sm outline-none placeholder:text-muted-foreground"
+            class="h-11 w-full bg-background py-2 text-sm outline-none placeholder:text-muted-foreground sm:h-9"
           />
         </div>
 
@@ -141,7 +141,7 @@
               type="button"
               role="option"
               aria-selected={wishlistId === list.id}
-              class="flex w-full cursor-pointer items-center gap-2 px-3 py-2 text-left font-mono text-sm hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:outline-none"
+              class="flex min-h-11 w-full cursor-pointer items-center gap-2 px-3 py-2 text-left font-mono text-sm hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:outline-none sm:min-h-9"
               onclick={() => selectExisting(list)}
             >
               <Check size={14} class={wishlistId === list.id ? 'text-primary' : 'invisible'} />
@@ -160,7 +160,7 @@
           {#snippet createOption()}
             <button
               type="button"
-              class="flex w-full cursor-pointer items-center gap-2 border-t border-primary/30 px-3 py-2 text-left font-mono text-sm text-primary hover:bg-primary/10 focus-visible:bg-primary/10 focus-visible:outline-none"
+              class="flex min-h-11 w-full cursor-pointer items-center gap-2 border-t border-primary/30 px-3 py-2 text-left font-mono text-sm text-primary hover:bg-primary/10 focus-visible:bg-primary/10 focus-visible:outline-none sm:min-h-9"
               onclick={createNew}
             >
               <Plus size={14} class="shrink-0" />

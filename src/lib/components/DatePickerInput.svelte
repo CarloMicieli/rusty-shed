@@ -66,7 +66,7 @@
     {id}
     aria-invalid={ariaInvalid}
     aria-describedby={ariaDescribedby}
-    class="flex h-10 w-full min-w-0 cursor-pointer items-center justify-between rounded-sm border border-border bg-background px-3 text-sm transition-all duration-150 ease-out outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive {className}"
+    class="flex h-11 w-full min-w-0 cursor-pointer items-center justify-between rounded-sm border border-border bg-background px-3 text-sm transition-all duration-150 ease-out outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive sm:h-10 {className}"
   >
     {#if value}
       <span class="min-w-0 truncate pr-2 text-left font-mono text-sm text-foreground">

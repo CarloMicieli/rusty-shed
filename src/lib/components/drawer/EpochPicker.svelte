@@ -91,8 +91,9 @@
         <Tooltip.Trigger
           type="button"
           {disabled}
+          aria-pressed={selected.includes(epoch)}
           data-invalid={error && index === 0 ? '' : undefined}
-          class="rounded-sm border px-3 py-1 text-xs font-semibold transition-colors
+          class="min-h-11 min-w-11 rounded-sm border px-3 py-1 text-xs font-semibold transition-colors sm:min-h-8 sm:min-w-9
             {selected.includes(epoch)
             ? 'border-primary bg-primary text-primary-foreground'
             : 'border-border bg-muted text-muted-foreground hover:bg-primary/10 hover:text-foreground'}
@@ -122,7 +123,8 @@
       <button
         type="button"
         {disabled}
-        class="rounded-sm border px-2.5 py-0.5 text-[11px] font-medium transition-colors
+        aria-pressed={selected.includes(epoch)}
+        class="min-h-11 min-w-11 rounded-sm border px-2.5 py-0.5 text-[11px] font-medium transition-colors sm:min-h-8 sm:min-w-9
           {selected.includes(epoch)
           ? 'border-primary bg-primary text-primary-foreground'
           : 'border-border bg-muted/50 text-muted-foreground hover:bg-primary/10 hover:text-foreground'}

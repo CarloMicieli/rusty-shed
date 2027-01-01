@@ -86,7 +86,7 @@
       </div>
       <button
         type="button"
-        class="text-muted-foreground transition-colors hover:text-foreground"
+        class="flex size-11 shrink-0 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:text-foreground sm:size-9"
         onclick={handleClose}
         aria-label={m.dialog_close_button()}
       >

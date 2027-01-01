@@ -116,7 +116,7 @@
           bind:value={newName}
         />
       </div>
-      <Button type="submit" class="h-10" disabled={isSaving || newName.trim() === ''}>
+      <Button type="submit" class="h-11 sm:h-10" disabled={isSaving || newName.trim() === ''}>
         {m.app_add()}
       </Button>
     </form>
