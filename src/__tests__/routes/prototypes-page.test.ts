@@ -47,7 +47,7 @@ async function choose(user: UserEvent, filter: string, option: string) {
 const names = () =>
   screen
     .queryAllByRole('rowheader')
-    .map((cell) => within(cell).getByRole('button').querySelector('span')?.textContent);
+    .map((cell) => within(cell).getByRole('button').querySelector('span.font-medium')?.textContent);
 
 const row = (name: RegExp) => screen.getByRole('row', { name });
 
@@ -155,6 +155,49 @@ describe('routes/prototypes/+page.svelte', () => {
       'en'
     );
     expect(commands.getPrototypes).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows the symbol of each prototype', async () => {
+    await open();
+
+    const symbol = (name: RegExp) => row(name).querySelector('img');
+    expect(symbol(/E\.646/)).toHaveAttribute('data-symbol', 'prototypes/fs-e646-1');
+    expect(symbol(/Bm 235/)).toHaveAttribute('data-symbol', 'generic/compartment-coach');
+  });
+
+  it('previews a prototype in the liveries of its company, without changing it', async () => {
+    const unknown = makeLivery({ id: 'trn:livery:fs-mine', name: 'Mine' });
+    commands.getLiveries.mockResolvedValue([livery, unknown]);
+    const user = await open();
+    await user.click(screen.getByText('E.646 · First series'));
+    const dialog = await screen.findByRole('dialog');
+
+    const preview = await within(dialog).findByLabelText(m.prototypes_preview_livery());
+    expect(preview).toHaveTextContent(m.prototypes_preview_usual_colours());
+    await user.click(preview);
+    expect(screen.queryByRole('option', { name: 'Mine' })).toBeNull();
+    await user.click(await screen.findByRole('option', { name: livery.name }));
+    expect(dialog.querySelector('svg[data-symbol]')).toHaveAttribute(
+      'style',
+      expect.stringContaining('--symbol-body')
+    );
+
+    // Nothing to save, so it closes without asking
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(commands.updatePrototype).not.toHaveBeenCalled();
+  });
+
+  it('has no liveries to preview for a symbol that stands for any vehicle', async () => {
+    commands.getLiveries.mockResolvedValue([
+      makeLivery({ railwayCompanyId: coach.railwayCompanyId })
+    ]);
+    const user = await open();
+    await user.click(screen.getByText('Bm 235'));
+    const dialog = await screen.findByRole('dialog');
+
+    await waitFor(() => expect(dialog.querySelector('svg[data-symbol]')).not.toBeNull());
+    expect(within(dialog).queryByLabelText(m.prototypes_preview_livery())).toBeNull();
   });
 
   it('offers the families that the company has in the category', async () => {

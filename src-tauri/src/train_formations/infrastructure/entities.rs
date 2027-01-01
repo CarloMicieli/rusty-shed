@@ -83,6 +83,7 @@ pub struct FormationElementDetailRow {
     pub assigned_railway_model_id: Option<String>,
     pub assigned_series_code: Option<String>,
     pub assigned_road_number: Option<String>,
+    pub assigned_livery_id: Option<LiveryId>,
     pub assigned_livery: Option<String>,
     pub assigned_epoch: Option<String>,
 }

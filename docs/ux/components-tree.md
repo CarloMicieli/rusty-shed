@@ -209,9 +209,9 @@ inventory tabs and dialogs and the purchase history are shared, under
   - **Children:**
     - **PageHeader**, **SearchableSelect**, **FilterChip**
     - **LibraryTable**  
-      _Summary:_ The prototypes or the liveries, to edit or delete.
+      _Summary:_ The prototypes, each with a **SymbolImage**, or the liveries, to edit or delete.
     - **PrototypeFormDrawer**  
-      _Summary:_ Creates or edits a prototype.
+      _Summary:_ Creates or edits a prototype, with a **PrototypePreview** of its symbol in the liveries of the company.
     - **LiveryFormDrawer**  
       _Summary:_ Creates or renames a livery.  
       _(The table and the drawers are under the prototypes feature.)_
@@ -243,7 +243,7 @@ inventory tabs and dialogs and the purchase history are shared, under
   - **Summary:** Shows one train, vehicle by vehicle, with the models assigned to it and its notes.
   - **Children:**
     - **TrainStrip**  
-      _Summary:_ A picture of the train; vehicles without a model are outlines.
+      _Summary:_ A picture of the train, with a **RollingStockSymbol** for each vehicle; the ones without a model are outlines.
     - **VehicleList**  
       _Summary:_ The vehicles in order, to move, assign or remove.
     - **AddVehicleDrawer**  

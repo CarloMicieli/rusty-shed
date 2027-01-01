@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { DepotVehicle } from '#lib/features/depot/utils/depot-vehicles.ts';
 import {
   candidateGroups,
+  elementLivery,
   formationMatches,
   moveItem,
   nextEmptyPlace,
@@ -15,6 +16,7 @@ import {
   makeCategory,
   makeDetail,
   makeElement,
+  noDetails,
   makePrototype,
   makeSummary
 } from '../fixtures';
@@ -35,6 +37,21 @@ const vehicle = (title: string, group: DepotVehicle['group'] = 'locomotives'): D
   productCode: '60001',
   dccAddress: null,
   control: null
+});
+
+describe('elementLivery', () => {
+  it('prefers the livery of the model to the one of the real vehicle', () => {
+    const details = { ...noDetails, livery_id: 'trn:livery:fs-castano' };
+    const model = (livery_id: string | null) =>
+      ({ livery_id }) as ReturnType<typeof makeElement>['assigned_vehicle'];
+
+    expect(elementLivery(makeElement({ details, assigned_vehicle: model('mine') }))).toBe('mine');
+    expect(elementLivery(makeElement({ details, assigned_vehicle: model(null) }))).toBe(
+      'trn:livery:fs-castano'
+    );
+    expect(elementLivery(makeElement({ details }))).toBe('trn:livery:fs-castano');
+    expect(elementLivery(makeElement())).toBeNull();
+  });
 });
 
 describe('candidateGroups', () => {

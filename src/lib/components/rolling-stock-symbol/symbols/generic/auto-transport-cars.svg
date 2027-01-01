@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 60" data-length="220">
+  <g class="drawing" transform="translate(30)">
+    <path fill="#8b9198" d="M0 46.5h5v2.5h-5zM215 46.5h5v2.5h-5z" />
+    <path class="shell" fill="#8b9198" d="M4 31h212v2h-212zM4 45h212v2.6h-212z" />
+    <path fill="#8b9198" d="M5 20h2v26h-2zM57 20h2v26h-2zM109 20h2v26h-2zM161 20h2v26h-2zM213 20h2v26h-2z" />
+    <path fill="#8b9198" d="M4 47h212v2.6h-212z" />
+    <path fill="#8b9198" d="M26 49.6h16v1.4h-16zM102 49.6h16v1.4h-16zM178 49.6h16v1.4h-16z" />
+    <path fill="#8b9198" d="M29.2 53.2a4.8 4.8 0 1 0 9.6 0a4.8 4.8 0 1 0 -9.6 0zM105.2 53.2a4.8 4.8 0 1 0 9.6 0a4.8 4.8 0 1 0 -9.6 0zM181.2 53.2a4.8 4.8 0 1 0 9.6 0a4.8 4.8 0 1 0 -9.6 0z" />
+    <path fill="#ffffff66" d="M32 53.2a2 2 0 1 0 4 0a2 2 0 1 0 -4 0zM108 53.2a2 2 0 1 0 4 0a2 2 0 1 0 -4 0zM184 53.2a2 2 0 1 0 4 0a2 2 0 1 0 -4 0z" />
+  </g>
+  <path class="outline" fill="none" transform="translate(30)" d="M0 46.5h5v2.5h-5zM215 46.5h5v2.5h-5zM4 31h212v2h-212zM4 45h212v2.6h-212zM5 20h2v26h-2zM57 20h2v26h-2zM109 20h2v26h-2zM161 20h2v26h-2zM213 20h2v26h-2zM4 47h212v2.6h-212zM29.2 53.2a4.8 4.8 0 1 0 9.6 0a4.8 4.8 0 1 0 -9.6 0zM105.2 53.2a4.8 4.8 0 1 0 9.6 0a4.8 4.8 0 1 0 -9.6 0zM181.2 53.2a4.8 4.8 0 1 0 9.6 0a4.8 4.8 0 1 0 -9.6 0z" />
+</svg>

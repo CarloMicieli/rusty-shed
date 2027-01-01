@@ -75,6 +75,7 @@ const ELEMENT_DETAIL_COLUMNS: &str = r#"SELECT
                    v.railway_model_id AS assigned_railway_model_id,
                    v.series_code AS assigned_series_code,
                    v.road_number AS assigned_road_number,
+                   v.livery_id AS assigned_livery_id,
                    v.livery AS assigned_livery,
                    rm.epoch AS assigned_epoch"#;
 
@@ -2417,6 +2418,37 @@ mod tests {
             vehicle.map(|vehicle| &vehicle.comparison),
             Some(&candidates[0].comparison)
         );
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_return_the_livery_of_the_assigned_vehicle(pool: SqlitePool) {
+        insert_test_companies(&pool).await;
+        insert_prototype(&pool, "coach", "PASSENGER_CAR").await;
+        insert_owned_stock_for_prototype(&pool, "ors", "rs", "coach").await;
+        sqlx::raw_sql(
+            "INSERT INTO liveries (id, railway_company_id, code)
+             VALUES ('trn:livery:green', 'trn:railway-company:fs', 'green');
+             INSERT INTO livery_translations (livery_id, language_code, name)
+             VALUES ('trn:livery:green', 'en', 'Green');
+             UPDATE rolling_stocks SET livery_id = 'trn:livery:green';",
+        )
+        .execute(&pool)
+        .await
+        .expect("give the vehicle a livery");
+
+        let mut uow = SqliteUnitOfWork::new(&pool).await.expect("create uow");
+        let mut repo = SqlxTrainFormationRepository::new(&mut uow.tx);
+        save_formation_of(&mut repo, &["coach"]).await;
+        let view = assign(&mut repo, "el-0", Some("ors"))
+            .await
+            .expect("assign");
+
+        let vehicle = view.assigned_vehicle.expect("vehicle");
+        assert_eq!(
+            vehicle.livery_id,
+            Some(LiveryId::new_from_parts(&["green"]))
+        );
+        assert_eq!(vehicle.livery.as_deref(), Some("Green"));
     }
 
     #[sqlx::test(migrations = "./migrations")]
