@@ -62,6 +62,9 @@ vi.mock('#lib/platform.ts', () => ({ isMobilePlatform: mockIsMobilePlatform }));
 vi.mock('#lib/features/settings/components/library/LibrarySection.svelte', () => ({
   default: function LibrarySectionStub() {}
 }));
+vi.mock('#lib/features/settings/components/AboutSection.svelte', () => ({
+  default: function AboutSectionStub() {}
+}));
 vi.mock('#lib/features/backup/export/components/ExportArchiveSection.svelte', () => ({
   default: function ExportArchiveSectionStub() {}
 }));
@@ -127,7 +130,8 @@ describe('routes/settings/+page.svelte', () => {
     expect(screen.getAllByRole('tab').map((tab) => tab.textContent?.trim())).toEqual([
       'settings_tab_preferences',
       'settings_library_title',
-      'settings_tab_backup'
+      'settings_tab_backup',
+      'settings_tab_about'
     ]);
   });
 
