@@ -9,6 +9,7 @@ import {
   sparePartsInYear,
   spentInYear,
   toBudgetYear,
+  yearChoices,
   yearTotal
 } from '#lib/features/budget/utils/budget-year.ts';
 import { makeBootstrap, makeConfig, makeRecord } from './fixtures';
@@ -108,5 +109,21 @@ describe('budget-year', () => {
   it('names the months in the language of the app', () => {
     expect(monthNames('en-US')[0]).toBe('January');
     expect(monthNames('it-IT')[11]).toBe('Dicembre');
+  });
+});
+
+describe('yearChoices', () => {
+  const recent = [2027, 2026, 2025, 2024, 2023, 2022];
+
+  it('always has the last six years, with or without purchases', () => {
+    expect(yearChoices(2027, [])).toEqual({ recent, older: [] });
+    expect(yearChoices(2027, [2022, 2025, 2027])).toEqual({ recent, older: [] });
+  });
+
+  it('keeps the older years with purchases apart, newest first', () => {
+    expect(yearChoices(2027, [2005, 2027, 2021, 2015])).toEqual({
+      recent,
+      older: [2021, 2015, 2005]
+    });
   });
 });

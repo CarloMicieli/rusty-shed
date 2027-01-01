@@ -635,6 +635,7 @@
   "budget_extra_save_button": "Ajouter",
   "budget_extra_saved_toast": "Budget supplémentaire ajouté",
   "budget_history_year_label": "Année",
+  "budget_older_years": "Années antérieures",
   "budget_loading": "Chargement des données du budget...",
   "budget_error_load": "Impossible de charger les données du budget",
   "budget_error_retry": "Réessayer",

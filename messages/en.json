@@ -650,6 +650,7 @@
   "budget_extra_save_button": "Add",
   "budget_extra_saved_toast": "Extra budget added",
   "budget_history_year_label": "Year",
+  "budget_older_years": "Older years",
   "budget_loading": "Loading budget data...",
   "budget_error_load": "Failed to load budget data",
   "budget_error_retry": "Retry",
