@@ -70,7 +70,7 @@ jobs:
 
       - name: 🦀 Upgrade dependencies
         if: steps.schedule.outputs.run == 'true'
-        run: cargo upgrade --pinned --recursive=false --exclude specta --exclude specta-typescript --exclude tauri-specta # Updates Cargo.toml only
+        run: cargo upgrade --pinned --recursive=false # Updates Cargo.toml only
         working-directory: src-tauri
 
       - name: 🦀 Update Cargo.lock
