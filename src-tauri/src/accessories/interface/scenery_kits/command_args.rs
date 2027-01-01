@@ -2,8 +2,8 @@ use crate::accessories::application::scenery_kits::{
     NewSceneryInventoryInput, SceneryPurchaseInput,
 };
 use crate::accessories::domain::scenery_kits::{
-    SceneryId, SceneryInventoryId, SceneryProductDetails, SceneryPurchaseId, SceneryScale,
-    SceneryTranslation,
+    SceneryCategory, SceneryId, SceneryInventoryId, SceneryProductDetails, SceneryPurchaseId,
+    SceneryScale, SceneryTranslation,
 };
 use crate::catalog::domain::manufacturer::ManufacturerId;
 use crate::catalog::domain::railway_model::DeliveryDate;
@@ -46,6 +46,7 @@ pub struct SetSceneryItemQuantityArgs {
 pub struct SceneryProductArgs {
     pub manufacturer_id: ManufacturerId,
     pub product_code: String,
+    pub category: Option<SceneryCategory>,
     /// A model scale, or `NEUTRAL` for products that fit every scale.
     pub scale: SceneryScale,
     /// Size in millimetres.
@@ -95,6 +96,7 @@ impl From<SceneryProductArgs> for SceneryProductDetails {
         Self {
             manufacturer_id: args.manufacturer_id,
             product_code: args.product_code,
+            category: args.category,
             scale: args.scale,
             length_mm: args.length_mm,
             width_mm: args.width_mm,

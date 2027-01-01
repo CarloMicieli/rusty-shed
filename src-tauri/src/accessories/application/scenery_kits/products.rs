@@ -151,6 +151,7 @@ mod tests {
         SceneryProductDetails {
             manufacturer_id: ManufacturerId::new_from_parts(&["faller"]),
             product_code: code.to_string(),
+            category: None,
             scale: SceneryScale::NEUTRAL,
             length_mm: None,
             width_mm: None,

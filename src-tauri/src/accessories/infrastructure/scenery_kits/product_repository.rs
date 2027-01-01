@@ -5,7 +5,7 @@ use super::inventory_repository::SqliteSceneryInventoryRepository;
 use super::search_index::rebuild_scenery_search_index;
 use crate::accessories::domain::scenery_kits::views::SceneryProductView;
 use crate::accessories::domain::scenery_kits::{
-    SceneryId, SceneryInventoryRepository, SceneryInventoryUowExt, SceneryProduct,
+    SceneryCategory, SceneryId, SceneryInventoryRepository, SceneryInventoryUowExt, SceneryProduct,
     SceneryProductRepository,
 };
 use crate::catalog::domain::manufacturer::ManufacturerId;
@@ -54,7 +54,7 @@ impl<'conn> SqliteSceneryProductRepository<'conn> {
 impl SceneryProductRepository for SqliteSceneryProductRepository<'_> {
     async fn find_by_id(&mut self, id: &SceneryId) -> Result<Option<SceneryProduct>, DomainError> {
         let row: Option<ProductRow> = sqlx::query_as(
-            "SELECT id, manufacturer_id, product_code, scale, length_mm, width_mm, height_mm, \
+            "SELECT id, manufacturer_id, product_code, category, scale, length_mm, width_mm, height_mm, \
                     delivery_date \
              FROM scenery_products WHERE id = ?1",
         )
@@ -92,8 +92,9 @@ impl SceneryProductRepository for SqliteSceneryProductRepository<'_> {
     async fn insert(&mut self, product: &SceneryProduct) -> Result<(), DomainError> {
         sqlx::query(
             "INSERT INTO scenery_products \
-             (id, manufacturer_id, product_code, scale, length_mm, width_mm, height_mm, delivery_date) \
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+             (id, manufacturer_id, product_code, scale, length_mm, width_mm, height_mm, delivery_date, \
+              category) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
         )
         .bind(&product.id)
         .bind(product.manufacturer_id.as_ref())
@@ -104,6 +105,7 @@ impl SceneryProductRepository for SqliteSceneryProductRepository<'_> {
         .bind(product.height_mm)
         // As text: the sqlx encoding of `DeliveryDate` cannot be parsed again
         .bind(product.delivery_date.as_ref().map(ToString::to_string))
+        .bind(product.category.map(SceneryCategory::as_code))
         .execute(&mut *self.executor)
         .await?;
         self.save_translations(product).await
@@ -113,7 +115,7 @@ impl SceneryProductRepository for SqliteSceneryProductRepository<'_> {
         let updated = sqlx::query(
             "UPDATE scenery_products \
              SET manufacturer_id = ?2, product_code = ?3, scale = ?4, length_mm = ?5, \
-                 width_mm = ?6, height_mm = ?7, delivery_date = ?8, \
+                 width_mm = ?6, height_mm = ?7, delivery_date = ?8, category = ?9, \
                  updated_at = CURRENT_TIMESTAMP, version = version + 1 \
              WHERE id = ?1",
         )
@@ -125,6 +127,7 @@ impl SceneryProductRepository for SqliteSceneryProductRepository<'_> {
         .bind(product.width_mm)
         .bind(product.height_mm)
         .bind(product.delivery_date.as_ref().map(ToString::to_string))
+        .bind(product.category.map(SceneryCategory::as_code))
         .execute(&mut *self.executor)
         .await?
         .rows_affected();
@@ -244,6 +247,7 @@ mod tests {
             id: id(STATION),
             manufacturer_id: manufacturer("trn:manufacturer:faller"),
             product_code: "110113".to_string(),
+            category: Some(SceneryCategory::Stations),
             scale: SceneryScale::Scale(Scale::H0),
             length_mm: Some(360),
             width_mm: Some(150),
@@ -261,6 +265,7 @@ mod tests {
             id: id(value),
             manufacturer_id: manufacturer("trn:manufacturer:auhagen"),
             product_code: "11335".to_string(),
+            category: None,
             scale: SceneryScale::NEUTRAL,
             length_mm: None,
             width_mm: Some(70),
@@ -360,6 +365,8 @@ mod tests {
         let view = &views[1];
         assert_eq!(view.manufacturer_id, expected.manufacturer_id);
         assert_eq!(view.product_code, expected.product_code);
+        assert_eq!(view.category, expected.category);
+        assert_eq!(views[2].category, None);
         assert_eq!(view.scale, expected.scale);
         assert_eq!(view.length_mm, expected.length_mm);
         assert_eq!(view.width_mm, expected.width_mm);

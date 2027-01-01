@@ -9,7 +9,9 @@ import type {
 } from '#lib/bindings.ts';
 import { InventoryState } from '#lib/features/accessories/index.ts';
 import type { NormalizedError, SafeResult } from '#lib/shared/domain/index.ts';
+import { FacetFilters } from '#lib/state/facet-filters.svelte.ts';
 import * as service from './services/SceneryInventoryService';
+import { SCENERY_FACETS } from './utils/scenery-categories';
 
 const SEARCH_DELAY = 200;
 
@@ -28,8 +30,15 @@ export class SceneryInventoryState extends InventoryState<
   /** The product whose details are open, if any */
   shownProductId = $state<string | null>(null);
 
+  readonly filters = new FacetFilters<SceneryInventoryItemView>(
+    () => this.inventory?.items ?? [],
+    SCENERY_FACETS
+  );
+  /** What the search and the filters leave */
   readonly items: SceneryInventoryItemView[] = $derived(
-    (this.inventory?.items ?? []).filter((item) => this.#found?.includes(item.product.id) ?? true)
+    (this.inventory?.items ?? []).filter(
+      (item) => (this.#found?.includes(item.product.id) ?? true) && this.filters.matches(item)
+    )
   );
   readonly shownItem: SceneryInventoryItemView | undefined = $derived(
     this.inventory?.items.find((item) => item.product.id === this.shownProductId)
@@ -52,6 +61,16 @@ export class SceneryInventoryState extends InventoryState<
   set query(text: string) {
     this.#query = text;
     this.#search(SEARCH_DELAY);
+  }
+
+  /** Whether the search or a filter is in use */
+  get hasActiveFilters(): boolean {
+    return this.#query.trim() !== '' || this.filters.isActive;
+  }
+
+  clearFilters(): void {
+    this.query = '';
+    this.filters.clear();
   }
 
   /** Why the last search failed; the products stay as they were */
@@ -120,6 +139,7 @@ export class SceneryInventoryState extends InventoryState<
   protected override resetView(): void {
     this.shownProductId = null;
     this.#query = '';
+    this.filters.clear();
   }
 
   /** Only the answer to the last search counts */

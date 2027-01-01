@@ -1,6 +1,12 @@
 import { currencySchema, MAX_COUNT, purchaseDateSchema } from './common';
 import { z } from 'zod';
-import type { Language, SceneryProduct, SceneryProductArgs, SceneryScale } from '#lib/bindings.ts';
+import type {
+  Language,
+  SceneryCategory,
+  SceneryProduct,
+  SceneryProductArgs,
+  SceneryScale
+} from '#lib/bindings.ts';
 import * as m from '#lib/paraglide/messages.js';
 import { SCALES } from '#lib/utils/enum-options.ts';
 
@@ -31,6 +37,8 @@ export function sceneryProductSchema(shownLanguage: Language) {
   return z.object({
     manufacturerId: z.string().min(1, m.track_product_validation_manufacturer()),
     productCode: z.string().regex(/\S/, m.track_product_validation_code()),
+    /** Blank without one */
+    category: z.string().default(''),
     scale: z.string().refine((scale) => SCENERY_SCALES.includes(scale as SceneryScale), {
       message: m.scenery_validation_scale()
     }),
@@ -81,6 +89,7 @@ export function sceneryProductForm(
   return {
     manufacturerId: product?.manufacturerId ?? '',
     productCode: product?.productCode ?? '',
+    category: product?.category ?? '',
     scale: product?.scale ?? favouriteScale,
     lengthMm: product?.lengthMm ?? null,
     widthMm: product?.widthMm ?? null,
@@ -95,6 +104,7 @@ export function toSceneryProductArgs(form: SceneryProductForm): SceneryProductAr
   return {
     manufacturerId: form.manufacturerId,
     productCode: form.productCode.trim(),
+    category: (form.category || null) as SceneryCategory | null,
     scale: form.scale as SceneryScale,
     lengthMm: form.lengthMm,
     widthMm: form.widthMm,

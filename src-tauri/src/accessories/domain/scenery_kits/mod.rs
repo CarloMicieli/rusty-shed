@@ -1,4 +1,5 @@
 mod repositories;
+mod scenery_category;
 mod scenery_id;
 mod scenery_inventory;
 mod scenery_inventory_id;
@@ -11,6 +12,7 @@ pub mod views;
 pub use repositories::{
     SceneryInventoryRepository, SceneryInventoryUowExt, SceneryProductRepository,
 };
+pub use scenery_category::{SceneryCategories, SceneryCategory};
 pub use scenery_id::SceneryId;
 pub use scenery_inventory::{SceneryInventory, SceneryInventoryEvent};
 pub use scenery_inventory_id::SceneryInventoryId;
