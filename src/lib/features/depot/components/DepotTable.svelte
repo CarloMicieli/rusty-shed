@@ -6,8 +6,8 @@
   import ModelThumbnail from '#lib/components/ModelThumbnail.svelte';
   import SortHeader from '#lib/components/SortHeader.svelte';
   import * as m from '#lib/paraglide/messages.js';
+  import { vehicleKindLabel } from '#lib/utils/vehicle-kinds.ts';
   import type { DepotGroup, DepotSort, DepotSortKey, DepotVehicle } from '../utils/depot-vehicles';
-  import { groupTitle } from '../utils/group-title';
 
   interface Props {
     groups: DepotGroup[];
@@ -59,7 +59,7 @@
             colspan="7"
             class="border-b border-border px-3 pt-6 pb-2 text-left text-xl font-semibold"
           >
-            {groupTitle(group.id)}
+            {vehicleKindLabel(group.id)}
             <span class="text-base font-normal text-muted-foreground tabular-nums">
               {group.vehicles.length}
             </span>

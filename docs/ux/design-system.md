@@ -1123,7 +1123,8 @@ Filtering is a core interaction pattern in rusty-shed. It allows users to effici
 
 **Desktop**
 
-- Use a persistent filter bar above the results: search and compact menus (status, scale, company, epoch) first, then category chips with counts.
+- Use a persistent filter bar above the results: search and compact menus (status, scale, company, epoch) first, then the badges of the selected filters, then category chips with counts and the result count. `FilterBar` has them in this order: use it on every page with filters.
+- A selected category is marked on its chip, and has no badge.
 - Do not place filters or details in a sidebar. The results take the whole width, and a row opens the page of its item.
 - Sort a table from the headers of its columns.
 - Keep filters visible while browsing results.
@@ -1144,6 +1145,7 @@ Filtering is a core interaction pattern in rusty-shed. It allows users to effici
 - Open filters using a full-height bottom sheet or full-screen view.
 - Use bottom sheets for short filter configurations and full-screen presentation for complex configurations.
 - Keep active filter chips visible on the results page.
+- Keep the category chips on the page too, in one row that scrolls sideways, and out of the sheet.
 
 The system must preserve one shared visual vocabulary: the same steampunk tokens, panel treatment, and typography are reused across devices, while the filter shell adapts to the available space and input method.
 

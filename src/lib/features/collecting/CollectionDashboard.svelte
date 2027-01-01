@@ -1,38 +1,29 @@
 <script lang="ts">
-  import Eraser from '@lucide/svelte/icons/eraser';
   import Plus from '@lucide/svelte/icons/plus';
   import TrainFront from '@lucide/svelte/icons/train-front';
   import X from '@lucide/svelte/icons/x';
   import LayoutGrid from '@lucide/svelte/icons/layout-grid';
   import Rows3 from '@lucide/svelte/icons/rows-3';
-  import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
   import * as m from '#lib/paraglide/messages.js';
   import { onMount } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
   import { goto } from '$app/navigation';
   import { getCollectionContext, availableScales } from './CollectionState.svelte';
   import type { StatusFilter } from './CollectionState.svelte';
-  import { Button, Badge, Input } from '#lib/components/index.ts';
+  import { Button } from '#lib/components/index.ts';
   import HeaderAction from '#lib/components/HeaderAction.svelte';
   import PageHeader from '#lib/components/PageHeader.svelte';
 
   const collectionService = getCollectionContext();
 
-  import type { Category, CollectionItemView } from '#lib/bindings.ts';
-  import { categoryLabel } from '#lib/utils/enum-options.ts';
+  import type { CollectionItemView } from '#lib/bindings.ts';
 
   import { RailwayModelPreviewCard } from '#lib/features/catalog/index.ts';
   import VirtualGrid from '#lib/components/VirtualGrid.svelte';
   import { collectionItemToCardData } from './utils/cardDataMapper';
   import { showDeleteResult } from './utils/delete-message';
-  import FilterSheet from './components/FilterSheet.svelte';
-  import FilterChip from '#lib/components/FilterChip.svelte';
-  import FilterMenu from './components/FilterMenu.svelte';
-  import {
-    buildFilterGroups,
-    statusFilterLabel,
-    type FilterGroupsProps
-  } from './utils/filter-groups';
+  import FilterBar from '#lib/components/filters/FilterBar.svelte';
+  import { buildFilterGroups } from './utils/filter-groups';
   import CollectionSortMenu from './components/CollectionSortMenu.svelte';
   import CollectionTableView from './components/CollectionTableView.svelte';
   import AddCollectionItemDrawer from './components/AddCollectionItemDrawer.svelte';
@@ -43,7 +34,6 @@
 
   function useCollectionUI() {
     let showDrawer = $state(false);
-    let showFilterSheet = $state(false);
     // Until the user picks one: table where there is room for its columns
     let chosenView = $state<'grid' | 'table' | null>(null);
     const viewMode = $derived(chosenView ?? (isWide.current ? 'table' : 'grid'));
@@ -75,12 +65,6 @@
       set showDrawer(value: boolean) {
         showDrawer = value;
       },
-      get showFilterSheet() {
-        return showFilterSheet;
-      },
-      set showFilterSheet(value: boolean) {
-        showFilterSheet = value;
-      },
       get viewMode() {
         return viewMode;
       },
@@ -109,21 +93,16 @@
   // Control Panel derived values — dynamic options from live collection
   const availableScaleOptions = $derived.by(() => {
     const ids = collectionService.availableScaleIds;
-    return availableScales.filter((s) => ids.includes(s.id));
+    return availableScales.filter((s) => ids.includes(s.id) || filters.scales.has(s.id));
   });
   const availableCompanies = $derived(collectionService.availableCompanies);
   const availableCategories = $derived(collectionService.availableCategories);
   const availableEpochs = $derived(collectionService.availableEpochs);
   const hasActiveFilters = $derived(collectionService.hasActiveFilters);
-  const activeFilterCount = $derived(collectionService.activeFilterCount);
 
   onMount(() => {
     void collectionService.fetchCollection();
   });
-
-  function handleSearch(query: string) {
-    collectionService.setQuery(query);
-  }
 
   function handleToggleScale(scale: string) {
     collectionService.toggleScale(scale);
@@ -153,58 +132,24 @@
     goto(`/collection/${item.id.split(':').pop()}`);
   }
 
-  const filterProps = $derived<FilterGroupsProps>({
-    filters,
-    availableScales: availableScaleOptions,
-    availableCompanies,
-    availableCategories,
-    availableEpochs,
-    statusCounts: collectionService.statusCounts,
-    categoryCounts: collectionService.categoryCounts,
-    onToggleScale: handleToggleScale,
-    onToggleCompany: handleToggleCompany,
-    onToggleCategory: handleToggleCategory,
-    onToggleEpoch: handleToggleEpoch,
-    onToggleStatus: handleToggleStatus
-  });
-  const filterGroups = $derived(buildFilterGroups(filterProps));
-  const filterMenus = $derived(filterGroups.filter((group) => group.id !== 'categories'));
-  const categoryOptions = $derived(
-    filterGroups.find((group) => group.id === 'categories')?.options ?? []
+  const filterGroups = $derived(
+    buildFilterGroups({
+      filters,
+      availableScales: availableScaleOptions,
+      availableCompanies,
+      availableCategories,
+      availableEpochs,
+      statusCounts: collectionService.statusCounts,
+      categoryCounts: collectionService.categoryCounts,
+      onToggleScale: handleToggleScale,
+      onToggleCompany: handleToggleCompany,
+      onToggleCategory: handleToggleCategory,
+      onToggleEpoch: handleToggleEpoch,
+      onToggleStatus: handleToggleStatus
+    })
   );
-
-  const activeFilters = $derived([
-    ...[...filters.statuses].map((status) => ({
-      key: `status-${status}`,
-      label: statusFilterLabel(status),
-      remove: () => collectionService.toggleStatus(status)
-    })),
-    ...[...filters.scales].map((scale) => ({
-      key: `scale-${scale}`,
-      label: availableScales.find((s) => s.id === scale)?.display ?? scale,
-      remove: () => collectionService.toggleScale(scale)
-    })),
-    ...[...filters.epochs].map((epoch) => ({
-      key: `epoch-${epoch}`,
-      label: `${m.depot_era()} ${epoch}`,
-      remove: () => collectionService.toggleEpoch(epoch)
-    })),
-    ...[...filters.categories].map((category) => ({
-      key: `category-${category}`,
-      label: categoryLabel(category as Category),
-      remove: () => collectionService.toggleCategory(category)
-    })),
-    ...[...filters.companies].map((company) => ({
-      key: `company-${company}`,
-      label: company,
-      remove: () => collectionService.toggleCompany(company)
-    })),
-    ...[...filters.tags].map((tag) => ({
-      key: `tag-${tag}`,
-      label: tag,
-      remove: () => collectionService.toggleTag(tag)
-    }))
-  ]);
+  const filterMenus = $derived(filterGroups.filter((group) => group.id !== 'categories'));
+  const categories = $derived(filterGroups.find((group) => group.id === 'categories'));
 </script>
 
 {#snippet LoadingSkeleton()}
@@ -269,86 +214,29 @@
 
   <div class="space-y-4 lg:pt-6">
     {#if !isCollectionEmpty}
-      <div class="flex flex-wrap gap-2">
-        <Input
-          type="search"
-          class="h-11 min-w-0 flex-1 md:h-9 md:min-w-56"
-          aria-label={m.collection_search_placeholder()}
-          placeholder={m.collection_search_placeholder()}
-          value={filters.query}
-          oninput={(e) => handleSearch(e.currentTarget.value)}
-        />
-        <!-- Mobile: every filter lives in a bottom sheet -->
-        <Button
-          variant="outline"
-          class="h-11 md:hidden"
-          aria-haspopup="dialog"
-          aria-expanded={ui.showFilterSheet}
-          aria-label={activeFilterCount > 0
-            ? m.collection_filters_active_aria({ count: activeFilterCount })
-            : undefined}
-          onclick={() => (ui.showFilterSheet = true)}
-        >
-          <SlidersHorizontal size={18} />
-          {m.collection_filters_title()}
-          {#if activeFilterCount > 0}
-            <Badge variant="default">{activeFilterCount}</Badge>
-          {/if}
-        </Button>
-        <div class="hidden flex-wrap gap-2 md:flex">
-          {#each filterMenus as group (group.id)}
-            <FilterMenu {group} />
-          {/each}
-          {#if hasActiveFilters}
-            <Button variant="ghost" onclick={handleClear}>
-              <Eraser aria-hidden="true" />
-              {m.controlpanel_clear_all()}
-            </Button>
-          {/if}
-        </div>
-      </div>
-
-      <div class="flex items-center gap-4">
-        <div
-          role="group"
-          aria-label={m.controlpanel_section_categories()}
-          class="hidden flex-wrap gap-2 md:flex"
-        >
-          {#each categoryOptions as option (option.value)}
-            <FilterChip {option} />
-          {/each}
-        </div>
-        <p class="text-sm whitespace-nowrap text-muted-foreground md:ml-auto" aria-live="polite">
-          {m.collection_result_count({ count: filteredItems.length })}
-        </p>
-        <CollectionSortMenu
-          sort={collectionService.sort}
-          onSort={collectionService.sortBy}
-          onReverse={collectionService.reverseSort}
-        />
-        <div class="ml-auto flex gap-1 rounded-lg border border-border p-0.5 md:ml-0">
-          {@render ViewButton('grid', m.view_grid(), LayoutGrid)}
-          {@render ViewButton('table', m.view_table(), Rows3)}
-        </div>
-      </div>
-
-      {#if activeFilters.length > 0}
-        <div class="flex flex-wrap gap-2">
-          {#each activeFilters as filter (filter.key)}
-            <Badge variant="default" class="gap-1.5 pr-1 pl-2.5 text-xs">
-              {filter.label}
-              <button
-                type="button"
-                onclick={filter.remove}
-                class="cursor-pointer rounded-sm p-0.5 transition-colors hover:bg-background/20"
-                aria-label={m.collection_remove_filter({ filter: filter.label })}
-              >
-                <X size={14} />
-              </button>
-            </Badge>
-          {/each}
-        </div>
-      {/if}
+      <FilterBar
+        bind:query={() => filters.query, collectionService.setQuery}
+        searchLabel={m.collection_search_placeholder()}
+        groups={filterMenus}
+        {hasActiveFilters}
+        activeCount={collectionService.activeFilterCount}
+        resultCount={filteredItems.length}
+        onClear={handleClear}
+        {categories}
+        countLabel={m.collection_result_count({ count: filteredItems.length })}
+      >
+        {#snippet controls()}
+          <CollectionSortMenu
+            sort={collectionService.sort}
+            onSort={collectionService.sortBy}
+            onReverse={collectionService.reverseSort}
+          />
+          <div class="flex gap-1 rounded-lg border border-border p-0.5">
+            {@render ViewButton('grid', m.view_grid(), LayoutGrid)}
+            {@render ViewButton('table', m.view_table(), Rows3)}
+          </div>
+        {/snippet}
+      </FilterBar>
     {/if}
 
     {#if isLoading && visibleItems.length === 0}
@@ -396,14 +284,6 @@
     {/if}
   </div>
 </div>
-
-<FilterSheet
-  bind:open={ui.showFilterSheet}
-  {...filterProps}
-  {hasActiveFilters}
-  resultCount={filteredItems.length}
-  onClear={handleClear}
-/>
 
 <AddCollectionItemDrawer open={ui.showDrawer} onClose={ui.closeDrawer} onSuccess={ui.closeDrawer} />
 

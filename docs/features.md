@@ -72,6 +72,7 @@ work done on them, the trains you run and what you spend. This page lists what t
 
 - See the DCC address of every digital vehicle, with a warning when two share the same one.
 - Find the vehicles that are ready for a decoder, or that still need an address.
+- Search them, and filter by category, prototype, scale, railway company and epoch.
 - Keep a stock of decoders with their purchases, and see how many are available or installed.
 - Install a decoder in a vehicle, or remove it and put it back in the stock.
 
@@ -110,6 +111,7 @@ work done on them, the trains you run and what you spend. This page lists what t
 ### Prototypes and liveries
 
 - Browse the real vehicles behind your models, and the liveries of each railway company.
+- Filter the prototypes by company, category and subcategory.
 - Add your own to those that come with the app.
 - Describe a real vehicle once, and share it between all its models.
 

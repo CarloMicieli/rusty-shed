@@ -1,32 +1,35 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import { SvelteSet } from 'svelte/reactivity';
-import FilterSheet from '#lib/features/collecting/components/FilterSheet.svelte';
+import FilterSheet from '#lib/components/filters/FilterSheet.svelte';
+import { buildFilterGroups } from '#lib/features/collecting/utils/filter-groups.ts';
 
 function makeProps(hasActiveFilters = true) {
   return {
     open: true,
-    filters: {
-      query: '',
-      scale: null,
-      scales: new SvelteSet(['H0']),
-      companies: new SvelteSet<string>(),
-      categories: new SvelteSet<string>(),
-      epochs: new SvelteSet<string>(),
-      tags: new SvelteSet<string>(),
-      statuses: new SvelteSet(['active' as const])
-    },
-    availableScales: [
-      { id: 'H0', display: 'H0 (1:87)' },
-      { id: 'N', display: 'N (1:160)' }
-    ],
-    availableCompanies: [],
-    availableCategories: [],
-    availableEpochs: [],
+    title: 'Filters',
+    groups: buildFilterGroups({
+      filters: {
+        query: '',
+        scale: null,
+        scales: new SvelteSet(['H0']),
+        companies: new SvelteSet<string>(),
+        categories: new SvelteSet<string>(),
+        epochs: new SvelteSet<string>(),
+        tags: new SvelteSet<string>(),
+        statuses: new SvelteSet(['active' as const])
+      },
+      availableScales: [
+        { id: 'H0', display: 'H0 (1:87)' },
+        { id: 'N', display: 'N (1:160)' }
+      ],
+      availableCompanies: [],
+      availableCategories: [],
+      availableEpochs: []
+    }),
     hasActiveFilters,
     resultCount: 12,
-    onClear: vi.fn(),
-    onToggleScale: vi.fn()
+    onClear: vi.fn()
   };
 }
 

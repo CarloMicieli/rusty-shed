@@ -44,6 +44,11 @@ async function choose(user: UserEvent, filter: string, option: string) {
   await user.keyboard('{Escape}');
 }
 
+const categoryChip = (name: string) =>
+  within(screen.getByRole('group', { name: 'Category' })).getByRole('button', {
+    name: new RegExp(`^${name}`)
+  });
+
 const names = () =>
   screen
     .queryAllByRole('rowheader')
@@ -78,7 +83,7 @@ describe('routes/prototypes/+page.svelte', () => {
   it('filters by text and category, and says when nothing is left', async () => {
     const user = await open();
 
-    await choose(user, 'Category', 'Passenger car');
+    await user.click(categoryChip('Passenger Cars'));
     expect(screen.queryByText('E.656')).toBeNull();
     expect(screen.getByText('Bm 235')).toBeInTheDocument();
 
@@ -86,6 +91,46 @@ describe('routes/prototypes/+page.svelte', () => {
     expect(screen.queryByRole('table')).toBeNull();
     await user.click(screen.getByRole('button', { name: m.collection_clear_filters() }));
     expect(screen.getByText('E.656')).toBeInTheDocument();
+  });
+
+  it('filters by the subcategories of the selected categories', async () => {
+    const steam = makePrototype({
+      id: 'steam',
+      seriesCode: 'Gr. 740',
+      rollingStockType: 'STEAM_LOCOMOTIVE'
+    });
+    commands.getPrototypes.mockResolvedValue([e646, coach, steam]);
+    const user = await open();
+    const offered = async () => {
+      await user.click(screen.getByRole('button', { name: /^Subcategory/ }));
+      const labels = (await screen.findAllByRole('checkbox')).map((option) =>
+        option.closest('label')?.textContent?.trim()
+      );
+      await user.keyboard('{Escape}');
+      return labels;
+    };
+    expect(await offered()).toEqual([
+      'Steam locomotive',
+      'Electric locomotive',
+      'Compartment coach'
+    ]);
+
+    await user.click(categoryChip('Locomotives'));
+    expect(await offered()).toEqual(['Steam locomotive', 'Electric locomotive']);
+    await choose(user, 'Subcategory', 'Steam locomotive');
+    expect(names()).toEqual(['Gr. 740']);
+    expect(screen.getByText('Prototypes: 1')).toBeInTheDocument();
+    // The chip tells how many there are in the whole category
+    expect(categoryChip('Locomotives')).toHaveTextContent(/2$/);
+
+    // Steam locomotives are not among the coaches, so that choice doesn't count
+    await user.click(categoryChip('Locomotives'));
+    await user.click(categoryChip('Passenger Cars'));
+    expect(names()).toEqual(['Bm 235']);
+
+    await user.click(screen.getByRole('button', { name: 'Clear all' }));
+    expect(names()).toHaveLength(3);
+    expect(categoryChip('Passenger Cars')).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('filters by several companies, and keeps them in the other tab', async () => {
@@ -107,7 +152,8 @@ describe('routes/prototypes/+page.svelte', () => {
 
     await user.click(screen.getByRole('tab', { name: m.prototypes_tab_liveries() }));
     expect(await screen.findByText(m.liveries_no_results())).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^Category/ })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Category' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Subcategory' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Clear all' }));
     expect(screen.getByText(livery.name)).toBeInTheDocument();
   });

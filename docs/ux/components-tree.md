@@ -205,9 +205,9 @@ inventory tabs and dialogs and the purchase history are shared, under
 
 - **Prototypes Page**
   - **Location:** src/routes/prototypes/+page.svelte
-  - **Summary:** Lists the prototypes and the liveries of the railway companies in two tabs, with search and filters by company and category.
+  - **Summary:** Lists the prototypes and the liveries of the railway companies in two tabs, with search and filters by company, category and subcategory.
   - **Children:**
-    - **PageHeader**, **SearchableSelect**, **FilterChip**
+    - **PageHeader**, **SearchableSelect**, **FilterBar**
     - **LibraryTable**  
       _Summary:_ The prototypes or the liveries, to edit or delete.
     - **PrototypeFormDrawer**  
@@ -360,11 +360,13 @@ Both pages log services through the **LogMaintenanceDrawer** of the root layout.
   - **Location:** src/routes/depot/+page.svelte
   - **Summary:** Lists every vehicle the user has at home, grouped by kind, with search, filters and sorting. Rows open the vehicle in the collection.
   - **Children:**
-    - **FilterChip**
+    - **FilterBar**  
+      _Location:_ src/lib/components/filters/FilterBar.svelte  
+      _Summary:_ Search, filter menus, badges of the selected filters, and the categories as **FilterChip**s with the result count, in this order. Shared by the collection, the depot, the digital roster, the prototypes and the publications.
     - **DepotTable**
     - **AddCollectionItemDrawer**
     - **EmptyState**  
-      _(DepotTable is under the depot feature; the drawer comes from the collection, and the filter chips are shared.)_
+      _(DepotTable is under the depot feature; the drawer comes from the collection, and the filter bar is shared.)_
 
 ---
 
@@ -410,6 +412,7 @@ Both pages log services through the **LogMaintenanceDrawer** of the root layout.
     - **CollectionDashboard**  
       _Location:_ src/lib/features/collecting/CollectionDashboard.svelte  
       _Summary:_ Search, filters and sorting, above a grid of cards or a table. A card or a row opens the model.
+      - **FilterBar**
       - **CollectionSortMenu**
       - **CollectionTableView**  
         _(The headers that sort are the shared **SortHeader**, also used by the depot.)_

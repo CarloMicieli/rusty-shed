@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import Plus from '@lucide/svelte/icons/plus';
-  import type { LiveryView, PrototypeView } from '#lib/bindings.ts';
+  import type { LiveryView, PrototypeView, RollingStockCategory } from '#lib/bindings.ts';
   import { Button, HeaderAction, PageHeader, Skeleton } from '#lib/components/index.ts';
   import FilterBar from '#lib/components/filters/FilterBar.svelte';
   import { getCategoryOptions, getSubcategoryOptions } from '#lib/utils/vehicle-options.ts';
@@ -14,8 +14,10 @@
   import { filterLiveries, filterPrototypes, prototypeName } from '#lib/utils/prototypes.ts';
   import * as m from '#lib/paraglide/messages.js';
   import type { SafeResult } from '#lib/shared/domain/index.ts';
+  import { CategoryFilter } from '#lib/state/category-filter.svelte.ts';
   import { FacetFilters } from '#lib/state/facet-filters.svelte.ts';
   import { toaster } from '#lib/toaster.ts';
+  import { ROLLING_STOCK_CATEGORIES, rollingStockCategoryLabel } from '#lib/utils/enum-options.ts';
   import type { Sort } from '#lib/utils/sorting.ts';
 
   const prototypeLibrary = getPrototypeLibrary();
@@ -38,6 +40,12 @@
   } | null>(null);
 
   const categories = getCategoryOptions();
+  // Some types belong to more than one category, and are offered once
+  const subcategories = ROLLING_STOCK_CATEGORIES.flatMap((category) =>
+    getSubcategoryOptions(category)
+  ).filter(
+    ({ id }, index, all) => id !== '' && all.findIndex((other) => other.id === id) === index
+  );
   const all = $derived([
     ...(prototypeLibrary.prototypes ?? []),
     ...(prototypeLibrary.liveries ?? [])
@@ -55,23 +63,37 @@
       }
     ]
   );
-  const categoryFilter = new FacetFilters<PrototypeView>(
+  /** The prototypes that the category chips count */
+  const searched = $derived(
+    filterPrototypes(prototypeLibrary.prototypes ?? [], { query }).filter((item) =>
+      companyFilter.matches(item)
+    )
+  );
+  const categoryFilter = new CategoryFilter<PrototypeView, RollingStockCategory>(
     () => prototypeLibrary.prototypes ?? [],
+    () => searched,
+    {
+      values: ROLLING_STOCK_CATEGORIES,
+      valueOf: (item) => item.category,
+      label: rollingStockCategoryLabel
+    }
+  );
+  // A part of the category: only those of the selected ones are offered
+  const subcategoryFilter = new FacetFilters<PrototypeView>(
+    () => (prototypeLibrary.prototypes ?? []).filter((item) => categoryFilter.matches(item)),
     [
       {
-        id: 'categories',
-        title: m.controlpanel_section_categories,
-        valueOf: (item) => item.category,
-        label: (id) => categories.find((option) => option.id === id)?.label ?? id,
-        order: categories.map(({ id }) => id)
+        id: 'subcategories',
+        title: m.controlpanel_section_subcategories,
+        valueOf: (item) => item.rollingStockType ?? null,
+        label: (id) => subcategories.find((option) => option.id === id)?.label ?? id,
+        order: subcategories.map(({ id }) => id)
       }
     ]
   );
 
   const prototypes = $derived(
-    filterPrototypes(prototypeLibrary.prototypes ?? [], { query }).filter(
-      (item) => companyFilter.matches(item) && categoryFilter.matches(item)
-    )
+    searched.filter((item) => categoryFilter.matches(item) && subcategoryFilter.matches(item))
   );
   const liveries = $derived(
     filterLiveries(prototypeLibrary.liveries ?? [], { query }).filter((item) =>
@@ -80,13 +102,13 @@
   );
   const filterGroups = $derived(
     tab === 'prototypes'
-      ? [...companyFilter.groups, ...categoryFilter.groups]
+      ? [...companyFilter.groups, ...subcategoryFilter.groups]
       : companyFilter.groups
   );
   const hasActiveFilters = $derived(
     query.trim() !== '' ||
       companyFilter.isActive ||
-      (tab === 'prototypes' && categoryFilter.isActive)
+      (tab === 'prototypes' && (categoryFilter.isActive || subcategoryFilter.isActive))
   );
   /** For a new livery: the company that is looked at, unless there are more */
   const onlyCompanyId = $derived.by(() => {
@@ -118,6 +140,7 @@
     query = '';
     companyFilter.clear();
     categoryFilter.clear();
+    subcategoryFilter.clear();
   }
 
   async function handleDelete() {
@@ -203,6 +226,10 @@
         {hasActiveFilters}
         resultCount={tab === 'prototypes' ? prototypes.length : liveries.length}
         onClear={clearFilters}
+        categories={tab === 'prototypes' ? categoryFilter.group : undefined}
+        countLabel={tab === 'prototypes'
+          ? m.prototypes_result_count({ count: prototypes.length })
+          : m.liveries_result_count({ count: liveries.length })}
       />
 
       <TabsContent value="prototypes">

@@ -404,7 +404,9 @@ describe('CollectionState', () => {
       flushSync(() => state.toggleCategory('LOCOMOTIVES'));
       expect(state.statusCounts).toEqual({ active: 1, preordered: 1, sold: 0 });
       expect(state.categoryCounts).toEqual({ LOCOMOTIVES: 1, PASSENGER_CARS: 1 });
-      expect(state.activeFilterCount).toBe(1);
+      // The chips of the categories are always in view
+      expect(state.activeFilterCount).toBe(0);
+      expect(state.hasActiveFilters).toBe(true);
     });
 
     it('filters by company, category and epoch together', async () => {

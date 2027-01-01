@@ -203,6 +203,8 @@
               hasActiveFilters={roster.hasActiveFilters}
               resultCount={roster.resultCount}
               onClear={() => roster.clearFilters()}
+              categories={roster.categories.group}
+              countLabel={m.depot_result_count({ count: roster.resultCount })}
             />
             {#if roster.summary}
               <div class="space-y-1.5 md:ml-auto md:w-64">

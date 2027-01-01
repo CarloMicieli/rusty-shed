@@ -74,7 +74,7 @@ vi.mock('$app/navigation', () => ({ goto: mockGoto }));
 vi.mock('#lib/features/collecting/CollectionState.svelte.ts', () => ({
   getCollectionContext: () => mockCollectionState,
   setCollectionContext: vi.fn(),
-  availableScales: []
+  availableScales: [{ id: 'H0', display: 'H0 (1:87)' }]
 }));
 
 vi.mock('#lib/features/collecting/components/AddCollectionItemDrawer.svelte', () => ({
@@ -174,7 +174,7 @@ describe('routes/collection/+page.svelte', () => {
     expect(mockCollectionState.clearFilters).toHaveBeenCalledOnce();
   });
 
-  it('renders active filter chips and removes each clicked filter', async () => {
+  it('renders a badge for each active filter, apart from the categories, and removes it', async () => {
     mockCollectionState.visibleItems = [{ id: 'item-1' }];
     mockCollectionState.filteredItems = [{ id: 'item-1' }];
     mockCollectionState.hasActiveFilters = true;
@@ -183,25 +183,25 @@ describe('routes/collection/+page.svelte', () => {
     mockCollectionState.filters.companies = new Set(['Roco']);
     mockCollectionState.filters.categories = new Set(['LOCOMOTIVES']);
     mockCollectionState.filters.epochs = new Set(['VI']);
-    mockCollectionState.filters.tags = new Set(['featured']);
     mockCollectionState.filters.statuses = new Set(['sold']);
     render(CollectionPage);
 
     const removeButtons = screen.getAllByRole('button', { name: 'collection_remove_filter' });
-    expect(removeButtons).toHaveLength(6);
+    expect(removeButtons).toHaveLength(4);
 
     await fireEvent.click(removeButtons[0]);
     expect(mockCollectionState.toggleStatus).toHaveBeenCalledWith('sold');
     await fireEvent.click(removeButtons[1]);
     expect(mockCollectionState.toggleScale).toHaveBeenCalledWith('H0');
     await fireEvent.click(removeButtons[2]);
-    expect(mockCollectionState.toggleEpoch).toHaveBeenCalledWith('VI');
-    await fireEvent.click(removeButtons[3]);
-    expect(mockCollectionState.toggleCategory).toHaveBeenCalledWith('LOCOMOTIVES');
-    await fireEvent.click(removeButtons[4]);
     expect(mockCollectionState.toggleCompany).toHaveBeenCalledWith('Roco');
-    await fireEvent.click(removeButtons[5]);
-    expect(mockCollectionState.toggleTag).toHaveBeenCalledWith('featured');
+    await fireEvent.click(removeButtons[3]);
+    expect(mockCollectionState.toggleEpoch).toHaveBeenCalledWith('VI');
+
+    const category = screen.getByRole('button', { name: /locomotives/i });
+    expect(category).toHaveAttribute('aria-pressed', 'true');
+    await fireEvent.click(category);
+    expect(mockCollectionState.toggleCategory).toHaveBeenCalledWith('LOCOMOTIVES');
   });
 
   it('selects several statuses from the status menu', async () => {
@@ -249,7 +249,7 @@ describe('routes/collection/+page.svelte', () => {
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     await fireEvent.click(screen.getByRole('button', { name: 'collection_filters_title' }));
-    await screen.findByRole('dialog', { name: 'collection_filter_sheet_title' });
+    await screen.findByRole('dialog', { name: 'collection_filters_title' });
 
     await fireEvent.click(screen.getByRole('button', { name: 'FS' }));
     expect(mockCollectionState.toggleCompany).toHaveBeenCalledWith('FS');

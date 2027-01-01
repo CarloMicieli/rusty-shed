@@ -1,4 +1,11 @@
-import type { Category, Control, Currency, PowerMethod, Scale } from '#lib/bindings.ts';
+import type {
+  Category,
+  Control,
+  Currency,
+  PowerMethod,
+  RollingStockCategory,
+  Scale
+} from '#lib/bindings.ts';
 import * as m from '#lib/paraglide/messages.js';
 
 // ── Localized Sort ────────────────────────────────────────────────────────────
@@ -99,6 +106,19 @@ export function categoryLabel(cat: Category): string {
     RAILCARS: m.enum_category_railcars
   };
   return map[cat]();
+}
+
+export const ROLLING_STOCK_CATEGORIES: RollingStockCategory[] = [
+  'LOCOMOTIVE',
+  'ELECTRIC_MULTIPLE_UNIT',
+  'RAILCAR',
+  'PASSENGER_CAR',
+  'FREIGHT_CAR'
+];
+
+/** The name of the category for many vehicles, such as "Locomotives" */
+export function rollingStockCategoryLabel(category: RollingStockCategory): string {
+  return categoryLabel(`${category}S`);
 }
 
 export function categoryOptions(): { value: Category; label: string }[] {

@@ -8,11 +8,9 @@
   import { Button, PageHeader, Skeleton } from '#lib/components/index.ts';
   import EmptyState from '#lib/components/EmptyState.svelte';
   import { AddCollectionItemDrawer, getCollectionContext } from '#lib/features/collecting/index.ts';
-  import FilterChip from '#lib/components/FilterChip.svelte';
   import FilterBar from '#lib/components/filters/FilterBar.svelte';
   import { getDepotContext } from '#lib/features/depot/DepotState.svelte.ts';
   import DepotTable from '#lib/features/depot/components/DepotTable.svelte';
-  import { groupTitle } from '#lib/features/depot/utils/group-title.ts';
   import { FormationUsageState } from '#lib/state/formation-usage.svelte.ts';
   import { isOwnedItem } from '#lib/utils/collection-item.ts';
   import { getErrorMessage } from '#lib/shared/domain/index.ts';
@@ -90,29 +88,9 @@
         hasActiveFilters={depot.hasActiveFilters}
         resultCount={depot.resultCount}
         onClear={() => depot.clearFilters()}
+        categories={depot.categories.group}
+        countLabel={m.depot_result_count({ count: depot.resultCount })}
       />
-
-      <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <div
-          role="group"
-          aria-label={m.controlpanel_section_categories()}
-          class="flex flex-wrap gap-2"
-        >
-          {#each depot.groupOptions as option (option.id)}
-            <FilterChip
-              option={{
-                label: groupTitle(option.id),
-                count: option.count,
-                selected: option.selected,
-                onSelect: () => depot.toggleGroup(option.id)
-              }}
-            />
-          {/each}
-        </div>
-        <p class="text-sm whitespace-nowrap text-muted-foreground md:ml-auto" aria-live="polite">
-          {m.depot_result_count({ count: depot.resultCount })}
-        </p>
-      </div>
 
       {#if formationUsage.error}
         <p class="text-sm text-muted-foreground">{m.formations_usage_error()}</p>
