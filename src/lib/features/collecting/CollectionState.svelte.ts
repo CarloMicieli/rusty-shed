@@ -339,15 +339,6 @@ export class CollectionState {
     this.#sort = toggledSort(this.#sort, key);
   };
 
-  /** Sorts from the start of the order, which for the dates is the newest. Null removes the sort. */
-  sortBy = (key: CollectionSortKey | null) => {
-    this.#sort = key && { key, descending: key === 'addedDate' };
-  };
-
-  reverseSort = () => {
-    if (this.#sort) this.#sort = { ...this.#sort, descending: !this.#sort.descending };
-  };
-
   setQuery = (query: string) => {
     this.#filters.query = query;
   };
