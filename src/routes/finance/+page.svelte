@@ -5,6 +5,7 @@
   import type { ExtraBudgetDto } from '#lib/bindings.ts';
   import { Button, EmptyState, HeaderAction, PageHeader, Skeleton } from '#lib/components/index.ts';
   import * as AlertDialog from '#lib/components/ui/alert-dialog/index.ts';
+  import * as Select from '#lib/components/ui/select/index.ts';
   import { BudgetYearState } from '#lib/features/budget/BudgetYearState.svelte.ts';
   import BudgetDrawer from '#lib/features/budget/components/BudgetDrawer.svelte';
   import BudgetTotalCard from '#lib/features/budget/components/BudgetTotalCard.svelte';
@@ -34,6 +35,17 @@
   const currentYear = now.getFullYear();
   const budget = new BudgetYearState(currentYear);
   const years = $derived(yearChoices(currentYear, budget.spendingYears));
+  /** The open year when it is one of the older ones, which have no button */
+  const olderYear = $derived(
+    budget.year < years.recent[years.recent.length - 1] ? budget.year : null
+  );
+
+  const yearClass =
+    'h-11 shrink-0 cursor-pointer rounded-md border px-3 text-sm tabular-nums transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-9';
+  const yearStateClass = (isActive: boolean) =>
+    isActive
+      ? 'border-primary bg-primary/15 font-medium text-foreground'
+      : 'border-border text-muted-foreground hover:text-foreground';
 
   let budgetDrawerOpen = $state(false);
   let extraDrawerOpen = $state(false);
@@ -89,27 +101,49 @@
 
   <div class="space-y-4 lg:pt-6">
     {#if hasBudget || budget.year !== currentYear || budget.spendingYears.some((year) => year !== currentYear)}
-      <div
-        role="group"
-        aria-label={m.budget_history_year_label()}
-        class="flex gap-2 overflow-x-auto p-0.5 md:flex-wrap"
-      >
-        {#each years as year (year)}
-          {const active = $derived(year === budget.year)}
-          <button
-            type="button"
-            aria-pressed={active}
-            onclick={() => void budget.load(year)}
-            class={[
-              'flex h-11 shrink-0 cursor-pointer items-center rounded-md border px-3 text-sm tabular-nums transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-9',
-              active
-                ? 'border-primary bg-primary/15 font-medium text-foreground'
-                : 'border-border text-muted-foreground hover:text-foreground'
-            ]}
+      <div role="group" aria-label={m.budget_history_year_label()} class="flex items-center gap-2">
+        <!-- Only the buttons scroll on a narrow screen: the older years stay in sight -->
+        <div class="flex min-w-0 gap-2 overflow-x-auto p-0.5">
+          {#each years.recent as year (year)}
+            {const active = $derived(year === budget.year)}
+            <button
+              type="button"
+              aria-pressed={active}
+              onclick={() => void budget.load(year)}
+              class={['flex items-center', yearClass, yearStateClass(active)]}
+            >
+              {year}
+            </button>
+          {/each}
+        </div>
+        {#if years.older.length > 0}
+          <Select.Root
+            type="single"
+            bind:value={
+              () => olderYear?.toString() ?? '', (year) => year && void budget.load(Number(year))
+            }
           >
-            {year}
-          </button>
-        {/each}
+            <Select.Trigger
+              aria-label={m.budget_older_years()}
+              class={[
+                yearClass,
+                'data-[size=default]:h-11 md:data-[size=default]:h-9',
+                yearStateClass(olderYear !== null),
+                // The select has a background of its own in the dark theme
+                olderYear === null
+                  ? 'dark:bg-transparent dark:hover:bg-transparent'
+                  : 'dark:bg-primary/15 dark:hover:bg-primary/15'
+              ]}
+            >
+              {olderYear ?? m.budget_older_years()}
+            </Select.Trigger>
+            <Select.Content class="max-h-72">
+              {#each years.older as year (year)}
+                <Select.Item value={String(year)} label={String(year)} class="tabular-nums" />
+              {/each}
+            </Select.Content>
+          </Select.Root>
+        {/if}
       </div>
     {/if}
 

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
+import userEvent from '@testing-library/user-event';
 
 const commands = vi.hoisted(() => ({
   getBudgetBootstrap: vi.fn(),
@@ -163,23 +164,56 @@ describe('routes/finance/+page.svelte', () => {
     expect(screen.queryByText('Left this month')).not.toBeInTheDocument();
   });
 
-  it('opens every year with purchases, also after another one was opened', async () => {
+  const picker = () => within(screen.getByRole('group', { name: 'Year' }));
+  const olderYears = () => picker().queryByRole('combobox', { name: 'Older years' });
+  const yearButtons = () => picker().getAllByRole('button');
+
+  async function openOlderYears() {
+    const user = userEvent.setup();
+    olderYears()!.focus();
+    await user.keyboard('{Enter}');
+    const options = await screen.findAllByRole('option');
+    return { user, options: options.map((option) => option.textContent.trim()) };
+  }
+
+  it('has buttons for the last six years, and a list of the older ones with purchases', async () => {
     commands.getBudgetBootstrap.mockResolvedValue({
       ...makeBootstrap(makeConfig(), records),
-      spendingYears: [year, year - 7, year - 20]
+      spendingYears: [year, year - 20, year - 7]
     });
     await renderPage();
-    const years = () =>
-      within(screen.getByRole('group', { name: 'Year' }))
-        .getAllByRole('button')
-        .map((button) => Number(button.textContent));
-    const expected = [0, 1, 2, 3, 4, 7, 20].map((ago) => year - ago);
-    expect(years()).toEqual(expected);
+    const recent = [0, 1, 2, 3, 4, 5].map((ago) => String(year - ago));
+    const older = [year - 7, year - 20].map(String);
+    expect(yearButtons().map((button) => button.textContent.trim())).toEqual(recent);
+    expect(olderYears()).toHaveTextContent('Older years');
 
-    await click(String(year - 20));
+    const { user, options } = await openOlderYears();
+    expect(options).toEqual(older);
+    await user.keyboard('{ArrowDown}{Enter}');
     await screen.findByRole('heading', { name: `Left in ${year - 20}` });
     expect(commands.getBudgetBootstrap).toHaveBeenLastCalledWith({ year: year - 20 });
-    expect(years()).toEqual(expected);
+    expect(olderYears()).toHaveTextContent(String(year - 20));
+    for (const button of yearButtons()) expect(button).toHaveAttribute('aria-pressed', 'false');
+
+    // The years to choose from stay the same
+    expect(yearButtons().map((button) => button.textContent.trim())).toEqual(recent);
+    expect((await openOlderYears()).options).toEqual(older);
+    await user.keyboard('{Escape}');
+
+    await click(String(year - 1));
+    await screen.findByRole('heading', { name: `Left in ${year - 1}` });
+    expect(olderYears()).toHaveTextContent('Older years');
+    expect(picker().getByRole('button', { pressed: true })).toHaveTextContent(String(year - 1));
+  });
+
+  it('has no list of older years when there are none', async () => {
+    commands.getBudgetBootstrap.mockResolvedValue({
+      ...makeBootstrap(makeConfig(), records),
+      spendingYears: [year, year - 5]
+    });
+    await renderPage();
+    expect(yearButtons()).toHaveLength(6);
+    expect(olderYears()).not.toBeInTheDocument();
   });
 
   it('ignores a slower answer about another year', async () => {
@@ -252,7 +286,8 @@ describe('routes/finance/+page.svelte', () => {
       spendingYears: [year, year - 7]
     });
     await renderPage();
-    await click(String(year - 7));
+    const { user } = await openOlderYears();
+    await user.keyboard('{Enter}');
     expect(await screen.findByRole('heading', { name: `Spent in ${year - 7}` })).toBeVisible();
   });
 

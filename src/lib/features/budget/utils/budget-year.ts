@@ -89,12 +89,20 @@ export function toBudgetYear(
   };
 }
 
-const RECENT_YEARS = 5;
+const RECENT_YEARS = 6;
 
-/** The years to choose from, newest first: the last five, and any other with purchases */
-export function yearChoices(currentYear: number, spendingYears: number[]): number[] {
+/** The years to choose from, newest first */
+export interface YearChoices {
+  /** This year and the five before it, with or without purchases */
+  recent: number[];
+  /** The years before those, only if they have purchases */
+  older: number[];
+}
+
+export function yearChoices(currentYear: number, spendingYears: number[]): YearChoices {
   const recent = Array.from({ length: RECENT_YEARS }, (_, index) => currentYear - index);
-  return [...new Set([...recent, ...spendingYears])].sort((a, b) => b - a);
+  const older = spendingYears.filter((year) => year <= currentYear - RECENT_YEARS);
+  return { recent, older: [...new Set(older)].sort((a, b) => b - a) };
 }
 
 export function spentInYear({ months }: BudgetYear): number {
