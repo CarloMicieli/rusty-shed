@@ -2915,6 +2915,8 @@ export type DepotRollingStockView_Deserialize = {
 	railwayCompanyName?: string | null,
 	/**  Epoch/era (e.g., "IV", "III/IV", "Vm") for display purposes. */
 	epoch?: Epoch | null,
+	/**  The scale of the railway model. */
+	scale: Scale,
 	/**  The DCC address assigned to the digital rolling stock, if any. */
 	dccAddress?: number | null,
 };
@@ -2957,6 +2959,8 @@ export type DepotRollingStockView_Serialize = {
 	railwayCompanyName: string | null,
 	/**  Epoch/era (e.g., "IV", "III/IV", "Vm") for display purposes. */
 	epoch: Epoch | null,
+	/**  The scale of the railway model. */
+	scale: Scale,
 	/**  The DCC address assigned to the digital rolling stock, if any. */
 	dccAddress: number | null,
 };

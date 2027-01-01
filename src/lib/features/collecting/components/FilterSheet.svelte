@@ -1,10 +1,7 @@
 <script lang="ts">
-  import Eraser from '@lucide/svelte/icons/eraser';
   import * as m from '#lib/paraglide/messages.js';
-  import BottomSheet from '#lib/components/BottomSheet.svelte';
-  import { Button } from '#lib/components/ui/button/index.ts';
-  import type { FilterGroupsProps } from '../utils/filter-groups';
-  import FilterGroups from './FilterGroups.svelte';
+  import FilterSheet from '#lib/components/filters/FilterSheet.svelte';
+  import { buildFilterGroups, type FilterGroupsProps } from '../utils/filter-groups';
 
   interface Props extends FilterGroupsProps {
     open: boolean;
@@ -22,16 +19,11 @@
   }: Props = $props();
 </script>
 
-<BottomSheet bind:open title={m.collection_filter_sheet_title()} class="md:hidden">
-  <FilterGroups {...groups} touch />
-
-  {#snippet footer()}
-    <Button variant="outline" class="h-12" disabled={!hasActiveFilters} onclick={onClear}>
-      <Eraser aria-hidden="true" />
-      {m.controlpanel_clear_all()}
-    </Button>
-    <Button class="h-12 flex-1" onclick={() => (open = false)}>
-      <span aria-live="polite">{m.collection_filters_show_results({ count: resultCount })}</span>
-    </Button>
-  {/snippet}
-</BottomSheet>
+<FilterSheet
+  bind:open
+  title={m.collection_filter_sheet_title()}
+  groups={buildFilterGroups(groups)}
+  {hasActiveFilters}
+  {resultCount}
+  {onClear}
+/>

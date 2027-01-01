@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
+import userEvent from '@testing-library/user-event';
 
 const invoke = vi.hoisted(() => vi.fn());
 const goto = vi.hoisted(() => vi.fn());
@@ -136,7 +137,7 @@ describe('routes/depot/+page.svelte', () => {
     await fireEvent.input(screen.getByRole('searchbox'), { target: { value: 'nothing' } });
     expect(screen.getByText('No results found.')).toBeInTheDocument();
 
-    await fireEvent.click(screen.getByRole('button', { name: /Clear/ }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Clear all filters' }));
     expect(screen.getByRole('link', { name: 'E.444 001' })).toBeInTheDocument();
     expect(screen.getByRole('searchbox')).toHaveValue('');
   });
@@ -153,6 +154,38 @@ describe('routes/depot/+page.svelte', () => {
     expect(chip).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getAllByRole('link')).toHaveLength(1);
     expect(screen.getByText('Vehicles: 1')).toBeInTheDocument();
+  });
+
+  it('filters by prototype, scale, company and epoch, together with the search', async () => {
+    const user = userEvent.setup();
+    await renderDepot(
+      makeVehicle('1', { seriesCode: 'E.444', epoch: 'IV' }),
+      makeVehicle('2', { seriesCode: 'E.656', epoch: 'IV' }),
+      makeVehicle('3', { seriesCode: '218', railwayCompanyName: 'DB', scale: 'N', epoch: 'V' })
+    );
+    const choose = async (menu: string, option: string) => {
+      await user.click(screen.getByRole('button', { name: new RegExp(`^${menu}`) }));
+      await user.click(await screen.findByRole('checkbox', { name: option }));
+      await user.keyboard('{Escape}');
+    };
+    const titles = () => screen.queryAllByRole('link').map((link) => link.textContent?.trim());
+
+    await choose('Epochs', 'IV');
+    expect(titles()).toEqual(['E.444 001', 'E.656 001']);
+    await choose('Prototypes', 'E.656');
+    expect(titles()).toEqual(['E.656 001']);
+    await choose('Scales', 'N (1:160)');
+    expect(screen.getByText('No results found.')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Remove N (1:160) filter' }));
+    await user.click(screen.getByRole('button', { name: 'Remove E.656 filter' }));
+    await user.type(screen.getByRole('searchbox'), '444');
+    expect(titles()).toEqual(['E.444 001']);
+
+    await user.click(screen.getByRole('button', { name: 'Clear all' }));
+    expect(titles()).toHaveLength(3);
+    await choose('Companies', 'DB');
+    expect(titles()).toEqual(['218 001']);
   });
 
   it('marks the column the table is sorted by', async () => {

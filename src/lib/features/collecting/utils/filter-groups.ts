@@ -1,5 +1,6 @@
 import * as m from '#lib/paraglide/messages.js';
 import { categoryLabel } from '#lib/utils/enum-options.ts';
+import type { FilterGroup } from '#lib/utils/filter-groups.ts';
 import type { Category } from '#lib/bindings.ts';
 import type { FilterState, StatusFilter } from '#lib/features/collecting/CollectionState.svelte.ts';
 
@@ -18,20 +19,6 @@ export interface FilterGroupsProps {
   onToggleCategory?: (category: string) => void;
   onToggleEpoch?: (epoch: string) => void;
   onToggleStatus?: (status: StatusFilter) => void;
-}
-
-export interface FilterOption {
-  value: string;
-  label: string;
-  count?: number;
-  selected: boolean;
-  onSelect: () => void;
-}
-
-export interface FilterGroup {
-  id: 'status' | 'scales' | 'companies' | 'categories' | 'epochs';
-  title: string;
-  options: FilterOption[];
 }
 
 const STATUSES = ['active', 'preordered', 'sold'] as const satisfies StatusFilter[];
