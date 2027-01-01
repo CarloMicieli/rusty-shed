@@ -28,7 +28,7 @@
   import { existingModelMessage } from '#lib/features/catalog/index.ts';
   import { wishlistFormSchema, type WishlistFormValues } from '#lib/schemas/wishlist-form.ts';
   import { getErrorMessage } from '#lib/shared/domain/index.ts';
-  import { QuickAddDrawer } from '#lib/features/quick-add/index.ts';
+  import { createManufacturerNamed, QuickAddDrawer } from '#lib/features/quick-add/index.ts';
 
   import WishlistPreferencesSection from './components/WishlistPreferencesSection.svelte';
   import { POWER_METHODS, SCALES } from './constants';
@@ -272,6 +272,7 @@
         isLoading={manufacturers.isLoading}
         disabled={isSubmitting}
         {stored}
+        onCreateManufacturer={createManufacturerNamed}
         onQuickAddManufacturer={() => {
           if (!quickAddOpen) quickAddOpen = true;
         }}

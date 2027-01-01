@@ -6,7 +6,7 @@
   import * as m from '#lib/paraglide/messages.js';
   import type { CreateOption } from '#lib/types/select-option.ts';
   import { sellerOptions } from '#lib/utils/favourite-options.ts';
-  import { createSellerNamed } from './create-seller';
+  import { createSellerNamed } from './create-named';
 
   interface Props {
     id: string;
@@ -43,8 +43,8 @@
   const handleCreate: CreateOption = async (name) => {
     const result = await createSellerNamed(name);
     if (!result.ok) return result;
-    created = [...created, result.seller];
-    return { ok: true, value: result.seller.id };
+    created = [...created, result.created];
+    return { ok: true, value: result.created.id };
   };
 </script>
 

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { purchaseFailureMessage } from '#lib/services/purchase-errors.ts';
+  import type { CreateManufacturer } from '#lib/utils/favourite-options.ts';
   import { preferredCurrency } from '#lib/utils/preferred-currency.ts';
   import { onMount } from 'svelte';
   import { SvelteMap, SvelteSet } from 'svelte/reactivity';
@@ -22,7 +23,11 @@
     PublicationFormDrawer
   } from '#lib/features/publications/index.ts';
   import { DecoderFormDrawer } from '#lib/features/dcc-management/index.ts';
-  import { QuickAddDrawer, type QuickAddEntity } from '#lib/features/quick-add/index.ts';
+  import {
+    createManufacturerNamed,
+    QuickAddDrawer,
+    type QuickAddEntity
+  } from '#lib/features/quick-add/index.ts';
   import { SceneryProductDrawer } from '#lib/features/scenery-inventory/index.ts';
   import { regionalManager } from '#lib/state/regional.svelte.ts';
   import { settingsState } from '#lib/state/settings.svelte.ts';
@@ -229,6 +234,13 @@
     return result;
   }
 
+  /** The other items of the purchase can have it, too */
+  const createManufacturer: CreateManufacturer = async (name) => {
+    const result = await createManufacturerNamed(name);
+    if (result.ok) options.addManufacturer(result.created);
+    return result;
+  };
+
   function closeQuickAdd() {
     sellerOpen = false;
     creating = null;
@@ -326,6 +338,7 @@
           onToggle={() => toggle(item.uid)}
           onDuplicate={() => duplicate(index)}
           onRemove={() => remove(index)}
+          onCreateManufacturer={createManufacturer}
           onAddManufacturer={() => create('MANUFACTURER', item.uid)}
           onAddProduct={() => create('PRODUCT', item.uid)}
           onAddInventory={() => create('INVENTORY', item.uid)}

@@ -1,10 +1,11 @@
 <script lang="ts">
-  import { manufacturerOptions, type ManufacturerChoice } from '#lib/utils/favourite-options.ts';
+  import { createManufacturerNamed } from '#lib/features/quick-add/index.ts';
+  import type { ManufacturerChoice } from '#lib/utils/favourite-options.ts';
   import { trackCodeLabel, trackTypeLabel } from '../utils/track-items';
   import * as m from '#lib/paraglide/messages.js';
   import X from '@lucide/svelte/icons/x';
   import type { TrackType, TrackCode } from '#lib/bindings.ts';
-  import { FormInput, FormSelect } from '#lib/components/drawer/index.ts';
+  import { FormInput, FormSelect, ManufacturerSelect } from '#lib/components/drawer/index.ts';
   import type { TrackProductErrors } from '../utils/track-product-form';
   import { localeState } from '#lib/state/locale.svelte.ts';
 
@@ -71,15 +72,14 @@
 <div class="space-y-8">
   <div class="grid grid-cols-1 gap-6 sm:grid-cols-2">
     <!-- Manufacturer -->
-    <FormSelect
+    <ManufacturerSelect
       id="manufacturer-select"
       label={m.track_product_field_manufacturer()}
-      options={manufacturerOptions(manufacturers)}
-      bind:value={manufacturerId}
-      placeholder={m.wishlist_modal_manufacturer_placeholder()}
-      isSearchable
+      {manufacturers}
+      bind:manufacturerId
       error={errors.manufacturerId}
       disabled={submitting}
+      onCreate={createManufacturerNamed}
       required
     />
 

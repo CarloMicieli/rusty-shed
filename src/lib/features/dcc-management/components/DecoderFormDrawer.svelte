@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { createManufacturerNamed } from '#lib/features/quick-add/index.ts';
   /** Adds a decoder that is not in the list. Mount it to open it. */
   import { onMount, untrack } from 'svelte';
   import Cpu from '@lucide/svelte/icons/cpu';
@@ -9,7 +10,8 @@
     DrawerHeader,
     DrawerShell,
     FormInput,
-    FormSelect
+    FormSelect,
+    ManufacturerSelect
   } from '#lib/components/drawer/index.ts';
   import { createDrawerForm } from '#lib/components/drawer/createDrawerForm.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
@@ -20,7 +22,6 @@
     type DecoderFormErrors
   } from '#lib/schemas/decoder-form.ts';
   import { getErrorMessage } from '#lib/shared/domain/index.ts';
-  import { manufacturerOptions } from '#lib/utils/favourite-options.ts';
   import { getDccInterfaceOptions } from '#lib/utils/vehicle-options.ts';
   import { DecoderEditor } from './DecoderFormState.svelte';
   import { decoderTypeOptions, PROTOCOL_OPTIONS } from '../utils/digital-vehicles';
@@ -99,15 +100,14 @@
     hasFailed={editor.hasFailed}
     onRetry={() => void editor.load()}
   >
-    <FormSelect
+    <ManufacturerSelect
       id="decoder-form-manufacturer"
       label={m.scenery_manufacturer()}
-      options={manufacturerOptions(editor.manufacturers)}
-      bind:value={form.values.manufacturerId}
-      placeholder={m.wishlist_modal_manufacturer_placeholder()}
+      manufacturers={editor.manufacturers}
+      bind:manufacturerId={form.values.manufacturerId}
       error={form.errors.manufacturerId}
       disabled={isSaving}
-      isSearchable
+      onCreate={createManufacturerNamed}
       required
     />
     <FormInput

@@ -45,7 +45,11 @@
   import { getPrototypeLibrary } from '#lib/features/prototypes/index.ts';
   import { NewModelFormOptions } from './CollectionFormStates.svelte';
   import ModelSearchSection from './ModelSearchSection.svelte';
-  import { QuickAddDrawer, type QuickAddEntity } from '#lib/features/quick-add/index.ts';
+  import {
+    createManufacturerNamed,
+    QuickAddDrawer,
+    type QuickAddEntity
+  } from '#lib/features/quick-add/index.ts';
 
   const collectionState = getCollectionContext();
   const prototypeLibrary = getPrototypeLibrary();
@@ -351,6 +355,7 @@
       onAddRollingStock={handleAddRollingStock}
       onRemoveRollingStock={handleRemoveRollingStock}
       onTogglePurchaseSection={() => (showPurchaseSection = !showPurchaseSection)}
+      onCreateManufacturer={createManufacturerNamed}
       onQuickAddManufacturer={() => {
         if (!quickAddTarget) quickAddTarget = 'manufacturer';
       }}

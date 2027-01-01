@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { manufacturerOptions } from '#lib/utils/favourite-options.ts';
+  import { createManufacturerNamed } from '#lib/features/quick-add/index.ts';
   import { untrack } from 'svelte';
   import Bolt from '@lucide/svelte/icons/bolt';
   import { defaults, superForm } from 'sveltekit-superforms';
@@ -11,7 +11,8 @@
     DrawerHeader,
     DrawerShell,
     FormInput,
-    FormSelect
+    FormSelect,
+    ManufacturerSelect
   } from '#lib/components/drawer/index.ts';
   import * as m from '#lib/paraglide/messages.js';
   import {
@@ -114,15 +115,14 @@
       required
     />
     <div class="grid gap-4 sm:grid-cols-2">
-      <FormSelect
+      <ManufacturerSelect
         id="spare-product-manufacturer"
         label={m.scenery_manufacturer()}
-        options={manufacturerOptions(editor.manufacturers)}
-        bind:value={$form.manufacturerId}
-        placeholder={m.wishlist_modal_manufacturer_placeholder()}
+        manufacturers={editor.manufacturers}
+        bind:manufacturerId={$form.manufacturerId}
         error={$errors.manufacturerId?.[0]}
         disabled={isSaving}
-        isSearchable
+        onCreate={createManufacturerNamed}
         required
       />
       <FormInput

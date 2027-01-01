@@ -7,6 +7,7 @@
   import ManufacturerSelect from './ManufacturerSelect.svelte';
   import EpochPicker from '#lib/components/drawer/EpochPicker.svelte';
   import type { Manufacturer } from '#lib/bindings.ts';
+  import type { CreateManufacturer } from '#lib/utils/favourite-options.ts';
   import { scaleOptions, categoryOptions, powerMethodOptions } from '#lib/utils/enum-options.ts';
 
   interface Props {
@@ -32,6 +33,7 @@
     /** Set when the model is stored already: what is known of it is only shown */
     stored?: StoredModel | null;
     onQuickAddManufacturer?: () => void;
+    onCreateManufacturer: CreateManufacturer;
     /** Shown right below the manufacturer and the product code */
     lookup?: Snippet;
   }
@@ -50,6 +52,7 @@
     disabled = false,
     stored = null,
     onQuickAddManufacturer,
+    onCreateManufacturer,
     lookup
   }: Props = $props();
 </script>
@@ -63,6 +66,7 @@
       {isLoading}
       {disabled}
       onQuickAdd={onQuickAddManufacturer}
+      onCreate={onCreateManufacturer}
       required
       error={errors.manufacturerId}
     />

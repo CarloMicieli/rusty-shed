@@ -9,6 +9,7 @@ import {
   pick,
   press,
   pressUntil,
+  select,
   startApp
 } from './support.js';
 
@@ -134,5 +135,35 @@ describe('Accessories', () => {
     const quantity = '//main//button[starts-with(@aria-label, "Change stock: E2E station")]';
     await expect($(quantity)).toHaveText('2');
     await changeQuantity(quantity, 'Change stock', 3);
+  });
+
+  it('adds a manufacturer that is not in the list while buying a new product', async () => {
+    await goTo('/accessories/scenery');
+    const purchase = await openDialog(
+      '//button[normalize-space()="Add purchase"]',
+      'Add scenery purchase'
+    );
+    const product = await openDialog(
+      '//*[@role="dialog"]//button[@aria-label="New product"]',
+      'New product'
+    );
+    await pick('scenery-manufacturer', 'E2E Small Works');
+    await fill({ '#scenery-product-code': 'E2E-SMALL' });
+    await select('scenery-scale', 'H0 (1:87)');
+    await fill({ '#scenery-description-en': 'E2E signal box' });
+    await press(buttonIn(product, 'Save'));
+    await product.waitForExist({ reverse: true });
+
+    // The purchase is still there, with the new product
+    await expect($('#scenery-purchase-product')).toHaveElementProperty(
+      'textContent',
+      expect.stringContaining('E2E signal box')
+    );
+    await fill({ '#scenery-purchase-price': '9.00' });
+    await press(buttonIn(purchase, 'Add purchase'));
+    await purchase.waitForExist({ reverse: true });
+    await expect($('main')).toHaveText(expect.stringContaining('E2E signal box'));
+    const manufacturers = await invoke('get_manufacturers');
+    expect(manufacturers.filter(({ name }) => name === 'E2E Small Works')).toHaveLength(1);
   });
 });

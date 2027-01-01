@@ -1,6 +1,12 @@
 <script lang="ts">
   import type { Category, CatalogueModelView_Serialize } from '#lib/bindings.ts';
-  import { EpochPicker, FormInput, FormPrice, FormSelect } from '#lib/components/drawer/index.ts';
+  import {
+    EpochPicker,
+    FormInput,
+    FormPrice,
+    FormSelect,
+    ManufacturerSelect
+  } from '#lib/components/drawer/index.ts';
   import type { SelectOption } from '#lib/types/select-option.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { ownScale, type PurchaseItemForm } from '#lib/schemas/purchase-form.ts';
@@ -11,7 +17,7 @@
     type StoredModelDetails
   } from '#lib/features/collecting/index.ts';
   import { categoryOptions, powerMethodOptions, scaleOptions } from '#lib/utils/enum-options.ts';
-  import { manufacturerOptions, type ManufacturerChoice } from '#lib/utils/favourite-options.ts';
+  import type { CreateManufacturer, ManufacturerChoice } from '#lib/utils/favourite-options.ts';
 
   interface Props {
     item: PurchaseItemForm;
@@ -22,6 +28,7 @@
     manufacturers: ManufacturerChoice[];
     disabled: boolean;
     onAddManufacturer: () => void;
+    onCreateManufacturer: CreateManufacturer;
     onCatalogueFound: (model: CatalogueModelView_Serialize, catalogue: CatalogueModel) => void;
     /** Fills in the item with a model that is stored already */
     onStoredFound: (details: StoredModelDetails, catalogue: CatalogueModel) => void;
@@ -37,6 +44,7 @@
     manufacturers,
     disabled,
     onAddManufacturer,
+    onCreateManufacturer,
     onCatalogueFound,
     onStoredFound,
     onStoredForgotten
@@ -58,17 +66,15 @@
 </script>
 
 <div class="grid grid-cols-1 items-start gap-3 sm:grid-cols-2">
-  <FormSelect
+  <ManufacturerSelect
     id={`${id}-manufacturer`}
     label={m.purchase_item_manufacturer_label()}
-    options={manufacturerOptions(manufacturers)}
-    bind:value={item.manufacturerId}
-    placeholder={m.purchase_item_manufacturer_placeholder()}
+    {manufacturers}
+    bind:manufacturerId={item.manufacturerId}
     error={errorFor('manufacturerId')}
     {disabled}
     onQuickAdd={onAddManufacturer}
-    quickAddLabel={m.quick_add_drawer_title_manufacturer()}
-    isSearchable
+    onCreate={onCreateManufacturer}
     required
   />
   <FormInput
