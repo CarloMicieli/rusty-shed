@@ -153,14 +153,19 @@
             {/each}
           </dl>
           {#if dashboard.budget}
-            <SpendingChart
-              spending={dashboard.budget.monthlySpending}
-              currency={dashboard.budget.currency}
-            />
-            <YearlySpendingChart
-              spending={dashboard.budget.yearlySpending}
-              currency={dashboard.budget.currency}
-            />
+            <!-- The charts are as high as each other, side by side or not -->
+            <div
+              class="grid w-full max-w-230 auto-rows-fr grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))] gap-6"
+            >
+              <SpendingChart
+                spending={dashboard.budget.monthlySpending}
+                currency={dashboard.budget.currency}
+              />
+              <YearlySpendingChart
+                spending={dashboard.budget.yearlySpending}
+                currency={dashboard.budget.currency}
+              />
+            </div>
           {/if}
         </div>
       </section>

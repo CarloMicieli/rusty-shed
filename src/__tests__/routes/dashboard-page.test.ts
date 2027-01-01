@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/svelte';
+import { fireEvent, render, screen, within } from '@testing-library/svelte';
 
 // ── Mocks ────────────────────────────────────────────────────
 
@@ -88,7 +88,7 @@ describe('routes/dashboard/+page.svelte', () => {
     expect(mockDashboardState.loadBudget).toHaveBeenCalledTimes(1);
   });
 
-  it('charts the spending of the year, once there is any', () => {
+  it('charts the spending of the year, also when there is none yet', () => {
     const spending = (amount: number) => ({
       currency: 'EUR',
       remainingAmount: null,
@@ -102,7 +102,14 @@ describe('routes/dashboard/+page.svelte', () => {
     });
     mockDashboardState.budget = spending(0);
     const { unmount } = render(DashboardPageHarness);
-    expect(screen.queryByRole('link', { name: /budget_spent_year/ })).not.toBeInTheDocument();
+    const empty = screen.getByRole('link', { name: /budget_spent_year/ });
+    expect(empty).toHaveTextContent('€0.00');
+    const months = within(empty).getAllByTitle(/: €0\.00$/);
+    expect(months.map((month) => month.textContent?.trim()).join('')).toBe('JFMAMJJASOND');
+    for (const month of months) {
+      const bar = month.querySelector<HTMLElement>('[style]');
+      expect([bar?.style.height, bar?.style.minHeight]).toEqual(['0%', '']);
+    }
     unmount();
 
     mockDashboardState.budget = spending(1000);
