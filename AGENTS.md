@@ -37,6 +37,8 @@ A task is **Complete** only when this sequence passes with **zero** errors/warni
 4. **Format & Lint**: Run project formatters. **Clippy warnings are errors** (`cargo clippy -- -D warnings`).
 5. **Verify**: Run `pnpm svelte-check`, Vitest, and Cargo tests.
 
+**Keep output short**: Send the output of heavy commands to a log file outside the repository, keep the exit code, and print only the last 40 lines. On failure, search the log instead of running the command again. Use `git diff --stat` before a full diff, and read large files in ranges.
+
 # 🧠 Memory Limits (local Linux machines)
 
 Builds, tests and the Android emulator can together fill the memory and halt the desktop. This applies to agents working on a developer's machine, not to CI.
