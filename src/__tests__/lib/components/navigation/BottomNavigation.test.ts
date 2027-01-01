@@ -205,6 +205,20 @@ describe('BottomNavigation', () => {
       expect(bar).not.toHaveClass('z-30');
     });
 
+    it('highlights More instead of the page behind the menu', async () => {
+      const highlight = 'text-[color:var(--primary-text,var(--primary))]';
+      const more = await openMoreMenu();
+      const home = screen.getByRole('link', { name: 'Home' });
+
+      expect(more).toHaveClass(highlight);
+      expect(home).not.toHaveClass(highlight);
+      expect(home).toHaveAttribute('aria-current', 'page');
+
+      await press(more);
+      await waitFor(() => expect(home).toHaveClass(highlight));
+      expect(more).not.toHaveClass(highlight);
+    });
+
     it('closes the menu when More is pressed again', async () => {
       const more = await openMoreMenu();
 

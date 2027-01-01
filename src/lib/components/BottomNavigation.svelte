@@ -52,7 +52,10 @@
   let addMenuOpen = $state(false);
   let moreMenuOpen = $state(false);
 
-  const moreActive = $derived(isMoreButtonActive([...SECONDARY_ITEMS, ...appItems], pathname));
+  // While the menu is open it is what the user looks at, whatever the page behind it
+  const moreActive = $derived(
+    moreMenuOpen || isMoreButtonActive([...SECONDARY_ITEMS, ...appItems], pathname)
+  );
 
   function closeMoreMenu() {
     moreMenuOpen = false;
@@ -79,12 +82,13 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -->
 
 {#snippet navLink(item: NavigationItem)}
-  {const active = $derived(isActive(item, pathname))}
+  {const current = $derived(isActive(item, pathname))}
+  {const active = $derived(current && !moreMenuOpen)}
   <a
     href={resolve(item.href as '/dashboard')}
     class={[slotClass, colorClass(active)]}
     onclick={closeMoreMenu}
-    aria-current={active ? 'page' : undefined}
+    aria-current={current ? 'page' : undefined}
   >
     {#if active}
       {@render activeMark()}
