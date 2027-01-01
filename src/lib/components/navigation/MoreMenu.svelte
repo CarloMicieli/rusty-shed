@@ -37,7 +37,8 @@
     }
   }
   title={m.app_more()}
-  class="lg:hidden"
+  clearOf="bottom-navigation"
+  class="bottom-[calc(4rem+env(safe-area-inset-bottom))] max-h-[calc(90dvh-4rem-env(safe-area-inset-bottom))] lg:hidden"
 >
   <div class="divide-y divide-border">
     {#each groups as group (group[0]?.id)}

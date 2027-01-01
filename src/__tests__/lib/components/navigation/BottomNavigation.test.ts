@@ -178,6 +178,62 @@ describe('BottomNavigation', () => {
     expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings');
   });
 
+  describe('while the More menu is open', () => {
+    async function openMoreMenu() {
+      render(BottomNavigation);
+      const more = screen.getByRole('button', { name: 'Open more features menu' });
+      await press(more);
+      expect(await screen.findByRole('dialog', { name: 'More' })).toBeInTheDocument();
+      // The dialog listens to what is pressed outside of it a moment after it opens
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      return more;
+    }
+
+    /** What a finger does: the dialog reacts to the first event, the button to the last one */
+    async function press(element: HTMLElement) {
+      await fireEvent.pointerDown(element);
+      await fireEvent.pointerUp(element);
+      await fireEvent.click(element);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+
+    it('keeps the bar above the menu, and usable', async () => {
+      await openMoreMenu();
+
+      const bar = document.querySelector('#bottom-navigation');
+      expect(bar).toHaveClass('pointer-events-auto', 'z-60');
+      expect(bar).not.toHaveClass('z-30');
+    });
+
+    it('closes the menu when More is pressed again', async () => {
+      const more = await openMoreMenu();
+
+      await press(more);
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(document.querySelector('#bottom-navigation')).toHaveClass('z-30');
+    });
+
+    it('closes the menu when a page of the bar is opened', async () => {
+      await openMoreMenu();
+
+      await press(screen.getByRole('link', { name: 'Collection' }));
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    });
+
+    it('shows the Add menu instead when Add is pressed', async () => {
+      await openMoreMenu();
+
+      await press(screen.getByRole('button', { name: 'Add' }));
+
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog', { name: 'More' })).not.toBeInTheDocument()
+      );
+      expect(screen.getByRole('dialog', { name: 'Add' })).toBeInTheDocument();
+    });
+  });
+
   it.each([
     ['Purchase', 'addPurchase'],
     ['Wishlist item', 'addWishlistItem'],
