@@ -117,6 +117,9 @@
         class={`text-muted-foreground transition-transform duration-300 ${isRollingStockExpanded ? 'rotate-180' : ''}`}
       />
     </CollapsiblePrimitive.Trigger>
+    {#if form.rollingStocks.length === 0}
+      <p class="px-4 pb-3 text-xs text-muted-foreground">{m.add_model_no_vehicles_hint()}</p>
+    {/if}
 
     <CollapsiblePrimitive.Content
       class="border-t border-border px-4 py-4 transition-all duration-300"

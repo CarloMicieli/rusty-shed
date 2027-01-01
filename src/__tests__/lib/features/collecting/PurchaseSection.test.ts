@@ -18,6 +18,7 @@ vi.mock('#lib/paraglide/messages.js', async (importOriginal) => {
 });
 
 import PurchaseSection from '#lib/features/collecting/components/PurchaseSection.svelte';
+import { todayIsoDate } from '#lib/utils/local-date.ts';
 import type { SellerView } from '#lib/bindings.ts';
 import type { PurchaseFormState } from '#lib/features/collecting/types/AddModelFormTypes.ts';
 
@@ -55,6 +56,21 @@ describe('PurchaseSection', () => {
 
     // Check for header element
     expect(container.querySelector('button')).toBeInTheDocument();
+  });
+
+  it.each([
+    [{}, 'add_model_purchase_today · add_model_no_price'],
+    [{ purchaseDate: '' }, 'add_model_purchase_today · add_model_no_price'],
+    [{ purchaseDate: '2024-03-02', priceAmount: 1250 }, 'add_model_purchase_on · €12.50'],
+    [{ priceAmount: Number.NaN }, 'add_model_purchase_today · add_model_no_price'],
+    [
+      { purchaseType: 'PREORDER', priceAmount: 1250, preorderTotalAmount: 20000 },
+      'add_model_preorder_today · €200.00'
+    ]
+  ] as const)('tells what is saved while it is closed: %o', (values, summary) => {
+    const purchase = { ...mockPurchase, purchaseDate: todayIsoDate(), ...values };
+    render(PurchaseSection, { purchase, sellers: [], expanded: false, onToggle: vi.fn() });
+    expect(screen.getByRole('button')).toHaveTextContent(summary);
   });
 
   it('should display form fields when expanded', () => {

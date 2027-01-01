@@ -7,6 +7,7 @@
   import DatePickerInput from '#lib/components/DatePickerInput.svelte';
   import { FormCurrency, FormPrice, FormSelect } from '#lib/components/drawer/index.ts';
   import { regionalManager } from '#lib/state/regional.svelte.ts';
+  import { todayIsoDate } from '#lib/utils/local-date.ts';
   import { isDepositAboveTotal } from '../schemas/collection-form';
   import type { SellerView } from '#lib/bindings.ts';
   import type { PurchaseFormState } from '#lib/features/collecting/types/AddModelFormTypes.ts';
@@ -34,6 +35,26 @@
   }: Props = $props();
 
   const labelClass = 'text-[10px] font-bold text-muted-foreground uppercase';
+
+  /** What is saved when nobody opens the section: the date is today's unless another is chosen */
+  const summary = $derived.by(() => {
+    const isPreorder = purchase.purchaseType === 'PREORDER';
+    const isToday = !purchase.purchaseDate || purchase.purchaseDate === todayIsoDate();
+    const date = isToday ? '' : regionalManager.formatDate(purchase.purchaseDate);
+    const day = isPreorder
+      ? isToday
+        ? m.add_model_preorder_today()
+        : m.add_model_preorder_on({ date })
+      : isToday
+        ? m.add_model_purchase_today()
+        : m.add_model_purchase_on({ date });
+    const amount = isPreorder ? purchase.preorderTotalAmount : purchase.priceAmount;
+    const currency = (isPreorder && purchase.preorderTotalCurrency) || purchase.priceCurrency;
+    const price = amount
+      ? regionalManager.formatCurrencyWith(amount, currency)
+      : m.add_model_no_price();
+    return `${day} · ${price}`;
+  });
 
   // Purchase conditions
   const purchaseConditionOptions = [
@@ -71,11 +92,12 @@
     onclick={onToggle}
     aria-expanded={expanded}
   >
-    <div class="flex items-center gap-3">
-      <ReceiptText size={14} class="text-muted-foreground" />
+    <div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+      <ReceiptText size={14} class="shrink-0 text-muted-foreground" />
       <p class="text-[10px] font-bold tracking-[0.2em] text-muted-foreground uppercase">
         {m.add_model_section_purchase()}
       </p>
+      <span class="text-xs text-muted-foreground">{summary}</span>
     </div>
     <ChevronDown
       size={16}
