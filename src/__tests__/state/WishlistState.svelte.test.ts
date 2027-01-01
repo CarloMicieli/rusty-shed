@@ -115,6 +115,19 @@ describe('WishlistState', () => {
     });
   });
 
+  describe('preferredWishlist', () => {
+    it.each([
+      ['the default one', [makePreview('w1'), makePreview('w2', true)], 'w2'],
+      ['the only one', [makePreview('w1')], 'w1'],
+      ['none of several', [makePreview('w1'), makePreview('w2')], undefined]
+    ])('is %s', async (_which, previews, expected) => {
+      mockInvoke.mockResolvedValueOnce(previews);
+      const state = createWishlistState();
+      await state.fetchWishlists();
+      expect(state.preferredWishlist?.id).toBe(expected);
+    });
+  });
+
   describe('$derived activeWishlist', () => {
     it('resolves to the active wishlist by ID', async () => {
       const previews = [makePreview('w1'), makePreview('w2')];

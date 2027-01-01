@@ -293,6 +293,8 @@
   "wishlist_picker_search_placeholder": "Cerca liste o digita per crearne una nuova...",
   "wishlist_picker_new_badge": "[nuovo]",
   "wishlist_picker_create_label": "Crea",
+  "wishlist_picker_label": "Lista dei desideri",
+  "wishlist_picker_default": "{name} (predefinita)",
   "wishlist_picker_no_results": "Nessuna lista trovata",
   "wishlist_modal_title": "Aggiungi elemento alla lista dei desideri",
   "wishlist_modal_choose_or_create": "Scegli o crea lista dei desideri",

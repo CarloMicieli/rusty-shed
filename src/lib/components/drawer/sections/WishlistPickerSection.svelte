@@ -29,9 +29,14 @@
     errors = {}
   }: Props = $props();
 
+  const id = $props.id();
+
   let open = $state(false);
   let searchQuery = $state('');
   let searchInputEl = $state<HTMLInputElement | null>(null);
+
+  const nameOf = ({ name, isDefault }: WishlistPreview) =>
+    isDefault ? m.wishlist_picker_default({ name }) : name;
 
   const selectedWishlist = $derived(wishlists.find((l) => l.id === wishlistId));
 
@@ -51,7 +56,7 @@
 
   const displayValue = $derived(
     selectedWishlist
-      ? selectedWishlist.name + (selectedWishlist.isDefault ? ' (default)' : '')
+      ? nameOf(selectedWishlist)
       : newListName
         ? `${m.wishlist_picker_new_badge()} ${newListName}`
         : ''
@@ -86,12 +91,17 @@
 </script>
 
 <DrawerSectionCard label={m.wishlist_modal_choose_or_create()}>
-  <div class="space-y-3">
+  <div class="space-y-1">
+    <label for={id} class="text-[10px] font-bold text-muted-foreground uppercase">
+      {m.wishlist_picker_label()} *
+    </label>
     <Popover.Root bind:open onOpenChange={handleOpenChange}>
       <Popover.Trigger
-        class="flex w-full items-center justify-between rounded-sm border border-border bg-background px-3 py-2 text-sm text-foreground shadow-sm transition-colors hover:bg-accent/50 focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+        {id}
+        class="flex h-10 w-full items-center justify-between rounded-sm border border-border bg-background px-3 text-sm text-foreground shadow-sm transition-colors hover:bg-accent/50 focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive"
         disabled={isTriggerDisabled}
-        aria-label={m.wishlist_modal_select_list()}
+        aria-invalid={errors.wishlistId ? 'true' : undefined}
+        aria-describedby={errors.wishlistId ? `${id}-error` : undefined}
       >
         {#if displayValue}
           <span class="truncate font-mono">{displayValue}</span>
@@ -136,7 +146,7 @@
             >
               <Check size={14} class={wishlistId === list.id ? 'text-primary' : 'invisible'} />
               <span class="truncate">
-                {list.name}{#if list.isDefault}&nbsp;(default){/if}
+                {nameOf(list)}
               </span>
             </button>
           {/each}
@@ -168,7 +178,7 @@
     </Popover.Root>
 
     {#if errors.wishlistId}
-      <p class="text-xs text-destructive">{errors.wishlistId}</p>
+      <p id="{id}-error" class="text-xs text-destructive">{errors.wishlistId}</p>
     {/if}
   </div>
 </DrawerSectionCard>
