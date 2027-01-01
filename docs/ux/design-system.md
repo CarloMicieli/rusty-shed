@@ -1044,6 +1044,7 @@ Every drawer must have a consistent header.
 - **Icon:** 24px icon inside a subtle `#1F1F1F` rounded container.
 - **Title:** Primary field label or human-readable task title using the app’s heading scale.
 - **Close control:** Top-right action with clear tappable area and visible focus state.
+- **Initial focus:** `DrawerShell` moves it to the first field, also when the fields load later. Drawers without fields start from the close control, and on phones the focus goes to the panel, as a field would open the keyboard.
 - **Secondary actions:** Optional inline actions (Save as draft, Duplicate, More actions) aligned to the right edge.
 - **Spacing:** 16px frame padding; 12px separation between icon, title, and controls.
 

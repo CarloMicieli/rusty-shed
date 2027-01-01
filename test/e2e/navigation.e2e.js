@@ -42,6 +42,10 @@ describe('Navigation', () => {
     await goTo('/dashboard');
     await browser.keys(['Control', 'n']);
     await dialog('Add purchase').waitForExist();
+    // The form loads its lists first, then its first field takes the focus
+    await browser.waitUntil(() => $('#purchase-seller').isFocused(), {
+      timeoutMsg: 'The focus did not go to the first field'
+    });
     await browser.keys('Escape');
     await dialog('Add purchase').waitForExist({ reverse: true });
   });
