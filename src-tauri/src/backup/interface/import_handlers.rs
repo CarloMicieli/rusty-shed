@@ -2,6 +2,7 @@ use crate::backup::application::{
     ExecuteImportUseCase, PreviewImportUseCase, ValidatePackageUseCase, save_safety_copy,
 };
 use crate::backup::domain::{ArchiveFormat, ImportMode, ImportSession, ImportState, ManifestDto};
+use crate::backup::infrastructure::archive_copy::{copy_archive, is_content_address};
 use crate::backup::infrastructure::{
     ArchiveExtractor, InfrastructurePackageManipulation, SqliteImportRepository,
 };
@@ -15,7 +16,9 @@ use crate::purchases::interface::command_handlers::sync_collection_currency;
 use crate::state::AppState;
 use std::path::PathBuf;
 use std::sync::Arc;
-use tauri::State;
+use tauri::{AppHandle, Manager, State};
+use tauri_plugin_fs::{FilePath, FsExt, OpenOptions};
+use tempfile::TempPath;
 use tracing::{info, warn};
 
 // ---------------------------------------------------------------------------
@@ -75,17 +78,62 @@ pub async fn analyze_import_package_inner(
 /// Analyze an import package archive.
 ///
 /// This command:
-/// 1. Validates the archive format
-/// 2. Extracts and validates the manifest
-/// 3. Creates an import session
-/// 4. Returns validation results and record counts
+/// 1. Copies the archive first, when it has an address instead of a path
+/// 2. Validates the archive format
+/// 3. Extracts and validates the manifest
+/// 4. Creates an import session
+/// 5. Returns validation results and record counts
 #[tauri::command]
 #[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 pub async fn analyze_import_package(
     args: AnalyzeImportPackageArgs,
+    app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<AnalyzeImportPackageResponse, CommandError> {
+    if is_content_address(&args.file_path) {
+        let copy = copy_chosen_archive(app, args.file_path).await?;
+        return analyze_archive_copy(&state, copy).await;
+    }
     analyze_import_package_inner(&state, args).await
+}
+
+/// Copies to the cache of the app an archive that only the system can open, such as the one chosen
+/// on a phone.
+async fn copy_chosen_archive(app: AppHandle, address: String) -> Result<TempPath, CommandError> {
+    let copied = tokio::task::spawn_blocking(move || {
+        let address = url::Url::parse(&address)
+            .map_err(|e| CommandError::unknown(format!("Invalid address of the archive: {e}")))?;
+        let folder = app
+            .path()
+            .app_cache_dir()
+            .map_err(|e| CommandError::unknown(format!("No cache folder: {e}")))?
+            .join("import");
+        let mut options = OpenOptions::new();
+        options.read(true);
+        let archive = app
+            .fs()
+            .open(FilePath::Url(address), options)
+            .map_err(|e| CommandError::unknown(format!("Failed to open the archive: {e}")))?;
+        copy_archive(archive, &folder).map_err(CommandError::from)
+    });
+    copied
+        .await
+        .map_err(|e| CommandError::unknown(format!("Failed to copy the archive: {e}")))?
+}
+
+/// Analyzes the copy of an archive, which is deleted together with its session.
+async fn analyze_archive_copy(
+    state: &AppState,
+    copy: TempPath,
+) -> Result<AnalyzeImportPackageResponse, CommandError> {
+    let file_path = copy.to_string_lossy().into_owned();
+    let response =
+        analyze_import_package_inner(state, AnalyzeImportPackageArgs { file_path }).await?;
+    state
+        .import_session_store
+        .update(&response.session_id, |session| session.keep_copy(copy))
+        .await;
+    Ok(response)
 }
 
 pub async fn get_import_preview_inner(
@@ -499,6 +547,51 @@ mod tests {
             .expect("session should be stored");
         assert!(matches!(stored.format, ArchiveFormat::Zip));
         assert!(stored.validated_manifest.is_some());
+    }
+
+    /// Import an empty archive that Android knows by an address, and return the path of its copy.
+    async fn analyze_empty_copy(state: &AppState, folder: &std::path::Path) -> (String, PathBuf) {
+        let archive = create_zip_archive(&[(
+            "manifest.json",
+            br#"{"version": "2.0", "data": {}}"#.as_slice(),
+        )]);
+        let copy = copy_archive(archive.reopen().expect("open the archive"), folder).expect("copy");
+        let path = copy.to_path_buf();
+
+        let response = analyze_archive_copy(state, copy)
+            .await
+            .expect("analysis should succeed");
+
+        assert!(path.exists());
+        (response.session_id, path)
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_keep_the_copy_of_an_archive_until_it_is_imported(pool: SqlitePool) {
+        let state = app_state(pool);
+        let folder = tempfile::tempdir().expect("folder");
+        let (session_id, copy) = analyze_empty_copy(&state, folder.path()).await;
+
+        execute_import_inner(&state, execute_args(&session_id))
+            .await
+            .expect("import should succeed");
+
+        assert!(!copy.exists());
+    }
+
+    #[sqlx::test]
+    async fn it_should_delete_the_copy_of_an_archive_when_the_import_is_cancelled(
+        pool: SqlitePool,
+    ) {
+        let state = app_state(pool);
+        let folder = tempfile::tempdir().expect("folder");
+        let (session_id, copy) = analyze_empty_copy(&state, folder.path()).await;
+
+        cancel_import_session_inner(&state, CancelImportSessionArgs { session_id })
+            .await
+            .expect("cancel should succeed");
+
+        assert!(!copy.exists());
     }
 
     #[sqlx::test(migrations = "./migrations")]
