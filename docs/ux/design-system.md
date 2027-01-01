@@ -864,6 +864,7 @@ Sidebar and header are one raised, L-shaped surface. The page sits in a well bel
 - Below `lg` there is no sidebar, and the header is flat, without a line or a shadow. Once the page is scrolled, it gets the lighter `--shell-raised` and a shadow.
 - `+layout.svelte` sets `data-scrolled` from the element that scrolls the page. Do not add another one around a page, or the header stays flat.
 - Below `lg` the header is one compact bar (`PageBar`) with the title of the page, its actions and the search. Give a page its title and actions with `PageHeader`, and use `HeaderAction` for the buttons, which become icons there.
+- `AppBrand` is the logo and the name of the app. It is at the top of the sidebar, and below `lg` in the `PageBar` of the home page, in place of its title. The collapsed sidebar has only the `AppLogo`. Both use `--sidebar-primary` and `--sidebar-foreground`; do not write the name of the app next to a logo in another way.
 - Tokens: `--shell-radius`, `--shell-surface` (sidebar and header from `lg`), `--shell-raised`, `--shell-edge`, `--shell-shadow-contact`, `--shell-shadow-ambient`. `--shell-radius` is in `layout.css`; the colours are in each theme file.
 
 #### Navigation Patterns by Platform
@@ -880,7 +881,7 @@ The app uses one navigation vocabulary with different structures by device:
 
 ```
 ┌──────────────────────┐
-│ rusty-shed   [≡]     │  Header (32px)
+│ ◐ RUSTY SHED         │  AppBrand (36px)
 ├──────────────────────┤
 │ ▣ Dashboard          │
 │ ▣ Inventory          │  Navigation (flex column)
