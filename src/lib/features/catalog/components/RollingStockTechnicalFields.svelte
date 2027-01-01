@@ -302,7 +302,7 @@
             >
               <Select.Trigger
                 id="drawer-coupler-type"
-                class="w-full transition-colors duration-150 ease-out {isActive
+                class="w-full transition-colors duration-150 ease-out data-[size=default]:h-11 sm:data-[size=default]:h-10 {isActive
                   ? 'border-border bg-background text-foreground'
                   : 'cursor-not-allowed border-border/50 bg-muted/20 text-muted-foreground/50 !opacity-100'}"
               >

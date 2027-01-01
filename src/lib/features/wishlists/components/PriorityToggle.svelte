@@ -30,13 +30,14 @@
       <button
         type="button"
         class={[
-          'flex-1 rounded-sm px-3 py-1.5 text-xs font-semibold transition-colors',
+          'min-h-11 flex-1 rounded-sm px-3 py-1.5 text-xs font-semibold transition-colors sm:min-h-8',
           priority === option
             ? option === 'NORMAL'
               ? 'bg-primary text-primary-foreground'
               : 'border border-primary/60 bg-primary/10 text-primary'
             : 'border border-border text-muted-foreground hover:bg-primary/10'
         ].join(' ')}
+        aria-pressed={priority === option}
         onclick={() => (priority = option)}
         {disabled}
       >

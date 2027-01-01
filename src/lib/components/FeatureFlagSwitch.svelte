@@ -90,7 +90,7 @@
     type="button"
     class="group flex items-center gap-3 rounded-sm border border-border bg-card transition-colors hover:bg-white/5 focus-visible:ring-1 focus-visible:ring-primary focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 {compact
       ? 'h-7 border-none bg-transparent'
-      : 'h-9 w-full px-3'}"
+      : 'h-11 w-full px-3 sm:h-10'}"
     onclick={cycleState}
     onkeydown={handleKeyDown}
     aria-label={getAriaLabel()}

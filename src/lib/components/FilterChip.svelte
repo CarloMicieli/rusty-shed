@@ -17,7 +17,7 @@
 
   const sizes = {
     sm: 'px-2.5 py-0.5 text-xs',
-    md: 'min-h-9 px-3.5 text-sm',
+    md: 'min-h-11 px-4 text-sm sm:min-h-9 sm:px-3.5',
     touch: 'min-h-11 px-4 text-sm',
     /** In a row above a list: for touch on phones, where the row scrolls */
     bar: 'min-h-11 shrink-0 px-4 text-sm whitespace-nowrap md:min-h-9 md:px-3.5'

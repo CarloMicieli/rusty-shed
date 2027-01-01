@@ -35,7 +35,7 @@
     <div class="flex items-center gap-2">
       <Input
         id={`${id}-${index}`}
-        class="h-10 rounded-sm bg-background"
+        class="h-11 rounded-sm bg-background sm:h-10"
         aria-label={m.publications_author_number({ number: index + 1 })}
         aria-invalid={error ? 'true' : undefined}
         bind:value={() => author, (name) => setAuthor(index, String(name ?? ''))}

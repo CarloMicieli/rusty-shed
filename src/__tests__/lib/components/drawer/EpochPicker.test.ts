@@ -5,7 +5,7 @@ import { overwriteGetLocale } from '#lib/paraglide/runtime.js';
 import Harness from './EpochPickerHarness.svelte';
 
 const button = (name: string) => screen.getByRole('button', { name });
-const isSelected = (name: string) => button(name).classList.contains('bg-primary');
+const isSelected = (name: string) => button(name).getAttribute('aria-pressed') === 'true';
 
 describe('EpochPicker', () => {
   afterEach(() => overwriteGetLocale(() => 'en'));

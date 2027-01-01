@@ -89,7 +89,7 @@
         bind:ref={trigger}
         aria-invalid={error ? 'true' : undefined}
         aria-describedby={error ? `${id}-error` : undefined}
-        class="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-sm border border-border bg-background px-3 text-left text-sm transition-colors hover:border-primary/50 focus-visible:ring-1 focus-visible:ring-primary focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+        class="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-sm border border-border bg-background px-3 text-left text-sm transition-colors hover:border-primary/50 focus-visible:ring-1 focus-visible:ring-primary focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 sm:h-10"
       >
         <Icon size={14} class="shrink-0 text-muted-foreground" />
         <span class={['truncate', selectedLabel ? 'text-foreground' : 'text-muted-foreground']}>
@@ -111,7 +111,7 @@
             bind:value={query}
             aria-label={searchPlaceholder}
             placeholder={searchPlaceholder}
-            class="h-10 min-w-0 flex-1 bg-transparent px-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
+            class="h-11 min-w-0 flex-1 bg-transparent px-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none sm:h-10"
             onkeydown={(event) => {
               if (event.key !== 'Enter') return;
               // Enter would submit the form behind the list
@@ -144,7 +144,7 @@
         </ul>
         <button
           type="button"
-          class="flex h-10 w-full items-center gap-2 border-t border-border px-3 text-left text-sm text-[color:var(--primary-text,var(--primary))] hover:bg-primary/10 focus-visible:bg-primary/10 focus-visible:outline-none"
+          class="flex h-11 w-full items-center gap-2 border-t border-border px-3 text-left text-sm text-[color:var(--primary-text,var(--primary))] hover:bg-primary/10 focus-visible:bg-primary/10 focus-visible:outline-none sm:h-10"
           onclick={add}
         >
           <Plus size={14} aria-hidden="true" />
@@ -160,7 +160,7 @@
         title={clearLabel}
         aria-label={clearLabel}
         {disabled}
-        class="flex size-10 shrink-0 items-center justify-center rounded-sm border border-border bg-background text-muted-foreground transition-colors hover:border-destructive/50 hover:text-destructive"
+        class="flex size-11 shrink-0 items-center justify-center rounded-sm border border-border bg-background text-muted-foreground transition-colors hover:border-destructive/50 hover:text-destructive sm:size-10"
       >
         <X size={14} aria-hidden="true" />
       </button>

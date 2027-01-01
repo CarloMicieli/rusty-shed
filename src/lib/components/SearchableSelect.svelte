@@ -135,9 +135,9 @@
     bind:ref={triggerRef}
     aria-invalid={ariaInvalid}
     aria-describedby={ariaDescribedby}
-    class="flex h-10 w-full items-center justify-between rounded-sm border border-border bg-background px-3 text-sm text-foreground transition-colors
+    class="flex h-11 w-full items-center justify-between rounded-sm border border-border bg-background px-3 text-sm text-foreground transition-colors
       focus-visible:border-primary/60 focus-visible:ring-1 focus-visible:ring-primary focus-visible:outline-none
-      disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive
+      disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive sm:h-10
       {open ? 'border-primary/60' : ''}"
   >
     <span class="flex min-w-0 items-center gap-3">
@@ -186,7 +186,7 @@
         placeholder={onCreate
           ? m.searchable_select_search_or_create_placeholder()
           : m.searchable_select_search_placeholder()}
-        class="h-8 w-full rounded-sm border border-border bg-background pr-3 pl-7 text-xs text-foreground placeholder:text-muted-foreground focus:border-primary/60 focus:ring-1 focus:ring-primary focus:outline-none"
+        class="h-11 w-full rounded-sm border border-border bg-background pr-3 pl-7 text-xs text-foreground placeholder:text-muted-foreground focus:border-primary/60 focus:ring-1 focus:ring-primary focus:outline-none sm:h-8"
       />
     </div>
 
@@ -211,7 +211,7 @@
           {/if}
           <button
             type="button"
-            class="flex w-full items-center gap-2 rounded-sm px-3 py-2 text-left text-sm transition-colors hover:bg-primary/10 hover:text-primary {value ===
+            class="flex min-h-11 w-full items-center gap-2 rounded-sm px-3 py-2 text-left text-sm transition-colors hover:bg-primary/10 hover:text-primary sm:min-h-9 {value ===
             opt.value
               ? 'border-primary bg-primary/10 text-primary'
               : 'text-foreground'}"

@@ -161,7 +161,7 @@
     >
       <Select.Trigger
         id="purchase-condition"
-        class="!h-10 w-full border-layout-border bg-layout-surface text-foreground focus-visible:border-primary/60 focus-visible:ring-primary/20 data-[state=open]:border-primary"
+        class="!h-11 w-full border-layout-border bg-layout-surface text-foreground focus-visible:border-primary/60 focus-visible:ring-primary/20 data-[state=open]:border-primary sm:!h-10"
       >
         {purchaseConditionLabel}
       </Select.Trigger>
@@ -191,7 +191,7 @@
     >
       <Select.Trigger
         id="model-condition"
-        class="!h-10 w-full border-layout-border bg-layout-surface text-foreground focus-visible:border-primary/60 focus-visible:ring-primary/20 data-[state=open]:border-primary"
+        class="!h-11 w-full border-layout-border bg-layout-surface text-foreground focus-visible:border-primary/60 focus-visible:ring-primary/20 data-[state=open]:border-primary sm:!h-10"
       >
         {modelConditionLabel}
       </Select.Trigger>
@@ -221,7 +221,7 @@
     >
       <Select.Trigger
         id="box-condition"
-        class="!h-10 w-full border-layout-border bg-layout-surface text-foreground focus-visible:border-primary/60 focus-visible:ring-primary/20 data-[state=open]:border-primary"
+        class="!h-11 w-full border-layout-border bg-layout-surface text-foreground focus-visible:border-primary/60 focus-visible:ring-primary/20 data-[state=open]:border-primary sm:!h-10"
       >
         {boxConditionLabel}
       </Select.Trigger>

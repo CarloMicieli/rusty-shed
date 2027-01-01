@@ -96,7 +96,7 @@
             id={fieldId}
             aria-invalid={error ? 'true' : undefined}
             aria-describedby={describedBy}
-            class="w-full rounded-sm border border-border bg-background px-3 text-foreground data-[size=default]:h-10"
+            class="w-full rounded-sm border border-border bg-background px-3 text-foreground data-[size=default]:h-11 sm:data-[size=default]:h-10"
           >
             {#if trigger}
               {@render trigger(selectedOption)}
@@ -129,7 +129,7 @@
         type="button"
         size="icon-lg"
         variant="outline"
-        class="variant-steampunk-lever h-10 w-10 rounded-sm border border-border bg-card p-0 text-muted-foreground shadow-none transition-all duration-150 ease-out hover:border-primary hover:bg-primary/10 hover:text-primary"
+        class="variant-steampunk-lever size-11 rounded-sm border border-border bg-card p-0 text-muted-foreground shadow-none transition-all duration-150 ease-out hover:border-primary hover:bg-primary/10 hover:text-primary sm:size-10"
         aria-label={quickAddLabel ?? label}
         onclick={onQuickAdd}
       >

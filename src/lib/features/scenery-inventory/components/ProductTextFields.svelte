@@ -46,7 +46,7 @@
         <TabsTrigger
           value={lang}
           aria-label={labels[lang]}
-          class={['h-10 cursor-pointer md:h-8', errors[lang] && 'text-destructive!']}
+          class={['h-11 cursor-pointer md:h-8', errors[lang] && 'text-destructive!']}
         >
           <span class="sm:hidden">{lang.toUpperCase()}</span>
           <span class="hidden sm:inline">{labels[lang]}</span>
