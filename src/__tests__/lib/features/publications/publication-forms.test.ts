@@ -62,6 +62,7 @@ describe('publication form', () => {
     expect(toPublicationArgs(form).details).toEqual({
       type: 'MAGAZINE',
       seriesName: 'iTreni',
+      publisher: null,
       number: '9',
       period
     });
@@ -78,6 +79,16 @@ describe('publication form', () => {
       edition: null,
       publicationYear: null
     });
+  });
+
+  it('keeps the publisher of a magazine apart from the one of a book', () => {
+    const view = makeIssue('iTreni', '9', { kind: 'year', year: 2025 }, null, 'ETR');
+    const form = publicationForm(view);
+    expect(toPublicationArgs(form).details).toMatchObject({ publisher: 'ETR' });
+    expect(toPublicationArgs({ ...form, seriesPublisher: ' ' }).details).toMatchObject({
+      publisher: null
+    });
+    expect(failingPaths({ ...form, seriesPublisher: '' })).toEqual([]);
   });
 
   it('keeps the year of a book', () => {

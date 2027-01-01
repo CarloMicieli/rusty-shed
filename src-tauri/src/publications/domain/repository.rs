@@ -71,7 +71,8 @@ pub trait PublicationRepository: Send + Sync {
 
     async fn insert_series(&mut self, series: &MagazineSeries) -> Result<(), DomainError>;
 
-    async fn rename_series(&mut self, series: &MagazineSeries) -> Result<(), DomainError>;
+    /// Changes the name and the publisher of a magazine.
+    async fn update_series(&mut self, series: &MagazineSeries) -> Result<(), DomainError>;
 
     /// Deletes the magazines left without issues.
     async fn delete_empty_series(&mut self) -> Result<(), DomainError>;

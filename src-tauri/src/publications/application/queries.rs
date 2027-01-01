@@ -56,6 +56,7 @@ impl GetMagazineSeriesQuery {
                     ),
                     id: series.id,
                     name: series.name,
+                    publisher: series.publisher,
                 }
             })
             .collect())

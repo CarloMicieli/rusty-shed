@@ -34,6 +34,8 @@ export function publicationSchema() {
       /** Of a book; an issue has it in its period */
       publicationYear: z.number().nullable().default(null),
       seriesName: z.string(),
+      /** Of the magazine, and so of all its issues */
+      seriesPublisher: z.string(),
       number: z.string(),
       periodKind: z.enum(['month', 'monthRange', 'quarter', 'year']),
       year: z.number().nullable().default(null),
@@ -158,6 +160,7 @@ export function publicationForm(
     edition: '',
     publicationYear: null,
     seriesName: '',
+    seriesPublisher: '',
     number: '',
     periodKind: 'month',
     year: null,
@@ -198,6 +201,7 @@ export function publicationForm(
   return {
     ...common,
     seriesName: details.series.name,
+    seriesPublisher: details.series.publisher ?? '',
     number: details.number,
     ...periodFields(details.period)
   };
@@ -238,6 +242,7 @@ export function toPublicationArgs(form: PublicationForm): PublicationArgs {
         : {
             type: 'MAGAZINE',
             seriesName: form.seriesName.trim(),
+            publisher: form.seriesPublisher.trim() || null,
             number: form.number.trim(),
             period: toPeriod(form)
           }

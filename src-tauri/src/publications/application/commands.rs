@@ -216,16 +216,16 @@ impl RenameMagazineSeriesUseCase {
         U: PublicationsUowExt,
     {
         let mut repo = unit_of_work.publications_repo();
-        let series = MagazineSeries::new(id, name)?;
-        if repo.find_series_by_id(&series.id).await?.is_none() {
-            return Err(DomainError::not_found("Magazine", series.id.to_string()));
-        }
+        let Some(current) = repo.find_series_by_id(&id).await? else {
+            return Err(DomainError::not_found("Magazine", id.to_string()));
+        };
+        let series = MagazineSeries::new(id, name, current.publisher)?;
         match repo.find_series_by_name(&series.name).await? {
             Some(other) if other.id != series.id => Err(DomainError::conflict(
                 RefusalReason::DuplicateName,
                 format!("A magazine named '{}' already exists", other.name),
             )),
-            _ => repo.rename_series(&series).await,
+            _ => repo.update_series(&series).await,
         }
     }
 }
@@ -269,21 +269,29 @@ async fn resolve_details(
             .map(PublicationDetails::Book),
         PublicationDetailsInput::Magazine {
             series_name,
+            publisher,
             number,
             period,
         } => {
-            let series = find_or_create_series(repo, &series_name).await?;
+            let series = save_series(repo, &series_name, publisher).await?;
             MagazineIssue::new(series, &number, period).map(PublicationDetails::Magazine)
         }
     }
 }
 
-async fn find_or_create_series(
+/// The magazine with the given name, which is created if it is missing. Its publisher changes
+/// for all the issues.
+async fn save_series(
     repo: &mut dyn PublicationRepository,
     name: &str,
+    publisher: Option<String>,
 ) -> Result<MagazineSeries, DomainError> {
-    let mut series = MagazineSeries::new(MagazineSeries::id_for(name, 0), name)?;
-    if let Some(existing) = repo.find_series_by_name(&series.name).await? {
+    let mut series = MagazineSeries::new(MagazineSeries::id_for(name, 0), name, publisher)?;
+    if let Some(mut existing) = repo.find_series_by_name(&series.name).await? {
+        if existing.publisher != series.publisher {
+            existing.publisher = series.publisher;
+            repo.update_series(&existing).await?;
+        }
         return Ok(existing);
     }
     let mut attempt = 0;

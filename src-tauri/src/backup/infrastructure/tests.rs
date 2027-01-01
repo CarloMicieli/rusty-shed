@@ -2654,13 +2654,15 @@ mod roundtrip {
              INSERT INTO book_authors (publication_id, position, name) VALUES
                 ('trn:publication:steam', 0, 'Zoe'), ('trn:publication:steam', 1, 'Adam'),
                 ('trn:publication:bare', 0, 'A');
-             INSERT INTO magazine_series (id, name) VALUES ('trn:magazine-series:bahn', 'Bahn');
+             INSERT INTO magazine_series (id, name, publisher) VALUES
+                ('trn:magazine-series:bahn', 'Bahn', 'Bahn Verlag'),
+                ('trn:magazine-series:loki', 'Loki', NULL);
              INSERT INTO magazine_issues (publication_id, series_id, number, period_kind,
                                           period_year, start_month, end_month) VALUES
                 ('trn:publication:bahn-issue-1', 'trn:magazine-series:bahn', '1', 'MONTH', 2025, 1, 1),
                 ('trn:publication:bahn-issue-2', 'trn:magazine-series:bahn', '2', 'MONTH_RANGE', 2025, 2, 3),
                 ('trn:publication:bahn-issue-3', 'trn:magazine-series:bahn', '3', 'QUARTER', 2025, 4, 6),
-                ('trn:publication:bahn-issue-4', 'trn:magazine-series:bahn', '4', 'YEAR', 2025, 1, 12);
+                ('trn:publication:bahn-issue-4', 'trn:magazine-series:loki', '4', 'YEAR', 2025, 1, 12);
              INSERT INTO user_publications (publication_id, status, acquired_at, notes) VALUES
                 ('trn:publication:steam', 'OWNED', '2025-01-10', 'Signed'),
                 ('trn:publication:bahn-issue-1', 'WANTED', NULL, NULL);
@@ -2699,7 +2701,7 @@ mod roundtrip {
             "SELECT publication_id || title || publisher || COALESCE(isbn, '-') \
              || COALESCE(edition, '-') || COALESCE(publication_year, '-') FROM books ORDER BY 1",
             "SELECT publication_id || position || name FROM book_authors ORDER BY 1",
-            "SELECT id || name FROM magazine_series ORDER BY 1",
+            "SELECT id || name || COALESCE(publisher, '-') FROM magazine_series ORDER BY 1",
             "SELECT publication_id || series_id || number || period_kind || period_year \
              || start_month || '/' || end_month FROM magazine_issues ORDER BY 1",
             "SELECT publication_id || status || COALESCE(acquired_at, '-') || COALESCE(notes, '-') \
@@ -2772,11 +2774,22 @@ mod roundtrip {
         assert_eq!(result.skipped.publications, 2);
         assert_eq!(result.added.publications, 4);
         let series: Vec<String> =
-            sqlx::query_scalar("SELECT DISTINCT series_id FROM magazine_issues")
+            sqlx::query_scalar("SELECT DISTINCT series_id FROM magazine_issues ORDER BY 1")
                 .fetch_all(&import_pool)
                 .await
                 .unwrap();
-        assert_eq!(series, ["trn:magazine-series:mine"]);
+        assert_eq!(
+            series,
+            ["trn:magazine-series:loki", "trn:magazine-series:mine"]
+        );
+        // The magazine that was here keeps its data
+        let publisher: Option<String> = sqlx::query_scalar(
+            "SELECT publisher FROM magazine_series WHERE id = 'trn:magazine-series:mine'",
+        )
+        .fetch_one(&import_pool)
+        .await
+        .unwrap();
+        assert_eq!(publisher, None);
         assert_eq!(
             read(target.path(), "trn_publication_my-book.png").as_deref(),
             Some("cover")

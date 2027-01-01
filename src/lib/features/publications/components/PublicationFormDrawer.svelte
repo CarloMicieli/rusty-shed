@@ -101,9 +101,24 @@
       : null;
   });
 
+  const findSeries = (name: string) =>
+    publications.series.find((one) => one.name.toLowerCase() === name.trim().toLowerCase());
+
   function chooseSeries(isNew: boolean) {
     isNewSeries = isNew;
-    $form.seriesName = '';
+    setSeriesName('');
+  }
+
+  /** Brings along the publisher of a magazine that is already there, also when it is typed */
+  function setSeriesName(name: string) {
+    const previous = findSeries($form.seriesName);
+    const next = findSeries(name);
+    $form.seriesName = name;
+    if (next) {
+      if (next.id !== previous?.id) $form.seriesPublisher = next.publisher ?? '';
+    } else if (previous && $form.seriesPublisher === (previous.publisher ?? '')) {
+      $form.seriesPublisher = '';
+    }
   }
 
   function failureMessage(failure: NormalizedError): string {
@@ -258,7 +273,7 @@
             <FormInput
               id="publication-series-name"
               label={m.publications_magazine()}
-              bind:value={$form.seriesName}
+              bind:value={() => $form.seriesName, (name) => setSeriesName(String(name ?? ''))}
               error={$errors.seriesName?.[0]}
               disabled={isSaving}
               required
@@ -279,7 +294,7 @@
             id="publication-series"
             label={m.publications_magazine()}
             options={seriesOptions}
-            bind:value={$form.seriesName}
+            bind:value={() => $form.seriesName, (name) => setSeriesName(name ?? '')}
             placeholder={m.publications_magazine_placeholder()}
             error={$errors.seriesName?.[0]}
             disabled={isSaving}
@@ -297,6 +312,18 @@
           disabled={isSaving}
           required
         />
+        <div>
+          <FormInput
+            id="publication-series-publisher"
+            label={m.publications_publisher()}
+            bind:value={$form.seriesPublisher}
+            aria-describedby="publication-series-publisher-hint"
+            disabled={isSaving}
+          />
+          <p id="publication-series-publisher-hint" class="mt-1 text-xs text-muted-foreground">
+            {m.publications_series_publisher_hint()}
+          </p>
+        </div>
       </div>
       <PeriodFields
         bind:kind={$form.periodKind}

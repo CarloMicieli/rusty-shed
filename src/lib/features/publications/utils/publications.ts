@@ -12,7 +12,7 @@ import { sortedBy, type Sort } from '#lib/utils/sorting.ts';
 import { toIsbn13 } from './isbn';
 
 /** The columns that the list can be sorted by */
-export type PublicationColumn = 'title' | 'type' | 'period' | 'acquired' | 'status';
+export type PublicationColumn = 'title' | 'type' | 'period' | 'publisher' | 'status';
 
 const TYPES: Record<Publication['details']['type'], () => string> = {
   BOOK: m.publications_type_books,
@@ -115,6 +115,11 @@ export function publicationTitle({ details }: Publication): string {
     : `${series.name} ${number}`;
 }
 
+/** Its own for a book, and the one of its magazine for an issue, if it is known */
+export function publisherOf({ details }: Publication): string | null {
+  return details.type === 'BOOK' ? details.publisher : (details.series.publisher ?? null);
+}
+
 export function missingLabel({ from, to, year }: MissingIssues): string {
   const numbers = from === to ? String(from) : `${from}–${to}`;
   return year == null ? numbers : `${numbers} (${year})`;
@@ -130,7 +135,7 @@ function normalize(text: string): string {
 function searchedTexts({ details }: Publication): string[] {
   return details.type === 'BOOK'
     ? [details.title, ...details.authors, details.publisher, details.isbn ?? '']
-    : [details.series.name, details.number];
+    : [details.series.name, details.number, details.series.publisher ?? ''];
 }
 
 export function searchPublications(views: PublicationView[], query: string): PublicationView[] {
@@ -175,8 +180,8 @@ function sortValue(
       return TYPES[details.type]();
     case 'period':
       return details.type === 'MAGAZINE' ? periodKey(details.period) : null;
-    case 'acquired':
-      return ownership?.acquiredAt ?? null;
+    case 'publisher':
+      return publisherOf(publication);
     case 'status':
       return ownership ? STATUSES[ownership.status]() : null;
   }

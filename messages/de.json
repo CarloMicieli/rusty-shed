@@ -1552,6 +1552,7 @@
   "publications_author_add": "Autor hinzufügen",
   "publications_author_remove": "Autor {number} entfernen",
   "publications_publisher": "Verlag",
+  "publications_series_publisher_hint": "Gilt für alle Ausgaben der Zeitschrift",
   "publications_isbn": "ISBN",
   "publications_isbn_hint": "10 oder 13 Ziffern, mit oder ohne Bindestriche",
   "publications_edition": "Auflage",

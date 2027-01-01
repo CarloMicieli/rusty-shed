@@ -58,6 +58,7 @@
           ]
         : [
             [m.publications_magazine(), details.series.name],
+            [m.publications_publisher(), details.series.publisher],
             [m.publications_number(), details.number],
             [m.publications_period(), periodLabel(details.period, locale)]
           ];

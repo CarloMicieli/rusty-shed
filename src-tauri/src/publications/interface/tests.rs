@@ -55,6 +55,7 @@ fn issue(series: &str, number: &str, year: i32) -> PublicationArgs {
         description: text(Language::English, ""),
         details: PublicationDetailsArgs::Magazine(MagazineIssueArgs {
             series_name: series.to_string(),
+            publisher: None,
             number: number.to_string(),
             period: PublicationPeriod::MonthRange {
                 year,
@@ -353,6 +354,58 @@ async fn it_should_find_missing_issues_and_rename_magazines(pool: SqlitePool) {
         .await
         .unwrap();
     assert_eq!(series(&state).await[0].name, "BAHN");
+}
+
+/// The magazine publisher that each issue shows, by id.
+async fn publishers(state: &AppState) -> Vec<Option<String>> {
+    get_publications_inner(state, Language::English)
+        .await
+        .unwrap()
+        .into_iter()
+        .filter_map(|view| match view.publication.details {
+            PublicationDetails::Magazine(issue) => Some(issue.series.publisher),
+            PublicationDetails::Book(_) => None,
+        })
+        .collect()
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn it_should_share_the_publisher_of_a_magazine_among_its_issues(pool: SqlitePool) {
+    let state = AppState::for_test(pool);
+    let published = |number, publisher: Option<&str>| {
+        let mut args = issue("Modeller", number, 2025);
+        if let PublicationDetailsArgs::Magazine(issue) = &mut args.details {
+            issue.publisher = publisher.map(str::to_string);
+        }
+        args
+    };
+    let first = add(&state, published("1", None), None).await.unwrap();
+    assert_eq!(publishers(&state).await, [None]);
+
+    let peco = Some("Peco".to_string());
+    add(&state, published("2", Some(" Peco ")), None)
+        .await
+        .unwrap();
+    assert_eq!(publishers(&state).await, [peco.clone(), peco.clone()]);
+    assert_eq!(series(&state).await[0].publisher, peco);
+
+    // A new name leaves it alone
+    let rename = RenameMagazineSeriesArgs {
+        id: series(&state).await[0].id.clone(),
+        new_name: "MODELLER".to_string(),
+    };
+    rename_magazine_series_inner(&state, rename).await.unwrap();
+    assert_eq!(publishers(&state).await, [peco.clone(), peco.clone()]);
+
+    // Nothing changes when the issue is refused
+    let duplicate = add(&state, published("2", Some("Other")), None).await;
+    assert!(matches!(duplicate, Err(CommandError::Conflict { .. })));
+    assert_eq!(publishers(&state).await, [peco.clone(), peco]);
+
+    update_publication_inner(&state, first, published("1", Some(" ")))
+        .await
+        .unwrap();
+    assert_eq!(publishers(&state).await, [None, None]);
 }
 
 #[sqlx::test(migrations = "./migrations")]
