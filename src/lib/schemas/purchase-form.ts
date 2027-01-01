@@ -39,8 +39,8 @@ export interface PurchaseItemForm {
   quantity: number | null;
   /** The product, unless it is a railway model */
   productId: string;
-  /** Where tracks and scenery go */
-  inventoryId: string;
+  /** Where tracks and scenery go: blank until it is chosen, null when there is no choice to make */
+  inventoryId: string | null;
   manufacturerId: string;
   productCode: string;
   description: string;
@@ -134,7 +134,7 @@ const purchaseItemSchema = z.custom<PurchaseItemForm>().superRefine((item, conte
     return;
   }
   if (!item.productId) issue('productId', m.track_purchase_validation_product());
-  if (needsInventory(item.kind) && !item.inventoryId) {
+  if (needsInventory(item.kind) && item.inventoryId === '') {
     issue('inventoryId', m.purchase_validation_inventory());
   }
   if (item.price === null || !(item.price > 0)) {
@@ -177,6 +177,11 @@ export function purchaseErrors(form: PurchaseForm): PurchaseErrors {
   return errors;
 }
 
+/** The inventory of an item, or the name for the one that is created when there is none yet */
+function inventoryArgs({ inventoryId }: PurchaseItemForm, newInventoryName: string) {
+  return inventoryId ? { inventoryId } : { inventoryId: null, newInventoryName };
+}
+
 function toItemArgs(
   item: PurchaseItemForm,
   { currency, scale, powerMethod }: PurchaseForm
@@ -208,7 +213,7 @@ function toItemArgs(
     case 'TRACK':
       return {
         type: item.kind,
-        inventoryId: item.inventoryId,
+        ...inventoryArgs(item, m.track_default_inventory()),
         trackId: item.productId,
         quantity,
         price: total
@@ -216,7 +221,7 @@ function toItemArgs(
     case 'SCENERY':
       return {
         type: item.kind,
-        inventoryId: item.inventoryId,
+        ...inventoryArgs(item, m.scenery_default_inventory()),
         sceneryId: item.productId,
         quantity,
         price: total

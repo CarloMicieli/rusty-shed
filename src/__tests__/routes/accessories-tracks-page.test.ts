@@ -12,6 +12,7 @@ const commands = vi.hoisted(() => ({
   getManufacturers: vi.fn(),
   createRailwayTrackProduct: vi.fn(),
   updateRailwayTrackProduct: vi.fn(),
+  addRailwayTrackItem: vi.fn(),
   addRailwayTrackPurchase: vi.fn(),
   updateRailwayTrackPurchase: vi.fn(),
   deleteRailwayTrackPurchase: vi.fn(),
@@ -143,7 +144,52 @@ describe('routes/accessories/tracks/+page.svelte', () => {
   it('shows the empty state when no inventories exist', async () => {
     commands.getRailwayTrackInventories.mockResolvedValue([]);
     await renderPage();
-    expect(screen.getByText('No Track Inventories Yet')).toBeInTheDocument();
+    expect(screen.getByText('No track yet')).toBeInTheDocument();
+  });
+
+  it('creates the inventory with the first product, which can be a new one', async () => {
+    commands.getRailwayTrackInventories.mockResolvedValueOnce([]);
+    commands.getRailwayTrackInventories.mockResolvedValue([listItem('new', 'My track')]);
+    commands.createRailwayTrackProduct.mockResolvedValue('trn:track:new');
+    commands.addRailwayTrackItem.mockResolvedValue(null);
+    await renderPage();
+    await fireEvent.click(screen.getByRole('button', { name: 'Add first piece' }));
+    const drawer = within(await screen.findByRole('dialog', { name: 'Add product' }));
+    await fireEvent.click(await drawer.findByRole('button', { name: 'New product' }));
+
+    const product = makeTrackItem('new', 0, 0, 'Brand new turnout').track_product;
+    commands.getRailwayTrackProducts.mockResolvedValue([product]);
+    const dialog = within(await screen.findByRole('dialog', { name: 'Create track product' }));
+    await chooseManufacturer(dialog, 'Roco');
+    await fireEvent.input(dialog.getByLabelText(/Product Code/), { target: { value: 'new' } });
+    await fireEvent.input(dialog.getByLabelText(/Description/), { target: { value: 'Turnout' } });
+    await fireEvent.click(dialog.getByRole('button', { name: 'Create product' }));
+    await waitFor(() =>
+      expect(drawer.getByLabelText(/Product/)).toHaveTextContent('Brand new turnout')
+    );
+
+    await fireEvent.input(drawer.getByLabelText(/Quantity/), { target: { value: '12' } });
+    await fireEvent.click(drawer.getByRole('button', { name: 'Add product' }));
+    await waitFor(() =>
+      expect(commands.addRailwayTrackItem).toHaveBeenCalledExactlyOnceWith({
+        inventoryId: null,
+        newInventoryName: 'My track',
+        trackId: product.track_id,
+        quantity: 12
+      })
+    );
+    await waitFor(() =>
+      expect(commands.getRailwayTrackInventory).toHaveBeenCalledExactlyOnceWith('new', 'en')
+    );
+    expect(commands.addRailwayTrackPurchase).not.toHaveBeenCalled();
+  });
+
+  it('switches between inventories only when there are several', async () => {
+    commands.getRailwayTrackInventories.mockResolvedValue([listItem('main', 'Main layout')]);
+    await renderPage();
+    expect(screen.queryByRole('button', { name: 'Main layout' })).not.toBeInTheDocument();
+    await chooseAction('More actions', 'Create inventory');
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
   });
 
   it.each(['getRailwayTrackInventories', 'getRailwayTrackInventory'] as const)(

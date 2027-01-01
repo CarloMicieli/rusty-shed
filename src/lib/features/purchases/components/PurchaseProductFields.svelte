@@ -59,7 +59,7 @@
       required
     />
   </div>
-  {#if needsInventory(item.kind)}
+  {#if needsInventory(item.kind) && inventories.length > 1}
     <div class="sm:col-span-2">
       <FormSelect
         id={`${id}-inventory`}

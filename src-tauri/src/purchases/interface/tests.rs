@@ -797,3 +797,50 @@ async fn it_should_convert_the_purchases_in_another_currency(pool: SqlitePool) {
     assert_eq!(report.converted_count, 2);
     assert_eq!(total(&pool).await, (5000, "USD".to_string()));
 }
+
+#[sqlx::test(
+    migrations = "./migrations",
+    fixtures("../../../fixtures/test_purchases.sql")
+)]
+async fn it_should_put_new_items_of_a_kind_in_the_same_new_inventory(pool: SqlitePool) {
+    for sql in [
+        "DELETE FROM track_inventories",
+        "DELETE FROM scenery_inventories",
+    ] {
+        sqlx::query(sql).execute(&pool).await.expect("delete");
+    }
+    let state = AppState::for_test(pool.clone());
+    let price = json!({ "amount": 1000, "currency": "EUR" });
+    let track = || {
+        item(json!({
+            "type": "TRACK", "inventoryId": null, "newInventoryName": "My track",
+            "trackId": "trn:track:acme:60100", "quantity": 2, "price": price,
+        }))
+    };
+    let scenery = || {
+        item(json!({
+            "type": "SCENERY", "inventoryId": null, "newInventoryName": "My scenery",
+            "sceneryId": "trn:scenery:acme:110113", "quantity": 1, "price": price,
+        }))
+    };
+    const INVENTORIES: &str = "SELECT (SELECT COUNT(*) FROM track_inventories) \
+         + (SELECT COUNT(*) FROM scenery_inventories)";
+
+    let failing = vec![track(), scenery(), decoder("trn:decoder:acme:missing")];
+    record_purchase_inner(&state, purchase(failing))
+        .await
+        .expect_err("the decoder is missing");
+    assert_eq!(number(&pool, INVENTORIES).await, 0);
+
+    let items = vec![track(), scenery(), track(), scenery()];
+    record_purchase_inner(&state, purchase(items))
+        .await
+        .expect("the purchase should be recorded");
+    assert_eq!(number(&pool, INVENTORIES).await, 2);
+    for (query, expected) in [
+        ("SELECT SUM(quantity) FROM track_inventory_items", 4),
+        ("SELECT SUM(quantity) FROM scenery_inventory_items", 2),
+    ] {
+        assert_eq!(number(&pool, query).await, expected, "{query}");
+    }
+}

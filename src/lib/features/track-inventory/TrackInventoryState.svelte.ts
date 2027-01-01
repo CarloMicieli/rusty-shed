@@ -11,6 +11,7 @@ import type {
   UpdateTrackPurchaseArgs
 } from '#lib/bindings.ts';
 import { InventoryState } from '#lib/features/accessories/index.ts';
+import * as m from '#lib/paraglide/messages.js';
 import type { SafeResult } from '#lib/shared/domain/index.ts';
 import { logged } from '#lib/shared/services/index.ts';
 import * as service from './services/TrackInventoryService';
@@ -75,6 +76,20 @@ export class TrackInventoryState extends InventoryState<
     );
   }
 
+  /** Adds to the stock of the inventory on screen, without a purchase */
+  addTrack(trackId: string, quantity: number): Promise<SafeResult<null>> {
+    const inventoryId = this.activeId;
+    return this.thenLoad(
+      service.addTrackItem({
+        inventoryId,
+        // For the inventory that is created when there is none yet
+        newInventoryName: inventoryId ? null : m.track_default_inventory(),
+        trackId,
+        quantity
+      })
+    );
+  }
+
   removeTrack(inventoryId: string, trackId: string): Promise<SafeResult<null>> {
     return this.thenLoad(service.removeTrack(inventoryId, trackId));
   }
@@ -89,7 +104,8 @@ export class TrackInventoryState extends InventoryState<
   }
 
   addPurchase(args: AddTrackPurchaseArgs): Promise<SafeResult<string>> {
-    return this.thenLoad(service.addTrackPurchase(args));
+    const target = args.id ? args : { ...args, newInventoryName: m.track_default_inventory() };
+    return this.thenLoad(service.addTrackPurchase(target));
   }
 
   updatePurchase(args: UpdateTrackPurchaseArgs): Promise<SafeResult<null>> {

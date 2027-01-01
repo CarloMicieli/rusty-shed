@@ -40,6 +40,19 @@ pub struct SetSceneryItemQuantityArgs {
     pub quantity: i64,
 }
 
+/// Command argument to add units of a product to the stock, without a purchase.
+#[derive(Debug, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AddSceneryItemArgs {
+    /// The only one there is when missing.
+    pub inventory_id: Option<SceneryInventoryId>,
+    /// Name for the inventory to create when there is none yet; needed without an inventory.
+    pub new_inventory_name: Option<String>,
+    pub scenery_id: SceneryId,
+    /// Added to the units already there.
+    pub quantity: i64,
+}
+
 /// Command argument with the attributes and all the translations of a product.
 #[derive(Debug, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
@@ -64,7 +77,10 @@ pub struct SceneryProductArgs {
 #[garde(allow_unvalidated)]
 #[serde(rename_all = "camelCase")]
 pub struct SceneryPurchaseArgs {
-    pub inventory_id: SceneryInventoryId,
+    /// The only one there is when missing; needed to change a purchase.
+    pub inventory_id: Option<SceneryInventoryId>,
+    /// Name for the inventory to create when there is none yet; needed without an inventory.
+    pub new_inventory_name: Option<String>,
     pub scenery_id: SceneryId,
     pub quantity: i64,
     /// Total amount paid.

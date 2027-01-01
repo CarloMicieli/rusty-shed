@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import PackagePlus from '@lucide/svelte/icons/package-plus';
   import Plus from '@lucide/svelte/icons/plus';
   import TrainTrack from '@lucide/svelte/icons/train-track';
   import { Button, EmptyState, HeaderAction, Input, Skeleton } from '#lib/components/index.ts';
@@ -17,6 +18,7 @@
     TrackProductView,
     TrackPurchaseView
   } from '#lib/bindings.ts';
+  import AddTrackDrawer from '#lib/features/track-inventory/components/AddTrackDrawer.svelte';
   import AddTracksPurchaseDrawer from '#lib/features/track-inventory/components/AddTracksPurchaseDrawer.svelte';
   import QuantitiesDialog from '#lib/features/track-inventory/components/QuantitiesDialog.svelte';
   import TrackDetailsDrawer from '#lib/features/track-inventory/components/TrackDetailsDrawer.svelte';
@@ -48,6 +50,10 @@
   const inventories = $derived(tracks.inventories);
   const inventory = $derived(tracks.inventory);
 
+  /** Nothing was saved yet: the first inventory is created with the first product */
+  const isEmpty = $derived(inventories?.length === 0);
+
+  let addOpen = $state(false);
   let createOpen = $state(false);
   let renameOpen = $state(false);
   let purchaseOpen = $state(false);
@@ -155,12 +161,20 @@
     description={m.track_inventories_subtitle()}
   >
     {#snippet actions()}
-      {#if inventory}
-        <HeaderAction
-          label={m.track_inventory_detail_add_purchase()}
-          icon={Plus}
-          onclick={() => openPurchase()}
-        />
+      {#if inventory || isEmpty}
+        <div class="flex items-center gap-2">
+          <HeaderAction
+            label={m.accessories_add_product()}
+            icon={PackagePlus}
+            variant="outline"
+            onclick={() => (addOpen = true)}
+          />
+          <HeaderAction
+            label={m.track_inventory_detail_add_purchase()}
+            icon={Plus}
+            onclick={() => openPurchase()}
+          />
+        </div>
       {/if}
     {/snippet}
   </AccessoriesHeader>
@@ -192,13 +206,13 @@
           {m.maintenance_error_retry()}
         </Button>
       </div>
-    {:else if inventories?.length === 0}
+    {:else if isEmpty}
       <EmptyState
         icon={TrainTrack}
         title={m.track_inventories_empty_title()}
         description={m.track_inventories_empty_message()}
-        ctaLabel={m.track_inventories_create_button()}
-        onCta={() => (createOpen = true)}
+        ctaLabel={m.track_inventory_detail_add_first_piece()}
+        onCta={() => (addOpen = true)}
       />
     {:else if !inventory}
       <div class="space-y-3" role="status" aria-label={m.track_loading()}>
@@ -217,7 +231,7 @@
           title={m.track_inventory_detail_empty_items()}
           description={m.track_inventory_empty_hint()}
           ctaLabel={m.track_inventory_detail_add_first_piece()}
-          onCta={() => openPurchase()}
+          onCta={() => (addOpen = true)}
         />
       {:else}
         <Input
@@ -257,6 +271,9 @@
   </div>
 </div>
 
+{#if addOpen}
+  <AddTrackDrawer onClose={() => (addOpen = false)} />
+{/if}
 <CreateInventoryDialog
   bind:open={createOpen}
   title={m.track_inventory_create_dialog_title()}
@@ -284,7 +301,7 @@
 />
 <AddTracksPurchaseDrawer
   bind:open={purchaseOpen}
-  inventoryId={activeId ?? ''}
+  inventoryId={activeId}
   purchase={editedPurchase}
 />
 

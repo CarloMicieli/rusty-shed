@@ -1,5 +1,6 @@
 import {
   commands,
+  type AddSceneryItemArgs,
   type DeleteSceneryPurchaseArgs,
   type Manufacturer,
   type NewSceneryInventoryArgs,
@@ -45,6 +46,11 @@ export function deleteSceneryInventory(id: string): Promise<SafeResult<null>> {
 /** Sets the stock of a product; zero takes it out of the inventory */
 export function setSceneryQuantity(args: SetSceneryItemQuantityArgs): Promise<SafeResult<null>> {
   return safeCmd(() => commands.setSceneryKitItemQuantity(args));
+}
+
+/** Adds to the stock of a product, without a purchase */
+export function addSceneryItem(args: AddSceneryItemArgs): Promise<SafeResult<null>> {
+  return safeCmd(() => commands.addSceneryKitItem(args));
 }
 
 export function getSceneryProducts(): Promise<SafeResult<SceneryProductView[]>> {

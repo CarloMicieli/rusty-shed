@@ -1,5 +1,6 @@
 import {
   commands,
+  type AddTrackItemArgs,
   type AddTrackPurchaseArgs,
   type CreateTrackProductArgs,
   type DeleteTrackPurchaseArgs,
@@ -57,6 +58,11 @@ export function updateTrackProduct(args: UpdateTrackProductArgs): Promise<SafeRe
 
 export function getManufacturers(): Promise<SafeResult<Manufacturer[]>> {
   return safeCmd(() => commands.getManufacturers());
+}
+
+/** Adds to the stock of a track, without a purchase */
+export function addTrackItem(args: AddTrackItemArgs): Promise<SafeResult<null>> {
+  return safeCmd(() => commands.addRailwayTrackItem(args));
 }
 
 /** Returns the id of the new purchase */

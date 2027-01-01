@@ -1,5 +1,6 @@
 /** Parts shared by the pages of the accessories section */
 export { default as AccessoriesHeader } from './components/AccessoriesHeader.svelte';
+export { default as AddProductDrawer } from './components/AddProductDrawer.svelte';
 export { default as CreateInventoryDialog } from './components/CreateInventoryDialog.svelte';
 export { default as InventoryTabs } from './components/InventoryTabs.svelte';
 export { default as ProductImage } from './components/ProductImage.svelte';

@@ -7,6 +7,7 @@ import type {
 } from '#lib/bindings.ts';
 import { regionalManager } from '#lib/state/regional.svelte.ts';
 import * as m from '#lib/paraglide/messages.js';
+import type { SelectOption } from '#lib/types/select-option.ts';
 
 /** What is still to buy comes first */
 export const TRACK_GROUPS = ['missing', 'inStock'] as const;
@@ -16,6 +17,11 @@ export type TrackGroupId = (typeof TRACK_GROUPS)[number];
 export interface TrackGroup {
   id: TrackGroupId;
   items: TrackInventoryItemView[];
+}
+
+export function trackOption(product: TrackProductView): SelectOption {
+  const { track_id, manufacturer_name, description, product_code } = product;
+  return { value: track_id, label: `${manufacturer_name} • ${description || product_code}` };
 }
 
 export function trackTypeLabel(type: TrackType): string {

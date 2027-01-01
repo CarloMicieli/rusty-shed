@@ -194,6 +194,16 @@ pub fn ensure_max_count(count: i64) -> Result<(), DomainError> {
     Ok(())
 }
 
+/// Checks the number of units to add: at least one, and no more than [`MAX_COUNT`].
+pub fn ensure_positive_count(count: i64) -> Result<(), DomainError> {
+    if count <= 0 {
+        return Err(DomainError::validation_general(
+            "Quantity must be greater than zero",
+        ));
+    }
+    ensure_max_count(count)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

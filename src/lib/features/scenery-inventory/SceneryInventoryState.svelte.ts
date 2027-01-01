@@ -8,6 +8,7 @@ import type {
   SceneryPurchaseView
 } from '#lib/bindings.ts';
 import { InventoryState } from '#lib/features/accessories/index.ts';
+import * as m from '#lib/paraglide/messages.js';
 import type { NormalizedError, SafeResult } from '#lib/shared/domain/index.ts';
 import { FacetFilters } from '#lib/state/facet-filters.svelte.ts';
 import * as service from './services/SceneryInventoryService';
@@ -114,6 +115,12 @@ export class SceneryInventoryState extends InventoryState<
     return this.thenLoad(service.setSceneryQuantity({ inventoryId, sceneryId, quantity }));
   }
 
+  /** Adds to the stock of the inventory on screen, without a purchase */
+  addProduct(sceneryId: string, quantity: number): Promise<SafeResult<null>> {
+    const args = { inventoryId: this.activeId, sceneryId, quantity };
+    return this.thenLoad(service.addSceneryItem(this.#withInventory(args)));
+  }
+
   /** Takes a product out of an inventory, which is what having none left means */
   removeProduct(inventoryId: string, sceneryId: string): Promise<SafeResult<null>> {
     return this.setQuantity(inventoryId, sceneryId, 0);
@@ -121,7 +128,7 @@ export class SceneryInventoryState extends InventoryState<
 
   /** Updates the purchase with the id, or adds one without it */
   savePurchase(id: string | null, args: SceneryPurchaseArgs): Promise<SafeResult<void>> {
-    return this.thenLoad(service.saveSceneryPurchase(id, args));
+    return this.thenLoad(service.saveSceneryPurchase(id, this.#withInventory(args)));
   }
 
   deletePurchase(inventoryId: string, purchaseId: string): Promise<SafeResult<null>> {
@@ -140,6 +147,13 @@ export class SceneryInventoryState extends InventoryState<
     this.shownProductId = null;
     this.#query = '';
     this.filters.clear();
+  }
+
+  /** Names the inventory that is created when there is none yet */
+  #withInventory<T extends { inventoryId?: string | null }>(args: T) {
+    return args.inventoryId
+      ? args
+      : { ...args, inventoryId: null, newInventoryName: m.scenery_default_inventory() };
   }
 
   /** Only the answer to the last search counts */
