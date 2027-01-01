@@ -206,7 +206,7 @@ mod tests {
     }
 
     fn issue(series: &str, number: &str) -> PublicationDetails {
-        let series = MagazineSeries::new(MagazineSeries::id_for(series, 0), series).unwrap();
+        let series = MagazineSeries::new(MagazineSeries::id_for(series, 0), series, None).unwrap();
         let period = PublicationPeriod::Year { year: 2025 };
         PublicationDetails::Magazine(MagazineIssue::new(series, number, period).unwrap())
     }

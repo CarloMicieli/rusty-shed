@@ -50,7 +50,8 @@ export function makeIssue(
   series: string,
   number: string,
   period: PublicationPeriod,
-  ownership: Ownership | null = null
+  ownership: Ownership | null = null,
+  publisher: string | null = null
 ): PublicationView {
   const slug = series.toLowerCase().replaceAll(' ', '-');
   return {
@@ -61,7 +62,7 @@ export function makeIssue(
       coverPrice: null,
       details: {
         type: 'MAGAZINE',
-        series: { id: `trn:magazine-series:${slug}`, name: series },
+        series: { id: `trn:magazine-series:${slug}`, name: series, publisher },
         number,
         period
       }

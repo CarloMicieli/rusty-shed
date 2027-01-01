@@ -656,6 +656,8 @@ pub struct SpareConsumptionRecord {
 pub struct MagazineSeriesRecord {
     pub id: String,
     pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub publisher: Option<String>,
 }
 
 /// Either a book or a magazine issue.

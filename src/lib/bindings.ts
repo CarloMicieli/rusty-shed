@@ -4302,25 +4302,46 @@ export type LookupCatalogueModelArgs = {
 };
 
 /**  One issue of a magazine. */
-export type MagazineIssue = {
-	series: MagazineSeries,
+export type MagazineIssue = MagazineIssue_Serialize | MagazineIssue_Deserialize;
+
+export type MagazineIssueArgs = MagazineIssueArgs_Serialize | MagazineIssueArgs_Deserialize;
+
+export type MagazineIssueArgs_Deserialize = {
+	/**  The magazine is created when there is none with this name. */
+	seriesName: string,
+	/**  The publisher of the magazine, which changes for all its issues. Missing when not known. */
+	publisher?: string | null,
+	number: string,
+	period: PublicationPeriod,
+};
+
+export type MagazineIssueArgs_Serialize = {
+	/**  The magazine is created when there is none with this name. */
+	seriesName: string,
+	/**  The publisher of the magazine, which changes for all its issues. Missing when not known. */
+	publisher: string | null,
+	number: string,
+	period: PublicationPeriod,
+};
+
+/**  One issue of a magazine. */
+export type MagazineIssue_Deserialize = {
+	series: MagazineSeries_Deserialize,
 	/**  Usually a number, but special issues may have anything else. */
 	number: string,
 	period: PublicationPeriod,
 };
 
-export type MagazineIssueArgs = {
-	/**  The magazine is created when there is none with this name. */
-	seriesName: string,
+/**  One issue of a magazine. */
+export type MagazineIssue_Serialize = {
+	series: MagazineSeries_Serialize,
+	/**  Usually a number, but special issues may have anything else. */
 	number: string,
 	period: PublicationPeriod,
 };
 
 /**  A magazine, as opposed to one of its issues. */
-export type MagazineSeries = {
-	id: MagazineSeriesId,
-	name: string,
-};
+export type MagazineSeries = MagazineSeries_Serialize | MagazineSeries_Deserialize;
 
 /**  Unique identifier of a magazine, such as `trn:magazine-series:railway-modeller`. */
 export type MagazineSeriesId = string;
@@ -4332,6 +4353,7 @@ export type MagazineSeriesView = MagazineSeriesView_Serialize | MagazineSeriesVi
 export type MagazineSeriesView_Deserialize = {
 	id: MagazineSeriesId,
 	name: string,
+	publisher?: string | null,
 	missing: MissingIssues_Deserialize[],
 };
 
@@ -4339,7 +4361,24 @@ export type MagazineSeriesView_Deserialize = {
 export type MagazineSeriesView_Serialize = {
 	id: MagazineSeriesId,
 	name: string,
+	publisher: string | null,
 	missing: MissingIssues_Serialize[],
+};
+
+/**  A magazine, as opposed to one of its issues. */
+export type MagazineSeries_Deserialize = {
+	id: MagazineSeriesId,
+	name: string,
+	/**  The same for all its issues. */
+	publisher?: string | null,
+};
+
+/**  A magazine, as opposed to one of its issues. */
+export type MagazineSeries_Serialize = {
+	id: MagazineSeriesId,
+	name: string,
+	/**  The same for all its issues. */
+	publisher: string | null,
 };
 
 /**  Lightweight view representation of a maintenance event for UI consumption. */
@@ -5428,27 +5467,27 @@ export type PublicationDetailsArgs_Deserialize = {
 	type: "BOOK",
 } & BookArgs_Deserialize | {
 	type: "MAGAZINE",
-} & MagazineIssueArgs;
+} & MagazineIssueArgs_Deserialize;
 
 export type PublicationDetailsArgs_Serialize = {
 	type: "BOOK",
 } & BookArgs_Serialize | {
 	type: "MAGAZINE",
-} & MagazineIssueArgs;
+} & MagazineIssueArgs_Serialize;
 
 /**  The attributes that depend on the type of the publication. */
 export type PublicationDetails_Deserialize = {
 	type: "BOOK",
 } & Book_Deserialize | {
 	type: "MAGAZINE",
-} & MagazineIssue;
+} & MagazineIssue_Deserialize;
 
 /**  The attributes that depend on the type of the publication. */
 export type PublicationDetails_Serialize = {
 	type: "BOOK",
 } & Book_Serialize | {
 	type: "MAGAZINE",
-} & MagazineIssue;
+} & MagazineIssue_Serialize;
 
 /**
  *  Unique identifier of a publication, such as `trn:publication:railway-modeller-issue-125`.

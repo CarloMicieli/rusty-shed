@@ -38,6 +38,8 @@ pub struct BookArgs {
 pub struct MagazineIssueArgs {
     /// The magazine is created when there is none with this name.
     pub series_name: String,
+    /// The publisher of the magazine, which changes for all its issues. Missing when not known.
+    pub publisher: Option<String>,
     pub number: String,
     pub period: PublicationPeriod,
 }
@@ -104,6 +106,7 @@ impl From<PublicationArgs> for PublicationInput {
                 },
                 PublicationDetailsArgs::Magazine(issue) => PublicationDetailsInput::Magazine {
                     series_name: issue.series_name,
+                    publisher: issue.publisher,
                     number: issue.number,
                     period: issue.period,
                 },

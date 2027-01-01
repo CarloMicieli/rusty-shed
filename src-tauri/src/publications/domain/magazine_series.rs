@@ -1,4 +1,4 @@
-use super::{MissingIssues, id_segment, required};
+use super::{MissingIssues, id_segment, optional, required};
 use crate::core::domain::domain_error::DomainError;
 use crate::core::domain::identifiers::Identifier;
 use crate::impl_identifier_traits;
@@ -33,13 +33,20 @@ impl Identifier for MagazineSeriesId {
 pub struct MagazineSeries {
     pub id: MagazineSeriesId,
     pub name: String,
+    /// The same for all its issues.
+    pub publisher: Option<String>,
 }
 
 impl MagazineSeries {
-    pub fn new(id: MagazineSeriesId, name: &str) -> Result<Self, DomainError> {
+    pub fn new(
+        id: MagazineSeriesId,
+        name: &str,
+        publisher: Option<String>,
+    ) -> Result<Self, DomainError> {
         Ok(Self {
             id,
             name: required(name, "Magazine name")?,
+            publisher: optional(publisher),
         })
     }
 
@@ -55,5 +62,6 @@ impl MagazineSeries {
 pub struct MagazineSeriesView {
     pub id: MagazineSeriesId,
     pub name: String,
+    pub publisher: Option<String>,
     pub missing: Vec<MissingIssues>,
 }

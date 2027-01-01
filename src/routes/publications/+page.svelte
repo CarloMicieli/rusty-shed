@@ -85,6 +85,7 @@
       ...(language && { language }),
       periodKind,
       seriesName: series.name,
+      seriesPublisher: series.publisher ?? '',
       number: String(from),
       year: year ?? null,
       status: 'WANTED'

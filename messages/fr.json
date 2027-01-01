@@ -1552,6 +1552,7 @@
   "publications_author_add": "Ajouter un auteur",
   "publications_author_remove": "Retirer l’auteur {number}",
   "publications_publisher": "Éditeur",
+  "publications_series_publisher_hint": "Le même pour tous les numéros du magazine",
   "publications_isbn": "ISBN",
   "publications_isbn_hint": "10 ou 13 chiffres, avec ou sans tirets",
   "publications_edition": "Édition",

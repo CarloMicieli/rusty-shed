@@ -31,6 +31,7 @@ pub async fn export_publications(
         .map(|series| MagazineSeriesRecord {
             id: series.id.to_string(),
             name: series.name,
+            publisher: series.publisher,
         })
         .collect();
     let publications = repo.find_all().await?.into_iter().map(to_record).collect();
@@ -317,7 +318,8 @@ fn archived_series(data: &DataContainerDto, id: &str) -> Result<MagazineSeries, 
         .iter()
         .find(|series| series.id == id)
         .ok_or_else(|| BackupError::InvalidInput(format!("'{id}' not found in the package")))?;
-    MagazineSeries::new(series_id(id)?, &record.name).map_err(|e| invalid(id, e))
+    MagazineSeries::new(series_id(id)?, &record.name, record.publisher.clone())
+        .map_err(|e| invalid(id, e))
 }
 
 fn publication_id(record: &PublicationRecord) -> Result<PublicationId, BackupError> {

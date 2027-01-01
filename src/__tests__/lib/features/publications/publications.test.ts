@@ -15,8 +15,20 @@ import { makeBook, makeIssue, owned, wanted } from './fixtures';
 
 const steam = makeBook('Steam', owned('2025-03-01'), { isbn: '9780306406157' });
 const alps = makeBook('Alpine Lines', wanted, { authors: ['Käthe Müller'], publisher: 'Orell' });
-const june = makeIssue('iTreni', '9', { kind: 'month', year: 2025, month: 6 }, owned('2025-06-01'));
-const summer = makeIssue('iTreni', '10', { kind: 'monthRange', year: 2025, start: 7, end: 8 });
+const june = makeIssue(
+  'iTreni',
+  '9',
+  { kind: 'month', year: 2025, month: 6 },
+  owned('2025-06-01'),
+  'ETR'
+);
+const summer = makeIssue(
+  'iTreni',
+  '10',
+  { kind: 'monthRange', year: 2025, start: 7, end: 8 },
+  null,
+  'ETR'
+);
 const old = makeIssue('Voies', '125', { kind: 'year', year: 1999 }, wanted);
 const all = [steam, old, summer, alps, june];
 
@@ -30,6 +42,7 @@ describe('searchPublications', () => {
     ['NOCK allan', ['Steam']],
     ['muller', ['Alpine Lines']],
     ['orell', ['Alpine Lines']],
+    ['etr', ['iTreni no. 10', 'iTreni no. 9']],
     ['itreni 10', ['iTreni no. 10']],
     ['978-0-306-40615-7', ['Steam']],
     ['978-0-306', ['Steam']],
@@ -58,10 +71,15 @@ describe('sortPublications', () => {
     expect(sorted('period', true)).toEqual([...issues.toReversed(), ...books]);
   });
 
-  it('sorts by the day they were acquired, with the others last', () => {
-    const others = ['Alpine Lines', 'iTreni no. 10', 'Voies no. 125'];
-    expect(sorted('acquired')).toEqual(['Steam', 'iTreni no. 9', ...others]);
-    expect(sorted('acquired', true)).toEqual(['iTreni no. 9', 'Steam', ...others]);
+  it('sorts by publisher, with the magazines without one last', () => {
+    const issues = ['iTreni no. 9', 'iTreni no. 10'];
+    expect(sorted('publisher')).toEqual([...issues, 'Steam', 'Alpine Lines', 'Voies no. 125']);
+    expect(sorted('publisher', true)).toEqual([
+      'Alpine Lines',
+      'Steam',
+      ...issues,
+      'Voies no. 125'
+    ]);
   });
 
   it('sorts by type and by status, then by title', () => {
@@ -76,6 +94,7 @@ describe('groupBySeries', () => {
     const series = ['Voies', 'iTreni', 'Unread'].map((name) => ({
       id: `trn:magazine-series:${name.toLowerCase()}`,
       name,
+      publisher: null,
       missing: []
     }));
     const groups = groupBySeries(all, series, 'en');

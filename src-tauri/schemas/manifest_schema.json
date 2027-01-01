@@ -1159,7 +1159,12 @@
       "required": ["id", "name"],
       "properties": {
         "id": { "$ref": "#/$defs/MagazineSeriesId" },
-        "name": { "type": "string", "pattern": "\\S", "description": "Name of the magazine" }
+        "name": { "type": "string", "pattern": "\\S", "description": "Name of the magazine" },
+        "publisher": {
+          "type": "string",
+          "pattern": "\\S",
+          "description": "Publisher of all its issues"
+        }
       },
       "additionalProperties": false
     },

@@ -25,6 +25,8 @@ pub enum PublicationDetailsInput {
     Magazine {
         /// The magazine is created when there is none with this name.
         series_name: String,
+        /// Of the magazine, and so of all its issues; blank or missing when it has none.
+        publisher: Option<String>,
         number: String,
         period: PublicationPeriod,
     },

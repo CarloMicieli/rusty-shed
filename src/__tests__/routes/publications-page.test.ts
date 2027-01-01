@@ -63,8 +63,8 @@ const ISSUE_100 = 'trn:publication:itreni-issue-100';
 const views = [
   makeBook('Steam', owned('2025-03-01', 'Gift')),
   makeBook('Alpine Lines'),
-  makeIssue('iTreni', '100', { kind: 'month', year: 2025, month: 1 }, wanted),
-  makeIssue('iTreni', '102', { kind: 'month', year: 2025, month: 3 }, owned())
+  makeIssue('iTreni', '100', { kind: 'month', year: 2025, month: 1 }, wanted, 'ETR'),
+  makeIssue('iTreni', '102', { kind: 'month', year: 2025, month: 3 }, owned(), 'ETR')
 ];
 
 let publications: PublicationsState;
@@ -108,6 +108,7 @@ describe('routes/publications/+page.svelte', () => {
       {
         id: 'trn:magazine-series:itreni',
         name: 'iTreni',
+        publisher: 'ETR',
         missing: [{ from: 101, to: 101, year: null }]
       }
     ]);
@@ -523,6 +524,7 @@ describe('routes/publications/+page.svelte', () => {
           details: {
             type: 'MAGAZINE',
             seriesName: 'iTreni',
+            publisher: 'ETR',
             number: '101',
             period: { kind: 'month', year: 2025, month: 2 }
           }
@@ -531,6 +533,47 @@ describe('routes/publications/+page.svelte', () => {
         purchase: null
       })
     );
+  });
+
+  it('lists the publisher instead of the day of acquisition, which stays in the details', async () => {
+    await renderPage();
+    const header = screen.getByRole('columnheader', { name: 'Publisher' });
+    expect(screen.queryByRole('columnheader', { name: 'Acquired on' })).not.toBeInTheDocument();
+    const column = screen.getAllByRole('columnheader').indexOf(header);
+    const cells = () =>
+      screen.getAllByRole('rowheader').map((title) => {
+        const row = title.closest('tr')!;
+        return row.children[column].textContent.trim();
+      });
+    expect(cells()).toEqual(['Ian Allan', 'ETR', 'ETR', 'Ian Allan']);
+    await click('Publisher');
+    expect(cells()).toEqual(['ETR', 'ETR', 'Ian Allan', 'Ian Allan']);
+
+    const steam = await openDetails('Steam');
+    expect(steam.getByText(/Acquired on/)).toBeInTheDocument();
+    await fireEvent.click(steam.getAllByRole('button', { name: 'Close' })[0]);
+    const issue = await openDetails('iTreni no. 100');
+    expect(issue.getByText('ETR')).toBeInTheDocument();
+  });
+
+  it('shows the publisher of the magazine that is chosen or typed', async () => {
+    await renderPage();
+    await click('Add publication');
+    const form = within(await screen.findByRole('dialog', { name: 'Add publication' }));
+    await fireEvent.click(form.getByRole('button', { name: 'Magazine issue' }));
+    await fireEvent.click(form.getByRole('button', { name: 'New magazine' }));
+    const name = form.getByLabelText('Magazine *');
+    const publisher = form.getByLabelText('Publisher');
+
+    await type(name, 'itreni');
+    await waitFor(() => expect(publisher).toHaveValue('ETR'));
+    await type(name, 'itreni oggi');
+    await waitFor(() => expect(publisher).toHaveValue(''));
+
+    // What was written by hand stays
+    await type(publisher, 'Duegi');
+    await type(name, 'Tutto Treno');
+    expect(publisher).toHaveValue('Duegi');
   });
 
   it('marks a wanted issue as owned', async () => {

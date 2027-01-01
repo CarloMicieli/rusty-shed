@@ -11,7 +11,12 @@
   import * as m from '#lib/paraglide/messages.js';
   import { loadPublicationImage } from '#lib/state/images.ts';
   import type { Sort } from '#lib/utils/sorting.ts';
-  import { periodLabel, publicationTitle, type PublicationColumn } from '../utils/publications';
+  import {
+    periodLabel,
+    publicationTitle,
+    publisherOf,
+    type PublicationColumn
+  } from '../utils/publications';
   import StatusBadge from './StatusBadge.svelte';
 
   interface Props {
@@ -68,8 +73,8 @@
           {m.publications_isbn()} / {m.publications_number()}
         </th>
         <SortHeader
-          key="acquired"
-          label={m.publications_acquired_at()}
+          key="publisher"
+          label={m.publications_publisher()}
           {sort}
           {onSort}
           class="hidden @3xl:table-cell"
@@ -132,8 +137,8 @@
             {publication.details.type === 'MAGAZINE' ? subtitle(publication) : ''}
           </td>
           <td class="{cellClass} hidden font-mono @4xl:table-cell">{reference(publication)}</td>
-          <td class="{cellClass} hidden whitespace-nowrap @3xl:table-cell">
-            {ownership?.acquiredAt ? regionalManager.formatDate(ownership.acquiredAt) : ''}
+          <td class="{cellClass} hidden wrap-anywhere @3xl:table-cell">
+            {publisherOf(publication) ?? ''}
           </td>
           <td class="{cellClass} hidden @lg:table-cell">
             {#if ownership}<StatusBadge status={ownership.status} />{/if}

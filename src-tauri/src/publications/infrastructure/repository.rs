@@ -20,7 +20,7 @@ macro_rules! select_publications {
         concat!(
             "SELECT p.id, p.language, p.pages, p.cover_price_amount, p.cover_price_currency, \
                     b.title, b.publisher, b.isbn, b.edition, b.publication_year, \
-                    s.id AS series_id, s.name AS series_name, i.number, i.period_kind, \
+                    s.id AS series_id, s.name AS series_name, s.publisher AS series_publisher, i.number, i.period_kind, \
                     i.period_year, i.start_month, i.end_month, \
                     u.status, u.acquired_at, u.notes, \
                     pp.price_amount, pp.price_currency, pp.seller_id, pp.purchase_date, \
@@ -51,6 +51,7 @@ struct PublicationRow {
     publication_year: Option<i32>,
     series_id: Option<MagazineSeriesId>,
     series_name: Option<String>,
+    series_publisher: Option<String>,
     number: Option<String>,
     period_kind: Option<String>,
     period_year: Option<i32>,
@@ -86,7 +87,7 @@ impl PublicationRow {
                 return Err(incomplete());
             };
             PublicationDetails::Magazine(MagazineIssue::new(
-                MagazineSeries::new(series_id, &name)?,
+                MagazineSeries::new(series_id, &name, self.series_publisher)?,
                 &number,
                 PublicationPeriod::from_parts(&kind, year, start, end)?,
             )?)
@@ -235,8 +236,14 @@ impl<'conn> SqlitePublicationRepository<'conn> {
     }
 }
 
-fn to_series((id, name): (MagazineSeriesId, String)) -> MagazineSeries {
-    MagazineSeries { id, name }
+type SeriesRow = (MagazineSeriesId, String, Option<String>);
+
+fn to_series((id, name, publisher): SeriesRow) -> MagazineSeries {
+    MagazineSeries {
+        id,
+        name,
+        publisher,
+    }
 }
 
 #[async_trait::async_trait]
@@ -472,8 +479,8 @@ impl PublicationRepository for SqlitePublicationRepository<'_> {
     }
 
     async fn find_all_series(&mut self) -> Result<Vec<MagazineSeries>, DomainError> {
-        let rows: Vec<(MagazineSeriesId, String)> =
-            sqlx::query_as("SELECT id, name FROM magazine_series ORDER BY name")
+        let rows: Vec<SeriesRow> =
+            sqlx::query_as("SELECT id, name, publisher FROM magazine_series ORDER BY name")
                 .fetch_all(&mut *self.executor)
                 .await?;
         Ok(rows.into_iter().map(to_series).collect())
@@ -483,7 +490,7 @@ impl PublicationRepository for SqlitePublicationRepository<'_> {
         &mut self,
         id: &MagazineSeriesId,
     ) -> Result<Option<MagazineSeries>, DomainError> {
-        let row = sqlx::query_as("SELECT id, name FROM magazine_series WHERE id = ?1")
+        let row = sqlx::query_as("SELECT id, name, publisher FROM magazine_series WHERE id = ?1")
             .bind(id)
             .fetch_optional(&mut *self.executor)
             .await?;
@@ -494,7 +501,7 @@ impl PublicationRepository for SqlitePublicationRepository<'_> {
         &mut self,
         name: &str,
     ) -> Result<Option<MagazineSeries>, DomainError> {
-        let row = sqlx::query_as("SELECT id, name FROM magazine_series WHERE name = ?1")
+        let row = sqlx::query_as("SELECT id, name, publisher FROM magazine_series WHERE name = ?1")
             .bind(name)
             .fetch_optional(&mut *self.executor)
             .await?;
@@ -502,20 +509,23 @@ impl PublicationRepository for SqlitePublicationRepository<'_> {
     }
 
     async fn insert_series(&mut self, series: &MagazineSeries) -> Result<(), DomainError> {
-        sqlx::query("INSERT INTO magazine_series (id, name) VALUES (?1, ?2)")
+        sqlx::query("INSERT INTO magazine_series (id, name, publisher) VALUES (?1, ?2, ?3)")
             .bind(&series.id)
             .bind(&series.name)
+            .bind(&series.publisher)
             .execute(&mut *self.executor)
             .await?;
         Ok(())
     }
 
-    async fn rename_series(&mut self, series: &MagazineSeries) -> Result<(), DomainError> {
+    async fn update_series(&mut self, series: &MagazineSeries) -> Result<(), DomainError> {
         sqlx::query(
-            "UPDATE magazine_series SET name = ?2, updated_at = CURRENT_TIMESTAMP WHERE id = ?1",
+            "UPDATE magazine_series \
+             SET name = ?2, publisher = ?3, updated_at = CURRENT_TIMESTAMP WHERE id = ?1",
         )
         .bind(&series.id)
         .bind(&series.name)
+        .bind(&series.publisher)
         .execute(&mut *self.executor)
         .await?;
         Ok(())
@@ -562,6 +572,7 @@ mod tests {
         MagazineSeries {
             id: series_id(SERIES),
             name: "Railway Modeller".to_string(),
+            publisher: None,
         }
     }
 
@@ -1061,23 +1072,27 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../fixtures/test_publications.sql")
     )]
-    async fn it_should_insert_and_rename_series(pool: SqlitePool) {
+    async fn it_should_insert_and_update_series(pool: SqlitePool) {
         let mut conn = pool.acquire().await.expect("should acquire connection");
         let mut repository = SqlitePublicationRepository::new(&mut conn);
         let mut series = MagazineSeries {
             id: series_id("trn:magazine-series:new"),
             name: "New".to_string(),
+            publisher: Some("Peco".to_string()),
         };
 
         repository.insert_series(&series).await.expect("insert");
+        let found = repository.find_series_by_id(&series.id).await;
+        assert_eq!(found.expect("find"), Some(series.clone()));
         series.name = "Renamed".to_string();
-        repository.rename_series(&series).await.expect("rename");
+        series.publisher = None;
+        repository.update_series(&series).await.expect("update");
         let found = repository.find_series_by_id(&series.id).await;
         assert_eq!(found.expect("find"), Some(series.clone()));
 
         // Names are unique, ignoring case
         series.name = "tutto treno".to_string();
-        assert!(repository.rename_series(&series).await.is_err());
+        assert!(repository.update_series(&series).await.is_err());
         series.id = series_id("trn:magazine-series:other");
         assert!(repository.insert_series(&series).await.is_err());
     }

@@ -1552,6 +1552,7 @@
   "publications_author_add": "Add author",
   "publications_author_remove": "Remove author {number}",
   "publications_publisher": "Publisher",
+  "publications_series_publisher_hint": "The same for every issue of the magazine",
   "publications_isbn": "ISBN",
   "publications_isbn_hint": "10 or 13 digits, with or without hyphens",
   "publications_edition": "Edition",
