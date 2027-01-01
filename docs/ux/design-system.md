@@ -216,7 +216,7 @@ Optimized for presentations and printing; secondary theme.
 --sidebar-primary: hsl(44 92% 20%); /* Deep brass for text on sidebar */
 --sidebar-muted-foreground: hsl(38 26% 27%); /* Group labels on sidebar */
 --muted: hsl(44 40% 80%); /* Muted backgrounds */
---muted-foreground: hsl(35 20% 40%); /* Muted text */
+--muted-foreground: hsl(38 22% 30%); /* Muted text */
 ```
 
 ### 2.3 Theme Switching & CSS Variables
@@ -294,6 +294,7 @@ The theme layer is defined per theme block (`[data-theme='steampunk-dark']` and 
 - Focus ring (deep brass on parchment): **5.1:1** ✓ (AA)
 - Button text (sepia, `--primary-foreground`) on brass (`--primary`): **4.9:1** ✓ (AA)
 - Error text (`--destructive`) on background, cards and muted surfaces: **5.4:1 to 8.1:1** ✓ (AA)
+- Labels (`--muted-foreground`) on background, cards and muted surfaces: at least **4.5:1** ✓ (AA)
 
 ---
 

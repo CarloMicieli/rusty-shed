@@ -201,7 +201,7 @@
   --secondary-foreground: hsl(35 27% 13%);
 
   --muted: hsl(36 31% 77%);
-  --muted-foreground: hsl(38 22% 35%); /* Ink             #6b5d45 */
+  --muted-foreground: hsl(38 22% 30%); /* Ink             #5d513c */
 
   --accent: hsl(36 32% 74%);
   --accent-foreground: hsl(35 27% 13%);

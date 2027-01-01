@@ -3,9 +3,9 @@
   import * as m from '#lib/paraglide/messages.js';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import ReceiptText from '@lucide/svelte/icons/receipt-text';
-  import { Textarea, CurrencyInput } from '#lib/components/index.ts';
+  import { Textarea } from '#lib/components/index.ts';
   import DatePickerInput from '#lib/components/DatePickerInput.svelte';
-  import { FormCurrency, FormSelect } from '#lib/components/drawer/index.ts';
+  import { FormCurrency, FormPrice, FormSelect } from '#lib/components/drawer/index.ts';
   import { regionalManager } from '#lib/state/regional.svelte.ts';
   import { isDepositAboveTotal } from '../schemas/collection-form';
   import type { SellerView } from '#lib/bindings.ts';
@@ -21,8 +21,6 @@
     expanded: boolean;
     /** Toggle expanded state */
     onToggle: () => void;
-    /** Enable mechanical dark mode styling */
-    dark?: boolean;
     /** Optional quick-add callback for the seller select */
     onQuickAddSeller?: () => void;
   }
@@ -32,15 +30,10 @@
     sellers,
     expanded = $bindable(),
     onToggle,
-    dark = false,
     onQuickAddSeller
   }: Props = $props();
 
-  const darkTextarea =
-    'w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary/60 focus:ring-2 focus:ring-primary/30 focus:outline-none resize-none';
-
-  const darkCurrencyInputClass =
-    'border-border bg-background text-foreground placeholder:text-muted-foreground focus:border-primary/60 focus:ring-primary/30';
+  const labelClass = 'text-[10px] font-bold text-muted-foreground uppercase';
 
   // Purchase conditions
   const purchaseConditionOptions = [
@@ -70,29 +63,19 @@
   ];
 </script>
 
-<div
-  class={`purchase-section overflow-hidden rounded-lg border ${
-    dark ? 'border-layout-border bg-zinc-950/90' : 'border-border bg-card text-card-foreground'
-  }`}
->
+<div class="purchase-section overflow-hidden rounded-lg border border-border bg-card">
   <!-- Section Header -->
   <button
     type="button"
-    class={`flex w-full items-center justify-between px-4 py-3 text-left text-foreground transition-all duration-300 ${
-      dark ? 'hover:bg-zinc-900' : 'hover:bg-muted'
-    }`}
+    class="flex w-full items-center justify-between px-4 py-3 text-left transition-all duration-300 hover:bg-muted"
     onclick={onToggle}
     aria-expanded={expanded}
   >
     <div class="flex items-center gap-3">
       <ReceiptText size={14} class="text-muted-foreground" />
-      {#if dark}
-        <p class="text-[10px] font-bold tracking-[0.2em] text-muted-foreground uppercase">
-          {m.add_model_section_purchase()}
-        </p>
-      {:else}
-        <h3 class="text-lg font-semibold">{m.add_model_section_purchase()}</h3>
-      {/if}
+      <p class="text-[10px] font-bold tracking-[0.2em] text-muted-foreground uppercase">
+        {m.add_model_section_purchase()}
+      </p>
     </div>
     <ChevronDown
       size={16}
@@ -102,12 +85,7 @@
 
   <!-- Section Content -->
   {#if expanded}
-    <div
-      class={[
-        'space-y-4 border-t bg-zinc-900/60 px-4 py-4 transition-all duration-300',
-        dark ? 'border-layout-border' : 'border-border'
-      ]}
-    >
+    <div class="space-y-4 border-t border-border px-4 py-4">
       <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
         <!-- Seller -->
         <SellerSelect
@@ -120,21 +98,13 @@
 
         <!-- Purchase Type toggle -->
         <div>
-          <div class="mb-1 block">
-            {#if dark}
-              <span class="text-[10px] text-muted-foreground uppercase">
-                {m.add_model_purchase_type()}
-              </span>
-            {:else}
-              <span class="text-sm text-muted-foreground">{m.add_model_purchase_type()}</span>
-            {/if}
-          </div>
+          <p class={labelClass}>{m.add_model_purchase_type()}</p>
           <div class="flex gap-1 rounded-lg border border-border/60 p-0.5">
             <button
               type="button"
               class="flex-1 rounded px-2 py-1 text-xs transition-colors {purchase.purchaseType ===
               'STANDARD'
-                ? 'bg-primary/15 font-medium text-primary'
+                ? 'bg-primary/15 font-medium text-foreground'
                 : 'text-muted-foreground hover:text-foreground'}"
               onclick={() => {
                 purchase.purchaseType = 'STANDARD';
@@ -149,7 +119,7 @@
               type="button"
               class="flex-1 rounded px-2 py-1 text-xs transition-colors {purchase.purchaseType ===
               'PREORDER'
-                ? 'bg-primary/15 font-medium text-primary'
+                ? 'bg-primary/15 font-medium text-foreground'
                 : 'text-muted-foreground hover:text-foreground'}"
               onclick={() => {
                 purchase.purchaseType = 'PREORDER';
@@ -164,14 +134,11 @@
 
         <!-- Purchase Date (label changes for preorders) -->
         <div>
-          <label
-            for="purchase-date"
-            class="mb-1 block text-xs tracking-wider text-muted-foreground uppercase"
-          >
+          <label for="purchase-date" class={labelClass}>
             {purchase.purchaseType === 'PREORDER'
               ? m.add_model_preorder_date()
               : m.add_model_purchase_date()}
-            <span class="ml-1 opacity-50">{m.add_model_optional()}</span>
+            {m.add_model_optional()}
           </label>
           <DatePickerInput
             id="purchase-date"
@@ -189,53 +156,27 @@
       {#if purchase.purchaseType === 'STANDARD'}
         <div class="grid grid-cols-1 gap-4">
           <!-- Price Amount -->
-          <div>
-            <label for="price-amount" class="mb-1 block">
-              {#if dark}
-                <span class="text-[10px] text-muted-foreground uppercase">
-                  {m.add_model_price()}
-                </span>
-                <span class="ml-1 text-muted-foreground/50">{m.add_model_optional()}</span>
-              {:else}
-                <span class="text-sm text-muted-foreground">{m.add_model_price()}</span>
-                <span class="ml-1 text-xs text-muted-foreground/60">{m.add_model_optional()}</span>
-              {/if}
-            </label>
-            <CurrencyInput
-              id="price-amount"
-              bind:value={purchase.priceAmount}
-              symbol={regionalManager.getCurrencySymbol(purchase.priceCurrency)}
-              placeholder={m.placeholder_amount()}
-              class="w-full"
-              label={m.add_model_price()}
-              inputClass={dark ? darkCurrencyInputClass : ''}
-            />
-          </div>
+          <FormPrice
+            id="price-amount"
+            label="{m.add_model_price()} {m.add_model_optional()}"
+            bind:value={purchase.priceAmount}
+            symbol={regionalManager.getCurrencySymbol(purchase.priceCurrency)}
+            placeholder={m.placeholder_amount()}
+          />
         </div>
       {:else}
         <!-- Preorder fields -->
         <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
           <!-- Deposit Amount -->
           <div>
-            <label for="deposit-amount" class="mb-1 block">
-              {#if dark}
-                <span class="text-[10px] text-muted-foreground uppercase">
-                  {m.add_model_deposit_amount()}
-                </span>
-              {:else}
-                <span class="text-sm text-muted-foreground">{m.add_model_deposit_amount()}</span>
-              {/if}
-            </label>
-            <CurrencyInput
+            <FormPrice
               id="deposit-amount"
+              label={m.add_model_deposit_amount()}
               bind:value={purchase.depositAmount}
               symbol={regionalManager.getCurrencySymbol(
                 purchase.depositCurrency ?? purchase.priceCurrency
               )}
               placeholder={m.placeholder_amount()}
-              class="w-full"
-              label={m.add_model_deposit_amount()}
-              inputClass={dark ? darkCurrencyInputClass : ''}
             />
             {#if isDepositAboveTotal(purchase)}
               <p id="deposit-amount-error" class="mt-1 text-xs text-destructive" role="alert">
@@ -245,28 +186,15 @@
           </div>
 
           <!-- Preorder Total Amount -->
-          <div>
-            <label for="preorder-total-amount" class="mb-1 block">
-              {#if dark}
-                <span class="text-[10px] text-muted-foreground uppercase">
-                  {m.add_model_preorder_total()}
-                </span>
-              {:else}
-                <span class="text-sm text-muted-foreground">{m.add_model_preorder_total()}</span>
-              {/if}
-            </label>
-            <CurrencyInput
-              id="preorder-total-amount"
-              bind:value={purchase.preorderTotalAmount}
-              symbol={regionalManager.getCurrencySymbol(
-                purchase.preorderTotalCurrency ?? purchase.priceCurrency
-              )}
-              placeholder={m.placeholder_amount()}
-              class="w-full"
-              label={m.add_model_preorder_total()}
-              inputClass={dark ? darkCurrencyInputClass : ''}
-            />
-          </div>
+          <FormPrice
+            id="preorder-total-amount"
+            label={m.add_model_preorder_total()}
+            bind:value={purchase.preorderTotalAmount}
+            symbol={regionalManager.getCurrencySymbol(
+              purchase.preorderTotalCurrency ?? purchase.priceCurrency
+            )}
+            placeholder={m.placeholder_amount()}
+          />
         </div>
 
         <!-- Remaining balance derived display -->
@@ -276,7 +204,7 @@
           )}
           <p class="text-xs text-muted-foreground">
             {m.add_model_remaining_balance()}:
-            <span class={remaining < 0 ? 'text-destructive' : 'text-primary'}>
+            <span class={remaining < 0 ? 'text-destructive' : 'text-foreground'}>
               {regionalManager.formatCurrencyWith(
                 remaining,
                 purchase.preorderTotalCurrency ?? purchase.priceCurrency
@@ -287,12 +215,9 @@
 
         <!-- Expected Delivery Date -->
         <div>
-          <label
-            for="expected-date"
-            class="mb-1 block text-xs tracking-wider text-muted-foreground uppercase"
-          >
+          <label for="expected-date" class={labelClass}>
             {m.add_model_expected_date()}
-            <span class="ml-1 opacity-50">{m.add_model_optional()}</span>
+            {m.add_model_optional()}
           </label>
           <DatePickerInput id="expected-date" bind:value={purchase.expectedDate} />
         </div>
@@ -329,31 +254,17 @@
 
       <!-- Notes -->
       <div>
-        <label for="notes" class="mb-1 block">
-          {#if dark}
-            <span class="text-[10px] text-muted-foreground uppercase">{m.add_model_notes()}</span>
-            <span class="ml-1 text-muted-foreground/50">{m.add_model_optional()}</span>
-          {:else}
-            <span class="text-sm text-muted-foreground">{m.add_model_notes()}</span>
-            <span class="ml-1 text-xs text-muted-foreground/60">{m.add_model_optional()}</span>
-          {/if}
+        <label for="notes" class={labelClass}>
+          {m.add_model_notes()}
+          {m.add_model_optional()}
         </label>
-        {#if dark}
-          <textarea
-            id="notes"
-            bind:value={purchase.notes}
-            rows={3}
-            placeholder={m.add_model_notes_placeholder()}
-            class={darkTextarea}></textarea>
-        {:else}
-          <Textarea
-            id="notes"
-            bind:value={purchase.notes}
-            rows={3}
-            placeholder={m.add_model_notes_placeholder()}
-            class="w-full"
-          />
-        {/if}
+        <Textarea
+          id="notes"
+          bind:value={purchase.notes}
+          rows={3}
+          placeholder={m.add_model_notes_placeholder()}
+          class="w-full"
+        />
       </div>
     </div>
   {/if}
