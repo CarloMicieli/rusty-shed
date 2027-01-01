@@ -1,56 +1,8 @@
 <script lang="ts">
-  import ChevronDown from '@lucide/svelte/icons/chevron-down';
-  import * as Popover from '#lib/components/ui/popover/index.ts';
-  import { buttonVariants } from '#lib/components/ui/button/index.ts';
-  import { Badge } from '#lib/components/ui/badge/index.ts';
-  import { cn } from '#lib/utils.js';
-  import type { FilterGroup } from '../utils/filter-groups';
+  import FilterMenu from '#lib/components/filters/FilterMenu.svelte';
+  import type { FilterGroup } from '#lib/utils/filter-groups.ts';
 
-  interface Props {
-    group: FilterGroup;
-  }
-
-  const { group }: Props = $props();
-  const uid = $props.id();
-
-  let open = $state(false);
-
-  const selected = $derived(group.options.filter((option) => option.selected));
+  const { group }: { group: FilterGroup } = $props();
 </script>
 
-<Popover.Root bind:open>
-  <Popover.Trigger
-    class={cn(
-      buttonVariants({ variant: 'outline', size: 'default' }),
-      selected.length > 0 && 'border-primary'
-    )}
-  >
-    {group.title}
-    {#if selected.length > 0}
-      <Badge variant="default">{selected.length}</Badge>
-    {/if}
-    <ChevronDown aria-hidden="true" />
-  </Popover.Trigger>
-  <Popover.Content align="start" class="max-h-80 w-60 overflow-y-auto p-1">
-    <fieldset>
-      <legend class="sr-only">{group.title}</legend>
-      {#each group.options as option (option.value)}
-        <label
-          class="flex min-h-9 cursor-pointer items-center gap-3 rounded-sm px-2 text-sm hover:bg-accent has-focus-visible:ring-2 has-focus-visible:ring-ring"
-        >
-          <input
-            type="checkbox"
-            name="{uid}-{group.id}"
-            class="size-4 shrink-0 accent-primary outline-none"
-            checked={option.selected}
-            onchange={option.onSelect}
-          />
-          <span class="min-w-0 flex-1 truncate">{option.label}</span>
-          {#if option.count !== undefined}
-            <span class="text-muted-foreground tabular-nums">{option.count}</span>
-          {/if}
-        </label>
-      {/each}
-    </fieldset>
-  </Popover.Content>
-</Popover.Root>
+<FilterMenu {group} />
