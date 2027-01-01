@@ -1,5 +1,5 @@
 import { cleanup, render, screen, waitFor, within } from '@testing-library/svelte';
-import userEvent from '@testing-library/user-event';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const commands = vi.hoisted(() => ({
@@ -35,6 +35,20 @@ async function open() {
   return user;
 }
 
+async function choose(user: UserEvent, filter: string, option: string) {
+  const menu = screen
+    .getAllByRole('button', { name: new RegExp(`^${filter}`) })
+    .find((button) => !button.closest('table'));
+  await user.click(menu!);
+  await user.click(await screen.findByRole('checkbox', { name: option }));
+  await user.keyboard('{Escape}');
+}
+
+const names = () =>
+  screen
+    .queryAllByRole('rowheader')
+    .map((cell) => within(cell).getByRole('button').querySelector('span')?.textContent);
+
 const row = (name: RegExp) => screen.getByRole('row', { name });
 
 describe('routes/prototypes/+page.svelte', () => {
@@ -64,7 +78,7 @@ describe('routes/prototypes/+page.svelte', () => {
   it('filters by text and category, and says when nothing is left', async () => {
     const user = await open();
 
-    await user.click(screen.getByRole('button', { name: 'Passenger car' }));
+    await choose(user, 'Category', 'Passenger car');
     expect(screen.queryByText('E.656')).toBeNull();
     expect(screen.getByText('Bm 235')).toBeInTheDocument();
 
@@ -72,6 +86,50 @@ describe('routes/prototypes/+page.svelte', () => {
     expect(screen.queryByRole('table')).toBeNull();
     await user.click(screen.getByRole('button', { name: m.collection_clear_filters() }));
     expect(screen.getByText('E.656')).toBeInTheDocument();
+  });
+
+  it('filters by several companies, and keeps them in the other tab', async () => {
+    const other = makePrototype({
+      id: 'sbb',
+      seriesCode: 'Re 460',
+      railwayCompanyId: 'trn:railway-company:sbb',
+      railwayCompanyName: 'SBB'
+    });
+    commands.getPrototypes.mockResolvedValue([e646, coach, other]);
+    const user = await open();
+
+    await choose(user, 'Companies', coach.railwayCompanyName);
+    await choose(user, 'Companies', 'SBB');
+    expect(names()).toEqual(['Bm 235', 'Re 460']);
+
+    await user.click(screen.getByRole('button', { name: 'Remove SBB filter' }));
+    expect(names()).toEqual(['Bm 235']);
+
+    await user.click(screen.getByRole('tab', { name: m.prototypes_tab_liveries() }));
+    expect(await screen.findByText(m.liveries_no_results())).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Category/ })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Clear all' }));
+    expect(screen.getByText(livery.name)).toBeInTheDocument();
+  });
+
+  it('sorts by the header of a column, together with the search', async () => {
+    const user = await open();
+    const original = names();
+
+    await user.click(screen.getByRole('button', { name: m.prototypes_usage() }));
+    await user.click(screen.getByRole('button', { name: m.prototypes_usage() }));
+    expect(screen.getByRole('columnheader', { name: m.prototypes_usage() })).toHaveAttribute(
+      'aria-sort',
+      'descending'
+    );
+    expect(names()[0]).toBe('E.656');
+
+    await user.click(screen.getByRole('button', { name: m.prototypes_class() }));
+    expect(names()).toEqual(['Bm 235', 'E.428', 'E.646 · First series', 'E.656']);
+    expect(names()).not.toEqual(original);
+
+    await user.type(screen.getByRole('searchbox'), 'e.6');
+    expect(names()).toEqual(['E.646 · First series', 'E.656']);
   });
 
   it('edits the names in every language, not the company of a prototype in use', async () => {
