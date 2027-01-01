@@ -10,8 +10,13 @@ trn:decoder:esu:59210,esu,59210,Function,Dcc,NEM_652
 trn:decoder:esu:59212,esu,59212,Function,Dcc,PLUX_22
 trn:decoder:esu:59219,esu,59219,Function,Dcc,MTC_21
 trn:decoder:esu:59220,esu,59220,Function,Dcc,NEM_652
+trn:decoder:esu:59222,esu,59222,Function,Dcc,PLUX_22
 trn:decoder:esu:59610,esu,59610,Plain,Dcc,NEM_652
 trn:decoder:esu:59612,esu,59612,Plain,Dcc,PLUX_22
+trn:decoder:esu:59622,esu,59622,Plain,Dcc,PLUX_22
+trn:decoder:esu:59629,esu,59629,Plain,Dcc,MTC_21
+trn:decoder:esu:59649,esu,59649,Plain,Dcc,MTC_21
+trn:decoder:esu:59659,esu,59659,Plain,Dcc,MTC_21
 trn:decoder:lenz:10231-01,lenz,10231-01,Function,Dcc,NEM_652
 trn:decoder:lenz:10231-02,lenz,10231-02,Plain,Dcc,NEM_652
 trn:decoder:lenz:10310-02,lenz,10310-02,Plain,Dcc,NEM_651
