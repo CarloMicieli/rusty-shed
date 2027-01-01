@@ -42,7 +42,7 @@ Shown by the root layout in place of the app until the welcome is completed.
       _Summary:_ The spending of each month of this year, linking to Finance. Also shown when nothing was spent.
     - **YearlySpendingChart**  
       _Location:_ src/lib/features/dashboard/components/YearlySpendingChart.svelte  
-      _Summary:_ The spending of the previous five years, split into models, accessories, decoders, spare parts and publications. Also shown when nothing was spent.
+      _Summary:_ The spending of the previous five years, newest first, split into models, accessories, decoders, spare parts and publications. Also shown when nothing was spent.
     - **ChartGrid**  
       _Location:_ src/lib/components/charts/ChartGrid.svelte  
       _Summary:_ Grid lines with optional labels, shared by the two charts. `chartScale` gives it round values.

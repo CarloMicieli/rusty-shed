@@ -24,11 +24,11 @@ const point = (
 });
 
 const spending = [
-  point(2021, 40_000, 10_000, 5_000),
-  point(2022),
-  point(2023, 20_000, 20_000),
+  point(2025, 30_000, 0, 10_000),
   point(2024, 10_000),
-  point(2025, 30_000, 0, 10_000)
+  point(2023, 20_000, 20_000),
+  point(2022),
+  point(2021, 40_000, 10_000, 5_000)
 ];
 
 describe('YearlySpendingChart', () => {
@@ -36,11 +36,11 @@ describe('YearlySpendingChart', () => {
     const { container } = render(YearlySpendingChart, { spending, currency: 'EUR' });
     const bars = [...container.querySelectorAll<HTMLElement>('[data-year]')];
     expect(bars.map((bar) => [bar.dataset.year, bar.style.height])).toEqual([
-      ['2021', '100%'],
-      ['2022', '0%'],
-      ['2023', '50%'],
+      ['2025', '75%'],
       ['2024', '25%'],
-      ['2025', '75%']
+      ['2023', '50%'],
+      ['2022', '0%'],
+      ['2021', '100%']
     ]);
   });
 
@@ -72,6 +72,13 @@ describe('YearlySpendingChart', () => {
       'Spare parts',
       'Publications'
     ]);
+    expect(screen.getAllByRole('rowheader').map((year) => year.textContent)).toEqual([
+      '2025',
+      '2024',
+      '2023',
+      '2022',
+      '2021'
+    ]);
     expect(
       screen.getByRole('row', { name: '2021 €250.00 €100.00 €50.00 €0.00 €0.00 €400.00' })
     ).toBeInTheDocument();
@@ -89,13 +96,13 @@ describe('YearlySpendingChart', () => {
 
   it('stays as an empty chart when nothing was spent', () => {
     const { container } = render(YearlySpendingChart, {
-      spending: [point(2024), point(2025)],
+      spending: [point(2025), point(2024)],
       currency: 'EUR'
     });
     const chart = within(screen.getByRole('region', { name: 'Spending by year' }));
     expect(chart.getAllByText(/^20\d\d$/, { selector: 'span' }).map((y) => y.textContent)).toEqual([
-      '2024',
-      '2025'
+      '2025',
+      '2024'
     ]);
     expect(chart.getAllByRole('listitem')).toHaveLength(5);
     expect(chart.getByText('€0')).toBeInTheDocument();

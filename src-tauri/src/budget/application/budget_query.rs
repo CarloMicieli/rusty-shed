@@ -321,7 +321,7 @@ fn build_monthly_spending_points(
         .collect()
 }
 
-/// The spending of the five years before the current one, oldest first. Years without
+/// The spending of the five years before the current one, newest first. Years without
 /// purchases are included, with nothing spent.
 fn build_yearly_spending_points(
     currency: Currency,
@@ -329,6 +329,7 @@ fn build_yearly_spending_points(
     all_spending: &[(i32, i32, Spending)],
 ) -> Vec<YearlySpendingPoint> {
     (current_year - PREVIOUS_YEARS..current_year)
+        .rev()
         .map(|year| {
             let spending: Spending = all_spending
                 .iter()
@@ -732,7 +733,7 @@ mod tests {
         let points =
             build_yearly_spending_points(Currency::EUR, 2026, &[(2025, 5, may), (2025, 6, june)]);
 
-        let year = points.last().expect("the previous year");
+        let year = points.first().expect("the previous year");
         assert_eq!(year.year, 2025);
         assert_eq!(year.amount, 301_240);
         assert_eq!(year.accessories_amount, 200);
@@ -742,7 +743,7 @@ mod tests {
     }
 
     #[test]
-    fn it_should_cover_the_five_years_before_the_current_one() {
+    fn it_should_cover_the_five_years_before_the_current_one_newest_first() {
         let spending = [
             (2020, 12, Spending::new(999, 0, 0)),
             (2021, 1, Spending::new(100, 0, 0)),
@@ -759,11 +760,11 @@ mod tests {
         assert_eq!(
             points,
             [
-                (2021, 100, 0, 0),
-                (2022, 0, 0, 0),
-                (2023, 0, 0, 0),
-                (2024, 310, 40, 20),
                 (2025, 0, 0, 0),
+                (2024, 310, 40, 20),
+                (2023, 0, 0, 0),
+                (2022, 0, 0, 0),
+                (2021, 100, 0, 0),
             ]
         );
     }
