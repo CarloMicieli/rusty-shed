@@ -1,3 +1,5 @@
+import { isContentAddress } from './content-address.ts';
+
 /** The type of the images that not every web view can show, nor any can write */
 export const AVIF_TYPE = 'image/avif';
 
@@ -54,7 +56,7 @@ export const isHeic = (type: string | undefined): boolean => type === HEIC_TYPE;
 
 /** The name of a chosen file, with the extension of its type. A photo of the gallery has none. */
 export function imageFileName(path: string, type: string): string {
-  if (path.startsWith('content://')) return `photo.${EXTENSIONS[type]}`;
+  if (isContentAddress(path)) return `photo.${EXTENSIONS[type]}`;
   const name = fileNameOf(path);
   return imageTypeOf(name) === type ? name : `${name.replace(/\.[^.]+$/, '')}.${EXTENSIONS[type]}`;
 }

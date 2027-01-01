@@ -473,28 +473,12 @@ describe('CollectionState', () => {
   });
 
   describe('sorting', () => {
-    const purchased = (amount: number) =>
-      ({
-        kind: 'purchased',
-        data: { purchaseDate: '2026-01-01', price: { amount, currency: 'EUR' } }
-      }) as unknown as CollectionItem['purchaseInfo'];
-
     async function loadedState() {
       const items = [
         { ...makeItem('b', { description: 'Beta', scale: 'N' }), addedDate: '2026-03-01' },
         { ...makeItem('c', { description: 'Gamma' }), addedDate: '2026-01-01' },
         { ...makeItem('a', { description: 'Alpha' }), addedDate: '2026-02-01' }
       ] as CollectionView['items'];
-      items[0].purchaseInfo = purchased(5_000);
-      items[1].purchaseInfo = purchased(20_000);
-      // Paid in another currency, and worth less than the others
-      items[2].purchaseInfo = purchased(900_000);
-      items[2].conversion = {
-        value: { amount: 1_000, currency: 'EUR' },
-        rate: '0.001',
-        rateDate: '2026-01-01',
-        provider: 'test'
-      };
       mockInvoke.mockResolvedValueOnce(makeCollection(items));
       const state = createCollectionState();
       await state.fetchCollection();
@@ -508,8 +492,6 @@ describe('CollectionState', () => {
 
       expect(state.sort).toBeNull();
       expect(ids(state)).toBe('bca');
-      state.reverseSort();
-      expect(state.sort).toBeNull();
     });
 
     it('sorts by a column, and reverses it', async () => {
@@ -519,32 +501,20 @@ describe('CollectionState', () => {
       expect(ids(state)).toBe('abc');
       state.toggleSort('model');
       expect(ids(state)).toBe('cba');
-      state.reverseSort();
-      expect(ids(state)).toBe('abc');
-      state.sortBy(null);
-      expect(ids(state)).toBe('bca');
     });
 
-    it('starts from the newest models when the dates are chosen in the menu', async () => {
+    it('sorts by the date in which the models were added', async () => {
       const state = await loadedState();
 
-      state.sortBy('addedDate');
-      expect(ids(state)).toBe('bac');
       state.toggleSort('addedDate');
       expect(ids(state)).toBe('cab');
-    });
-
-    it('compares prices in the currency of the user', async () => {
-      const state = await loadedState();
-
-      state.sortBy('price');
-
-      expect(ids(state)).toBe('abc');
+      state.toggleSort('addedDate');
+      expect(ids(state)).toBe('bac');
     });
 
     it('sorts what the filters and the search leave, and keeps the sort when they are cleared', async () => {
       const state = await loadedState();
-      state.sortBy('model');
+      state.toggleSort('model');
 
       state.toggleScale('H0');
       expect(ids(state)).toBe('ac');

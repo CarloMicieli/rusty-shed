@@ -228,6 +228,22 @@ describe('routes/collection/+page.svelte', () => {
     expect(mockCollectionState.toggleCategory).toHaveBeenCalledWith('LOCOMOTIVES');
   });
 
+  it('has the count next to the categories, and no sort menu in either view', async () => {
+    mockCollectionState.visibleItems = [{ id: 'item-1' }];
+    mockCollectionState.filteredItems = [{ id: 'item-1' }];
+    mockCollectionState.availableCategories = ['LOCOMOTIVES'];
+    render(CollectionPage);
+
+    const categories = screen.getByRole('group', { name: 'controlpanel_section_categories' });
+    expect(categories.nextElementSibling?.firstElementChild).toBe(
+      screen.getByText('collection_result_count')
+    );
+    for (const view of ['view_grid', 'view_table']) {
+      await fireEvent.click(screen.getByTitle(view));
+      expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+    }
+  });
+
   it('switches between grid and table view modes', async () => {
     mockCollectionState.visibleItems = [{ id: 'item-1' }];
     mockCollectionState.filteredItems = [{ id: 'item-1' }];

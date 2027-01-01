@@ -1,4 +1,4 @@
-//! Copies of the archives that have no path, as it happens on Android.
+//! Copies of the archives to import that have no path, as it happens on Android.
 
 use crate::backup::domain::BackupError;
 use std::io::{ErrorKind, Read};

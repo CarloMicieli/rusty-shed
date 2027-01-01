@@ -2,22 +2,11 @@ import type { CollectionItemView } from '#lib/bindings.ts';
 import * as m from '#lib/paraglide/messages.js';
 import { categoryLabel } from '#lib/utils/enum-options.ts';
 import { sortedBy, type Sort } from '#lib/utils/sorting.ts';
-import { extractPurchasePrice } from './cardDataMapper';
 import { itemCompanies, itemStatusLabel } from './item-status';
 
-/** In the order of the menu that chooses one */
-export const COLLECTION_SORT_KEYS = [
-  'addedDate',
-  'model',
-  'category',
-  'company',
-  'epoch',
-  'scale',
-  'price',
-  'status'
-] as const;
-
-export type CollectionSortKey = (typeof COLLECTION_SORT_KEYS)[number];
+/** The columns of the table */
+export type CollectionSortKey =
+  'model' | 'category' | 'company' | 'epoch' | 'scale' | 'addedDate' | 'status';
 
 export type CollectionSort = Sort<CollectionSortKey>;
 
@@ -35,8 +24,6 @@ export function collectionSortLabel(key: CollectionSortKey): string {
       return m.depot_era();
     case 'scale':
       return m.depot_scale();
-    case 'price':
-      return m.collection_item_price();
     case 'status':
       return m.collection_filter_status();
   }
@@ -56,9 +43,6 @@ function sortValue(item: CollectionItemView, key: CollectionSortKey): string | n
       return item.railwayModel.epoch;
     case 'scale':
       return item.railwayModel.scale;
-    case 'price':
-      // Prices in other currencies compare by what they are worth in the one of the user
-      return (item.conversion?.value ?? extractPurchasePrice(item.purchaseInfo))?.amount ?? null;
     case 'status':
       return itemStatusLabel(item);
   }

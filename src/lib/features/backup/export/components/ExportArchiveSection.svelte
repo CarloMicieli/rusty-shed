@@ -6,6 +6,7 @@
   import * as m from '#lib/paraglide/messages.js';
   import { getErrorMessage } from '#lib/shared/domain/index.ts';
   import { toaster } from '#lib/toaster.ts';
+  import { isContentAddress } from '#lib/utils/content-address.ts';
   import ImportDrawer from '../../import/components/ImportDrawer.svelte';
   import { getExportContext } from '../ExportState.svelte';
 
@@ -16,9 +17,17 @@
   async function handleExport() {
     const result = await exporter.export();
     if (!result.ok) {
-      toaster.error({ title: m.export_archive_error({ error: getErrorMessage(result.error) }) });
+      toaster.error({
+        title: m.export_archive_error({ error: getErrorMessage(result.error) }),
+        description: exporter.leftBrokenFile ? m.export_archive_error_broken_file() : undefined
+      });
     } else if (result.data) {
-      toaster.success({ title: m.export_archive_success({ path: result.data.archivePath }) });
+      const path = result.data.archivePath;
+      toaster.success({
+        title: isContentAddress(path)
+          ? m.export_archive_success_no_path()
+          : m.export_archive_success({ path })
+      });
     }
   }
 </script>

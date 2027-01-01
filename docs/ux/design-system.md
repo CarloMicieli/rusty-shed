@@ -961,9 +961,9 @@ interface NavItem {
 **Collection-scale workflows:**
 
 - Large railway collections must remain searchable, filterable, and scannable without replacing the full layout with a mobile-only pattern.
-- The primary action row for a collection view should remain stable: search, filter, sort, and result summary must stay visible while the list scrolls.
+- The primary action row for a collection view should remain stable: search, filter, and result summary must stay visible while the list scrolls.
 - On desktop and tablet, retain a persistent results context with sticky headers and clear active filter summary.
-- On mobile, the collection toolbar may compress vertically, but the same information hierarchy must remain: search, filters, sort, and active chips.
+- On mobile, the collection toolbar may compress vertically, but the same information hierarchy must remain: search, filters, and active chips.
 - Every collection view must preserve a predictable “find → filter → act” flow so users can move from a large dataset to a single item without learning a new interaction model.
 
 ### 5.5 Drawer & Form Interaction Patterns
@@ -1130,7 +1130,7 @@ Filtering is a core interaction pattern in rusty-shed. It allows users to effici
 - Keep filters visible while browsing results.
 - Display active filter selections.
 - Allow individual filters to be removed.
-- Keep sorting separate from filtering.
+- Keep sorting separate from filtering: no sort menu in the toolbar, as the headers already sort.
 
 **Tablet**
 
@@ -1155,15 +1155,15 @@ The collection toolbar should provide:
 
 - Search input
 - Filter action with active-filter count
-- Separate sort action
+- Choice between grid and table, on the right
 - Active-filter indicators
 
 **Suggested mobile layout:**
 
 1. Search field
-2. Filter and sort actions
+2. Filter action
 3. Horizontally scrollable active-filter chips
-4. Result count and sorting summary
+4. Result count, next to the categories it depends on
 5. Collection results
 
 The toolbar must remain compact and must not unnecessarily reduce the available space for collection items.
