@@ -16,7 +16,6 @@ describe('maintenanceSchema', () => {
       datePerformed: '2026-11-27',
       maintenanceType: 'CLEANING',
       notes: 'Lubricated axles',
-      initialCondition: 'Good',
       nextMaintenanceDate: '2026-12-27'
     });
 
@@ -88,7 +87,6 @@ describe('maintenanceSchema', () => {
       datePerformed: '2026-11-27',
       maintenanceType: 'LUBRICATION',
       notes: '',
-      initialCondition: '',
       nextMaintenanceDate: null,
       spareProductId: '',
       sparePieces: null
@@ -118,12 +116,10 @@ describe('maintenanceSchema', () => {
       datePerformed: '2026-11-27',
       maintenanceType: 'REPRESENTATIVE',
       notes: 'Changed carbon brushes',
-      initialCondition: 'Intermittent',
       nextMaintenanceDate: '2027-01-15'
     });
 
     expect(result.notes).toBe('Changed carbon brushes');
-    expect(result.initialCondition).toBe('Intermittent');
     expect(result.nextMaintenanceDate).toBe('2027-01-15');
   });
 });

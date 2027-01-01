@@ -1,9 +1,4 @@
-import type {
-  LogMaintenanceArgs,
-  MaintenanceCardId,
-  MaintenanceCardView,
-  SpareProductView
-} from '#lib/bindings.ts';
+import type { LogMaintenanceArgs, MaintenanceCardId, SpareProductView } from '#lib/bindings.ts';
 import type { SelectOption } from '#lib/types/select-option.ts';
 import { getErrorMessage, type SafeResult } from '#lib/shared/domain/index.ts';
 import { logged } from '#lib/shared/services/index.ts';
@@ -50,7 +45,6 @@ export class ServiceableVehicles {
 /** What the form of a service offers, and how it is saved */
 export class LogMaintenanceForm {
   #vehicles = $state.raw<SelectOption[]>([]);
-  #cards = $state.raw<MaintenanceCardView[]>([]);
   #spareProducts = $state.raw<SpareProductView[]>([]);
   #isLoading = $state(false);
   #isLoaded = $state(false);
@@ -61,10 +55,6 @@ export class LogMaintenanceForm {
 
   get vehicles(): SelectOption[] {
     return this.#vehicles;
-  }
-
-  get cards(): MaintenanceCardView[] {
-    return this.#cards;
   }
 
   get spareProducts(): SpareProductView[] {
@@ -80,7 +70,6 @@ export class LogMaintenanceForm {
     return this.#isLoaded;
   }
 
-  /** Without the cards, a vehicle that has one would look as if it had none */
   get hasFailed(): boolean {
     return this.#hasFailed;
   }
@@ -97,16 +86,15 @@ export class LogMaintenanceForm {
     this.#isLoaded = false;
     this.#hasFailed = false;
     const result = await logged(
-      '[Maintenance] Failed to load the vehicles and their cards',
-      service.getServiceFormData()
+      '[Maintenance] Failed to load the vehicles of the form',
+      service.getCollectionItems()
     );
     if (request !== this.#vehiclesRequest) return;
     this.#isLoading = false;
     this.#isLoaded = result.ok;
     this.#hasFailed = !result.ok;
     if (!result.ok) return;
-    this.#vehicles = serviceableVehicles(result.data.items, vehicleId);
-    this.#cards = result.data.cards;
+    this.#vehicles = serviceableVehicles(result.data, vehicleId);
   }
 
   async loadSpareProducts(): Promise<void> {

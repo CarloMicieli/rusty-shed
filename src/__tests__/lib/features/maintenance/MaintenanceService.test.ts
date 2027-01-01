@@ -57,21 +57,13 @@ describe('MaintenanceService', () => {
     });
   });
 
-  it('reads the models with every card for the form of a service', async () => {
-    invoke.mockImplementation(async (command: string) =>
-      command === 'get_collection' ? { items: ['item'] } : ['card']
-    );
-    expect(await service.getServiceFormData()).toEqual({
-      ok: true,
-      data: { items: ['item'], cards: ['card'] }
-    });
+  it('reads the models for the form of a service', async () => {
+    invoke.mockResolvedValue({ items: ['item'] });
+    expect(await service.getCollectionItems()).toEqual({ ok: true, data: ['item'] });
   });
 
-  it('needs both the models and the cards', async () => {
-    invoke.mockImplementation(async (command: string) => {
-      if (command === 'get_collection') return { items: [] };
-      throw new Error('locked');
-    });
-    expect(await service.getServiceFormData()).toMatchObject({ ok: false });
+  it('tells when the models cannot be read', async () => {
+    invoke.mockRejectedValue(new Error('locked'));
+    expect(await service.getCollectionItems()).toMatchObject({ ok: false });
   });
 });
