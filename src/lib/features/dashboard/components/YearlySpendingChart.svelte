@@ -56,15 +56,17 @@
 
 <section
   aria-labelledby="yearly-spending"
-  class="relative max-w-md rounded-lg border border-border bg-card p-4"
+  class="relative flex min-w-0 flex-col rounded-lg border border-border bg-card p-4"
 >
-  <h3 id="yearly-spending" class="text-sm text-muted-foreground">{m.home_yearly_spending()}</h3>
+  <h3 id="yearly-spending" class="text-sm font-medium text-muted-foreground">
+    {m.home_yearly_spending()}
+  </h3>
 
   <!-- The table below has the same amounts -->
-  <div class="mt-4 pl-14" aria-hidden="true">
-    <div class="relative h-32">
+  <div class="mt-4 flex flex-1 flex-col pl-14 lg:max-xl:pl-12" aria-hidden="true">
+    <div class="relative min-h-32 flex-1">
       <ChartGrid {scale} formatLabel={(amount) => compact.format(amount / 100)} />
-      <div class="relative flex h-full items-end gap-4">
+      <div class="absolute inset-0 flex items-end gap-4 lg:max-xl:gap-1">
         {#each years as year (year.year)}
           <div class="flex h-full min-w-0 flex-1 items-end justify-center">
             <div
@@ -87,9 +89,13 @@
         {/each}
       </div>
     </div>
-    <div class="mt-1 flex gap-4">
+    <div class="mt-1 flex gap-4 lg:max-xl:gap-1">
       {#each years as { year } (year)}
-        <span class="min-w-0 flex-1 text-center text-xs text-muted-foreground">{year}</span>
+        <span
+          class="min-w-0 flex-1 text-center text-xs text-muted-foreground lg:max-xl:tracking-tighter"
+        >
+          {year}
+        </span>
       {/each}
     </div>
   </div>

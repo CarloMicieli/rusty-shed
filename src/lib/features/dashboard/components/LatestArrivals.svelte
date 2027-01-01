@@ -14,7 +14,7 @@
 
 <!-- Phones swipe through one row that runs to the screen edge; wider screens show them all -->
 <ul
-  class="-mx-4 flex snap-x scroll-px-4 gap-4 overflow-x-auto px-4 pb-2 md:mx-0 md:grid md:grid-cols-4 md:overflow-visible md:px-0 md:pb-0"
+  class="-mx-4 flex snap-x scroll-px-4 gap-4 overflow-x-auto px-4 pb-2 md:mx-0 md:grid md:grid-cols-4 md:overflow-visible md:px-0 md:pb-0 lg:max-xl:grid-cols-2"
 >
   {#each items as item (item.id)}
     {const model = $derived(item.railwayModel)}

@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { CollectionItemView, MaintenanceCardView, PurchaseInfo } from '#lib/bindings.ts';
-import { attentionItems, latestArrivals } from '#lib/features/dashboard/utils/home-items.ts';
+import {
+  attentionItems,
+  latestArrivals,
+  nextPreorderDate
+} from '#lib/features/dashboard/utils/home-items.ts';
 
 const TODAY = new Date(2026, 11, 19);
 const eur = (amount: number) => ({ amount, currency: 'EUR' as const });
@@ -46,6 +50,28 @@ describe('latestArrivals', () => {
     expect(latestArrivals(items, 4).map((item) => item.id)).toEqual(['new', 'undated', 'old']);
     expect(latestArrivals(items, 1)).toHaveLength(1);
     expect(items[0].id).toBe('old');
+  });
+});
+
+describe('nextPreorderDate', () => {
+  it('is the first date from today on, whatever the order of the models', () => {
+    const items = [
+      makeItem('far', { purchaseInfo: preorder('2027-06-30') }),
+      makeItem('next', { purchaseInfo: preorder('2026-12-19') }),
+      makeItem('late', { purchaseInfo: preorder('2026-12-18') }),
+      makeItem('unknown', { purchaseInfo: preorder(null) })
+    ];
+    expect(nextPreorderDate(items, TODAY)).toBe('2026-12-19');
+  });
+
+  it('is null when no preorder has a date to wait for', () => {
+    const items = [
+      makeItem('late', { purchaseInfo: preorder('2026-12-18') }),
+      makeItem('unknown', { purchaseInfo: preorder(null) }),
+      makeItem('gone', { purchaseInfo: preorder('2027-01-01'), removedDate: '2026-12-01' }),
+      makeItem('owned', { purchaseInfo: purchased('2026-12-25') })
+    ];
+    expect(nextPreorderDate(items, TODAY)).toBeNull();
   });
 });
 

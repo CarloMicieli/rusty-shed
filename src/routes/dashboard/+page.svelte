@@ -12,25 +12,26 @@
   import { Button, Card, CardContent, Skeleton } from '#lib/components/index.ts';
   import PageHeader from '#lib/components/PageHeader.svelte';
   import AttentionList from '#lib/features/dashboard/components/AttentionList.svelte';
+  import BudgetCard from '#lib/features/dashboard/components/BudgetCard.svelte';
   import CollectionStats from '#lib/features/dashboard/components/CollectionStats.svelte';
   import CollectionValue from '#lib/features/dashboard/components/CollectionValue.svelte';
   import LatestArrivals from '#lib/features/dashboard/components/LatestArrivals.svelte';
+  import PreordersCard from '#lib/features/dashboard/components/PreordersCard.svelte';
   import SpendingChart from '#lib/features/dashboard/components/SpendingChart.svelte';
-  import StatTile from '#lib/features/dashboard/components/StatTile.svelte';
   import YearlySpendingChart from '#lib/features/dashboard/components/YearlySpendingChart.svelte';
   import {
     attentionItems,
     latestArrivals,
+    nextPreorderDate,
     ownedItems
   } from '#lib/features/dashboard/utils/home-items.ts';
   import { getDashboardContext } from '#lib/features/dashboard/index.ts';
   import { getCollectionContext } from '#lib/features/collecting/index.ts';
   import { getWishlistContext } from '#lib/features/wishlists/WishlistState.svelte.ts';
   import { isPreorderedItem } from '#lib/utils/collection-item.ts';
-  import { regionalManager } from '#lib/state/regional.svelte.ts';
 
   const ARRIVALS_SHOWN = 4;
-  const ATTENTION_SHOWN = 5;
+  const ATTENTION_SHOWN = 3;
 
   const dashboard = getDashboardContext();
   const collectionState = getCollectionContext();
@@ -48,19 +49,6 @@
   );
 
   const preorderCount = $derived(items.filter(isPreorderedItem).length);
-
-  const budgetLeft = $derived.by(() => {
-    const { budget } = dashboard;
-    if (budget?.remainingAmount == null) return null;
-    const format = (amount: number) => regionalManager.formatCurrencyWith(amount, budget.currency);
-    return {
-      value: format(budget.remainingAmount),
-      note:
-        budget.totalAvailable == null
-          ? undefined
-          : m.home_budget_of({ amount: format(budget.totalAvailable) })
-    };
-  });
 
   onMount(() => {
     void dashboard.loadDueMaintenance();
@@ -101,14 +89,12 @@
   </Card>
 {:else}
   <div class="flex w-full max-w-none flex-col">
-    <div class="-mx-8 -mt-8 mb-8 border-b border-border bg-card/50 px-6 py-4 max-lg:hidden">
-      <PageHeader
-        title={m.dashboard_title()}
-        subtitle={m.dashboard_subtitle()}
-        description={m.dashboard_description()}
-      />
+    <div
+      class="-mx-8 -mt-8 mb-8 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-border bg-card/50 px-6 py-4 max-lg:hidden"
+    >
+      <PageHeader title={m.dashboard_title()} />
       <!-- Smaller screens have these under Add in the bottom bar -->
-      <div class="mt-4 flex flex-wrap gap-2">
+      <div class="flex flex-wrap gap-2">
         <Button onclick={() => drawers.addPurchase()}>
           <ShoppingBag aria-hidden="true" />
           {m.purchase_add()}
@@ -124,106 +110,98 @@
       </div>
     </div>
 
-    <div class="w-full max-w-none space-y-10">
-      {#if isLoading}
-        <Skeleton class="h-16 w-56" />
-      {:else}
-        <CollectionValue value={collectionState.collection?.totalValue ?? null} />
-      {/if}
-
-      <section aria-labelledby="home-glance">
-        <h2 id="home-glance" class="mb-4 text-xl font-semibold">{m.home_glance()}</h2>
-        <div class="space-y-4">
-          <CollectionStats
-            models={isLoading ? null : ownedItems(items).length}
-            others={dashboard.otherItems}
-          />
-          {#if preorderCount > 0 || budgetLeft}
-            <dl class="grid grid-cols-2 gap-4 lg:grid-cols-4">
-              {#if preorderCount > 0}
-                <StatTile
-                  label={m.home_preorders()}
-                  value={regionalManager.formatNumber(preorderCount)}
-                />
-              {/if}
-              {#if budgetLeft}
-                <StatTile label={m.home_budget_left()} {...budgetLeft} />
-              {/if}
-            </dl>
-          {/if}
-          {#if dashboard.budget}
-            <!-- The charts are as high as each other, side by side or not -->
-            <div
-              class="grid w-full max-w-230 auto-rows-fr grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))] gap-6"
-            >
-              <SpendingChart
-                spending={dashboard.budget.monthlySpending}
-                currency={dashboard.budget.currency}
-              />
-              <YearlySpendingChart
-                spending={dashboard.budget.yearlySpending}
-                currency={dashboard.budget.currency}
-              />
+    <!-- Every row is as wide as the page, and its cards are equally high -->
+    <div class="w-full max-w-none space-y-4">
+      <section aria-labelledby="home-glance" class="space-y-4">
+        <h2 id="home-glance" class="sr-only">{m.home_glance()}</h2>
+        <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
+          {#if isLoading}
+            <Skeleton class="h-24 w-full lg:col-span-2" />
+            <Skeleton class="h-24 w-full" />
+          {:else}
+            <div class="grid lg:col-span-2">
+              <CollectionValue value={collectionState.collection?.totalValue ?? null} />
             </div>
-          {/if}
-        </div>
-      </section>
-
-      <section aria-labelledby="home-arrivals">
-        <div class="mb-4 flex items-baseline justify-between gap-4">
-          <h2 id="home-arrivals" class="text-xl font-semibold">{m.home_latest_arrivals()}</h2>
-          {#if arrivals.length > 0}
-            <a href={resolve('collection')} class={linkClass}>{m.home_open_collection()}</a>
+            <PreordersCard count={preorderCount} nextDate={nextPreorderDate(items)} />
           {/if}
         </div>
 
-        {#if isLoading}
-          <div class="grid grid-cols-2 gap-4 md:grid-cols-4">
-            {#each { length: ARRIVALS_SHOWN }, i (i)}
-              <Skeleton class="h-48 w-full" />
-            {/each}
+        <CollectionStats
+          models={isLoading ? null : ownedItems(items).length}
+          others={dashboard.otherItems}
+        />
+        {#if dashboard.budget}
+          <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
+            <BudgetCard budget={dashboard.budget} />
+            <SpendingChart
+              spending={dashboard.budget.monthlySpending}
+              currency={dashboard.budget.currency}
+            />
+            <YearlySpendingChart
+              spending={dashboard.budget.yearlySpending}
+              currency={dashboard.budget.currency}
+            />
           </div>
-        {:else if arrivals.length > 0}
-          <LatestArrivals items={arrivals} />
-        {:else}
-          <Card class="border-border">
-            <CardContent class="p-10 text-center">
-              <p class="text-base font-semibold">{m.dashboard_empty_acquisitions()}</p>
-              <p class="mt-2 mb-5 text-sm text-muted-foreground">
-                {preorderCount > 0
-                  ? m.dashboard_empty_acquisitions_preorders()
-                  : m.dashboard_empty_acquisitions_message()}
-              </p>
-              <Button onclick={() => drawers.addPurchase()}>
-                <ShoppingBag aria-hidden="true" />
-                {m.purchase_add()}
-              </Button>
-            </CardContent>
-          </Card>
         {/if}
       </section>
 
-      <section aria-labelledby="home-attention">
-        <div class="mb-4 flex items-baseline justify-between gap-4">
-          <h2 id="home-attention" class="text-xl font-semibold">{m.home_attention()}</h2>
-          {#if hiddenServices}
-            <a href={resolve('maintenance')} class={linkClass}>{m.home_attention_all()}</a>
+      <div class="grid grid-cols-1 gap-x-4 gap-y-10 pt-4 lg:grid-cols-3">
+        <section aria-labelledby="home-arrivals" class="min-w-0 lg:col-span-2">
+          <div class="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+            <h2 id="home-arrivals" class="text-xl font-semibold">{m.home_latest_arrivals()}</h2>
+            {#if arrivals.length > 0}
+              <a href={resolve('collection')} class={linkClass}>{m.home_open_collection()}</a>
+            {/if}
+          </div>
+
+          {#if isLoading}
+            <div class="grid grid-cols-2 gap-4 md:grid-cols-4 lg:max-xl:grid-cols-2">
+              {#each { length: ARRIVALS_SHOWN }, i (i)}
+                <Skeleton class="h-48 w-full" />
+              {/each}
+            </div>
+          {:else if arrivals.length > 0}
+            <LatestArrivals items={arrivals} />
+          {:else}
+            <Card class="border-border">
+              <CardContent class="p-10 text-center">
+                <p class="text-base font-semibold">{m.dashboard_empty_acquisitions()}</p>
+                <p class="mt-2 mb-5 text-sm text-muted-foreground">
+                  {preorderCount > 0
+                    ? m.dashboard_empty_acquisitions_preorders()
+                    : m.dashboard_empty_acquisitions_message()}
+                </p>
+                <Button onclick={() => drawers.addPurchase()}>
+                  <ShoppingBag aria-hidden="true" />
+                  {m.purchase_add()}
+                </Button>
+              </CardContent>
+            </Card>
           {/if}
-        </div>
-        {#if attention.length > 0}
-          <AttentionList
-            items={attention.slice(0, ATTENTION_SHOWN)}
-            onLogService={drawers.logMaintenance}
-          />
-        {:else if !dashboard.dueMaintenanceFailed}
-          <p class="text-muted-foreground">{m.home_attention_empty()}</p>
-        {/if}
-        {#if dashboard.dueMaintenanceFailed}
-          <p class="mt-3 text-sm text-muted-foreground" role="status">
-            {m.home_attention_error()}
-          </p>
-        {/if}
-      </section>
+        </section>
+
+        <section aria-labelledby="home-attention" class="min-w-0">
+          <div class="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+            <h2 id="home-attention" class="text-xl font-semibold">{m.home_attention()}</h2>
+            {#if hiddenServices}
+              <a href={resolve('maintenance')} class={linkClass}>{m.home_attention_all()}</a>
+            {/if}
+          </div>
+          {#if attention.length > 0}
+            <AttentionList
+              items={attention.slice(0, ATTENTION_SHOWN)}
+              onLogService={drawers.logMaintenance}
+            />
+          {:else if !dashboard.dueMaintenanceFailed}
+            <p class="text-muted-foreground">{m.home_attention_empty()}</p>
+          {/if}
+          {#if dashboard.dueMaintenanceFailed}
+            <p class="mt-3 text-sm text-muted-foreground" role="status">
+              {m.home_attention_error()}
+            </p>
+          {/if}
+        </section>
+      </div>
     </div>
   </div>
 {/if}

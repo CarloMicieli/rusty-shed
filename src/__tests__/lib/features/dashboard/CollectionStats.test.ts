@@ -20,6 +20,17 @@ describe('CollectionStats', () => {
     expect(figure('Scenery kits')).toHaveTextContent(/^0$/);
   });
 
+  it('links each tile to its page', () => {
+    render(CollectionStats, { models: 2, others: null });
+    const links = screen.getAllByRole('link');
+    expect(links.map((link) => [link.textContent?.trim(), link.getAttribute('href')])).toEqual([
+      ['Models', '/collection'],
+      ['Publications', '/publications'],
+      ['Track', '/accessories/tracks'],
+      ['Scenery kits', '/accessories/scenery']
+    ]);
+  });
+
   it('has a dash for what is not loaded', () => {
     render(CollectionStats, { models: 2, others: null });
     expect(figure('Models')).toHaveTextContent('2');

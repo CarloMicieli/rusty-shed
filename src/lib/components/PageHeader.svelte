@@ -7,6 +7,8 @@
    * Tier 2: Title (h1, bold)
    * Tier 3: Description (text-sm, muted)
    *
+   * The home page has the title only.
+   *
    * In small windows it takes no space: the PageBar at the top shows the title and the actions.
    */
   import type { Snippet } from 'svelte';
@@ -14,8 +16,8 @@
 
   interface Props {
     title: string;
-    subtitle: string;
-    description: string;
+    subtitle?: string;
+    description?: string;
     class?: string;
     /** `HeaderAction`s and menus, which fit in the PageBar too */
     actions?: Snippet;
@@ -29,11 +31,15 @@
 {#if pageBar.isWide}
   <div class={['flex items-center justify-between gap-4', className]}>
     <div class="flex flex-col gap-1">
-      <p class="text-sm font-semibold tracking-[0.2em] text-muted-foreground uppercase">
-        {subtitle}
-      </p>
+      {#if subtitle}
+        <p class="text-sm font-semibold tracking-[0.2em] text-muted-foreground uppercase">
+          {subtitle}
+        </p>
+      {/if}
       <h1 class="text-3xl font-bold">{title}</h1>
-      <p class="text-sm text-muted-foreground">{description}</p>
+      {#if description}
+        <p class="text-sm text-muted-foreground">{description}</p>
+      {/if}
     </div>
     {#if actions}
       <div class="flex items-center gap-3">
