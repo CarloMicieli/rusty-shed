@@ -131,7 +131,6 @@ pub struct AddCollectionItemInput {
 mod tests {
     use super::*;
     use crate::catalog::domain::manufacturer::ManufacturerId;
-    use crate::catalog::domain::railway_model::localized_field::LocalizedField;
     use crate::catalog::domain::railway_model::{
         Category, MockRailwayModelRepository, PowerMethod, ProductCode, RailwayModel,
         RailwayModelId,
@@ -141,6 +140,7 @@ mod tests {
     use crate::collecting::domain::{
         Collection, CollectionId, CollectionSummary, MockCollectionRepository,
     };
+    use crate::core::domain::LocalizedField;
     use crate::core::domain::identifiers::Identifier;
     use crate::core::domain::test_utils::DefaultMockIdProvider;
     use crate::core::domain::{Currency, Language, MonetaryAmount};

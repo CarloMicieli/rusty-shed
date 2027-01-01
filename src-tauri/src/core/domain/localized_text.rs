@@ -41,6 +41,11 @@ impl LocalizedText {
     ///
     /// The view `rolling_stock_details` applies the same rule.
     pub fn resolve(&self, language: Language) -> Option<&str> {
+        self.get(self.resolved_language(language)?)
+    }
+
+    /// The language that [`Self::resolve`] takes the text from.
+    pub fn resolved_language(&self, language: Language) -> Option<Language> {
         [
             language,
             Language::English,
@@ -49,7 +54,7 @@ impl LocalizedText {
             Language::Italian,
         ]
         .into_iter()
-        .find_map(|language| self.get(language))
+        .find(|language| self.get(*language).is_some())
     }
 
     /// The available texts, whatever the language.
@@ -87,6 +92,10 @@ mod tests {
         let mut text = LocalizedText::in_language(Language::Italian, "Castano");
         assert_eq!(text.resolve(Language::Italian), Some("Castano"));
         assert_eq!(text.resolve(Language::French), Some("Castano"));
+        assert_eq!(
+            text.resolved_language(Language::French),
+            Some(Language::Italian)
+        );
 
         text.set(Language::English, Some("Brown".to_string()));
         assert_eq!(text.resolve(Language::French), Some("Brown"));

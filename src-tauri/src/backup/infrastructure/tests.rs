@@ -2641,6 +2641,12 @@ mod roundtrip {
                 ('trn:publication:bahn-issue-2', 'MAGAZINE', 'de', NULL),
                 ('trn:publication:bahn-issue-3', 'MAGAZINE', 'de', NULL),
                 ('trn:publication:bahn-issue-4', 'MAGAZINE', 'de', NULL);
+             UPDATE publications SET cover_price_amount = 2500, cover_price_currency = 'GBP'
+                WHERE id = 'trn:publication:steam';
+             INSERT INTO publication_translations (publication_id, language_code, description) VALUES
+                ('trn:publication:steam', 'en', 'Engines' || char(10) || 'and sheds'),
+                ('trn:publication:steam', 'it', 'Vaporiere'),
+                ('trn:publication:bahn-issue-1', 'de', 'Dampfloks');
              INSERT INTO books (publication_id, title, publisher, isbn, edition) VALUES
                 ('trn:publication:steam', 'Steam', 'Ian Allan', '9780306406157', '2nd'),
                 ('trn:publication:bare', 'Bare', 'P', NULL, NULL);
@@ -2684,7 +2690,11 @@ mod roundtrip {
         assert_eq!(result.images_imported, 1);
         assert_eq!(read(target.path(), cover).as_deref(), Some("cover"));
         for sql in [
-            "SELECT id || type || language || COALESCE(pages, '-') FROM publications ORDER BY 1",
+            "SELECT id || type || language || COALESCE(pages, '-') \
+             || COALESCE(cover_price_amount || cover_price_currency, '-') \
+             FROM publications ORDER BY 1",
+            "SELECT publication_id || language_code || description \
+             FROM publication_translations ORDER BY 1",
             "SELECT publication_id || title || publisher || COALESCE(isbn, '-') \
              || COALESCE(edition, '-') FROM books ORDER BY 1",
             "SELECT publication_id || position || name FROM book_authors ORDER BY 1",

@@ -13,7 +13,9 @@ pub use isbn::Isbn;
 pub use magazine_series::{MagazineSeries, MagazineSeriesId, MagazineSeriesView};
 pub use missing_issues::{MissingIssues, find_missing_issues};
 pub use ownership::{Ownership, PublicationStatus};
-pub use publication::{Book, MagazineIssue, Publication, PublicationDetails, PublicationView};
+pub use publication::{
+    Book, MagazineIssue, Publication, PublicationDetails, PublicationEntry, PublicationView,
+};
 pub use publication_id::PublicationId;
 pub use publication_language::PublicationLanguage;
 pub use publication_period::PublicationPeriod;

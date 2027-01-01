@@ -6,6 +6,7 @@ use super::query_handlers::*;
 use crate::core::domain::currency::Currency;
 use crate::core::domain::domain_error::{DomainError, RefusalReason};
 use crate::core::domain::monetary_amount::MonetaryAmount;
+use crate::core::domain::{Language, LocalizedField};
 use crate::core::infrastructure::error::CommandError;
 use crate::media::domain::ImageKind;
 use crate::media::interface::command_handlers::{
@@ -22,10 +23,19 @@ use pretty_assertions::assert_eq;
 use pretty_assertions::assert_ne;
 use sqlx::SqlitePool;
 
+fn text(lang: Language, value: &str) -> LocalizedField {
+    LocalizedField {
+        lang,
+        value: value.to_string(),
+    }
+}
+
 fn book(title: &str, isbn: Option<&str>) -> PublicationArgs {
     PublicationArgs {
         language: "en".to_string(),
         pages: Some(192),
+        cover_price: Some(MonetaryAmount::new(2_500, Currency::GBP)),
+        description: text(Language::English, "From Rocket to Mallard"),
         details: PublicationDetailsArgs::Book(BookArgs {
             title: title.to_string(),
             authors: vec!["Zoe Smith".to_string(), "Adam Brown".to_string()],
@@ -40,6 +50,8 @@ fn issue(series: &str, number: &str, year: i32) -> PublicationArgs {
     PublicationArgs {
         language: "en".to_string(),
         pages: None,
+        cover_price: None,
+        description: text(Language::English, ""),
         details: PublicationDetailsArgs::Magazine(MagazineIssueArgs {
             series_name: series.to_string(),
             number: number.to_string(),
@@ -74,7 +86,11 @@ async fn add(
 }
 
 async fn find(state: &AppState, id: &PublicationId) -> PublicationView {
-    get_publications_inner(state)
+    find_in(state, id, Language::English).await
+}
+
+async fn find_in(state: &AppState, id: &PublicationId, lang: Language) -> PublicationView {
+    get_publications_inner(state, lang)
         .await
         .unwrap()
         .into_iter()
@@ -103,6 +119,16 @@ async fn it_should_keep_every_attribute(pool: SqlitePool) {
     let view = find(&state, &book_id).await;
     assert_eq!(view.ownership, wanted());
     assert_eq!(view.publication.pages, Some(192));
+    assert_eq!(
+        view.publication.cover_price,
+        Some(MonetaryAmount::new(2_500, Currency::GBP))
+    );
+    assert_eq!(
+        view.description,
+        Some(text(Language::English, "From Rocket to Mallard"))
+    );
+    // The cover price is not what was paid
+    assert_eq!(view.purchase, None);
     let PublicationDetails::Book(book) = view.publication.details else {
         panic!("not a book");
     };
@@ -113,6 +139,8 @@ async fn it_should_keep_every_attribute(pool: SqlitePool) {
 
     let view = find(&state, &issue_id).await;
     assert_eq!(view.ownership, None);
+    assert_eq!(view.publication.cover_price, None);
+    assert_eq!(view.description, None);
     let PublicationDetails::Magazine(issue) = view.publication.details else {
         panic!("not an issue");
     };
@@ -185,6 +213,65 @@ async fn it_should_change_metadata_but_not_id_type_or_ownership(pool: SqlitePool
 
     let result = update_publication_inner(&state, id, book("Steam", None)).await;
     assert!(matches!(result, Err(CommandError::BusinessRule { .. })));
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn it_should_edit_the_description_of_one_language_only(pool: SqlitePool) {
+    let state = AppState::for_test(pool);
+    let id = add(&state, book("Steam", None), None).await.unwrap();
+    let english = text(Language::English, "From Rocket to Mallard");
+    let italian = text(Language::Italian, "Le vaporiere");
+    assert_eq!(
+        find_in(&state, &id, Language::Italian).await.description,
+        Some(english.clone())
+    );
+
+    let describe = |lang, value| PublicationArgs {
+        description: text(lang, value),
+        ..book("Steam", None)
+    };
+    update_publication_inner(
+        &state,
+        id.clone(),
+        describe(Language::Italian, " Le vaporiere\n"),
+    )
+    .await
+    .unwrap();
+    for (lang, expected) in [
+        (Language::English, &english),
+        (Language::Italian, &italian),
+        (Language::German, &english),
+    ] {
+        let found = find_in(&state, &id, lang).await.description;
+        assert_eq!(found.as_ref(), Some(expected));
+    }
+
+    // A blank text is no text
+    update_publication_inner(&state, id.clone(), describe(Language::English, " "))
+        .await
+        .unwrap();
+    assert_eq!(find(&state, &id).await.description, Some(italian));
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn it_should_change_and_remove_the_cover_price(pool: SqlitePool) {
+    let state = AppState::for_test(pool);
+    let id = add(&state, book("Steam", None), None).await.unwrap();
+    let priced = |cover_price| PublicationArgs {
+        cover_price,
+        ..book("Steam", None)
+    };
+
+    for price in [Some(MonetaryAmount::new(900, Currency::EUR)), None] {
+        update_publication_inner(&state, id.clone(), priced(price.clone()))
+            .await
+            .unwrap();
+        assert_eq!(find(&state, &id).await.publication.cover_price, price);
+    }
+
+    let free = priced(Some(MonetaryAmount::new(0, Currency::EUR)));
+    let result = update_publication_inner(&state, id, free).await;
+    assert!(matches!(result, Err(CommandError::ValidationError { .. })));
 }
 
 #[sqlx::test(migrations = "./migrations")]
@@ -290,6 +377,7 @@ async fn it_should_delete_everything_about_a_publication(pool: SqlitePool) {
               + (SELECT COUNT(1) FROM book_authors) + (SELECT COUNT(1) FROM magazine_issues) \
               + (SELECT COUNT(1) FROM magazine_series) \
               + (SELECT COUNT(1) FROM user_publications) \
+              + (SELECT COUNT(1) FROM publication_translations) \
               + (SELECT COUNT(1) FROM publication_purchases)",
     )
     .fetch_one(&pool)
@@ -390,7 +478,13 @@ async fn it_should_add_a_publication_with_its_purchase(pool: SqlitePool) {
     for refused in [args(wanted(), 1_500), args(owned.clone(), 0)] {
         assert!(create_publication_inner(&state, refused).await.is_err());
     }
-    assert_eq!(get_publications_inner(&state).await.unwrap().len(), 0);
+    assert_eq!(
+        get_publications_inner(&state, Language::English)
+            .await
+            .unwrap()
+            .len(),
+        0
+    );
 
     let id = create_publication_inner(&state, args(owned, 1_500))
         .await

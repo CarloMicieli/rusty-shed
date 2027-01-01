@@ -561,8 +561,8 @@ export const commands = {
 	setPublicationPurchase: (input: SetPublicationPurchaseArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_publication_purchase", { input }, options),
 	/** Rename a magazine. */
 	renameMagazineSeries: (input: RenameMagazineSeriesArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("rename_magazine_series", { input }, options),
-	/** Return all the books and magazine issues. */
-	getPublications: (options?: InvokeOptions) => __TAURI_INVOKE<PublicationView_Serialize[]>("get_publications", undefined, options),
+	/** Return all the books and magazine issues, with their description in a language. */
+	getPublications: (lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<PublicationView_Serialize[]>("get_publications", { lang }, options),
 	/** Return the magazines with the numbers missing between their issues. */
 	getMagazineSeries: (options?: InvokeOptions) => __TAURI_INVOKE<MagazineSeriesView_Serialize[]>("get_magazine_series", undefined, options),
 	/** A command handler to create a new digital rolling stock. */
@@ -4206,6 +4206,20 @@ export type LoadsTooLong = {
 	wagon_mm: number | null,
 };
 
+/**
+ *  A text value resolved to a specific language code.
+ *
+ *  The `lang` field records which language was actually resolved,
+ *  enabling the UI to show a fallback indicator when `lang` differs
+ *  from the user's requested language.
+ */
+export type LocalizedField = {
+	/**  The language code that was resolved. */
+	lang: Language,
+	/**  The text content in the resolved language. */
+	value: string,
+};
+
 /**  A short text that may be available in every language of the application. */
 export type LocalizedText = LocalizedText_Serialize | LocalizedText_Deserialize;
 
@@ -5378,6 +5392,10 @@ export type PublicationArgs_Deserialize = {
 	/**  ISO 639-1 code. */
 	language: string,
 	pages?: number | null,
+	/**  The list price printed on it, which is no spending. */
+	coverPrice?: MonetaryAmount | null,
+	/**  The description in one language, blank to remove it. Those in other languages are kept. */
+	description: LocalizedField,
 	details: PublicationDetailsArgs_Deserialize,
 };
 
@@ -5386,6 +5404,10 @@ export type PublicationArgs_Serialize = {
 	/**  ISO 639-1 code. */
 	language: string,
 	pages: number | null,
+	/**  The list price printed on it, which is no spending. */
+	coverPrice: MonetaryAmount | null,
+	/**  The description in one language, blank to remove it. Those in other languages are kept. */
+	description: LocalizedField,
 	details: PublicationDetailsArgs_Serialize,
 };
 
@@ -5492,6 +5514,8 @@ export type PublicationView = PublicationView_Serialize | PublicationView_Deseri
 /**  A publication together with what the user has to do with it. */
 export type PublicationView_Deserialize = {
 	publication: Publication_Deserialize,
+	/**  What it is about, in the language of the user or else in another one. */
+	description?: LocalizedField | null,
 	/**  `None` when it is neither owned nor wanted. */
 	ownership?: Ownership_Deserialize | null,
 	/**  Only for owned publications, when what was paid is known. */
@@ -5501,6 +5525,8 @@ export type PublicationView_Deserialize = {
 /**  A publication together with what the user has to do with it. */
 export type PublicationView_Serialize = {
 	publication: Publication_Serialize,
+	/**  What it is about, in the language of the user or else in another one. */
+	description: LocalizedField | null,
 	/**  `None` when it is neither owned nor wanted. */
 	ownership: Ownership_Serialize | null,
 	/**  Only for owned publications, when what was paid is known. */
@@ -5512,6 +5538,8 @@ export type Publication_Deserialize = {
 	id: PublicationId,
 	language: PublicationLanguage,
 	pages?: number | null,
+	/**  The list price printed on it. It is not what the user paid, so it is no spending. */
+	coverPrice?: MonetaryAmount | null,
 	details: PublicationDetails_Deserialize,
 };
 
@@ -5520,6 +5548,8 @@ export type Publication_Serialize = {
 	id: PublicationId,
 	language: PublicationLanguage,
 	pages: number | null,
+	/**  The list price printed on it. It is not what the user paid, so it is no spending. */
+	coverPrice: MonetaryAmount | null,
 	details: PublicationDetails_Serialize,
 };
 

@@ -107,6 +107,7 @@ work done on them, the trains you run and what you spend. This page lists what t
 
 - Catalogue your railway books and magazine issues, with their covers.
 - Mark them as owned or wanted, and record what you paid.
+- Note the cover price, and describe what they are about in your own language.
 - Group the issues by magazine, and spot the ones you are missing.
 
 ### Prototypes and liveries

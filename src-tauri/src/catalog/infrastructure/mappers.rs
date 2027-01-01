@@ -5,12 +5,12 @@ use crate::catalog::domain::railway_company::PeriodOfActivity;
 use crate::catalog::domain::railway_company::RailwayCompany;
 use crate::catalog::domain::railway_model::RailwayModel;
 use crate::catalog::domain::railway_model::RollingStock;
-use crate::catalog::domain::railway_model::localized_field::LocalizedField;
 use crate::catalog::domain::railway_model::{
     Coupling, CouplingSocket, FeatureFlag, LengthOverBuffers, OwnValues, Radius,
     RollingStockPrototype, RollingStockRailway, RollingStockView, TechnicalSpecifications,
     TotalLength,
 };
+use crate::core::domain::LocalizedField;
 use crate::core::domain::{Language, domain_error::DomainError, metadata::Metadata};
 use crate::prototypes::domain::classification::RollingStockType;
 use chrono::{DateTime, Utc};

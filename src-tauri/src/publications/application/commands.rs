@@ -1,9 +1,10 @@
 use super::inputs::{PublicationDetailsInput, PublicationInput};
+use crate::core::domain::LocalizedField;
 use crate::core::domain::domain_error::{DomainError, RefusalReason};
 use crate::publications::domain::{
     Book, MagazineIssue, MagazineSeries, MagazineSeriesId, Ownership, Publication,
-    PublicationDetails, PublicationId, PublicationPurchase, PublicationRepository,
-    PublicationStatus, PublicationView, PublicationsUowExt,
+    PublicationDetails, PublicationEntry, PublicationId, PublicationPurchase,
+    PublicationRepository, PublicationStatus, PublicationsUowExt,
 };
 
 /// Adds a publication, optionally as owned or wanted, and returns its id.
@@ -32,9 +33,11 @@ impl CreatePublicationUseCase {
             attempt += 1;
         };
 
-        let publication = Publication::new(id, &input.language, input.pages, details)?;
+        let publication =
+            Publication::new(id, &input.language, input.pages, input.cover_price, details)?;
         ensure_unique(repo.as_mut(), &publication).await?;
         repo.insert(&publication).await?;
+        save_description(repo.as_mut(), &publication.id, &input.description).await?;
         if ownership.is_some() {
             repo.set_ownership(&publication.id, ownership.as_ref())
                 .await?;
@@ -70,9 +73,11 @@ impl UpdatePublicationUseCase {
                 "The type of a publication cannot change",
             ));
         }
-        let publication = Publication::new(id, &input.language, input.pages, details)?;
+        let publication =
+            Publication::new(id, &input.language, input.pages, input.cover_price, details)?;
         ensure_unique(repo.as_mut(), &publication).await?;
         repo.update(&publication).await?;
+        save_description(repo.as_mut(), &publication.id, &input.description).await?;
         repo.delete_empty_series().await
     }
 }
@@ -232,10 +237,20 @@ fn publication_not_found(id: &PublicationId) -> DomainError {
 async fn load(
     repo: &mut dyn PublicationRepository,
     id: &PublicationId,
-) -> Result<PublicationView, DomainError> {
+) -> Result<PublicationEntry, DomainError> {
     repo.find_by_id(id)
         .await?
         .ok_or_else(|| publication_not_found(id))
+}
+
+/// Writes the description in its language, and leaves those in the other ones alone.
+async fn save_description(
+    repo: &mut dyn PublicationRepository,
+    id: &PublicationId,
+    LocalizedField { lang, value }: &LocalizedField,
+) -> Result<(), DomainError> {
+    let text = Some(value.trim()).filter(|text| !text.is_empty());
+    repo.set_description(id, *lang, text).await
 }
 
 async fn resolve_details(
@@ -312,6 +327,7 @@ mod tests {
     use super::*;
     use crate::app_uow::testing::MockAppUow;
     use crate::core::domain::identifiers::Identifier;
+    use crate::core::domain::{Language, LocalizedText};
     use crate::publications::domain::MockPublicationRepository;
     use pretty_assertions::assert_eq;
 
@@ -319,6 +335,11 @@ mod tests {
         PublicationInput {
             language: "en".to_string(),
             pages: None,
+            cover_price: None,
+            description: LocalizedField {
+                lang: Language::English,
+                value: " Engines ".to_string(),
+            },
             details: PublicationDetailsInput::Book {
                 title: "Steam".to_string(),
                 authors: vec!["A".to_string()],
@@ -329,11 +350,12 @@ mod tests {
         }
     }
 
-    fn view(id: &PublicationId) -> PublicationView {
+    fn entry(id: &PublicationId) -> PublicationEntry {
         let book = Book::new("Old", vec!["A".to_string()], "P", None, None).unwrap();
-        PublicationView {
-            publication: Publication::new(id.clone(), "en", None, PublicationDetails::Book(book))
-                .unwrap(),
+        let details = PublicationDetails::Book(book);
+        PublicationEntry {
+            publication: Publication::new(id.clone(), "en", None, None, details).unwrap(),
+            description: LocalizedText::default(),
             ownership: None,
             purchase: None,
         }
@@ -344,8 +366,12 @@ mod tests {
         let mut repo = MockPublicationRepository::new();
         repo.expect_find_by_id()
             .times(2)
-            .returning(|id| Ok((id.as_ref() == "trn:publication:steam").then(|| view(id))));
+            .returning(|id| Ok((id.as_ref() == "trn:publication:steam").then(|| entry(id))));
         repo.expect_insert().times(1).returning(|_| Ok(()));
+        repo.expect_set_description()
+            .withf(|_, language, text| *language == Language::English && *text == Some("Engines"))
+            .times(1)
+            .returning(|_, _, _| Ok(()));
         let mut uow = MockAppUow::new().with_publications(repo);
 
         let id = CreatePublicationUseCase::execute(&mut uow, input(None), None)
@@ -358,7 +384,7 @@ mod tests {
     #[tokio::test]
     async fn it_should_not_store_an_isbn_already_in_use() {
         let mut repo = MockPublicationRepository::new();
-        repo.expect_find_by_id().returning(|id| Ok(Some(view(id))));
+        repo.expect_find_by_id().returning(|id| Ok(Some(entry(id))));
         repo.expect_find_id_by_isbn()
             .returning(|_| Ok(Some(PublicationId::new_from_parts(&["other"]))));
         repo.expect_update().times(0);

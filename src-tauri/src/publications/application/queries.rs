@@ -1,3 +1,4 @@
+use crate::core::domain::Language;
 use crate::core::domain::domain_error::DomainError;
 use crate::publications::domain::{
     MagazineSeriesId, MagazineSeriesView, PublicationDetails, PublicationView, PublicationsUowExt,
@@ -5,16 +6,23 @@ use crate::publications::domain::{
 };
 use std::collections::HashMap;
 
-/// Returns all the publications, books and magazine issues alike.
+/// Returns all the publications, books and magazine issues alike, described in a language.
 pub struct GetPublicationsQuery;
 
 impl GetPublicationsQuery {
     #[tracing::instrument(level = "debug", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-    pub async fn execute<U>(unit_of_work: &mut U) -> Result<Vec<PublicationView>, DomainError>
+    pub async fn execute<U>(
+        unit_of_work: &mut U,
+        language: Language,
+    ) -> Result<Vec<PublicationView>, DomainError>
     where
         U: PublicationsUowExt,
     {
-        unit_of_work.publications_repo().find_all().await
+        let entries = unit_of_work.publications_repo().find_all().await?;
+        Ok(entries
+            .into_iter()
+            .map(|entry| entry.into_view(language))
+            .collect())
     }
 }
 
@@ -29,8 +37,8 @@ impl GetMagazineSeriesQuery {
     {
         let mut repo = unit_of_work.publications_repo();
         let mut issues: HashMap<MagazineSeriesId, Vec<(String, i32)>> = HashMap::new();
-        for view in repo.find_all().await? {
-            if let PublicationDetails::Magazine(issue) = view.publication.details {
+        for entry in repo.find_all().await? {
+            if let PublicationDetails::Magazine(issue) = entry.publication.details {
                 issues
                     .entry(issue.series.id)
                     .or_default()

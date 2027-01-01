@@ -129,7 +129,6 @@ mod tests {
     use crate::catalog::domain::railway_model::ProductCode;
     use crate::catalog::domain::railway_model::RailwayModel;
     use crate::catalog::domain::railway_model::RailwayModelId;
-    use crate::catalog::domain::railway_model::localized_field::LocalizedField;
     use crate::catalog::domain::railway_model::{
         Category, MockRailwayModelRepository, PowerMethod,
     };
@@ -137,6 +136,7 @@ mod tests {
     use crate::collecting::domain::CollectionId;
     use crate::collecting::domain::{Collection, CollectionSummary, MockCollectionRepository};
     use crate::core::domain::Currency;
+    use crate::core::domain::LocalizedField;
     use crate::core::domain::test_utils::DefaultMockIdProvider;
     use crate::wishlists::application::testing::FakeCombinedUow;
     use crate::wishlists::domain::MockWishlistRepository;

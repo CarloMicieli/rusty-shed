@@ -6,13 +6,13 @@ use crate::catalog::domain::railway_model::Epoch;
 use crate::catalog::domain::railway_model::PowerMethod;
 use crate::catalog::domain::railway_model::ProductCode;
 use crate::catalog::domain::railway_model::RailwayModelId;
-use crate::catalog::domain::railway_model::localized_field::LocalizedField;
 use crate::catalog::domain::railway_model::validate_description;
 use crate::catalog::domain::railway_model::{AvailabilityStatus, RailwayModelUowExt};
 use crate::catalog::domain::railway_model::{
     RailwayModel, RailwayModelEvent, RailwayModelParams, RollingStockInput,
 };
 use crate::catalog::domain::scale::Scale;
+use crate::core::domain::LocalizedField;
 use crate::core::domain::{LocalizedText, domain_error::DomainError};
 use crate::prototypes::domain::livery::LiveryUowExt;
 use crate::prototypes::domain::prototype::PrototypeUowExt;

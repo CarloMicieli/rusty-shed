@@ -21,13 +21,16 @@ pub struct LocalizedField {
 impl LocalizedField {
     /// The text in the default language, or else in another one; `None` when there is none.
     pub fn from_text(text: &LocalizedText) -> Option<Self> {
-        let value = text.resolve(Language::default())?;
-        let lang = Language::ALL
-            .into_iter()
-            .find(|language| text.get(*language) == Some(value))?;
+        Self::resolve(text, Language::default())
+    }
+
+    /// The text in the given language, or else in another one, as [`LocalizedText::resolve`]
+    /// chooses it; `None` when there is none.
+    pub fn resolve(text: &LocalizedText, language: Language) -> Option<Self> {
+        let lang = text.resolved_language(language)?;
         Some(Self {
             lang,
-            value: value.to_string(),
+            value: text.get(lang)?.to_string(),
         })
     }
 }

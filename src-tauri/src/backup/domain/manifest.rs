@@ -1,5 +1,5 @@
 use super::RecordCounts;
-use crate::core::domain::Language;
+use crate::core::domain::{Language, LocalizedText};
 use crate::publications::domain::{Ownership, PublicationPeriod, PublicationStatus};
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -233,6 +233,12 @@ pub struct LocalizedTextRecord {
     pub de: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fr: Option<String>,
+}
+
+impl From<LocalizedText> for LocalizedTextRecord {
+    fn from(LocalizedText { en, it, de, fr }: LocalizedText) -> Self {
+        Self { en, it, de, fr }
+    }
 }
 
 impl LocalizedTextRecord {
@@ -661,6 +667,12 @@ pub struct PublicationRecord {
     pub language: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pages: Option<u32>,
+    /// The list price printed on it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cover_price: Option<MoneyRecord>,
+    /// Missing when there is no description in any language.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<LocalizedTextRecord>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub book: Option<BookRecord>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

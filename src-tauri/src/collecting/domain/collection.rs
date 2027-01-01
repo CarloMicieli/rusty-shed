@@ -267,7 +267,6 @@ impl Default for Collection {
 mod tests {
     use super::*;
     use crate::catalog::domain::manufacturer::ManufacturerId;
-    use crate::catalog::domain::railway_model::localized_field::LocalizedField;
     use crate::catalog::domain::railway_model::{
         Category, PowerMethod, ProductCode, RailwayModel, RailwayModelId,
     };
@@ -276,6 +275,7 @@ mod tests {
         BoxCondition, ModelCondition, PurchaseCondition, PurchaseInfoId,
     };
     use crate::core::domain::Currency;
+    use crate::core::domain::LocalizedField;
     use crate::core::domain::identifiers::Identifier;
     use crate::sellers::domain::seller_id::SellerId;
     use pretty_assertions::assert_eq;

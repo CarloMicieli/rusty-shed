@@ -1229,6 +1229,14 @@
           "maximum": 2147483647,
           "description": "Number of pages"
         },
+        "coverPrice": {
+          "$ref": "#/$defs/Money",
+          "description": "List price printed on the publication, not what the user paid"
+        },
+        "description": {
+          "$ref": "#/$defs/LocalizedText",
+          "description": "What the publication is about"
+        },
         "book": {
           "type": "object",
           "required": ["title", "authors", "publisher"],

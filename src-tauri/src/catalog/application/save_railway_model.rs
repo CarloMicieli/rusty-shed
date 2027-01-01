@@ -1,12 +1,12 @@
 use crate::catalog::application::resolve_rolling_stock::resolve_rolling_stock;
 use crate::catalog::domain::manufacturer::ManufacturerId;
-use crate::catalog::domain::railway_model::localized_field::LocalizedField;
 use crate::catalog::domain::railway_model::{
     AvailabilityStatus, Category, DeliveryDate, Epoch, PowerMethod, ProductCode, RailwayModel,
     RailwayModelDetail, RailwayModelEvent, RailwayModelId, RailwayModelParams, RailwayModelUowExt,
     RollingStockInput, validate_description,
 };
 use crate::catalog::domain::scale::Scale;
+use crate::core::domain::LocalizedField;
 use crate::core::domain::{Language, LocalizedText, domain_error::DomainError};
 use crate::prototypes::domain::livery::LiveryUowExt;
 use crate::prototypes::domain::prototype::PrototypeUowExt;

@@ -4,7 +4,7 @@
   import RichTextEditor from '#lib/components/RichTextEditor.svelte';
   import * as m from '#lib/paraglide/messages.js';
   import type { ReferenceText } from '#lib/utils/localized-text.ts';
-  import TextReference from './TextReference.svelte';
+  import TextReference from '#lib/components/TextReference.svelte';
 
   interface Props {
     details: string;

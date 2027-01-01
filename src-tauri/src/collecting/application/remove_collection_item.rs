@@ -82,14 +82,15 @@ mod tests {
     use super::*;
     use crate::catalog::domain::manufacturer::ManufacturerId;
     use crate::catalog::domain::railway_model::{
-        Category, LocalizedField, MockRailwayModelRepository, PowerMethod, ProductCode,
-        RailwayModel, RailwayModelId,
+        Category, MockRailwayModelRepository, PowerMethod, ProductCode, RailwayModel,
+        RailwayModelId,
     };
     use crate::catalog::domain::scale::Scale;
     use crate::collecting::application::testing::FakeUow;
     use crate::collecting::domain::{
         Collection, CollectionItem, CollectionSummary, MockCollectionRepository,
     };
+    use crate::core::domain::LocalizedField;
     use pretty_assertions::assert_eq;
 
     fn locomotive() -> RailwayModel {

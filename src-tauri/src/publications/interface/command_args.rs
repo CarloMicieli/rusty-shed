@@ -1,3 +1,4 @@
+use crate::core::domain::{LocalizedField, MonetaryAmount};
 use crate::publications::application::{PublicationDetailsInput, PublicationInput};
 use crate::publications::domain::{
     MagazineSeriesId, Ownership, PublicationId, PublicationPeriod, PublicationPurchase,
@@ -12,6 +13,10 @@ pub struct PublicationArgs {
     /// ISO 639-1 code.
     pub language: String,
     pub pages: Option<u32>,
+    /// The list price printed on it, which is no spending.
+    pub cover_price: Option<MonetaryAmount>,
+    /// The description in one language, blank to remove it. Those in other languages are kept.
+    pub description: LocalizedField,
     pub details: PublicationDetailsArgs,
 }
 
@@ -84,6 +89,8 @@ impl From<PublicationArgs> for PublicationInput {
         Self {
             language: args.language,
             pages: args.pages,
+            cover_price: args.cover_price,
+            description: args.description,
             details: match args.details {
                 PublicationDetailsArgs::Book(book) => PublicationDetailsInput::Book {
                     title: book.title,

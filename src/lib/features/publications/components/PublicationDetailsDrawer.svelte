@@ -7,6 +7,7 @@
   import type { PublicationView } from '#lib/bindings.ts';
   import { Button } from '#lib/components/index.ts';
   import { DrawerFooter, DrawerHeader, DrawerShell } from '#lib/components/drawer/index.ts';
+  import LanguageFallbackBadge from '#lib/components/LanguageFallbackBadge.svelte';
   import { ProductImage } from '#lib/features/accessories/index.ts';
   import { regionalManager } from '#lib/state/regional.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
@@ -44,7 +45,7 @@
   const title = $derived(item ? publicationTitle(item.publication) : '');
   const facts = $derived.by(() => {
     if (!item) return [];
-    const { language, pages, details } = item.publication;
+    const { language, pages, coverPrice, details } = item.publication;
     const locale = regionalManager.locale;
     const specific: [string, string | null | undefined][] =
       details.type === 'BOOK'
@@ -62,7 +63,11 @@
     return [
       ...specific,
       [m.publications_language(), languageName(language, locale)],
-      [m.publications_pages(), pages?.toString()]
+      [m.publications_pages(), pages?.toString()],
+      [
+        m.publications_cover_price(),
+        coverPrice && regionalManager.formatCurrencyWith(coverPrice.amount, coverPrice.currency)
+      ]
     ].filter((fact): fact is [string, string] => Boolean(fact[1]));
   });
 </script>
@@ -81,7 +86,7 @@
   {/snippet}
 
   {#if item}
-    {const { publication, ownership, purchase } = $derived(item)}
+    {const { publication, description, ownership, purchase } = $derived(item)}
     <div class="space-y-6">
       <section class="space-y-1">
         <h3 class="text-sm text-muted-foreground">{m.publications_cover()}</h3>
@@ -164,6 +169,18 @@
               </Button>
             {/if}
           </div>
+        </section>
+      {/if}
+
+      {#if description}
+        <section class="space-y-1">
+          <div class="flex items-center gap-2">
+            <h3 class="text-sm text-muted-foreground">{m.publications_description()}</h3>
+            <LanguageFallbackBadge lang={description.lang} />
+          </div>
+          <p class="max-w-prose wrap-anywhere whitespace-pre-line" lang={description.lang}>
+            {description.value}
+          </p>
         </section>
       {/if}
 

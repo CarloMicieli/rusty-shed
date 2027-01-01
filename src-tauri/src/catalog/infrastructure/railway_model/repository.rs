@@ -701,9 +701,10 @@ mod tests {
     use crate::catalog::domain::manufacturer::ManufacturerId;
     use crate::catalog::domain::railway_model::{
         AvailabilityStatus, Category, Control, DccInterface, DeliveryDate, Epoch, FeatureFlag,
-        LengthOverBuffers, LocalizedField, PowerMethod, ProductCode, Radius, RollingStockDccPatch,
+        LengthOverBuffers, PowerMethod, ProductCode, Radius, RollingStockDccPatch,
         RollingStockOverrides, RollingStockSpecPatch,
     };
+    use crate::core::domain::LocalizedField;
     use crate::prototypes::domain::classification::{
         LocomotiveType, RollingStockType, ServiceLevel,
     };
