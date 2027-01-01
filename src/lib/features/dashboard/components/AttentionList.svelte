@@ -29,18 +29,21 @@
   }
 </script>
 
-<ul class="divide-y divide-border border-y border-border">
+<ul class="divide-y divide-border rounded-lg border border-border bg-card px-4">
   {#each items as item (item.id)}
     {const Icon = $derived(item.kind === 'service' ? Wrench : PackageIcon)}
-    <li class="flex items-center gap-4 py-3">
-      <Icon
-        size={20}
-        class="shrink-0 text-[color:var(--primary-text,var(--primary))]"
-        aria-hidden="true"
-      />
-      <div class="min-w-0 flex-1">
-        <p class="line-clamp-2 font-medium text-foreground">{item.title}</p>
-        <p class="text-sm text-muted-foreground">{reason(item)}</p>
+    <!-- The button goes below the text when they do not fit side by side -->
+    <li class="flex flex-wrap items-center justify-end gap-x-4 gap-y-2 py-3">
+      <div class="flex min-w-0 flex-1 basis-44 items-center gap-3">
+        <Icon
+          size={20}
+          class="shrink-0 text-[color:var(--primary-text,var(--primary))]"
+          aria-hidden="true"
+        />
+        <div class="min-w-0 flex-1">
+          <p class="line-clamp-2 font-medium text-foreground">{item.title}</p>
+          <p class="text-sm text-muted-foreground">{reason(item)}</p>
+        </div>
       </div>
       {#if item.kind === 'service'}
         <Button

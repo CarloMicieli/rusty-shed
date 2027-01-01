@@ -717,7 +717,23 @@ interface StatsCardProps {
 - From top to bottom: the label with its icon, the figure (`text-2xl`, `tabular-nums`) and one muted line.
 - The icon is in a chip, at 15% of the category colour: `bg-chart-1/15 text-chart-1`. The categories have the colours they have in the spending charts, so track and scenery kits share the one of accessories.
 - A category without items shows a muted `0` and stays in its place. A figure that is not loaded shows `—`.
+- The label is a link to the page with the items, and covers the whole tile. The chevron is hidden where the tiles are narrow: on phones, and from `lg` to `xl`.
 - The grid has 2 columns, and 4 from `lg`.
+
+#### Home Page Layout
+
+- The rows are as wide as the page, and the cards of a row are equally high. Do not give a card a maximum width.
+- From `lg` the rows are: the collection value (two thirds) and the preorders; the four tiles; the budget and the two spending charts, in three equal columns; the latest arrivals (two thirds) and what needs attention, three items at most.
+- Below `lg` everything is in one column, apart from the tiles.
+- The header has only the title, with the actions on the same row. It has no subtitle or description.
+
+#### BudgetCard (Home Page)
+
+`BudgetCard` (`src/lib/features/dashboard/components/`) is about the current month, and always names it.
+
+- Within budget: what is left (`text-3xl`), a bar with the part that is spent, and the amounts spent and available.
+- Over budget: the title says so, with a warning icon. The amount over has no minus sign. The title, the amount, the bar and the border use `destructive`.
+- No budget: a line of text and a button to set one.
 
 #### GaugeStatCard (Circular Indicator)
 

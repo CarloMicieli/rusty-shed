@@ -34,29 +34,32 @@
   }
 </script>
 
-<section aria-labelledby="home-value">
-  <h2 id="home-value" class="text-sm font-medium text-muted-foreground">
-    {m.home_collection_value()}
-  </h2>
-  <div class="flex min-h-11 items-center gap-2">
-    {#if value}
-      {const label = $derived(hidden ? m.home_value_show() : m.home_value_hide())}
-      <Button
-        variant="ghost"
-        size="icon"
-        class="-ml-2"
-        aria-label={label}
-        title={label}
-        onclick={toggle}
-      >
-        {#if hidden}
-          <EyeOff aria-hidden="true" />
-        {:else}
-          <Eye aria-hidden="true" />
-        {/if}
-      </Button>
-    {/if}
-    <p class="text-3xl font-semibold text-foreground tabular-nums">
+<section
+  aria-labelledby="home-value"
+  class="flex items-center gap-3 rounded-lg border border-border bg-card p-4"
+>
+  {#if value}
+    {const label = $derived(hidden ? m.home_value_show() : m.home_value_hide())}
+    <Button
+      variant="ghost"
+      size="icon"
+      class="-mx-2 shrink-0"
+      aria-label={label}
+      title={label}
+      onclick={toggle}
+    >
+      {#if hidden}
+        <EyeOff aria-hidden="true" />
+      {:else}
+        <Eye aria-hidden="true" />
+      {/if}
+    </Button>
+  {/if}
+  <div class="min-w-0">
+    <h3 id="home-value" class="text-sm font-medium text-muted-foreground">
+      {m.home_collection_value()}
+    </h3>
+    <p class="text-3xl font-semibold wrap-anywhere text-foreground tabular-nums">
       {#if !value}
         —
       {:else if hidden}

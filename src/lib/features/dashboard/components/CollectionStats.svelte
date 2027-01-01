@@ -17,11 +17,12 @@
 </script>
 
 <dl class="grid grid-cols-2 gap-4 lg:grid-cols-4">
-  {#each stats as { id, label, count, note, icon, color } (id)}
+  {#each stats as { id, label, count, note, href, icon, color } (id)}
     <StatTile
       {label}
       value={count === null ? '—' : regionalManager.formatNumber(count)}
       {note}
+      {href}
       {icon}
       iconClass={color}
       isEmpty={!count}
