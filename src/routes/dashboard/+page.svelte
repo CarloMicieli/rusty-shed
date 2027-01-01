@@ -12,9 +12,11 @@
   import { Button, Card, CardContent, Skeleton } from '#lib/components/index.ts';
   import PageHeader from '#lib/components/PageHeader.svelte';
   import AttentionList from '#lib/features/dashboard/components/AttentionList.svelte';
+  import CollectionStats from '#lib/features/dashboard/components/CollectionStats.svelte';
   import CollectionValue from '#lib/features/dashboard/components/CollectionValue.svelte';
   import LatestArrivals from '#lib/features/dashboard/components/LatestArrivals.svelte';
   import SpendingChart from '#lib/features/dashboard/components/SpendingChart.svelte';
+  import StatTile from '#lib/features/dashboard/components/StatTile.svelte';
   import YearlySpendingChart from '#lib/features/dashboard/components/YearlySpendingChart.svelte';
   import {
     attentionItems,
@@ -47,29 +49,24 @@
 
   const preorderCount = $derived(items.filter(isPreorderedItem).length);
 
-  const glance = $derived.by(() => {
+  const budgetLeft = $derived.by(() => {
     const { budget } = dashboard;
-    const format = regionalManager.formatCurrencyWith.bind(regionalManager);
-    const rows: { label: string; value: string; note?: string }[] = [
-      { label: m.home_models(), value: String(ownedItems(items).length) }
-    ];
-    if (preorderCount > 0) rows.push({ label: m.home_preorders(), value: String(preorderCount) });
-    if (budget?.remainingAmount != null) {
-      rows.push({
-        label: m.home_budget_left(),
-        value: format(budget.remainingAmount, budget.currency),
-        note:
-          budget.totalAvailable == null
-            ? undefined
-            : m.home_budget_of({ amount: format(budget.totalAvailable, budget.currency) })
-      });
-    }
-    return rows;
+    if (budget?.remainingAmount == null) return null;
+    const format = (amount: number) => regionalManager.formatCurrencyWith(amount, budget.currency);
+    return {
+      value: format(budget.remainingAmount),
+      note:
+        budget.totalAvailable == null
+          ? undefined
+          : m.home_budget_of({ amount: format(budget.totalAvailable) })
+    };
   });
 
   onMount(() => {
     void dashboard.loadDueMaintenance();
     void dashboard.loadBudget();
+    void dashboard.loadOtherItems();
+    return drawers.onSaved('purchase', () => void dashboard.loadOtherItems());
   });
 
   function handleAddWishlistItem() {
@@ -136,22 +133,24 @@
 
       <section aria-labelledby="home-glance">
         <h2 id="home-glance" class="mb-4 text-xl font-semibold">{m.home_glance()}</h2>
-        <div class="flex flex-wrap items-start gap-6">
-          <dl class="flex w-full flex-wrap gap-x-12 gap-y-4">
-            {#each glance as row (row.label)}
-              <div>
-                <dt class="text-sm text-muted-foreground">{row.label}</dt>
-                <dd>
-                  <span class="text-xl font-semibold text-foreground tabular-nums">
-                    {row.value}
-                  </span>
-                  {#if row.note}
-                    <span class="text-sm text-muted-foreground">{row.note}</span>
-                  {/if}
-                </dd>
-              </div>
-            {/each}
-          </dl>
+        <div class="space-y-4">
+          <CollectionStats
+            models={isLoading ? null : ownedItems(items).length}
+            others={dashboard.otherItems}
+          />
+          {#if preorderCount > 0 || budgetLeft}
+            <dl class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+              {#if preorderCount > 0}
+                <StatTile
+                  label={m.home_preorders()}
+                  value={regionalManager.formatNumber(preorderCount)}
+                />
+              {/if}
+              {#if budgetLeft}
+                <StatTile label={m.home_budget_left()} {...budgetLeft} />
+              {/if}
+            </dl>
+          {/if}
           {#if dashboard.budget}
             <!-- The charts are as high as each other, side by side or not -->
             <div

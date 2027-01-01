@@ -3,16 +3,16 @@ use crate::catalog::application::{SaveRailwayModel, SaveRailwayModelInput};
 use crate::catalog::interface::AddRailwayModelResult;
 use crate::collecting::application::AddCollectionItemInput as DomainAddCollectionItemInput;
 use crate::collecting::application::{
-    AddCollectionItem, GetCollection, ReceivePreorder, ReceivePreorderInput, RemoveCollectionItem,
-    SellCollectionItem, SellCollectionItemInput as DomainSellCollectionItemInput,
-    UpdateCollectionItem,
+    AddCollectionItem, GetCollection, GetOtherItemCounts, ReceivePreorder, ReceivePreorderInput,
+    RemoveCollectionItem, SellCollectionItem,
+    SellCollectionItemInput as DomainSellCollectionItemInput, UpdateCollectionItem,
 };
 use crate::collecting::domain::CollectionUowExt;
 use crate::collecting::domain::{
     BoxCondition, CollectionItemUpdate, ModelCondition, PreOrderInfo, PurchaseCondition, SaleTerms,
     UpdateCollectionItemInput,
 };
-use crate::collecting::domain::{CollectionItemId, CollectionView};
+use crate::collecting::domain::{CollectionItemId, CollectionView, OtherItemCounts};
 use crate::collecting::interface::command_args::{
     AddRailwayModelToCollectionArgs, ReceivePreorderArgs, SellCollectionItemArgs,
 };
@@ -76,6 +76,23 @@ pub async fn get_collection_item_details(
     lang: Language,
 ) -> Result<DetailedCollectionItemView, CommandError> {
     get_collection_item_details_inner(&state, railway_model_id, seller_id, lang).await
+}
+
+pub async fn get_other_item_counts_inner(
+    state: &AppState,
+) -> Result<OtherItemCounts, CommandError> {
+    info!("get_other_item_counts");
+    let mut session = state.read_session().await?;
+    Ok(GetOtherItemCounts::execute(&mut session).await?)
+}
+
+/// Count the publications, track and scenery kits of the user.
+#[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
+pub async fn get_other_item_counts(
+    state: tauri::State<'_, AppState>,
+) -> Result<OtherItemCounts, CommandError> {
+    get_other_item_counts_inner(&state).await
 }
 
 pub async fn get_collection_inner(
@@ -658,6 +675,57 @@ mod tests {
     }
 
     // ── remove_collection_item_inner ─────────────────────────────────────
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_count_nothing_besides_models_in_an_empty_database(pool: SqlitePool) {
+        let counts = get_other_item_counts_inner(&app_state(pool))
+            .await
+            .expect("query should succeed");
+
+        assert_eq!(counts, OtherItemCounts::default());
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_count_publications_by_status_and_the_pieces_in_every_inventory(
+        pool: SqlitePool,
+    ) {
+        for sql in [
+            "INSERT INTO manufacturers (id, name, status) \
+             VALUES ('trn:manufacturer:acme', 'ACME', 'ACTIVE')",
+            "INSERT INTO publications (id, type, language) \
+             VALUES ('p1', 'BOOK', 'en'), ('p2', 'BOOK', 'en'), ('p3', 'BOOK', 'en'), \
+                    ('neither', 'BOOK', 'en')",
+            "INSERT INTO user_publications (publication_id, status) \
+             VALUES ('p1', 'OWNED'), ('p2', 'OWNED'), ('p3', 'WANTED')",
+            "INSERT INTO track_products (id, track_id, manufacturer_id, product_code) \
+             VALUES ('1', 't1', 'trn:manufacturer:acme', '1'), \
+                    ('2', 't2', 'trn:manufacturer:acme', '2')",
+            "INSERT INTO track_inventories (id, name) VALUES ('a', 'A'), ('b', 'B')",
+            "INSERT INTO track_inventory_items (inventory_id, track_id, quantity, required) \
+             VALUES ('a', 't1', 10, 50), ('a', 't2', 0, 5), ('b', 't1', 7, 0)",
+            "INSERT INTO scenery_products (id, manufacturer_id, product_code, scale) \
+             VALUES ('s1', 'trn:manufacturer:acme', '1', 'NEUTRAL')",
+            "INSERT INTO scenery_inventories (id, name) VALUES ('a', 'A'), ('b', 'B')",
+            "INSERT INTO scenery_inventory_items (inventory_id, scenery_id, quantity) \
+             VALUES ('a', 's1', 2), ('b', 's1', 3)",
+        ] {
+            sqlx::query(sql).execute(&pool).await.expect("seed");
+        }
+
+        let counts = get_other_item_counts_inner(&app_state(pool))
+            .await
+            .expect("query should succeed");
+
+        assert_eq!(
+            counts,
+            OtherItemCounts {
+                owned_publications: 2,
+                wanted_publications: 1,
+                track_pieces: 17,
+                scenery_kits: 5,
+            }
+        );
+    }
 
     #[sqlx::test(migrations = "./migrations")]
     async fn it_should_return_a_validation_error_when_removing_an_empty_id(pool: SqlitePool) {

@@ -2,6 +2,7 @@ use crate::catalog::domain::railway_model::{RailwayModelId, RollingStockId};
 use crate::collecting::domain::Collection;
 use crate::collecting::domain::CollectionId;
 use crate::collecting::domain::CollectionItemId;
+use crate::collecting::domain::OtherItemCounts;
 use crate::collecting::domain::OwnedRollingStockId;
 use crate::collecting::domain::PurchaseDates;
 use crate::collecting::domain::UpdateCollectionItemInput;
@@ -25,6 +26,9 @@ pub trait CollectionRepository: Send + Sync {
     /// `Collection` value. Database errors (I/O, query failures, etc.) are not
     /// swallowed and will be returned as `Err`.
     async fn find_view(&mut self, lang: Language) -> Result<CollectionView, DomainError>;
+
+    /// Counts what the user has besides the railway models.
+    async fn count_other_items(&mut self) -> Result<OtherItemCounts, DomainError>;
 
     /// Retrieves a collection aggregate by its identifier.
     ///

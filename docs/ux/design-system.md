@@ -710,6 +710,15 @@ interface StatsCardProps {
 }
 ```
 
+#### StatTile (Home Page)
+
+`StatTile` (`src/lib/features/dashboard/components/`) is one figure of the home page. Use it inside a `<dl>`.
+
+- From top to bottom: the label with its icon, the figure (`text-2xl`, `tabular-nums`) and one muted line.
+- The icon is in a chip, at 15% of the category colour: `bg-chart-1/15 text-chart-1`. The categories have the colours they have in the spending charts, so track and scenery kits share the one of accessories.
+- A category without items shows a muted `0` and stays in its place. A figure that is not loaded shows `—`.
+- The grid has 2 columns, and 4 from `lg`.
+
 #### GaugeStatCard (Circular Indicator)
 
 **Anatomy (Steampunk Gauge):**

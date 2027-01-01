@@ -13,6 +13,7 @@ use crate::collecting::domain::CollectionRepository;
 use crate::collecting::domain::CollectionUowExt;
 use crate::collecting::domain::CollectionView;
 use crate::collecting::domain::MockCollectionRepository;
+use crate::collecting::domain::OtherItemCounts;
 use crate::collecting::domain::UpdateCollectionItemInput;
 use crate::core::domain::Language;
 use crate::core::domain::MonetaryAmount;
@@ -147,6 +148,10 @@ pub struct CollectionRepoRef<'a> {
 impl<'a> CollectionRepository for CollectionRepoRef<'a> {
     async fn find_view(&mut self, lang: Language) -> Result<CollectionView, DomainError> {
         self.inner.find_view(lang).await
+    }
+
+    async fn count_other_items(&mut self) -> Result<OtherItemCounts, DomainError> {
+        self.inner.count_other_items().await
     }
 
     async fn find_by_id(&mut self, id: &CollectionId) -> Result<Option<Collection>, DomainError> {

@@ -24,6 +24,8 @@ const { mockDashboardState, mockWishlistState } = vi.hoisted(() => ({
   mockDashboardState: {
     budget: null as null | object,
     loadBudget: vi.fn().mockResolvedValue(undefined),
+    otherItems: null as null | object,
+    loadOtherItems: vi.fn().mockResolvedValue(undefined),
     dueMaintenance: [] as unknown[],
     dueMaintenanceFailed: false,
     loadDueMaintenance: vi.fn().mockResolvedValue(undefined)
@@ -74,6 +76,7 @@ describe('routes/dashboard/+page.svelte', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockDashboardState.budget = null;
+    mockDashboardState.otherItems = null;
     mockDashboardState.dueMaintenance = [];
     mockDashboardState.dueMaintenanceFailed = false;
   });
@@ -86,6 +89,35 @@ describe('routes/dashboard/+page.svelte', () => {
     mockDashboardState.loadBudget.mockClear();
     render(DashboardPageHarness);
     expect(mockDashboardState.loadBudget).toHaveBeenCalledTimes(1);
+  });
+
+  it('counts what there is besides models, and again after a purchase', () => {
+    mockDashboardState.otherItems = {
+      ownedPublications: 12,
+      wantedPublications: 3,
+      trackPieces: 45,
+      sceneryKits: 6
+    };
+    const drawers = new GlobalDrawers();
+    render(DashboardPageHarness, { drawers });
+    for (const figure of ['12', '45', '6']) expect(screen.getByText(figure)).toBeInTheDocument();
+    expect(mockDashboardState.loadOtherItems).toHaveBeenCalledTimes(1);
+
+    drawers.announceSaved('purchase');
+    expect(mockDashboardState.loadOtherItems).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows what is left of the budget', () => {
+    mockDashboardState.budget = {
+      currency: 'EUR',
+      remainingAmount: 5000,
+      totalAvailable: 20000,
+      monthlySpending: [],
+      yearlySpending: []
+    };
+    render(DashboardPageHarness);
+    const left = screen.getByText('home_budget_left').closest('dt')?.nextElementSibling;
+    expect(left).toHaveTextContent('€50.00');
   });
 
   it('charts the spending of the year, also when there is none yet', () => {
@@ -179,7 +211,9 @@ describe('routes/dashboard/+page.svelte', () => {
       });
       await useCollection().forceRefresh();
       render(DashboardPageHarness);
-      expect(screen.getByText('home_preorders').nextElementSibling).toHaveTextContent('1');
+      expect(
+        screen.getByText('home_preorders').closest('dt')?.nextElementSibling
+      ).toHaveTextContent('1');
       expect(screen.getByText('dashboard_empty_acquisitions_preorders')).toBeInTheDocument();
     });
 
