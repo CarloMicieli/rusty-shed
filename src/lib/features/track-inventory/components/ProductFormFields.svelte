@@ -20,7 +20,6 @@
     length?: number | null;
     radius?: number | null;
     submitting?: boolean;
-    error?: string | null;
     manufacturers?: ManufacturerChoice[];
   }
 
@@ -38,7 +37,6 @@
     length = $bindable<number | null>(null),
     radius = $bindable<number | null>(null),
     submitting = false,
-    error = null,
     manufacturers = []
   }: Props = $props();
 
@@ -183,12 +181,4 @@
       </label>
     </div>
   </div>
-
-  {#if error}
-    <div
-      class="rounded-xl border border-destructive/20 bg-destructive/10 p-4 text-xs font-bold tracking-widest text-destructive uppercase"
-    >
-      {m.track_product_error_prefix()}: {error}
-    </div>
-  {/if}
 </div>

@@ -7,6 +7,8 @@
   import type { Currency } from '#lib/bindings.ts';
   import { Button } from '#lib/components/ui/button/index.ts';
   import * as Dialog from '#lib/components/ui/dialog/index.ts';
+  import FormDialog from '#lib/components/FormDialog.svelte';
+  import { trackChanges } from '#lib/components/drawer/createDrawerForm.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { todayIsoDate } from '#lib/utils/local-date.ts';
   import { toaster } from '#lib/toaster.ts';
@@ -16,6 +18,7 @@
   import PurchasePaymentFields from './PurchasePaymentFields.svelte';
 
   interface Props {
+    /** Mount the dialog again to start from an empty form */
     open: boolean;
     wishlistId: string;
     wishlistItemId: string;
@@ -48,6 +51,15 @@
   let selectedPurchaseCondition = $state('');
   let selectedModelCondition = $state('');
   let selectedBoxCondition = $state('');
+  const changes = trackChanges(() => ({
+    priceAmount,
+    priceCurrency,
+    purchaseDate,
+    selectedSellerId,
+    selectedPurchaseCondition,
+    selectedModelCondition,
+    selectedBoxCondition
+  }));
   let isSubmitting = $state(false);
   let isSubmitted = $state(false);
   let error = $state<string | null>(null);
@@ -66,25 +78,6 @@
       ? m.purchase_dialog_error_future_date_forbidden()
       : undefined
   );
-
-  // ── Reset form on close ───────────────────────────────────────────────────────
-  function resetForm() {
-    priceAmount = null;
-    purchaseDate = todayIsoDate();
-    selectedSellerId = '';
-    selectedPurchaseCondition = '';
-    selectedModelCondition = '';
-    selectedBoxCondition = '';
-    error = null;
-    isSubmitted = false;
-    isSubmitting = false;
-  }
-
-  function handleClose() {
-    if (isSubmitting) return;
-    resetForm();
-    onClose();
-  }
 
   // ── Submit ────────────────────────────────────────────────────────────────────
   async function handleSubmit(e: SubmitEvent & { currentTarget: HTMLFormElement }) {
@@ -116,14 +109,19 @@
       error = purchaseFailureMessage(result.error, m.purchase_dialog_error_save_failed());
       return;
     }
-    resetForm();
     toaster.success(m.purchase_dialog_success(), { duration: 2000 });
     onSuccess();
   }
 </script>
 
-<Dialog.Root bind:open={() => open, (isOpen) => !isOpen && handleClose()}>
-  <Dialog.Content class="max-h-[calc(100dvh-2rem)] overflow-y-auto">
+<FormDialog
+  {open}
+  hasChanges={changes.hasChanges}
+  isBusy={isSubmitting}
+  {onClose}
+  class="max-h-[calc(100dvh-2rem)] overflow-y-auto"
+>
+  {#snippet children({ requestClose })}
     <Dialog.Header>
       <Dialog.Title class="flex items-center gap-2">
         <ShoppingCart size={20} class="text-primary" aria-hidden="true" />
@@ -164,7 +162,7 @@
           variant="ghost"
           class="h-11 md:h-9"
           disabled={isSubmitting}
-          onclick={handleClose}
+          onclick={requestClose}
         >
           {m.purchase_dialog_cancel()}
         </Button>
@@ -176,5 +174,5 @@
         </Button>
       </div>
     </form>
-  </Dialog.Content>
-</Dialog.Root>
+  {/snippet}
+</FormDialog>

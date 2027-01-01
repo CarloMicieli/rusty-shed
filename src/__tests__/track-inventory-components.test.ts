@@ -51,7 +51,7 @@ describe('CreateInventoryDialog', () => {
     const onClose = vi.fn();
     render(CreateInventoryDialog, { props: { open: true, title: 'Create', onClose } });
 
-    await fireEvent.click(screen.getByRole('button', { name: 'dialog_close_button' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'common_close' }));
     expect(onClose).toHaveBeenCalledOnce();
   });
 

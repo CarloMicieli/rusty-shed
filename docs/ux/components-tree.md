@@ -173,7 +173,7 @@ first product or purchase.
       _Summary:_ Corrects how many pieces the user has and needs.
     - **TrackDetailsDrawer**  
       _Summary:_ A track with its purchases, which opens the forms of its product and quantities.
-    - **TrackProductDialog**  
+    - **TrackProductDrawer**  
       _Summary:_ The form to add or edit a track product.
     - **PurchaseHistory**
     - **CreateInventoryDialog**

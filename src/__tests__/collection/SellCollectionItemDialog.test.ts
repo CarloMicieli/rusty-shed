@@ -197,6 +197,9 @@ describe('SellCollectionItemDialog', () => {
       await userEvent.type(price(), '-8');
 
       await close();
+      const discard = await screen.findByRole('button', { name: 'Discard' });
+      expect(onClose).not.toHaveBeenCalled();
+      await fireEvent.click(discard);
       await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
       await rerender({ open: true });

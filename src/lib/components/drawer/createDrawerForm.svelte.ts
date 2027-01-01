@@ -1,3 +1,5 @@
+import { untrack } from 'svelte';
+
 /**
  * What tells one state of a form from another. A cleared field may hold null or an empty text,
  * whatever it started with. NaN is a text that can't be read, not an empty field.
@@ -7,6 +9,22 @@ function fingerprint(values: object): string {
     if (value === '') return null;
     return Number.isNaN(value) ? 'NaN' : value;
   });
+}
+
+/** Tells whether a form that keeps its own state differs from what it started with */
+export function trackChanges(read: () => object) {
+  let baseline = $state(untrack(() => fingerprint(read())));
+  const hasChanges = $derived(fingerprint(read()) !== baseline);
+
+  return {
+    get hasChanges() {
+      return hasChanges;
+    },
+    /** Starts again from what the form holds now */
+    reset() {
+      baseline = untrack(() => fingerprint(read()));
+    }
+  };
 }
 
 /**

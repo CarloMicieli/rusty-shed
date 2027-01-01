@@ -4,6 +4,8 @@
   import { Button, CurrencyInput, DatePickerInput } from '#lib/components/index.ts';
   import { FormCurrency } from '#lib/components/drawer/index.ts';
   import * as Dialog from '#lib/components/ui/dialog/index.ts';
+  import FormDialog from '#lib/components/FormDialog.svelte';
+  import { trackChanges } from '#lib/components/drawer/createDrawerForm.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { purchaseFailureMessage } from '#lib/services/purchase-errors.ts';
   import { regionalManager } from '#lib/state/regional.svelte.ts';
@@ -34,6 +36,7 @@
   }
 
   const values = $state(initialValues());
+  const changes = trackChanges(() => values);
   let isSaving = $state(false);
   let errorMessage = $state<string | null>(null);
 
@@ -48,10 +51,6 @@
     })
   );
   const symbol = $derived(regionalManager.getCurrencySymbol(values.currency));
-
-  function handleOpenChange(open: boolean) {
-    if (!open && !isSaving) onClose();
-  }
 
   async function save(event: SubmitEvent) {
     event.preventDefault();
@@ -84,8 +83,8 @@
   const labelClass = 'mb-1 block text-sm text-muted-foreground';
 </script>
 
-<Dialog.Root bind:open={() => true, handleOpenChange}>
-  <Dialog.Content>
+<FormDialog hasChanges={changes.hasChanges} isBusy={isSaving} {onClose}>
+  {#snippet children({ requestClose })}
     <form class="space-y-4" onsubmit={save}>
       <div class="space-y-1">
         <Dialog.Title class="text-lg font-semibold">
@@ -166,7 +165,7 @@
       {/if}
 
       <div class="flex justify-end gap-2">
-        <Button variant="ghost" onclick={onClose} disabled={isSaving}>
+        <Button variant="ghost" onclick={requestClose} disabled={isSaving}>
           {m.common_cancel()}
         </Button>
         <Button type="submit" variant="rusty" disabled={isSaving}>
@@ -174,5 +173,5 @@
         </Button>
       </div>
     </form>
-  </Dialog.Content>
-</Dialog.Root>
+  {/snippet}
+</FormDialog>

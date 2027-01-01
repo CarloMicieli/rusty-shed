@@ -3,6 +3,8 @@
   import type { Ownership, PublicationStatus, PublicationView } from '#lib/bindings.ts';
   import { Button } from '#lib/components/index.ts';
   import * as Dialog from '#lib/components/ui/dialog/index.ts';
+  import FormDialog from '#lib/components/FormDialog.svelte';
+  import { trackChanges } from '#lib/components/drawer/createDrawerForm.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { toOwnership } from '../schemas/publication-forms';
   import type { SafeResult } from '#lib/shared/domain/index.ts';
@@ -21,6 +23,7 @@
 
   let acquiredAt = $state(untrack(() => item.ownership?.acquiredAt ?? null));
   let notes = $state(untrack(() => item.ownership?.notes ?? ''));
+  const changes = trackChanges(() => ({ acquiredAt, notes }));
   let isSaving = $state(false);
   let error = $state<string | null>(null);
 
@@ -44,8 +47,8 @@
   }
 </script>
 
-<Dialog.Root open onOpenChange={(open) => !open && onClose()}>
-  <Dialog.Content class="sm:max-w-md">
+<FormDialog hasChanges={changes.hasChanges} isBusy={isSaving} {onClose} class="sm:max-w-md">
+  {#snippet children({ requestClose })}
     <Dialog.Header>
       <Dialog.Title>{title}</Dialog.Title>
       <Dialog.Description>{publicationTitle(item.publication)}</Dialog.Description>
@@ -54,11 +57,17 @@
       <OwnershipFields {status} bind:acquiredAt bind:notes disabled={isSaving} />
       {#if error}<p class="text-sm text-destructive" role="alert">{error}</p>{/if}
       <div class="flex justify-end gap-3">
-        <Button type="button" variant="ghost" class="h-11 md:h-9" onclick={onClose}>
+        <Button
+          type="button"
+          variant="ghost"
+          class="h-11 md:h-9"
+          disabled={isSaving}
+          onclick={requestClose}
+        >
           {m.common_cancel()}
         </Button>
         <Button type="submit" class="h-11 md:h-9" disabled={isSaving}>{m.common_save()}</Button>
       </div>
     </form>
-  </Dialog.Content>
-</Dialog.Root>
+  {/snippet}
+</FormDialog>

@@ -6,6 +6,8 @@
   import type { PublicationPurchase, PublicationView } from '#lib/bindings.ts';
   import { Button, DatePickerInput } from '#lib/components/index.ts';
   import * as Dialog from '#lib/components/ui/dialog/index.ts';
+  import FormDialog from '#lib/components/FormDialog.svelte';
+  import { trackChanges } from '#lib/components/drawer/createDrawerForm.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { publicationPurchaseSchema } from '../schemas/publication-forms';
   import type { SafeResult } from '#lib/shared/domain/index.ts';
@@ -31,6 +33,7 @@
       untrack(() => item.ownership?.acquiredAt) ??
       today(getLocalTimeZone()).toString()
   );
+  const changes = trackChanges(() => ({ price, currency, sellerId, purchaseDate }));
   let isSubmitted = $state(false);
   let isSaving = $state(false);
   let error = $state<string | null>(null);
@@ -57,8 +60,8 @@
   }
 </script>
 
-<Dialog.Root open onOpenChange={(open) => !open && onClose()}>
-  <Dialog.Content class="sm:max-w-md">
+<FormDialog hasChanges={changes.hasChanges} isBusy={isSaving} {onClose} class="sm:max-w-md">
+  {#snippet children({ requestClose })}
     <Dialog.Header>
       <Dialog.Title>
         {current ? m.publications_purchase_edit() : m.publications_purchase_add()}
@@ -92,11 +95,17 @@
       </div>
       {#if error}<p class="text-sm text-destructive" role="alert">{error}</p>{/if}
       <div class="flex justify-end gap-3">
-        <Button type="button" variant="ghost" class="h-11 md:h-9" onclick={onClose}>
+        <Button
+          type="button"
+          variant="ghost"
+          class="h-11 md:h-9"
+          disabled={isSaving}
+          onclick={requestClose}
+        >
           {m.common_cancel()}
         </Button>
         <Button type="submit" class="h-11 md:h-9" disabled={isSaving}>{m.common_save()}</Button>
       </div>
     </form>
-  </Dialog.Content>
-</Dialog.Root>
+  {/snippet}
+</FormDialog>
