@@ -24,7 +24,6 @@
   import { showDeleteResult } from './utils/delete-message';
   import FilterBar from '#lib/components/filters/FilterBar.svelte';
   import { buildFilterGroups } from './utils/filter-groups';
-  import CollectionSortMenu from './components/CollectionSortMenu.svelte';
   import CollectionTableView from './components/CollectionTableView.svelte';
   import AddCollectionItemDrawer from './components/AddCollectionItemDrawer.svelte';
   import EmptyState from '#lib/components/EmptyState.svelte';
@@ -226,11 +225,6 @@
         countLabel={m.collection_result_count({ count: filteredItems.length })}
       >
         {#snippet controls()}
-          <CollectionSortMenu
-            sort={collectionService.sort}
-            onSort={collectionService.sortBy}
-            onReverse={collectionService.reverseSort}
-          />
           <div class="flex gap-1 rounded-lg border border-border p-0.5">
             {@render ViewButton('grid', m.view_grid(), LayoutGrid)}
             {@render ViewButton('table', m.view_table(), Rows3)}

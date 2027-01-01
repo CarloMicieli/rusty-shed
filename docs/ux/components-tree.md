@@ -411,9 +411,8 @@ Both pages log services through the **LogMaintenanceDrawer** of the root layout.
   - **Children:**
     - **CollectionDashboard**  
       _Location:_ src/lib/features/collecting/CollectionDashboard.svelte  
-      _Summary:_ Search, filters and sorting, above a grid of cards or a table. A card or a row opens the model.
+      _Summary:_ Search, filters and the choice of the view, above a grid of cards or a table. The headers of the table sort both. A card or a row opens the model.
       - **FilterBar**
-      - **CollectionSortMenu**
       - **CollectionTableView**  
         _(The headers that sort are the shared **SortHeader**, also used by the depot.)_
 
