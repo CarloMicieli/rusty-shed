@@ -9,6 +9,7 @@
   import ModelThumbnail from '#lib/components/ModelThumbnail.svelte';
   import * as m from '#lib/paraglide/messages.js';
   import { loadSceneryImage } from '#lib/state/images.ts';
+  import { sceneryCategoryLabel } from '../utils/scenery-categories';
   import { sceneryScaleLabel, sceneryTitle } from '../utils/scenery-items';
 
   interface Props {
@@ -34,6 +35,7 @@
     <thead>
       <tr>
         <th scope="col" class={headClass}>{m.scenery_product()}</th>
+        <th scope="col" class="{headClass} hidden @2xl:table-cell">{m.scenery_category()}</th>
         <th scope="col" class="{headClass} hidden @2xl:table-cell">{m.scenery_scale()}</th>
         <th scope="col" class="{headClass} w-24">{m.scenery_stock()}</th>
         <th scope="col" class="{headClass} w-16">
@@ -45,6 +47,7 @@
       {#each items as item (item.product.id)}
         {const product = $derived(item.product)}
         {const title = $derived(sceneryTitle(product))}
+        {const category = $derived(product.category && sceneryCategoryLabel(product.category))}
         <tr class="hover:bg-muted/50">
           <!-- Long words may break, or they would push the table past a phone screen -->
           <th scope="row" class="{cellClass} text-left font-normal wrap-anywhere">
@@ -64,11 +67,12 @@
                   <span class="font-mono">{product.productCode}</span>
                 </span>
                 <span class="line-clamp-1 text-muted-foreground @2xl:hidden">
-                  {sceneryScaleLabel(product.scale)}
+                  {[category, sceneryScaleLabel(product.scale)].filter(Boolean).join(' · ')}
                 </span>
               </div>
             </div>
           </th>
+          <td class="{cellClass} hidden @2xl:table-cell">{category ?? '—'}</td>
           <td class="{cellClass} hidden @2xl:table-cell">{sceneryScaleLabel(product.scale)}</td>
           <td class={cellClass}>
             <button

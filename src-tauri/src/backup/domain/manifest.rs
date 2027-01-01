@@ -552,6 +552,9 @@ pub struct SceneryProductRecord {
     pub description: LocalizedTextRecord,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub details: Option<LocalizedTextRecord>,
+    /// The code of a category.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub category: Option<String>,
     /// The code of a scale, or `NEUTRAL`.
     pub scale: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]

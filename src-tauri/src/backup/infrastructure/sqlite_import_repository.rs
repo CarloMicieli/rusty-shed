@@ -1328,13 +1328,14 @@ impl SqliteImportRepository {
             let label = log.product(&product.manufacturer_id, &product.product_code);
             let result = sqlx::query(
                 "INSERT INTO scenery_products \
-                 (id, manufacturer_id, product_code, scale, length_mm, width_mm, height_mm, \
-                  delivery_date) \
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                 (id, manufacturer_id, product_code, category, scale, length_mm, width_mm, \
+                  height_mm, delivery_date) \
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
             )
             .bind(&product.id)
             .bind(&product.manufacturer_id)
             .bind(&product.product_code)
+            .bind(&product.category)
             .bind(&product.scale)
             .bind(product.length_mm)
             .bind(product.width_mm)

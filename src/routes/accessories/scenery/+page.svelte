@@ -4,7 +4,8 @@
   import Plus from '@lucide/svelte/icons/plus';
   import Trees from '@lucide/svelte/icons/trees';
   import type { SceneryInventoryItemView, SceneryPurchaseView } from '#lib/bindings.ts';
-  import { Button, EmptyState, HeaderAction, Input, Skeleton } from '#lib/components/index.ts';
+  import { Button, EmptyState, HeaderAction, Skeleton } from '#lib/components/index.ts';
+  import FilterBar from '#lib/components/filters/FilterBar.svelte';
   import * as AlertDialog from '#lib/components/ui/alert-dialog/index.ts';
   import {
     AccessoriesHeader,
@@ -229,13 +230,16 @@
           onCta={() => (addOpen = true)}
         />
       {:else}
-        <Input
-          type="search"
-          class="h-11 w-full md:h-9 md:max-w-xl"
-          aria-label={m.scenery_search()}
-          placeholder={m.scenery_search()}
-          bind:value={scenery.query}
-        />
+        <div class="space-y-3">
+          <FilterBar
+            bind:query={scenery.query}
+            searchLabel={m.scenery_search()}
+            groups={scenery.filters.groups}
+            hasActiveFilters={scenery.hasActiveFilters}
+            resultCount={scenery.items.length}
+            onClear={() => scenery.clearFilters()}
+          />
+        </div>
         {#if scenery.items.length > 0}
           <SceneryTable
             items={scenery.items}
@@ -249,7 +253,7 @@
             class="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border bg-card p-8 text-center"
           >
             <p class="text-lg font-semibold">{m.depot_no_results()}</p>
-            <Button variant="outline" onclick={() => (scenery.query = '')}>
+            <Button variant="outline" onclick={() => scenery.clearFilters()}>
               {m.collection_clear_filters()}
             </Button>
           </div>

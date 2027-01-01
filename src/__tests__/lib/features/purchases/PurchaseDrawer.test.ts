@@ -22,7 +22,10 @@ const commands = vi.hoisted(() => ({
 }));
 const toaster = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 
-vi.mock('#lib/bindings.ts', () => ({ commands }));
+vi.mock('#lib/bindings.ts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('#lib/bindings.ts')>()),
+  commands
+}));
 vi.mock('#lib/toaster.ts', () => ({ toaster }));
 vi.mock('#lib/state/settings.svelte.ts', () => ({
   settingsState: { settings: { currency: 'EUR', favouriteScale: 'H0', powerMethod: 'DC' } }

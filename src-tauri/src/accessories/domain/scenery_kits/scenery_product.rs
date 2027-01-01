@@ -1,3 +1,4 @@
+use super::scenery_category::SceneryCategory;
 use super::scenery_id::SceneryId;
 use super::scenery_scale::SceneryScale;
 use crate::catalog::domain::manufacturer::ManufacturerId;
@@ -26,6 +27,8 @@ pub struct SceneryProduct {
     pub manufacturer_id: ManufacturerId,
     /// The product code, unique for each manufacturer.
     pub product_code: String,
+    /// None when unknown, or when no category fits.
+    pub category: Option<SceneryCategory>,
     pub scale: SceneryScale,
     /// Size of the finished item, in millimetres.
     pub length_mm: Option<u32>,
@@ -43,6 +46,7 @@ pub struct SceneryProduct {
 pub struct SceneryProductDetails {
     pub manufacturer_id: ManufacturerId,
     pub product_code: String,
+    pub category: Option<SceneryCategory>,
     pub scale: SceneryScale,
     pub length_mm: Option<u32>,
     pub width_mm: Option<u32>,
@@ -102,6 +106,7 @@ impl SceneryProduct {
             id,
             manufacturer_id: details.manufacturer_id,
             product_code,
+            category: details.category,
             scale: details.scale,
             length_mm: details.length_mm,
             width_mm: details.width_mm,
@@ -144,6 +149,7 @@ mod tests {
         SceneryProductDetails {
             manufacturer_id: ManufacturerId::new_from_parts(&["faller"]),
             product_code: " 110 100 ".to_string(),
+            category: None,
             scale: SceneryScale::NEUTRAL,
             length_mm: None,
             width_mm: None,

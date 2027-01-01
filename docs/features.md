@@ -15,7 +15,7 @@ work done on them, the trains you run and what you spend. This page lists what t
 ## Home
 
 - See the size and the value of your collection at a glance: models, publications, track and
-  scenery kits. The value can be hidden.
+  scenery. The value can be hidden.
 - See what needs attention: services that are due and preorders about to arrive.
 - Find your latest arrivals, the budget left and a chart of your spending by year.
 
@@ -89,7 +89,8 @@ work done on them, the trains you run and what you spend. This page lists what t
 
 ### Scenery
 
-- Organize buildings, kits and landscape materials into inventories.
+- Organize buildings, kits, road vehicles and landscape materials into inventories.
+- Give each product a category, such as trees, stations or buses, and filter the list by it.
 - Keep their stock, purchases, dimensions and images.
 - Add the products you already have with just a quantity, as with the track.
 

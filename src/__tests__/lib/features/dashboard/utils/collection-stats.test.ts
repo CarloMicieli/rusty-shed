@@ -18,7 +18,7 @@ describe('collectionStats', () => {
       ['Models', 40, 'in your collection'],
       ['Publications', 120, '12 wanted'],
       ['Track', 340, 'pieces in stock'],
-      ['Scenery kits', 7, 'in stock']
+      ['Scenery', 7, 'in stock']
     ]);
   });
 

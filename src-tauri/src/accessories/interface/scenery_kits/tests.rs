@@ -4,7 +4,8 @@ use super::command_args::*;
 use super::command_handlers::*;
 use super::query_handlers::*;
 use crate::accessories::domain::scenery_kits::{
-    SceneryId, SceneryInventoryId, SceneryPurchaseId, SceneryScale, SceneryTranslation,
+    SceneryCategory, SceneryId, SceneryInventoryId, SceneryPurchaseId, SceneryScale,
+    SceneryTranslation,
 };
 use crate::catalog::domain::railway_model::DeliveryDate;
 use crate::catalog::domain::scale::Scale;
@@ -53,6 +54,7 @@ fn product(code: &str, translations: Vec<SceneryTranslation>) -> SceneryProductA
     SceneryProductArgs {
         manufacturer_id: FALLER.try_into().unwrap(),
         product_code: code.to_string(),
+        category: None,
         scale: SceneryScale::Scale(Scale::H0),
         length_mm: None,
         width_mm: None,
@@ -150,6 +152,41 @@ async fn it_should_keep_every_attribute_of_a_product(pool: SqlitePool) {
             stored.translations,
             [text(Language::Italian, "Vernice", None)]
         );
+    }
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn it_should_change_and_remove_the_category_of_a_product(pool: SqlitePool) {
+    let (state, inventory) = setup(&pool).await;
+    let bus = |category| SceneryProductArgs {
+        category,
+        ..product("B1", vec![text(Language::English, "Bus", None)])
+    };
+    let id = create_scenery_kit_product_inner(&state, bus(Some(SceneryCategory::Buses)))
+        .await
+        .unwrap();
+    add_scenery_kit_purchase_inner(&state, purchase(&inventory, &id, 1))
+        .await
+        .unwrap();
+
+    let category = async || {
+        let product = get_scenery_kit_product_inner(&state, id.clone())
+            .await
+            .unwrap();
+        let view = get_scenery_kit_inventory_inner(&state, inventory.clone(), Language::English)
+            .await
+            .unwrap();
+        assert_eq!(view.items[0].product.category, product.category);
+        assert_eq!(view.purchases[0].product.category, product.category);
+        product.category
+    };
+    assert_eq!(category().await, Some(SceneryCategory::Buses));
+
+    for changed in [Some(SceneryCategory::Trucks), None] {
+        update_scenery_kit_product_inner(&state, id.clone(), bus(changed))
+            .await
+            .unwrap();
+        assert_eq!(category().await, changed);
     }
 }
 

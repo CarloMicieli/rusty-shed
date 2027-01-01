@@ -10,6 +10,7 @@
 /// and real archive I/O — both infrastructure concerns.
 #[cfg(test)]
 mod roundtrip {
+    use crate::accessories::domain::scenery_kits::SceneryCategories;
     use crate::backup::application::execute_export::export_to_archive;
     use crate::backup::application::ports::{ImportRepository, PackageManipulationPort};
     use crate::backup::application::{ExecuteImportUseCase, ValidatePackageUseCase};
@@ -2323,11 +2324,11 @@ mod roundtrip {
     async fn seed_scenery(pool: &sqlx::SqlitePool) {
         for sql in [
             "INSERT INTO scenery_products \
-             (id, manufacturer_id, product_code, scale, length_mm, width_mm, height_mm, delivery_date) VALUES \
+             (id, manufacturer_id, product_code, category, scale, length_mm, width_mm, height_mm, delivery_date) VALUES \
              ('trn:scenery:test-manufacturer:110100', 'trn:manufacturer:test-manufacturer', \
-              '110100', 'H0', 200, 120, 95, '2024/Q2'), \
+              '110100', 'STATIONS', 'H0', 200, 120, 95, '2024/Q2'), \
              ('trn:scenery:test-manufacturer:paint', 'trn:manufacturer:test-manufacturer', \
-              'PAINT', 'NEUTRAL', NULL, NULL, NULL, NULL)",
+              'PAINT', NULL, 'NEUTRAL', NULL, NULL, NULL, NULL)",
             "INSERT INTO scenery_product_translations (scenery_id, language_code, description, details) VALUES \
              ('trn:scenery:test-manufacturer:110100', 'en', 'Station', 'With lights'), \
              ('trn:scenery:test-manufacturer:110100', 'it', 'Stazione', NULL), \
@@ -2381,9 +2382,9 @@ mod roundtrip {
         assert_eq!(result.added.scenery_products, 2);
         assert_eq!(result.added.scenery_inventories, 1);
         for sql in [
-            "SELECT id || manufacturer_id || product_code || scale || COALESCE(length_mm, '-') \
-             || COALESCE(width_mm, '-') || COALESCE(height_mm, '-') || COALESCE(delivery_date, '-') \
-             FROM scenery_products ORDER BY 1",
+            "SELECT id || manufacturer_id || product_code || COALESCE(category, '-') || scale \
+             || COALESCE(length_mm, '-') || COALESCE(width_mm, '-') || COALESCE(height_mm, '-') \
+             || COALESCE(delivery_date, '-') FROM scenery_products ORDER BY 1",
             "SELECT scenery_id || language_code || COALESCE(description, '-') || COALESCE(details, '-') \
              FROM scenery_product_translations ORDER BY 1",
             "SELECT id || name || description FROM scenery_inventories ORDER BY 1",
@@ -2415,6 +2416,20 @@ mod roundtrip {
         assert_eq!(result.skipped.scenery_inventories, 1);
 
         let _ = tokio::fs::remove_file(&archive_path).await;
+    }
+
+    #[test]
+    fn it_should_accept_the_scenery_categories_of_the_application_in_an_archive() {
+        let schema: serde_json::Value =
+            serde_json::from_str(include_str!("../../../schemas/manifest_schema.json"))
+                .expect("valid schema");
+        let accepted = &schema["$defs"]["SceneryProduct"]["properties"]["category"]["enum"];
+
+        let categories: Vec<_> = SceneryCategories::all()
+            .into_iter()
+            .flat_map(|group| group.categories)
+            .collect();
+        assert_eq!(*accepted, serde_json::json!(categories));
     }
 
     #[sqlx::test(migrations = "./migrations")]
