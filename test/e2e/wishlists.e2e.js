@@ -117,7 +117,7 @@ describe('Wishlists', () => {
 
     await goTo('/collection');
     await $('main input[type="search"]').setValue('E2E-WISH');
-    await expect($('main')).toHaveText(expect.stringContaining('Wished locomotive'));
+    await expect($('//main//tr//a[contains(., "Wished locomotive")]')).toBeDisplayed();
   });
 
   it('refuses the name of another list', async () => {

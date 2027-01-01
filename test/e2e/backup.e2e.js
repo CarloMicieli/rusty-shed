@@ -65,7 +65,7 @@ describe('Backup', () => {
     const { session } = empty;
     await session.execute(() => window.location.assign('/collection'));
     await session.$('main input[type="search"]').setValue('E2E-BACKUP');
-    await expect(session.$('main')).toHaveText(expect.stringContaining('Saved locomotive'));
+    await expect(session.$('//main//tr//a[contains(., "Saved locomotive")]')).toBeDisplayed();
   });
 
   it('replaces the data, and keeps a copy of it', async () => {
