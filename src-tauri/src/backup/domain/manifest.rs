@@ -741,6 +741,9 @@ pub struct BookRecord {
     pub isbn: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub edition: Option<String>,
+    /// The year it came out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub publication_year: Option<i32>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]

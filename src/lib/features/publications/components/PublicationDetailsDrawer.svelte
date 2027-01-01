@@ -53,7 +53,8 @@
             [m.publications_authors(), details.authors.join(', ')],
             [m.publications_publisher(), details.publisher],
             [m.publications_isbn(), details.isbn],
-            [m.publications_edition(), details.edition]
+            [m.publications_edition(), details.edition],
+            [m.publications_publication_year(), details.publicationYear?.toString()]
           ]
         : [
             [m.publications_magazine(), details.series.name],

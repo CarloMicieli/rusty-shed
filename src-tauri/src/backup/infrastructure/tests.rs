@@ -2647,9 +2647,10 @@ mod roundtrip {
                 ('trn:publication:steam', 'en', 'Engines' || char(10) || 'and sheds'),
                 ('trn:publication:steam', 'it', 'Vaporiere'),
                 ('trn:publication:bahn-issue-1', 'de', 'Dampfloks');
-             INSERT INTO books (publication_id, title, publisher, isbn, edition) VALUES
-                ('trn:publication:steam', 'Steam', 'Ian Allan', '9780306406157', '2nd'),
-                ('trn:publication:bare', 'Bare', 'P', NULL, NULL);
+             INSERT INTO books (publication_id, title, publisher, isbn, edition,
+                                publication_year) VALUES
+                ('trn:publication:steam', 'Steam', 'Ian Allan', '9780306406157', '2nd', 1998),
+                ('trn:publication:bare', 'Bare', 'P', NULL, NULL, NULL);
              INSERT INTO book_authors (publication_id, position, name) VALUES
                 ('trn:publication:steam', 0, 'Zoe'), ('trn:publication:steam', 1, 'Adam'),
                 ('trn:publication:bare', 0, 'A');
@@ -2696,7 +2697,7 @@ mod roundtrip {
             "SELECT publication_id || language_code || description \
              FROM publication_translations ORDER BY 1",
             "SELECT publication_id || title || publisher || COALESCE(isbn, '-') \
-             || COALESCE(edition, '-') FROM books ORDER BY 1",
+             || COALESCE(edition, '-') || COALESCE(publication_year, '-') FROM books ORDER BY 1",
             "SELECT publication_id || position || name FROM book_authors ORDER BY 1",
             "SELECT id || name FROM magazine_series ORDER BY 1",
             "SELECT publication_id || series_id || number || period_kind || period_year \

@@ -31,6 +31,8 @@ export function publicationSchema() {
       publisher: z.string(),
       isbn: z.string(),
       edition: z.string(),
+      /** Of a book; an issue has it in its period */
+      publicationYear: z.number().nullable().default(null),
       seriesName: z.string(),
       number: z.string(),
       periodKind: z.enum(['month', 'monthRange', 'quarter', 'year']),
@@ -54,6 +56,8 @@ export function publicationSchema() {
       };
       const isWhole = (value: number | null, min: number, max: number) =>
         value !== null && Number.isInteger(value) && value >= min && value <= max;
+
+      const isYear = (value: number | null) => isWhole(value, 1800, 9999);
 
       check(
         form.pages === null || isWhole(form.pages, 1, MAX_PAGES),
@@ -88,11 +92,16 @@ export function publicationSchema() {
           'isbn',
           m.publications_validation_isbn()
         );
+        check(
+          form.publicationYear === null || isYear(form.publicationYear),
+          'publicationYear',
+          m.publications_validation_year()
+        );
         return;
       }
       check(form.seriesName.trim() !== '', 'seriesName', m.publications_validation_magazine());
       check(form.number.trim() !== '', 'number', m.publications_validation_number());
-      check(isWhole(form.year, 1800, 9999), 'year', m.publications_validation_year());
+      check(isYear(form.year), 'year', m.publications_validation_year());
       if (form.periodKind === 'month' || form.periodKind === 'monthRange') {
         check(form.month !== '', 'month', m.publications_validation_month());
       }
@@ -147,6 +156,7 @@ export function publicationForm(
     publisher: '',
     isbn: '',
     edition: '',
+    publicationYear: null,
     seriesName: '',
     number: '',
     periodKind: 'month',
@@ -181,7 +191,8 @@ export function publicationForm(
       authors: [...details.authors],
       publisher: details.publisher,
       isbn: details.isbn ?? '',
-      edition: details.edition ?? ''
+      edition: details.edition ?? '',
+      publicationYear: details.publicationYear ?? null
     };
   }
   return {
@@ -221,7 +232,8 @@ export function toPublicationArgs(form: PublicationForm): PublicationArgs {
             authors: form.authors.map((author) => author.trim()).filter(Boolean),
             publisher: form.publisher.trim(),
             isbn: form.isbn.trim() || null,
-            edition: form.edition.trim() || null
+            edition: form.edition.trim() || null,
+            publicationYear: form.publicationYear
           }
         : {
             type: 'MAGAZINE',

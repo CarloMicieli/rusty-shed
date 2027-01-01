@@ -20,6 +20,7 @@ pub enum PublicationDetailsInput {
         publisher: String,
         isbn: Option<String>,
         edition: Option<String>,
+        publication_year: Option<i32>,
     },
     Magazine {
         /// The magazine is created when there is none with this name.

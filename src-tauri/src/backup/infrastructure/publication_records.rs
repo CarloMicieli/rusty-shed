@@ -53,6 +53,7 @@ fn to_record(
                 publisher: book.publisher,
                 isbn: book.isbn.map(|isbn| isbn.to_string()),
                 edition: book.edition,
+                publication_year: book.publication_year,
             }),
             None,
         ),
@@ -216,6 +217,7 @@ async fn publication<'d>(
             &book.publisher,
             book.isbn.clone(),
             book.edition.clone(),
+            book.publication_year,
         )
         .map(PublicationDetails::Book),
         (None, Some(issue)) => {

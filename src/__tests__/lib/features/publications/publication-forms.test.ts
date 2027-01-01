@@ -35,7 +35,8 @@ describe('publication form', () => {
     ['pages', { pages: 0 }],
     ['pages', { pages: 1.5 }],
     ['authors', { authors: [' ', ''] }],
-    ['coverPrice', { coverPrice: 0 }]
+    ['coverPrice', { coverPrice: 0 }],
+    ['publicationYear', { publicationYear: 98 }]
   ])('refuses a wrong %s', (field, change) => {
     expect(failingPaths({ ...book, ...change })).toEqual([field]);
   });
@@ -74,8 +75,15 @@ describe('publication form', () => {
       authors: ['A'],
       publisher: 'Ian Allan',
       isbn: null,
-      edition: null
+      edition: null,
+      publicationYear: null
     });
+  });
+
+  it('keeps the year of a book', () => {
+    const form = publicationForm(makeBook('Steam', null, { publicationYear: 1998 }));
+    expect(failingPaths(form)).toEqual([]);
+    expect(toPublicationArgs(form).details).toMatchObject({ publicationYear: 1998 });
   });
 
   it('keeps the cover price in its own currency, apart from what was paid', () => {

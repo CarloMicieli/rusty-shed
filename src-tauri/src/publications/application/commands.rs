@@ -264,7 +264,9 @@ async fn resolve_details(
             publisher,
             isbn,
             edition,
-        } => Book::new(&title, authors, &publisher, isbn, edition).map(PublicationDetails::Book),
+            publication_year,
+        } => Book::new(&title, authors, &publisher, isbn, edition, publication_year)
+            .map(PublicationDetails::Book),
         PublicationDetailsInput::Magazine {
             series_name,
             number,
@@ -346,12 +348,13 @@ mod tests {
                 publisher: "P".to_string(),
                 isbn: isbn.map(str::to_string),
                 edition: None,
+                publication_year: None,
             },
         }
     }
 
     fn entry(id: &PublicationId) -> PublicationEntry {
-        let book = Book::new("Old", vec!["A".to_string()], "P", None, None).unwrap();
+        let book = Book::new("Old", vec!["A".to_string()], "P", None, None, None).unwrap();
         let details = PublicationDetails::Book(book);
         PublicationEntry {
             publication: Publication::new(id.clone(), "en", None, None, details).unwrap(),

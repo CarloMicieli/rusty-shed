@@ -47,6 +47,15 @@ describe('FacetFilters', () => {
     expect(options()).toEqual([['Scale H0']]);
   });
 
+  it('turns the order of the values around', () => {
+    const years = ['1998', '2025', '2007'];
+    const filters = new FacetFilters(
+      () => years,
+      [{ id: 'year', title: () => 'Year', valueOf: (year) => year, descending: true }]
+    );
+    expect(filters.groups[0].options.map(({ label }) => label)).toEqual(['2025', '2007', '1998']);
+  });
+
   it('shows everything when nothing is selected', () => {
     const { filters, matching } = setup();
     expect(matching()).toEqual(ITEMS);

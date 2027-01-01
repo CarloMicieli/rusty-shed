@@ -19,7 +19,7 @@ macro_rules! select_publications {
     ($condition:literal) => {
         concat!(
             "SELECT p.id, p.language, p.pages, p.cover_price_amount, p.cover_price_currency, \
-                    b.title, b.publisher, b.isbn, b.edition, \
+                    b.title, b.publisher, b.isbn, b.edition, b.publication_year, \
                     s.id AS series_id, s.name AS series_name, i.number, i.period_kind, \
                     i.period_year, i.start_month, i.end_month, \
                     u.status, u.acquired_at, u.notes, \
@@ -48,6 +48,7 @@ struct PublicationRow {
     publisher: Option<String>,
     isbn: Option<String>,
     edition: Option<String>,
+    publication_year: Option<i32>,
     series_id: Option<MagazineSeriesId>,
     series_name: Option<String>,
     number: Option<String>,
@@ -99,6 +100,7 @@ impl PublicationRow {
                 &publisher,
                 self.isbn,
                 self.edition,
+                self.publication_year,
             )?)
         };
         let ownership = match self.status {
@@ -173,16 +175,19 @@ impl<'conn> SqlitePublicationRepository<'conn> {
 
     async fn save_book(&mut self, id: &PublicationId, book: &Book) -> Result<(), DomainError> {
         sqlx::query(
-            "INSERT INTO books (publication_id, title, publisher, isbn, edition) \
-             VALUES (?1, ?2, ?3, ?4, ?5) \
+            "INSERT INTO books \
+             (publication_id, title, publisher, isbn, edition, publication_year) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6) \
              ON CONFLICT (publication_id) DO UPDATE SET title = excluded.title, \
-                 publisher = excluded.publisher, isbn = excluded.isbn, edition = excluded.edition",
+                 publisher = excluded.publisher, isbn = excluded.isbn, edition = excluded.edition, \
+                 publication_year = excluded.publication_year",
         )
         .bind(id)
         .bind(&book.title)
         .bind(&book.publisher)
         .bind(&book.isbn)
         .bind(&book.edition)
+        .bind(book.publication_year)
         .execute(&mut *self.executor)
         .await?;
         sqlx::query("DELETE FROM book_authors WHERE publication_id = ?1")
@@ -572,6 +577,7 @@ mod tests {
                 publisher: "Bahn Verlag".to_string(),
                 isbn: isbn.map(|isbn| Isbn::parse(isbn).expect("valid ISBN")),
                 edition: Some("Third".to_string()),
+                publication_year: Some(1987),
             }),
         }
     }
@@ -624,6 +630,7 @@ mod tests {
                         publisher: "Rail Press".to_string(),
                         isbn: Some(Isbn::parse("9780306406157").expect("valid ISBN")),
                         edition: Some("Second".to_string()),
+                        publication_year: None,
                     }),
                 },
                 description: LocalizedText::default(),

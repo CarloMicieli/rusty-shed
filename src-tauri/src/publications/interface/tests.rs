@@ -42,6 +42,7 @@ fn book(title: &str, isbn: Option<&str>) -> PublicationArgs {
             publisher: "Ian Allan".to_string(),
             isbn: isbn.map(str::to_string),
             edition: Some("2nd".to_string()),
+            publication_year: Some(1998),
         }),
     }
 }
@@ -136,6 +137,7 @@ async fn it_should_keep_every_attribute(pool: SqlitePool) {
     assert_eq!(book.authors, ["Zoe Smith", "Adam Brown"]);
     assert_eq!(book.isbn.unwrap().as_ref(), "9780306406157");
     assert_eq!(book.edition.as_deref(), Some("2nd"));
+    assert_eq!(book.publication_year, Some(1998));
 
     let view = find(&state, &issue_id).await;
     assert_eq!(view.ownership, None);
@@ -272,6 +274,26 @@ async fn it_should_change_and_remove_the_cover_price(pool: SqlitePool) {
     let free = priced(Some(MonetaryAmount::new(0, Currency::EUR)));
     let result = update_publication_inner(&state, id, free).await;
     assert!(matches!(result, Err(CommandError::ValidationError { .. })));
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn it_should_change_and_remove_the_year_of_a_book(pool: SqlitePool) {
+    let state = AppState::for_test(pool);
+    let id = add(&state, book("Steam", None), None).await.unwrap();
+
+    for year in [Some(2001), None] {
+        let mut changed = book("Steam", None);
+        if let PublicationDetailsArgs::Book(book) = &mut changed.details {
+            book.publication_year = year;
+        }
+        update_publication_inner(&state, id.clone(), changed)
+            .await
+            .unwrap();
+        let PublicationDetails::Book(book) = find(&state, &id).await.publication.details else {
+            panic!("not a book");
+        };
+        assert_eq!(book.publication_year, year);
+    }
 }
 
 #[sqlx::test(migrations = "./migrations")]
