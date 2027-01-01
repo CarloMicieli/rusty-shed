@@ -3,6 +3,7 @@
   import Plus from '@lucide/svelte/icons/plus';
   import type { LiveryView, PrototypeView } from '#lib/bindings.ts';
   import { Button, HeaderAction, PageHeader, Skeleton } from '#lib/components/index.ts';
+  import SymbolImage from '#lib/components/rolling-stock-symbol/SymbolImage.svelte';
   import FilterBar from '#lib/components/filters/FilterBar.svelte';
   import { getCategoryOptions, getSubcategoryOptions } from '#lib/utils/vehicle-options.ts';
   import * as AlertDialog from '#lib/components/ui/alert-dialog/index.ts';
@@ -248,7 +249,11 @@
                 name: prototypeName(item),
                 run: () => prototypeLibrary.deletePrototype(item.id)
               })}
-          />
+          >
+            {#snippet picture(item)}
+              <SymbolImage vehicle={item} class="w-20 @3xl:w-32" />
+            {/snippet}
+          </LibraryTable>
         {/if}
       </TabsContent>
 

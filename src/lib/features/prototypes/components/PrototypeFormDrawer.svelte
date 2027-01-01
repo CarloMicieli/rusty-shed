@@ -21,7 +21,7 @@
   import { getErrorMessage } from '#lib/shared/domain/index.ts';
   import { getPrototypeLibrary } from '../PrototypeLibrary.svelte';
   import { localizedText } from '#lib/utils/localized-text.ts';
-  import { familiesOf, hasServiceLevel } from '#lib/utils/prototypes.ts';
+  import { familiesOf, filterLiveries, hasServiceLevel } from '#lib/utils/prototypes.ts';
   import CompanySelect from './CompanySelect.svelte';
   import LocalizedFields from '#lib/components/LocalizedFields.svelte';
 
@@ -99,6 +99,20 @@
     )
   );
 
+  const symbolVehicle = $derived({
+    // Its own drawing is wrong once it becomes another kind of vehicle
+    id:
+      prototype?.railwayCompanyId === values.companyId &&
+      prototype.category === category &&
+      (prototype.rollingStockType ?? '') === values.type
+        ? prototype.id
+        : undefined,
+    railwayCompanyId: values.companyId,
+    familyCode: values.familyCode.trim(),
+    category: category ?? undefined,
+    rollingStockType: (values.type || null) as PrototypeView['rollingStockType']
+  });
+
   function changeCategory(value: string | null) {
     values.category = (value ?? '') as RollingStockCategory | '';
     // The types and the service levels depend on the category
@@ -168,6 +182,19 @@
     <form class="space-y-6" novalidate onsubmit={handleSubmit}>
       <!-- Lets Enter submit the form, as the footer is outside of it -->
       <button type="submit" class="hidden" aria-hidden="true" tabindex="-1"></button>
+
+      {#if category}
+        <!-- Loaded when needed: the drawings are large, and the pickers bring this drawer everywhere -->
+        {#await import('./PrototypePreview.svelte') then { default: PrototypePreview }}
+          <PrototypePreview
+            id="{fieldId}-preview"
+            vehicle={symbolVehicle}
+            liveries={values.companyId
+              ? filterLiveries(prototypeLibrary.liveries ?? [], { companyId: values.companyId })
+              : []}
+          />
+        {/await}
+      {/if}
 
       <div class="grid gap-4 sm:grid-cols-2">
         <CompanySelect

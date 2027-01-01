@@ -5,7 +5,7 @@
   import { prototypeName } from '#lib/utils/prototypes.ts';
   import { kindLabel, vehicleKind } from '../utils/formation-vehicles';
   import { acceptedFamily } from '../utils/vehicle-match';
-  import VehicleShape from './VehicleShape.svelte';
+  import RollingStockSymbol from '#lib/components/rolling-stock-symbol/RollingStockSymbol.svelte';
 
   interface Props {
     missing: MissingModelView[];
@@ -41,7 +41,11 @@
 <ul class="divide-y divide-border border-y border-border">
   {#each rows as { id, prototype, title, details, count, formations } (id)}
     <li class="flex items-center gap-4 py-3">
-      <VehicleShape {prototype} planned class="hidden w-16 shrink-0 sm:block" />
+      <RollingStockSymbol
+        vehicle={prototype}
+        planned
+        class="hidden w-28 text-muted-foreground sm:block"
+      />
       <div class="min-w-0 flex-1 wrap-anywhere">
         <p class="font-medium">{title}</p>
         <p class="text-sm text-muted-foreground">{details}</p>

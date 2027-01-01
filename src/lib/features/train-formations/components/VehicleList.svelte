@@ -20,13 +20,18 @@
   import { Button } from '#lib/components/index.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { isTractionSlot } from '../utils/traction';
-  import { assignedVehicleLabel, moveItem, prototypeDetails } from '../utils/formation-vehicles';
+  import {
+    assignedVehicleLabel,
+    elementLivery,
+    moveItem,
+    prototypeDetails
+  } from '../utils/formation-vehicles';
   import { epochWarning, type FormationPeriod } from '../utils/formation-period';
   import { acceptedFamily, placeSummary } from '../utils/vehicle-match';
   import { canHaveLoads } from '../utils/wagon-loads';
   import MatchMark from './MatchMark.svelte';
   import PeriodWarning from './PeriodWarning.svelte';
-  import VehicleShape from './VehicleShape.svelte';
+  import RollingStockSymbol from '#lib/components/rolling-stock-symbol/RollingStockSymbol.svelte';
   import WagonLoads from './WagonLoads.svelte';
 
   interface Props {
@@ -194,15 +199,11 @@
         <GripVertical size={18} />
         <span class="w-5 text-right font-mono tabular-nums">{index + 1}</span>
       </span>
-      <VehicleShape
-        prototype={element.prototype}
+      <RollingStockSymbol
+        vehicle={element.prototype}
+        liveryId={elementLivery(element)}
         planned={!element.assigned_vehicle}
-        class={[
-          'hidden w-20 @md:block',
-          element.assigned_vehicle
-            ? 'text-[color:var(--primary-text,var(--primary))]'
-            : 'text-muted-foreground'
-        ].join(' ')}
+        class="hidden w-32 text-muted-foreground @md:block"
       />
       <div class="min-w-0 flex-1 text-sm wrap-anywhere">
         <p class="flex flex-wrap items-center gap-x-2 text-base font-medium text-foreground">

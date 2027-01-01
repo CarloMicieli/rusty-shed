@@ -1377,6 +1377,8 @@ export type AssignedVehicleView_Deserialize = {
 	railway_model_id: string,
 	series_code?: string | null,
 	road_number?: string | null,
+	livery_id?: LiveryId | null,
+	/**  The name of the livery. */
 	livery?: string | null,
 	/**  The epoch of the article. */
 	epoch?: string | null,
@@ -1393,6 +1395,8 @@ export type AssignedVehicleView_Serialize = {
 	railway_model_id: string,
 	series_code: string | null,
 	road_number: string | null,
+	livery_id: LiveryId | null,
+	/**  The name of the livery. */
 	livery: string | null,
 	/**  The epoch of the article. */
 	epoch: string | null,

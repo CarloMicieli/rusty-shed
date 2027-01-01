@@ -159,6 +159,12 @@ This launches an interactive prompt that guides you through composing a commit m
 
 The configuration is maintained in `.cz.toml` at the repository root.
 
+## License
+
+The code is under the [Apache License 2.0](LICENSE). The rolling stock symbols in
+`src/lib/components/rolling-stock-symbol/symbols` are under
+[CC BY-SA 3.0](src/lib/components/rolling-stock-symbol/symbols/LICENSE.md) instead.
+
 ## Releasing
 
 Follow [the release checklist](docs/releasing.md) to validate `main`, prepare

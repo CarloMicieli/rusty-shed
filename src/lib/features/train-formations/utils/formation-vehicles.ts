@@ -55,6 +55,14 @@ export function assignedVehicleLabel(element: FormationElementView): string | nu
   return [name, vehicle.livery].filter(Boolean).join(' · ') || element.prototype.seriesCode;
 }
 
+/** The livery to draw: the one of the model, or else the one that the real vehicle had */
+export function elementLivery({
+  assigned_vehicle,
+  details
+}: Pick<FormationElementView, 'assigned_vehicle' | 'details'>): string | null {
+  return assigned_vehicle?.livery_id ?? details.livery_id ?? null;
+}
+
 type Years = Pick<TrainFormationSummary, 'start_year' | 'end_year'>;
 
 /** "1971–1979", with an open end when only one of the years is known */

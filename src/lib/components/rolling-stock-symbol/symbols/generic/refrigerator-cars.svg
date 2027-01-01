@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 60" data-length="140">
+  <g class="drawing" transform="translate(70)">
+    <path fill="#8b9198" d="M0 46.5h5v2.5h-5zM135 46.5h5v2.5h-5z" />
+    <path class="shell" fill="#8b9198" d="M7 20L4 25L4 47L136 47L136 25L133 20z" />
+    <path fill="#8b9198" stroke="#ffffff66" stroke-width="0.8" d="M58 26h24v21.4h-24z" />
+    <path fill="#ffffff66" d="M69.6 26h0.8v20h-0.8zM57 25.4h26v0.8h-26z" />
+    <path fill="#8b9198" d="M4 47h132v2.6h-132z" />
+    <path fill="#8b9198" d="M20 49.6h16v1.4h-16zM104 49.6h16v1.4h-16z" />
+    <path fill="#8b9198" d="M23.2 53.2a4.8 4.8 0 1 0 9.6 0a4.8 4.8 0 1 0 -9.6 0zM107.2 53.2a4.8 4.8 0 1 0 9.6 0a4.8 4.8 0 1 0 -9.6 0z" />
+    <path fill="#ffffff66" d="M26 53.2a2 2 0 1 0 4 0a2 2 0 1 0 -4 0zM110 53.2a2 2 0 1 0 4 0a2 2 0 1 0 -4 0z" />
+  </g>
+  <path class="outline" fill="none" transform="translate(70)" d="M0 46.5h5v2.5h-5zM135 46.5h5v2.5h-5zM7 20L4 25L4 47L136 47L136 25L133 20zM58 26h24v21.4h-24zM4 47h132v2.6h-132zM23.2 53.2a4.8 4.8 0 1 0 9.6 0a4.8 4.8 0 1 0 -9.6 0zM107.2 53.2a4.8 4.8 0 1 0 9.6 0a4.8 4.8 0 1 0 -9.6 0z" />
+</svg>

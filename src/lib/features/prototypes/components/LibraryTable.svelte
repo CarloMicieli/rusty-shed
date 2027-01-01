@@ -1,4 +1,5 @@
 <script lang="ts" generics="T extends PrototypeView | LiveryView">
+  import type { Snippet } from 'svelte';
   import Pencil from '@lucide/svelte/icons/pencil';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import type { LiveryView, PrototypeView } from '#lib/bindings.ts';
@@ -23,6 +24,8 @@
     label: string;
     nameTitle: string;
     name: (item: T) => string;
+    /** Shown before the name */
+    picture?: Snippet<[T]>;
     columns: Column[];
     /** The column in use; the items keep their own order until one is chosen */
     sort: Sort<string> | null;
@@ -35,6 +38,7 @@
     label,
     nameTitle,
     name,
+    picture,
     columns,
     sort = $bindable(),
     onEdit,
@@ -118,12 +122,15 @@
           <th scope="row" class={[cellClass, 'text-left font-normal wrap-anywhere']}>
             <button
               type="button"
-              class="min-h-11 cursor-pointer rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-0"
+              class="flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-0"
               onclick={() => onEdit(item)}
             >
-              <span class="text-base font-medium text-foreground">{name(item)}</span>
-              <!-- It has its own column when there is room for it -->
-              <span class="block text-muted-foreground @lg:hidden">{company(item)}</span>
+              {@render picture?.(item)}
+              <span class="min-w-0">
+                <span class="text-base font-medium text-foreground">{name(item)}</span>
+                <!-- It has its own column when there is room for it -->
+                <span class="block text-muted-foreground @lg:hidden">{company(item)}</span>
+              </span>
             </button>
           </th>
           <td class={[cellClass, 'hidden @lg:table-cell']}>{company(item)}</td>

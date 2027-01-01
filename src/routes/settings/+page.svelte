@@ -160,5 +160,8 @@
         {/if}
       </TabsContent>
     </Tabs>
+    <p class="mt-8 max-w-4xl text-xs wrap-anywhere text-muted-foreground select-text">
+      {m.settings_symbols_credit()}
+    </p>
   </div>
 </div>

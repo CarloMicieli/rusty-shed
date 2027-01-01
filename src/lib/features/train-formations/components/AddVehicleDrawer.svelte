@@ -24,7 +24,7 @@
   import { filterPrototypes, groupByCompany } from '#lib/utils/prototypes.ts';
   import type { TrainFormationState } from '../TrainFormationState.svelte';
   import PrototypeForm from './PrototypeForm.svelte';
-  import VehicleShape from './VehicleShape.svelte';
+  import SymbolImage from '#lib/components/rolling-stock-symbol/SymbolImage.svelte';
 
   interface Props {
     formations: TrainFormationState;
@@ -221,7 +221,7 @@
                     class="flex min-h-14 w-full cursor-pointer items-center gap-3 rounded-sm px-1 py-2 text-left text-sm outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring"
                     onclick={() => void add(prototype)}
                   >
-                    <VehicleShape {prototype} class="text-muted-foreground" />
+                    <SymbolImage vehicle={prototype} class="w-24" />
                     <span class="min-w-0 flex-1 wrap-anywhere">
                       <span class="block text-base font-medium text-foreground">
                         {prototype.seriesCode}

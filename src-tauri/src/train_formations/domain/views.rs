@@ -122,6 +122,8 @@ pub struct AssignedVehicleView {
     pub railway_model_id: String,
     pub series_code: Option<String>,
     pub road_number: Option<String>,
+    pub livery_id: Option<LiveryId>,
+    /// The name of the livery.
     pub livery: Option<String>,
     /// The epoch of the article.
     pub epoch: Option<String>,

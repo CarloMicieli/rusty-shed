@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 60" data-length="99">
+  <g class="drawing" transform="translate(90.5)">
+    <path fill="#8b9198" d="M0 46.5h5v2.5h-5zM94 46.5h5v2.5h-5z" />
+    <path class="shell" fill="#8b9198" d="M14 24L13 26L13 47L95 47L95 26L94 24z" />
+    <path fill="#8b9198" d="M4 24h10v2h-10z" />
+    <path fill="none" stroke="#8b9198" stroke-width="0.8" d="M5 47V38H13V47" />
+    <path fill="#ffffff66" d="M24 28h4.5v8h-4.5zM35 28h5v5h-5zM45 28h5v5h-5zM83 28h6v5h-6z" />
+    <path fill="#ffffff66" d="M56 27.5h22v19h-22z" />
+    <path fill="#ffffff66" d="M56 27.5h0.8v19h-0.8zM63 27.5h0.8v19h-0.8zM70 27.5h0.8v19h-0.8zM78 27.5h0.8v19h-0.8z" />
+    <path fill="#8b9198" d="M32 20.5h2v4h-2z" />
+    <path fill="#8b9198" d="M4 47h91v2.6h-91z" />
+    <path fill="#8b9198" d="M17 49.6h16v1.4h-16zM66 49.6h16v1.4h-16z" />
+    <path fill="#8b9198" d="M20.2 53.2a4.8 4.8 0 1 0 9.6 0a4.8 4.8 0 1 0 -9.6 0zM69.2 53.2a4.8 4.8 0 1 0 9.6 0a4.8 4.8 0 1 0 -9.6 0z" />
+    <path fill="#ffffff66" d="M23 53.2a2 2 0 1 0 4 0a2 2 0 1 0 -4 0zM72 53.2a2 2 0 1 0 4 0a2 2 0 1 0 -4 0z" />
+  </g>
+  <path class="outline" fill="none" transform="translate(90.5)" d="M0 46.5h5v2.5h-5zM94 46.5h5v2.5h-5zM14 24L13 26L13 47L95 47L95 26L94 24zM4 24h10v2h-10zM24 28h4.5v8h-4.5zM35 28h5v5h-5zM45 28h5v5h-5zM83 28h6v5h-6zM32 20.5h2v4h-2zM4 47h91v2.6h-91zM20.2 53.2a4.8 4.8 0 1 0 9.6 0a4.8 4.8 0 1 0 -9.6 0zM69.2 53.2a4.8 4.8 0 1 0 9.6 0a4.8 4.8 0 1 0 -9.6 0z" />
+</svg>
