@@ -30,16 +30,21 @@
   import { getErrorMessage, type NormalizedError } from '#lib/shared/domain/index.ts';
   import { toaster } from '#lib/toaster.ts';
   import type { DccManagementState } from '../DccManagementState.svelte';
+  import type { NamedDecoder } from '../services/DccService';
   import { decoderLabel, interfaceLabel } from '../utils/digital-vehicles';
+  import DecoderFormDrawer from './DecoderFormDrawer.svelte';
 
   interface Props {
     roster: DccManagementState;
     /** The purchase to correct, or null to record a new one */
     purchase: DecoderPurchaseView | null;
+    /** The decoder that a new purchase starts with */
+    decoderId?: string;
     onClose: () => void;
+    onSaved?: () => void;
   }
 
-  const { roster, purchase, onClose }: Props = $props();
+  const { roster, purchase, decoderId: startingDecoder = '', onClose, onSaved }: Props = $props();
 
   type FormValues = Omit<DecoderPurchaseFormData, 'quantity' | 'unitPrice'> & {
     quantity: number | null;
@@ -54,6 +59,7 @@
 
   let decoders = $state.raw<Option[]>([]);
   let sellers = $state.raw<Pick<SellerView, 'id' | 'name' | 'isFavourite'>[]>([]);
+  let decoderOpen = $state(false);
   let sellerOpen = $state(false);
   let sellerDirty = $state(false);
   let isLoading = $state(true);
@@ -63,7 +69,7 @@
 
   const form = createDrawerForm({
     initial: (): FormValues => ({
-      decoderId: purchase?.decoder.id ?? '',
+      decoderId: purchase?.decoder.id ?? startingDecoder,
       quantity: purchase?.quantity ?? 1,
       unitPrice: purchase?.unitPrice.amount ?? null,
       currency: purchase?.unitPrice.currency ?? preferredCurrency(),
@@ -104,17 +110,29 @@
     isLoading = false;
     if (!allDecoders.ok) return showLoadFailure(allDecoders.error);
     if (!allSellers.ok) return showLoadFailure(allSellers.error);
-    decoders = allDecoders.data.map((decoder) => ({
-      value: decoder.id,
-      label: [
-        decoderLabel(decoder.manufacturer, decoder.productCode, decoder.decoderType),
-        interfaceLabel(decoder.decoderInterface)
-      ]
-        .filter(Boolean)
-        .join(' · ')
-    }));
+    decoders = allDecoders.data.map(toOption);
     sellers = allSellers.data;
   });
+
+  function toOption(decoder: NamedDecoder): Option {
+    const { id, manufacturer, productCode, decoderType, decoderInterface } = decoder;
+    const label = [
+      decoderLabel(manufacturer, productCode, decoderType),
+      interfaceLabel(decoderInterface)
+    ];
+    return { value: id, label: label.filter(Boolean).join(' · ') };
+  }
+
+  async function handleDecoderCreated(id: string) {
+    decoderOpen = false;
+    const result = await roster.loadDecoders();
+    if (!result.ok) {
+      error = getErrorMessage(result.error);
+      return;
+    }
+    decoders = result.data.map(toOption);
+    form.values.decoderId = id;
+  }
 
   function showLoadFailure(failure: NormalizedError) {
     loadFailed = true;
@@ -155,6 +173,7 @@
       return;
     }
     toaster.success({ title: m.decoder_purchase_saved(), duration: 3000 });
+    onSaved?.();
     onClose();
   }
 </script>
@@ -198,6 +217,8 @@
       disabled={isLoading || isSubmitting}
       isSearchable
       required
+      onQuickAdd={() => (decoderOpen = true)}
+      quickAddLabel={m.decoder_create()}
     />
     <div class="grid grid-cols-2 gap-4">
       <FormInput
@@ -275,6 +296,13 @@
     />
   {/snippet}
 </DrawerShell>
+
+{#if decoderOpen}
+  <DecoderFormDrawer
+    onClose={() => (decoderOpen = false)}
+    onSaved={(id) => void handleDecoderCreated(id)}
+  />
+{/if}
 
 <QuickAddShell open={sellerOpen} title={m.quick_add_drawer_title_seller()} onDismiss={closeSeller}>
   {#if sellerOpen}

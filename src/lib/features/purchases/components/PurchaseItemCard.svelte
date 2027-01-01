@@ -198,7 +198,7 @@
               {products}
               inventories={needsInventory(item.kind) ? options.inventories(item.kind) : []}
               {disabled}
-              onAddProduct={item.kind === 'DECODER' ? undefined : onAddProduct}
+              {onAddProduct}
               {onAddInventory}
             />
           {/key}

@@ -7,6 +7,8 @@ import {
   type DigitalRollingStockView,
   type DigitalSummary,
   type InstallableRollingStockView,
+  type Manufacturer,
+  type NewDecoderArgs,
   type SellerView
 } from '#lib/bindings.ts';
 import { getLocale } from '#lib/paraglide/runtime.js';
@@ -52,6 +54,15 @@ export function getNamedDecoders(): Promise<SafeResult<NamedDecoder[]>> {
       manufacturer: names.get(decoder.manufacturerId) ?? decoder.manufacturerId
     }));
   });
+}
+
+export function getManufacturers(): Promise<SafeResult<Manufacturer[]>> {
+  return safeCmd(() => commands.getManufacturers());
+}
+
+/** Adds a decoder that the app does not come with, and returns its id */
+export function createDecoder(decoder: NewDecoderArgs): Promise<SafeResult<string>> {
+  return safeCmd(() => commands.createDecoder(decoder));
 }
 
 export function getSellers(): Promise<SafeResult<SellerView[]>> {

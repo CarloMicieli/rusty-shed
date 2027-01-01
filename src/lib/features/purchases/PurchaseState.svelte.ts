@@ -108,6 +108,12 @@ export class PurchaseState {
     return result;
   }
 
+  async loadDecoders(): Promise<SafeResult<unknown>> {
+    const result = await logged('[Purchases] Failed to load the decoders', service.getDecoders());
+    if (result.ok) this.#decoders = result.data;
+    return result;
+  }
+
   async loadProducts(kind: CreatedKind): Promise<SafeResult<unknown>> {
     const result = await logged(
       '[Purchases] Failed to load the products',

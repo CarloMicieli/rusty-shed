@@ -331,6 +331,7 @@ fn create_specta_builder() -> Builder<tauri::Wry> {
             dcc_management_command_handlers::get_digital_rolling_stocks,
             dcc_management_command_handlers::get_digital_summary,
             dcc_management_command_handlers::get_decoders,
+            dcc_management_command_handlers::create_decoder,
             dcc_management_command_handlers::get_installable_rolling_stocks,
             dcc_management_command_handlers::add_decoder_purchase,
             dcc_management_command_handlers::update_decoder_purchase,

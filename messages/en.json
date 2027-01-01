@@ -1981,5 +1981,13 @@
   "import_replace_confirm_keyword": "REPLACE",
   "import_replace_confirm_prompt": "Type {keyword} to confirm:",
   "import_report_safety_copy_title": "Copy of your previous data",
-  "import_report_safety_copy_hint": "If you want your previous data back, import this archive and choose “Replace”."
+  "import_report_safety_copy_hint": "If you want your previous data back, import this archive and choose “Replace”.",
+  "decoder_create": "Add decoder",
+  "decoder_create_hint": "For a decoder that is not in the list yet.",
+  "decoder_type": "Type",
+  "decoder_type_plain": "Standard, without sound",
+  "decoder_protocol": "Protocol",
+  "decoder_interface": "Interface",
+  "decoder_interface_required": "Choose the interface of the decoder",
+  "decoder_interface_hint": "The plug of the decoder. Only decoders that fit the socket of a vehicle can be installed in it."
 }

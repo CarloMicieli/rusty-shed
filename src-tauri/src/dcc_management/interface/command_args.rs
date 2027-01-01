@@ -2,6 +2,7 @@ use crate::catalog::domain::manufacturer::ManufacturerId;
 use crate::catalog::domain::railway_model::DccInterface;
 use crate::collecting::domain::OwnedRollingStockId;
 use crate::core::domain::domain_error::DomainError;
+use crate::core::domain::identifiers::validate_entity_name;
 use crate::core::domain::monetary_amount::MonetaryAmount;
 use crate::core::domain::validation::{ValidationContext, validate_not_future_date};
 use crate::dcc_management::application::DecoderPurchaseInput;
@@ -9,7 +10,7 @@ use crate::dcc_management::application::new_digital_rolling_stock::NewDigitalRol
 use crate::dcc_management::application::remove_decoder::RemoveDecoderInput;
 use crate::dcc_management::application::update_digital_rolling_stock::UpdateDigitalRollingStockInput;
 use crate::dcc_management::domain::{
-    DccAddress, DecoderId, DecoderType, DigitalProtocol, DigitalRollingStockId,
+    DccAddress, DecoderDetails, DecoderId, DecoderType, DigitalProtocol, DigitalRollingStockId,
 };
 use crate::sellers::domain::seller_id::SellerId;
 use chrono::NaiveDate;
@@ -57,6 +58,34 @@ impl From<crate::dcc_management::domain::Decoder> for Decoder {
             decoder_type: value.decoder_type,
             protocol: value.protocol,
             decoder_interface: value.decoder_interface,
+        }
+    }
+}
+
+/// Arguments for adding a decoder that the app does not come with.
+#[derive(Debug, Clone, Deserialize, specta::Type, Validate)]
+#[serde(rename_all = "camelCase")]
+pub struct NewDecoderArgs {
+    #[garde(skip)]
+    pub manufacturer_id: ManufacturerId,
+    #[garde(length(chars, min = 1, max = 100), custom(validate_entity_name))]
+    pub product_code: String,
+    #[garde(skip)]
+    pub decoder_type: DecoderType,
+    #[garde(skip)]
+    pub protocol: DigitalProtocol,
+    #[garde(skip)]
+    pub decoder_interface: DccInterface,
+}
+
+impl From<NewDecoderArgs> for DecoderDetails {
+    fn from(args: NewDecoderArgs) -> Self {
+        Self {
+            manufacturer_id: args.manufacturer_id,
+            product_code: args.product_code,
+            decoder_type: args.decoder_type,
+            protocol: args.protocol,
+            decoder_interface: args.decoder_interface,
         }
     }
 }

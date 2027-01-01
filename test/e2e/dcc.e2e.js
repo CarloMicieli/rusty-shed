@@ -2,6 +2,8 @@ import { $, browser, expect } from '@wdio/globals';
 import {
   addLocomotive,
   buttonIn,
+  dialog,
+  fill,
   goTo,
   invoke,
   openDialog,
@@ -84,5 +86,44 @@ describe('DCC', () => {
     await expect(row.$('.//button[starts-with(@aria-label, "Set address")]')).toBeDisplayed();
     await expect(row).toHaveText(expect.stringContaining(decoder.productCode));
     expect(await available()).toBe(before);
+  });
+
+  it('adds, buys and installs a decoder that is not in the list', async () => {
+    await addLocomotive({
+      productCode: 'E2E-OWN',
+      description: 'Locomotive with an own decoder',
+      roadNumber: 'E2E 302',
+      control: 'DCC_READY',
+      dccInterface: 'PLUX_16'
+    });
+    await browser.refresh();
+    const drawer = await openDialog(
+      '//main//tr[contains(., "Locomotive with an own decoder")]//button[starts-with(@aria-label, "Install decoder")]',
+      'Install decoder'
+    );
+    await $('#decoder-address').setValue('4712');
+
+    const form = await openDialog('//button[@aria-label="Add decoder"]', 'Add decoder');
+    await pick('decoder-form-manufacturer', 'ZIMO');
+    await $('#decoder-form-code').setValue('E2E-MS');
+    // The interface is already that of the vehicle
+    await press(buttonIn(form, 'Save'));
+
+    const purchase = dialog('Record purchase');
+    await purchase.waitForExist();
+    await fill({ '#decoder-purchase-price': '95.00' });
+    await press(buttonIn(purchase, 'Save'));
+    await purchase.waitForExist({ reverse: true });
+
+    await expect($('#decoder-address')).toHaveValue('4712');
+    await expect($('#decoder-model')).toHaveElementProperty(
+      'textContent',
+      expect.stringContaining('ZIMO E2E-MS')
+    );
+    await press(buttonIn(drawer, 'Save'));
+    await drawer.waitForExist({ reverse: true });
+    const row = $('//main//tr[contains(., "Locomotive with an own decoder")]');
+    await expect(row.$('./td[1]')).toHaveText('4712');
+    await expect(row).toHaveText(expect.stringContaining('ZIMO E2E-MS'));
   });
 });

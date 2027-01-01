@@ -585,6 +585,8 @@ export const commands = {
 	getDigitalSummary: (options?: InvokeOptions) => __TAURI_INVOKE<DigitalSummary>("get_digital_summary", undefined, options),
 	/** A command handler to get all available decoders. */
 	getDecoders: (options?: InvokeOptions) => __TAURI_INVOKE<Decoder[]>("get_decoders", undefined, options),
+	/** A command handler to add a decoder that the app does not come with. Returns its id. */
+	createDecoder: (args: NewDecoderArgs, options?: InvokeOptions) => __TAURI_INVOKE<DecoderId>("create_decoder", { args }, options),
 	/** A command handler to get all installable rolling stocks. */
 	getInstallableRollingStocks: (lang: Language, options?: InvokeOptions) => __TAURI_INVOKE<InstallableRollingStockView_Serialize[]>("get_installable_rolling_stocks", { lang }, options),
 	/** Record a purchase of decoders, adding its units to the stock, and return its id. */
@@ -4834,6 +4836,15 @@ export type MoveWishlistItemArgs = {
 	destinationWishlistId: string,
 	/**  The ID of the source wishlist the item currently belongs to. */
 	wishlistId: string,
+};
+
+/**  Arguments for adding a decoder that the app does not come with. */
+export type NewDecoderArgs = {
+	manufacturerId: ManufacturerId,
+	productCode: string,
+	decoderType: DecoderType,
+	protocol: DigitalProtocol,
+	decoderInterface: DccInterface,
 };
 
 /**  Arguments for creating a new Digital Rolling Stock. */

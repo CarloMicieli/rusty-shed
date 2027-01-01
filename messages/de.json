@@ -1981,5 +1981,13 @@
   "import_replace_confirm_keyword": "ERSETZEN",
   "import_replace_confirm_prompt": "Geben Sie zur Bestätigung {keyword} ein:",
   "import_report_safety_copy_title": "Kopie Ihrer bisherigen Daten",
-  "import_report_safety_copy_hint": "Wenn Sie Ihre bisherigen Daten zurückhaben möchten, importieren Sie dieses Archiv und wählen Sie „Ersetzen“."
+  "import_report_safety_copy_hint": "Wenn Sie Ihre bisherigen Daten zurückhaben möchten, importieren Sie dieses Archiv und wählen Sie „Ersetzen“.",
+  "decoder_create": "Decoder hinzufügen",
+  "decoder_create_hint": "Für einen Decoder, der noch nicht in der Liste steht.",
+  "decoder_type": "Typ",
+  "decoder_type_plain": "Standard, ohne Sound",
+  "decoder_protocol": "Protokoll",
+  "decoder_interface": "Schnittstelle",
+  "decoder_interface_required": "Wählen Sie die Schnittstelle des Decoders",
+  "decoder_interface_hint": "Der Stecker des Decoders. In ein Fahrzeug passen nur Decoder mit der passenden Schnittstelle."
 }

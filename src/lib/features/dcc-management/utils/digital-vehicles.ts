@@ -2,11 +2,13 @@ import type {
   Control,
   DccInterface,
   DecoderType,
+  DigitalProtocol,
   DigitalRollingStockView,
   InstallableRollingStockView,
   Scale
 } from '#lib/bindings.ts';
 import { getDccInterfaceOptions } from '#lib/utils/vehicle-options.ts';
+import type { SelectOption } from '#lib/types/select-option.ts';
 import * as m from '#lib/paraglide/messages.js';
 import { controlLabel } from '#lib/utils/enum-options.ts';
 import { sortedBy, type Sort } from '#lib/utils/sorting.ts';
@@ -68,6 +70,23 @@ function decoderTypeLabel(type: DecoderType): string | null {
       return null;
   }
 }
+
+export function decoderTypeOptions(): SelectOption[] {
+  const types: DecoderType[] = ['PLAIN', 'SOUND', 'FUNCTION', 'MULTI_PROTOCOL'];
+  return types.map((type) => ({
+    value: type,
+    label: decoderTypeLabel(type) ?? m.decoder_type_plain()
+  }));
+}
+
+/** Their names are the same in every language. Next18 is a connector, not a protocol. */
+export const PROTOCOL_OPTIONS = [
+  { value: 'DCC', label: 'DCC' },
+  { value: 'MFX', label: 'mfx' },
+  { value: 'MOTOROLA', label: 'Motorola' },
+  { value: 'SELECTRIX', label: 'Selectrix' },
+  { value: 'FMZ', label: 'FMZ' }
+] as const satisfies { value: DigitalProtocol; label: string }[];
 
 export function decoderLabel(manufacturer: string, productCode: string, type: DecoderType): string {
   return [`${manufacturer} ${productCode}`, decoderTypeLabel(type)].filter(Boolean).join(' · ');

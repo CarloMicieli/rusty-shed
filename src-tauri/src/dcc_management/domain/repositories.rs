@@ -42,6 +42,12 @@ pub trait DigitalRollingStockRepository: Send + Sync {
     /// Return all known `Decoder` master records.
     async fn find_all_decoders(&mut self) -> Result<Vec<Decoder>, DomainError>;
 
+    /// Whether there is a decoder with the same id, or with the same manufacturer and code.
+    async fn has_decoder(&mut self, decoder: &Decoder) -> Result<bool, DomainError>;
+
+    /// Add a `Decoder` master record.
+    async fn insert_decoder(&mut self, decoder: &Decoder) -> Result<(), DomainError>;
+
     /// Return all digitalized rolling stocks as views.
     ///
     /// # Returns

@@ -1981,5 +1981,13 @@
   "import_replace_confirm_keyword": "REMPLACER",
   "import_replace_confirm_prompt": "Saisissez {keyword} pour confirmer :",
   "import_report_safety_copy_title": "Copie de vos données précédentes",
-  "import_report_safety_copy_hint": "Si vous voulez récupérer vos données précédentes, importez cette archive et choisissez « Remplacer »."
+  "import_report_safety_copy_hint": "Si vous voulez récupérer vos données précédentes, importez cette archive et choisissez « Remplacer ».",
+  "decoder_create": "Ajouter un décodeur",
+  "decoder_create_hint": "Pour un décodeur qui n'est pas encore dans la liste.",
+  "decoder_type": "Type",
+  "decoder_type_plain": "Standard, sans son",
+  "decoder_protocol": "Protocole",
+  "decoder_interface": "Interface",
+  "decoder_interface_required": "Choisissez l'interface du décodeur",
+  "decoder_interface_hint": "Le connecteur du décodeur. Seuls les décodeurs adaptés à la prise d'un véhicule peuvent y être installés."
 }

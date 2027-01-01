@@ -75,6 +75,7 @@ work done on them, the trains you run and what you spend. This page lists what t
 - Find the vehicles that are ready for a decoder, or that still need an address.
 - Search them, and filter by category, prototype, scale, railway company and epoch.
 - Keep a stock of decoders with their purchases, and see how many are available or installed.
+- Add your own decoders when the one you bought is not in the built-in list.
 - Install a decoder in a vehicle, or remove it and put it back in the stock.
 
 ## Layout

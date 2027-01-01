@@ -5,16 +5,17 @@ use crate::dcc_management::application::new_digital_rolling_stock::NewDigitalRol
 use crate::dcc_management::application::remove_decoder::RemoveDecoderInput;
 use crate::dcc_management::application::update_digital_rolling_stock::UpdateDigitalRollingStockInput;
 use crate::dcc_management::application::{
-    AddDecoderPurchaseUseCase, DecoderPurchaseView, DecoderStockView, DeleteDecoderPurchaseUseCase,
-    DigitalRollingStockView, DigitalSummary, GetDecoderInventoryQuery, GetDecoderPurchasesQuery,
-    GetDecodersUseCase, GetDigitalRollingStocksUseCase, GetDigitalSummaryUseCase,
-    GetInstallableRollingStocksUseCase, InstallableRollingStockView, NewDigitalRollingStockUseCase,
-    RemoveDecoderUseCase, UpdateDecoderPurchaseUseCase, UpdateDigitalRollingStockUseCase,
+    AddDecoderPurchaseUseCase, CreateDecoderUseCase, DecoderPurchaseView, DecoderStockView,
+    DeleteDecoderPurchaseUseCase, DigitalRollingStockView, DigitalSummary,
+    GetDecoderInventoryQuery, GetDecoderPurchasesQuery, GetDecodersUseCase,
+    GetDigitalRollingStocksUseCase, GetDigitalSummaryUseCase, GetInstallableRollingStocksUseCase,
+    InstallableRollingStockView, NewDigitalRollingStockUseCase, RemoveDecoderUseCase,
+    UpdateDecoderPurchaseUseCase, UpdateDigitalRollingStockUseCase,
 };
-use crate::dcc_management::domain::{DecoderPurchaseId, DigitalRollingStockId};
+use crate::dcc_management::domain::{DecoderId, DecoderPurchaseId, DigitalRollingStockId};
 use crate::dcc_management::interface::command_args::{
-    Decoder as DecoderDto, DecoderPurchaseArgs, NewDigitalRollingStockArgs, RemoveDecoderArgs,
-    ResponseNewDigitalRollingStock, UpdateDigitalRollingStockArgs,
+    Decoder as DecoderDto, DecoderPurchaseArgs, NewDecoderArgs, NewDigitalRollingStockArgs,
+    RemoveDecoderArgs, ResponseNewDigitalRollingStock, UpdateDigitalRollingStockArgs,
 };
 use crate::purchases::application::ValuePurchase;
 use crate::purchases::domain::{PurchaseKind, PurchaseValuesUowExt};
@@ -89,6 +90,17 @@ pub async fn get_decoders_inner(state: &AppState) -> Result<Vec<DecoderDto>, Com
     Ok(decoders.into_iter().map(DecoderDto::from).collect())
 }
 
+pub async fn create_decoder_inner(
+    state: &AppState,
+    args: NewDecoderArgs,
+) -> Result<DecoderId, CommandError> {
+    args.validate()?;
+    let mut unit_of_work = state.unit_of_work().await?;
+    let id = CreateDecoderUseCase::execute(&mut unit_of_work, args.into()).await?;
+    unit_of_work.commit().await?;
+    Ok(id)
+}
+
 pub async fn get_installable_rolling_stocks_inner(
     state: &AppState,
     lang: Language,
@@ -160,6 +172,16 @@ pub async fn get_decoders(
 ) -> Result<Vec<DecoderDto>, CommandError> {
     info!("Getting decoders");
     get_decoders_inner(&state).await
+}
+
+/// A command handler to add a decoder that the app does not come with. Returns its id.
+#[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
+pub async fn create_decoder(
+    state: tauri::State<'_, AppState>,
+    args: NewDecoderArgs,
+) -> Result<DecoderId, CommandError> {
+    create_decoder_inner(&state, args).await
 }
 
 /// A command handler to get all installable rolling stocks.
