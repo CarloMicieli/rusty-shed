@@ -3,6 +3,7 @@
   import type { BudgetConfigDto, BudgetMode } from '#lib/bindings.ts';
   import {
     DrawerFooter,
+    DrawerForm,
     DrawerHeader,
     DrawerShell,
     FormPrice
@@ -12,7 +13,6 @@
   import * as m from '#lib/paraglide/messages.js';
   import { getErrorMessage, type SafeResult } from '#lib/shared/domain/index.ts';
   import { toaster } from '#lib/toaster.ts';
-  import { focusFirstError } from '#lib/utils/first-error.ts';
 
   interface Props {
     /** The budget to edit, or null for the first one */
@@ -26,7 +26,6 @@
 
   let isSubmitting = $state(false);
   let error = $state<string | null>(null);
-  let formElement = $state<HTMLFormElement>();
 
   const form = createDrawerForm<
     { mode: BudgetMode; amount: number | null },
@@ -58,10 +57,7 @@
     if (isSubmitting) return;
     form.touch();
     const { mode, amount } = form.values;
-    if (!form.isValid || amount === null) {
-      void focusFirstError(formElement);
-      return;
-    }
+    if (!form.isValid || amount === null) return;
     isSubmitting = true;
     error = null;
     const result = await onSave({ mode, baseAmount: amount });
@@ -93,18 +89,7 @@
     />
   {/snippet}
 
-  <form
-    bind:this={formElement}
-    class="space-y-6"
-    novalidate
-    onsubmit={(event) => {
-      event.preventDefault();
-      void handleSubmit();
-    }}
-  >
-    <!-- Lets Enter submit the form; the visible button is in the footer -->
-    <button type="submit" class="hidden" aria-hidden="true" tabindex="-1"></button>
-
+  <DrawerForm class="space-y-6" onSubmit={handleSubmit}>
     <fieldset class="space-y-1">
       <legend class="text-[10px] font-bold text-muted-foreground uppercase">
         {m.budget_period()}
@@ -152,14 +137,13 @@
         {m.budget_currency_change({ from: config.currency, to: currency })}
       </p>
     {/if}
-  </form>
+  </DrawerForm>
 
   {#snippet footer({ requestClose })}
     <DrawerFooter
       cancelLabel={m.common_cancel()}
       submitLabel={m.common_save()}
       onCancel={requestClose}
-      onSubmit={() => void handleSubmit()}
       submitting={isSubmitting}
     />
   {/snippet}

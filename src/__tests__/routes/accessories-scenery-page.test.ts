@@ -475,6 +475,7 @@ describe('routes/accessories/scenery/+page.svelte', () => {
     const write = (id: string, value: string) =>
       fireEvent.input(document.getElementById(id)!, { target: { value } });
     await fireEvent.click(drawer.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(drawer.getByLabelText(/Manufacturer/)).toBeInvalid());
     await waitFor(() => expect(drawer.getByLabelText(/Manufacturer/)).toHaveFocus());
 
     await fireEvent.click(drawer.getByLabelText(/Manufacturer/));

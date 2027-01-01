@@ -336,9 +336,8 @@ describe('AddCollectionItemDrawer', () => {
 
     await waitFor(() => {
       expect(mockCollectionState.addRailwayModel).toHaveBeenCalledOnce();
-      expect(mockToaster.error).toHaveBeenCalledWith('error_toast_database', {
-        duration: 5000
-      });
+      // Above the footer, for as long as the drawer is open
+      expect(screen.getByRole('alert')).toHaveTextContent('error_toast_database');
     });
     expect(onSuccess).not.toHaveBeenCalled();
   });

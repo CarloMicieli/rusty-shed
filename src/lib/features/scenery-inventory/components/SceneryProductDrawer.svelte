@@ -7,12 +7,12 @@
   import type { Language } from '#lib/bindings.ts';
   import {
     DrawerFooter,
+    DrawerForm,
     DrawerHeader,
     DrawerShell,
     FormInput,
     FormSelect
   } from '#lib/components/drawer/index.ts';
-  import { PurchaseLoadingState } from '#lib/features/accessories/index.ts';
   import * as m from '#lib/paraglide/messages.js';
   import {
     SCENERY_LANGUAGES,
@@ -23,7 +23,6 @@
   import { getErrorMessage, type NormalizedError } from '#lib/shared/domain/index.ts';
   import { localeState } from '#lib/state/locale.svelte.ts';
   import { settingsState } from '#lib/state/settings.svelte.ts';
-  import { focusFirstError } from '#lib/utils/first-error.ts';
   import { sceneryCategoryOptions } from '../utils/scenery-categories';
   import { sceneryScaleOptions } from '../utils/scenery-items';
   import ProductTextFields from './ProductTextFields.svelte';
@@ -44,8 +43,6 @@
 
   let isSaving = $state(false);
   let saveError = $state<string | null>(null);
-  const error = $derived(editor.hasFailed ? m.scenery_error_load_form() : saveError);
-  let formElement = $state<HTMLFormElement>();
   let language = $state<Language>(localeState.activeLocale);
 
   const { form, errors, tainted, isTainted, reset, validateForm } = superForm(
@@ -64,24 +61,25 @@
 
   $effect(() => {
     if (!open) return;
-    const id = productId;
-    untrack(() => {
-      const { favouriteScale } = settingsState.settings;
-      saveError = null;
-      language = localeState.activeLocale;
-      void editor.load(id, (product) =>
-        reset({ data: sceneryProductForm(product, favouriteScale) })
-      );
-    });
+    void productId;
+    untrack(load);
   });
+
+  function load() {
+    const { favouriteScale } = settingsState.settings;
+    saveError = null;
+    language = localeState.activeLocale;
+    void editor.load(productId, (product) =>
+      reset({ data: sceneryProductForm(product, favouriteScale) })
+    );
+  }
 
   function errorMessage(failure: NormalizedError): string {
     if (failure.kind === 'conflict') return m.scenery_error_duplicate_code();
     return `${m.scenery_error_save_product()}: ${getErrorMessage(failure)}`;
   }
 
-  async function handleSubmit(event?: SubmitEvent) {
-    event?.preventDefault();
+  async function handleSubmit() {
     if (isSaving || editor.isLoading || editor.hasFailed) return;
     isSaving = true;
     saveError = null;
@@ -95,9 +93,6 @@
       // Texts in the other languages are out of sight
       const failing = SCENERY_LANGUAGES.filter((lang) => textErrors[lang]);
       if (failing.length > 0 && !failing.includes(language)) language = failing[0];
-      // A disabled field can't take the focus
-      isSaving = false;
-      void focusFirstError(formElement);
       return;
     }
     const result = await editor.save(productId, toSceneryProductArgs(data));
@@ -116,7 +111,7 @@
   size="xl"
   hasChanges={isTainted($tainted)}
   labelledby="scenery-product-title"
-  {error}
+  error={saveError}
 >
   {#snippet header({ requestClose })}
     <DrawerHeader
@@ -128,112 +123,111 @@
     />
   {/snippet}
 
-  {#if editor.isLoading}
-    <PurchaseLoadingState />
-  {:else if !editor.hasFailed}
-    <form bind:this={formElement} class="space-y-6" novalidate onsubmit={handleSubmit}>
-      <!-- Lets Enter submit the form, as the footer is outside of it -->
-      <button type="submit" class="hidden" aria-hidden="true" tabindex="-1"></button>
-      <div class="grid gap-4 sm:grid-cols-2">
-        <FormSelect
-          id="scenery-manufacturer"
-          label={m.scenery_manufacturer()}
-          options={manufacturerOptions(editor.manufacturers)}
-          bind:value={$form.manufacturerId}
-          placeholder={m.wishlist_modal_manufacturer_placeholder()}
-          error={$errors.manufacturerId?.[0]}
-          disabled={isSaving}
-          isSearchable
-          required
-        />
+  <DrawerForm
+    class="space-y-6"
+    onSubmit={handleSubmit}
+    isLoading={editor.isLoading}
+    hasFailed={editor.hasFailed}
+    onRetry={load}
+  >
+    <div class="grid gap-4 sm:grid-cols-2">
+      <FormSelect
+        id="scenery-manufacturer"
+        label={m.scenery_manufacturer()}
+        options={manufacturerOptions(editor.manufacturers)}
+        bind:value={$form.manufacturerId}
+        placeholder={m.wishlist_modal_manufacturer_placeholder()}
+        error={$errors.manufacturerId?.[0]}
+        disabled={isSaving}
+        isSearchable
+        required
+      />
+      <FormInput
+        id="scenery-product-code"
+        label={m.scenery_product_code()}
+        bind:value={$form.productCode}
+        error={$errors.productCode?.[0]}
+        disabled={isSaving}
+        required
+      />
+      <FormSelect
+        id="scenery-category"
+        label={m.scenery_category()}
+        options={sceneryCategoryOptions()}
+        emptyOption={{ value: '', label: m.scenery_category_none() }}
+        bind:value={$form.category}
+        disabled={isSaving}
+        isSearchable
+      />
+      <FormSelect
+        id="scenery-scale"
+        label={m.scenery_scale()}
+        options={sceneryScaleOptions()}
+        bind:value={$form.scale}
+        placeholder={m.scenery_scale_placeholder()}
+        hint={m.scenery_scale_hint()}
+        error={$errors.scale?.[0]}
+        disabled={isSaving}
+        required
+      />
+      <div>
         <FormInput
-          id="scenery-product-code"
-          label={m.scenery_product_code()}
-          bind:value={$form.productCode}
-          error={$errors.productCode?.[0]}
+          id="scenery-delivery-date"
+          label={m.scenery_delivery_date()}
+          bind:value={$form.deliveryDate}
+          error={$errors.deliveryDate?.[0]}
+          aria-describedby="scenery-delivery-date-hint"
           disabled={isSaving}
-          required
         />
-        <FormSelect
-          id="scenery-category"
-          label={m.scenery_category()}
-          options={sceneryCategoryOptions()}
-          emptyOption={{ value: '', label: m.scenery_category_none() }}
-          bind:value={$form.category}
-          disabled={isSaving}
-          isSearchable
-        />
-        <FormSelect
-          id="scenery-scale"
-          label={m.scenery_scale()}
-          options={sceneryScaleOptions()}
-          bind:value={$form.scale}
-          placeholder={m.scenery_scale_placeholder()}
-          hint={m.scenery_scale_hint()}
-          error={$errors.scale?.[0]}
-          disabled={isSaving}
-          required
-        />
-        <div>
-          <FormInput
-            id="scenery-delivery-date"
-            label={m.scenery_delivery_date()}
-            bind:value={$form.deliveryDate}
-            error={$errors.deliveryDate?.[0]}
-            aria-describedby="scenery-delivery-date-hint"
-            disabled={isSaving}
-          />
-          {#if !$errors.deliveryDate}
-            <p id="scenery-delivery-date-hint" class="mt-1 text-xs text-muted-foreground">
-              {m.scenery_delivery_date_hint()}
-            </p>
-          {/if}
-        </div>
+        {#if !$errors.deliveryDate}
+          <p id="scenery-delivery-date-hint" class="mt-1 text-xs text-muted-foreground">
+            {m.scenery_delivery_date_hint()}
+          </p>
+        {/if}
       </div>
-      <div class="grid grid-cols-3 gap-4">
-        <FormInput
-          id="scenery-length"
-          type="number"
-          min="1"
-          label={m.scenery_length()}
-          bind:value={$form.lengthMm}
-          error={$errors.lengthMm?.[0]}
-          disabled={isSaving}
-        />
-        <FormInput
-          id="scenery-width"
-          type="number"
-          min="1"
-          label={m.scenery_width()}
-          bind:value={$form.widthMm}
-          error={$errors.widthMm?.[0]}
-          disabled={isSaving}
-        />
-        <FormInput
-          id="scenery-height"
-          type="number"
-          min="1"
-          label={m.scenery_height()}
-          bind:value={$form.heightMm}
-          error={$errors.heightMm?.[0]}
-          disabled={isSaving}
-        />
-      </div>
-      <ProductTextFields
-        bind:texts={$form.translations}
-        bind:language
-        errors={textErrors}
+    </div>
+    <div class="grid grid-cols-3 gap-4">
+      <FormInput
+        id="scenery-length"
+        type="number"
+        min="1"
+        label={m.scenery_length()}
+        bind:value={$form.lengthMm}
+        error={$errors.lengthMm?.[0]}
         disabled={isSaving}
       />
-    </form>
-  {/if}
+      <FormInput
+        id="scenery-width"
+        type="number"
+        min="1"
+        label={m.scenery_width()}
+        bind:value={$form.widthMm}
+        error={$errors.widthMm?.[0]}
+        disabled={isSaving}
+      />
+      <FormInput
+        id="scenery-height"
+        type="number"
+        min="1"
+        label={m.scenery_height()}
+        bind:value={$form.heightMm}
+        error={$errors.heightMm?.[0]}
+        disabled={isSaving}
+      />
+    </div>
+    <ProductTextFields
+      bind:texts={$form.translations}
+      bind:language
+      errors={textErrors}
+      disabled={isSaving}
+    />
+  </DrawerForm>
 
   {#snippet footer({ requestClose })}
     <DrawerFooter
       cancelLabel={m.common_cancel()}
       submitLabel={m.common_save()}
       onCancel={requestClose}
-      onSubmit={() => void handleSubmit()}
       submitting={isSaving}
       disabled={editor.isLoading || editor.hasFailed}
     />

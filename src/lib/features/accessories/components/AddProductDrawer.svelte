@@ -3,8 +3,8 @@
   import PackagePlus from '@lucide/svelte/icons/package-plus';
   import {
     DrawerFooter,
+    DrawerForm,
     DrawerHeader,
-    DrawerLoadError,
     DrawerShell,
     FormInput,
     FormSelect
@@ -14,8 +14,6 @@
   import { MAX_COUNT } from '#lib/schemas/common.ts';
   import { getErrorMessage, type SafeResult } from '#lib/shared/domain/index.ts';
   import type { SelectOption } from '#lib/types/select-option.ts';
-  import { focusFirstError } from '#lib/utils/first-error.ts';
-  import PurchaseLoadingState from './PurchaseLoadingState.svelte';
 
   interface Props {
     products: SelectOption[];
@@ -49,7 +47,6 @@
 
   let isSaving = $state(false);
   let error = $state<string | null>(null);
-  let formElement = $state<HTMLFormElement>();
 
   /** Chooses a product, such as one that was just created */
   export function choose(productId: string) {
@@ -62,16 +59,12 @@
     error = message;
   }
 
-  async function handleSubmit(event?: SubmitEvent) {
-    event?.preventDefault();
+  async function handleSubmit() {
     if (isSaving || isLoading || hasFailed) return;
     form.touch();
     error = null;
     const { productId, quantity } = form.values;
-    if (!form.isValid || quantity === null) {
-      void focusFirstError(formElement);
-      return;
-    }
+    if (!form.isValid || quantity === null) return;
     isSaving = true;
     const result = await onSave(productId, quantity);
     isSaving = false;
@@ -98,47 +91,38 @@
     />
   {/snippet}
 
-  {#if isLoading}
-    <PurchaseLoadingState />
-  {:else if hasFailed}
-    <DrawerLoadError {onRetry} />
-  {:else}
-    <form bind:this={formElement} class="space-y-5" novalidate onsubmit={handleSubmit}>
-      <!-- Lets Enter submit the form, as the footer is outside of it -->
-      <button type="submit" class="hidden" aria-hidden="true" tabindex="-1"></button>
-      <p class="max-w-prose text-sm text-muted-foreground">{m.accessories_add_product_hint()}</p>
-      <FormSelect
-        id="add-product-product"
-        label={m.scenery_product()}
-        options={products}
-        bind:value={form.values.productId}
-        placeholder={m.scenery_product_placeholder()}
-        error={form.errors.productId}
-        disabled={isSaving}
-        onQuickAdd={onCreateProduct}
-        quickAddLabel={m.scenery_product_create()}
-        isSearchable
-        required
-      />
-      <FormInput
-        id="add-product-quantity"
-        type="number"
-        min="1"
-        label={m.track_purchase_field_quantity()}
-        bind:value={form.values.quantity}
-        error={form.errors.quantity}
-        disabled={isSaving}
-        required
-      />
-    </form>
-  {/if}
+  <DrawerForm class="space-y-5" onSubmit={handleSubmit} {isLoading} {hasFailed} {onRetry}>
+    <p class="max-w-prose text-sm text-muted-foreground">{m.accessories_add_product_hint()}</p>
+    <FormSelect
+      id="add-product-product"
+      label={m.scenery_product()}
+      options={products}
+      bind:value={form.values.productId}
+      placeholder={m.scenery_product_placeholder()}
+      error={form.errors.productId}
+      disabled={isSaving}
+      onQuickAdd={onCreateProduct}
+      quickAddLabel={m.scenery_product_create()}
+      isSearchable
+      required
+    />
+    <FormInput
+      id="add-product-quantity"
+      type="number"
+      min="1"
+      label={m.track_purchase_field_quantity()}
+      bind:value={form.values.quantity}
+      error={form.errors.quantity}
+      disabled={isSaving}
+      required
+    />
+  </DrawerForm>
 
   {#snippet footer({ requestClose })}
     <DrawerFooter
       cancelLabel={m.common_cancel()}
       submitLabel={m.accessories_add_product()}
       onCancel={requestClose}
-      onSubmit={() => void handleSubmit()}
       submitting={isSaving}
       disabled={isLoading || hasFailed}
     />

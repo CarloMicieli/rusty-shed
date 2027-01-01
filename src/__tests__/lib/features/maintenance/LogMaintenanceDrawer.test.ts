@@ -156,7 +156,7 @@ describe('LogMaintenanceDrawer', () => {
 
     expect(document.querySelector('form')).toHaveAttribute('novalidate');
     expect(document.querySelector('input[type="date"]')).not.toBeInTheDocument();
-    expect(screen.getByLabelText('Date Performed')).toHaveTextContent(
+    expect(screen.getByLabelText('Date Performed *')).toHaveTextContent(
       regionalManager.formatDate(todayIsoDate())
     );
   });

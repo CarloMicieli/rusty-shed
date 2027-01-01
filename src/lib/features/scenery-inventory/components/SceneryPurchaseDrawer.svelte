@@ -10,6 +10,7 @@
   import { Button, DatePickerInput } from '#lib/components/index.ts';
   import {
     DrawerFooter,
+    DrawerForm,
     DrawerHeader,
     DrawerShell,
     FormInput,
@@ -17,13 +18,11 @@
     FormPrice,
     FormSelect
   } from '#lib/components/drawer/index.ts';
-  import { PurchaseLoadingState } from '#lib/features/accessories/index.ts';
   import { regionalManager } from '#lib/state/regional.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { sceneryPurchaseSchema } from '#lib/schemas/scenery-forms.ts';
   import type { SceneryPurchaseForm } from '#lib/schemas/scenery-forms.ts';
   import { getErrorMessage } from '#lib/shared/domain/index.ts';
-  import { focusFirstError } from '#lib/utils/first-error.ts';
   import { getSceneryInventoryContext } from '../SceneryInventoryState.svelte';
   import { sceneryOption } from '../utils/scenery-items';
   import { SceneryPurchaseOptions } from './SceneryFormStates.svelte';
@@ -49,8 +48,6 @@
 
   let isSaving = $state(false);
   let saveError = $state<string | null>(null);
-  const error = $derived(options.hasFailed ? m.scenery_error_load_form() : saveError);
-  let formElement = $state<HTMLFormElement>();
   let productOpen = $state(false);
   let editedProductId = $state<string | null>(null);
 
@@ -101,8 +98,7 @@
     }
   }
 
-  async function handleSubmit(event?: SubmitEvent) {
-    event?.preventDefault();
+  async function handleSubmit() {
     if (isSaving || options.isLoading || options.hasFailed) return;
     isSaving = true;
     saveError = null;
@@ -112,12 +108,7 @@
 
   async function save() {
     const { valid, data } = await validateForm({ update: true });
-    if (!valid) {
-      // A disabled field can't take the focus
-      isSaving = false;
-      void focusFirstError(formElement);
-      return;
-    }
+    if (!valid) return;
     if (data.quantity === null || data.price === null) return;
     const result = await scenery.savePurchase(purchase?.id ?? null, {
       inventoryId,
@@ -149,7 +140,7 @@
   size="xl"
   hasChanges={isTainted($tainted)}
   labelledby="scenery-purchase-title"
-  {error}
+  error={saveError}
 >
   {#snippet header({ requestClose })}
     <DrawerHeader
@@ -161,114 +152,106 @@
     />
   {/snippet}
 
-  {#if options.isLoading}
-    <PurchaseLoadingState />
-  {:else if !options.hasFailed}
-    <form bind:this={formElement} class="space-y-5" novalidate onsubmit={handleSubmit}>
-      <!-- Lets Enter submit the form, as the footer is outside of it -->
-      <button type="submit" class="hidden" aria-hidden="true" tabindex="-1"></button>
-      <div>
-        <FormSelect
-          id="scenery-purchase-product"
-          label={m.scenery_product()}
-          options={options.products.map(sceneryOption)}
-          bind:value={$form.sceneryId}
-          placeholder={m.scenery_product_placeholder()}
-          error={$errors.sceneryId?.[0]}
-          disabled={isSaving}
-          onQuickAdd={() => openProduct(null)}
-          quickAddLabel={m.scenery_product_create()}
-          isSearchable
-          required
-        />
-        {#if $form.sceneryId}
-          <Button
-            type="button"
-            variant="ghost"
-            class="mt-1 h-11 px-2 text-muted-foreground md:h-9"
-            disabled={isSaving}
-            onclick={() => openProduct($form.sceneryId)}
-          >
-            <Pencil size={14} aria-hidden="true" />
-            {m.scenery_product_edit()}
-          </Button>
-        {/if}
-      </div>
-      <div class="grid grid-cols-2 gap-4">
-        <FormInput
-          id="scenery-purchase-quantity"
-          type="number"
-          min="1"
-          label={m.track_purchase_field_quantity()}
-          bind:value={$form.quantity}
-          error={$errors.quantity?.[0]}
-          disabled={isSaving}
-          required
-        />
-        <div>
-          <FormPrice
-            id="scenery-purchase-price"
-            label={purchase
-              ? m.track_purchase_field_total_price()
-              : m.track_purchase_field_market_price()}
-            bind:value={$form.price}
-            symbol={regionalManager.getCurrencySymbol($form.currency)}
-            placeholder={m.placeholder_amount()}
-            error={$errors.price?.[0]}
-            disabled={isSaving}
-            required
-          />
-          {#if !purchase && ($form.quantity ?? 0) > 1 && $form.price}
-            <p class="mt-1 text-xs text-muted-foreground">
-              {m.track_purchase_total()}: {regionalManager.formatCurrencyWith(
-                total,
-                $form.currency
-              )}
-            </p>
-          {/if}
-        </div>
-      </div>
-      <FormCurrency
-        id="scenery-purchase-currency"
-        bind:value={$form.currency}
+  <DrawerForm
+    class="space-y-5"
+    onSubmit={handleSubmit}
+    isLoading={options.isLoading}
+    hasFailed={options.hasFailed}
+    onRetry={() => void options.load()}
+  >
+    <div>
+      <FormSelect
+        id="scenery-purchase-product"
+        label={m.scenery_product()}
+        options={options.products.map(sceneryOption)}
+        bind:value={$form.sceneryId}
+        placeholder={m.scenery_product_placeholder()}
+        error={$errors.sceneryId?.[0]}
         disabled={isSaving}
+        onQuickAdd={() => openProduct(null)}
+        quickAddLabel={m.scenery_product_create()}
+        isSearchable
+        required
       />
-      <SellerSelect
-        id="scenery-purchase-seller"
-        sellers={options.sellers}
-        bind:value={$form.sellerId}
-        disabled={isSaving}
-      />
-      <div class="space-y-1">
-        <label
-          for="scenery-purchase-date"
-          class="text-[10px] font-bold text-muted-foreground uppercase"
+      {#if $form.sceneryId}
+        <Button
+          type="button"
+          variant="ghost"
+          class="mt-1 h-11 px-2 text-muted-foreground md:h-9"
+          disabled={isSaving}
+          onclick={() => openProduct($form.sceneryId)}
         >
-          {m.track_purchase_field_transaction_date()} *
-        </label>
-        <DatePickerInput
-          id="scenery-purchase-date"
-          bind:value={$form.purchaseDate}
-          maxValue={today(getLocalTimeZone())}
+          <Pencil size={14} aria-hidden="true" />
+          {m.scenery_product_edit()}
+        </Button>
+      {/if}
+    </div>
+    <div class="grid grid-cols-2 gap-4">
+      <FormInput
+        id="scenery-purchase-quantity"
+        type="number"
+        min="1"
+        label={m.track_purchase_field_quantity()}
+        bind:value={$form.quantity}
+        error={$errors.quantity?.[0]}
+        disabled={isSaving}
+        required
+      />
+      <div>
+        <FormPrice
+          id="scenery-purchase-price"
+          label={purchase
+            ? m.track_purchase_field_total_price()
+            : m.track_purchase_field_market_price()}
+          bind:value={$form.price}
+          symbol={regionalManager.getCurrencySymbol($form.currency)}
+          placeholder={m.placeholder_amount()}
+          error={$errors.price?.[0]}
           disabled={isSaving}
-          aria-invalid={$errors.purchaseDate ? 'true' : undefined}
-          aria-describedby={$errors.purchaseDate ? 'scenery-purchase-date-error' : undefined}
+          required
         />
-        {#if $errors.purchaseDate}
-          <p id="scenery-purchase-date-error" class="text-xs text-destructive">
-            {$errors.purchaseDate[0]}
+        {#if !purchase && ($form.quantity ?? 0) > 1 && $form.price}
+          <p class="mt-1 text-xs text-muted-foreground">
+            {m.track_purchase_total()}: {regionalManager.formatCurrencyWith(total, $form.currency)}
           </p>
         {/if}
       </div>
-    </form>
-  {/if}
+    </div>
+    <FormCurrency id="scenery-purchase-currency" bind:value={$form.currency} disabled={isSaving} />
+    <SellerSelect
+      id="scenery-purchase-seller"
+      sellers={options.sellers}
+      bind:value={$form.sellerId}
+      disabled={isSaving}
+    />
+    <div class="space-y-1">
+      <label
+        for="scenery-purchase-date"
+        class="text-[10px] font-bold text-muted-foreground uppercase"
+      >
+        {m.track_purchase_field_transaction_date()} *
+      </label>
+      <DatePickerInput
+        id="scenery-purchase-date"
+        bind:value={$form.purchaseDate}
+        maxValue={today(getLocalTimeZone())}
+        disabled={isSaving}
+        aria-invalid={$errors.purchaseDate ? 'true' : undefined}
+        aria-describedby={$errors.purchaseDate ? 'scenery-purchase-date-error' : undefined}
+      />
+      {#if $errors.purchaseDate}
+        <p id="scenery-purchase-date-error" class="text-xs text-destructive">
+          {$errors.purchaseDate[0]}
+        </p>
+      {/if}
+    </div>
+  </DrawerForm>
 
   {#snippet footer({ requestClose })}
     <DrawerFooter
       cancelLabel={m.common_cancel()}
       submitLabel={purchase ? m.common_save() : m.track_purchase_submit()}
       onCancel={requestClose}
-      onSubmit={() => void handleSubmit()}
       submitting={isSaving}
       disabled={options.isLoading || options.hasFailed}
     />

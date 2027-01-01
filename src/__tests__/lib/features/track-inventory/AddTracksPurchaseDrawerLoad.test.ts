@@ -37,7 +37,9 @@ it('tells that the form could not be loaded, and loads it again only when asked'
   commands.getSellers.mockReset().mockResolvedValue([]);
   await fireEvent.click(screen.getByRole('button', { name: m.maintenance_error_retry() }));
 
-  expect(await screen.findByLabelText(m.track_purchase_field_quantity())).toBeInTheDocument();
+  expect(
+    await screen.findByLabelText(`${m.track_purchase_field_quantity()} *`)
+  ).toBeInTheDocument();
   expect(screen.queryByText(m.scenery_error_load_form())).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: m.track_purchase_submit() })).toBeEnabled();
 });

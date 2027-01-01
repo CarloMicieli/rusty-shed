@@ -7,6 +7,7 @@
   } from '#lib/bindings.ts';
   import {
     DrawerFooter,
+    DrawerForm,
     DrawerHeader,
     DrawerShell,
     EpochPicker,
@@ -143,17 +144,7 @@
     />
   {/snippet}
 
-  <form
-    class="space-y-6"
-    novalidate
-    onsubmit={(event) => {
-      event.preventDefault();
-      void handleSubmit();
-    }}
-  >
-    <!-- Lets Enter submit the form; the visible button is in the footer -->
-    <button type="submit" class="hidden" aria-hidden="true" tabindex="-1"></button>
-
+  <DrawerForm class="space-y-6" onSubmit={handleSubmit}>
     <FormInput
       id="formation-name"
       label={m.formations_form_name_label()}
@@ -215,14 +206,13 @@
         bind:value={form.values.destination}
       />
     </div>
-  </form>
+  </DrawerForm>
 
   {#snippet footer({ requestClose })}
     <DrawerFooter
       cancelLabel={m.common_cancel()}
       submitLabel={m.common_save()}
       onCancel={requestClose}
-      onSubmit={() => void handleSubmit()}
       submitting={isSubmitting}
     />
   {/snippet}

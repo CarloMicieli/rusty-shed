@@ -11,12 +11,11 @@
     DrawerShell,
     DrawerHeader,
     DrawerFooter,
-    DrawerLoadError
+    DrawerForm
   } from '#lib/components/drawer/index.ts';
   import ShoppingCart from '@lucide/svelte/icons/shopping-cart';
   import TrackProductDrawer from './TrackProductDrawer.svelte';
   import PurchaseFormFields from './PurchaseFormFields.svelte';
-  import { PurchaseLoadingState } from '#lib/features/accessories/index.ts';
   import { getLocalTimeZone, today } from '@internationalized/date';
   import { superForm } from 'sveltekit-superforms';
   import { zod4 as zod } from 'sveltekit-superforms/adapters';
@@ -42,7 +41,6 @@
   let showCreateProduct = $state(false);
   let isSubmitting = $state(false);
   let asyncError = $state<string | null>(null);
-  let formEl: HTMLFormElement | undefined = $state();
 
   /** When editing, the price field holds the total: it is what gets stored */
   function getInitialData(): TrackPurchaseFormData {
@@ -146,10 +144,6 @@
     }
     $form.selectedProductId = productId;
   }
-
-  function handleSubmit() {
-    formEl?.requestSubmit();
-  }
 </script>
 
 <DrawerShell
@@ -170,37 +164,34 @@
     />
   {/snippet}
 
-  {#if options.isLoading}
-    <PurchaseLoadingState />
-  {:else if options.hasFailed}
-    <DrawerLoadError onRetry={() => void options.load()} />
-  {:else}
-    <form bind:this={formEl} {@attach fromAction(enhance)} class="contents" novalidate>
-      <!-- Hidden submit button to enable Enter-to-submit keyboard navigability -->
-      <button type="submit" class="hidden" aria-hidden="true" tabindex="-1"></button>
-      <PurchaseFormFields
-        products={options.products}
-        sellers={options.sellers}
-        priceIsTotal={purchase !== null}
-        bind:selectedProductId={$form.selectedProductId}
-        bind:quantity={$form.quantity}
-        bind:priceAmount={$form.priceAmount}
-        bind:priceCurrency={$form.priceCurrency}
-        bind:selectedSellerId={$form.selectedSellerId}
-        bind:purchaseDate={$form.purchaseDate}
-        errors={$errors}
-        submitting={isSubmitting}
-        onCreateProduct={() => (showCreateProduct = true)}
-      />
-    </form>
-  {/if}
+  <DrawerForm
+    {@attach fromAction(enhance)}
+    class="contents"
+    isLoading={options.isLoading}
+    hasFailed={options.hasFailed}
+    onRetry={() => void options.load()}
+  >
+    <PurchaseFormFields
+      products={options.products}
+      sellers={options.sellers}
+      priceIsTotal={purchase !== null}
+      bind:selectedProductId={$form.selectedProductId}
+      bind:quantity={$form.quantity}
+      bind:priceAmount={$form.priceAmount}
+      bind:priceCurrency={$form.priceCurrency}
+      bind:selectedSellerId={$form.selectedSellerId}
+      bind:purchaseDate={$form.purchaseDate}
+      errors={$errors}
+      submitting={isSubmitting}
+      onCreateProduct={() => (showCreateProduct = true)}
+    />
+  </DrawerForm>
 
   {#snippet footer({ requestClose })}
     <DrawerFooter
       cancelLabel={m.track_purchase_cancel()}
       submitLabel={purchase ? m.common_save() : m.track_purchase_submit()}
       onCancel={requestClose}
-      onSubmit={handleSubmit}
       submitting={isSubmitting}
       disabled={options.isLoading || options.hasFailed}
     />

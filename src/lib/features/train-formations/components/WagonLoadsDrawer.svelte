@@ -5,6 +5,7 @@
   import type { ContainerSize, FormationElementView, SetWagonLoadsArgs } from '#lib/bindings.ts';
   import {
     DrawerFooter,
+    DrawerForm,
     DrawerHeader,
     DrawerShell,
     FormInput,
@@ -114,17 +115,7 @@
     />
   {/snippet}
 
-  <form
-    class="space-y-4"
-    novalidate
-    onsubmit={(event) => {
-      event.preventDefault();
-      void handleSubmit();
-    }}
-  >
-    <!-- Lets Enter submit the form; the visible button is in the footer -->
-    <button type="submit" class="hidden" aria-hidden="true" tabindex="-1"></button>
-
+  <DrawerForm class="space-y-4" onSubmit={handleSubmit}>
     <p class="text-sm text-muted-foreground">
       {form.values.loads.length > 0 ? m.formations_loads_hint() : m.formations_loads_none()}
     </p>
@@ -182,14 +173,13 @@
       <Plus size={16} aria-hidden="true" />
       {m.formations_loads_add()}
     </Button>
-  </form>
+  </DrawerForm>
 
   {#snippet footer({ requestClose })}
     <DrawerFooter
       cancelLabel={m.common_cancel()}
       submitLabel={m.common_save()}
       onCancel={requestClose}
-      onSubmit={() => void handleSubmit()}
       submitting={isSubmitting}
     />
   {/snippet}

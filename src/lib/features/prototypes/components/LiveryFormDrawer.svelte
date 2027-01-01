@@ -3,7 +3,12 @@
   import { untrack } from 'svelte';
   import Palette from '@lucide/svelte/icons/palette';
   import type { LiveryView } from '#lib/bindings.ts';
-  import { DrawerFooter, DrawerHeader, DrawerShell } from '#lib/components/drawer/index.ts';
+  import {
+    DrawerFooter,
+    DrawerForm,
+    DrawerHeader,
+    DrawerShell
+  } from '#lib/components/drawer/index.ts';
   import { createDrawerForm } from '#lib/components/drawer/createDrawerForm.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { getLocale } from '#lib/paraglide/runtime.js';
@@ -56,10 +61,7 @@
     })
   });
 
-  async function handleSubmit(event?: SubmitEvent) {
-    event?.preventDefault();
-    // It may be opened from another form
-    event?.stopPropagation();
+  async function handleSubmit() {
     if (isSaving) return;
     form.touch();
     if (!form.isValid) return;
@@ -102,9 +104,7 @@
       />
     {/snippet}
 
-    <form class="space-y-6" novalidate onsubmit={handleSubmit}>
-      <!-- Lets Enter submit the form, as the footer is outside of it -->
-      <button type="submit" class="hidden" aria-hidden="true" tabindex="-1"></button>
+    <DrawerForm class="space-y-6" onSubmit={handleSubmit}>
       <CompanySelect
         id="{fieldId}-company"
         bind:value={form.values.companyId}
@@ -122,14 +122,13 @@
         />
         <p class="text-xs text-muted-foreground">{m.prototypes_texts_hint()}</p>
       </div>
-    </form>
+    </DrawerForm>
 
     {#snippet footer({ requestClose })}
       <DrawerFooter
         cancelLabel={m.common_cancel()}
         submitLabel={m.common_save()}
         onCancel={requestClose}
-        onSubmit={() => void handleSubmit()}
         submitting={isSaving}
       />
     {/snippet}

@@ -17,27 +17,7 @@ vi.mock('#lib/features/prototypes/PrototypeLibrary.svelte.ts', async (importOrig
 vi.mock('#lib/bindings.ts', () => ({ commands }));
 vi.mock('#lib/toaster.ts', () => ({ toaster }));
 
-import { enhance } from '$app/forms';
 import RollingStockCreateDrawer from '#lib/features/catalog/components/RollingStockCreateDrawer.svelte';
-
-/** Hands submissions to superforms, as SvelteKit does; the shared mock ignores them */
-function handleSubmissions() {
-  vi.mocked(enhance).mockImplementation((form: HTMLFormElement, submit) => {
-    const handle = (event: SubmitEvent) => {
-      event.preventDefault();
-      void submit?.({
-        action: new URL('http://localhost/'),
-        formData: new FormData(form),
-        formElement: form,
-        controller: new AbortController(),
-        submitter: event.submitter,
-        cancel: () => {}
-      });
-    };
-    form.addEventListener('submit', handle);
-    return { destroy: vi.fn(() => form.removeEventListener('submit', handle)) };
-  });
-}
 
 const dummy = makePrototype({
   ...e656,
@@ -72,7 +52,6 @@ describe('RollingStockCreateDrawer', () => {
     cleanup();
     vi.clearAllMocks();
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    handleSubmissions();
     commands.getPrototypes.mockResolvedValue([e656, coach, dummy]);
     commands.getLiveries.mockResolvedValue([]);
     commands.getCouplerTypes.mockResolvedValue([
@@ -87,7 +66,11 @@ describe('RollingStockCreateDrawer', () => {
 
   it('needs a prototype, and saves what was left empty as unknown', async () => {
     const { onClose, onCreated, user } = renderDrawer();
-    expect(save()).toBeDisabled();
+    await user.click(save());
+    const prototype = screen.getByLabelText(/^Prototype/);
+    await waitFor(() => expect(prototype).toHaveAccessibleDescription('Choose a prototype'));
+    await waitFor(() => expect(prototype).toHaveFocus());
+    expect(commands.addRollingStockToModel).not.toHaveBeenCalled();
 
     await choosePrototype(user, /E\.656/);
     await user.type(screen.getByLabelText(/Road Number/i), 'E.656 001');

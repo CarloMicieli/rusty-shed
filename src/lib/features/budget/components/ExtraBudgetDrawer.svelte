@@ -2,6 +2,7 @@
   import Plus from '@lucide/svelte/icons/plus';
   import {
     DrawerFooter,
+    DrawerForm,
     DrawerHeader,
     DrawerShell,
     FormInput,
@@ -13,7 +14,6 @@
   import * as m from '#lib/paraglide/messages.js';
   import { getErrorMessage, type SafeResult } from '#lib/shared/domain/index.ts';
   import { toaster } from '#lib/toaster.ts';
-  import { focusFirstError } from '#lib/utils/first-error.ts';
   import { monthNames } from '../utils/budget-year';
 
   interface Props {
@@ -36,7 +36,6 @@
 
   let isSubmitting = $state(false);
   let error = $state<string | null>(null);
-  let formElement = $state<HTMLFormElement>();
 
   const form = createDrawerForm<
     { month: string; amount: number | null; reason: string },
@@ -63,10 +62,7 @@
     if (isSubmitting) return;
     form.touch();
     const { month, amount, reason } = form.values;
-    if (!form.isValid || amount === null) {
-      void focusFirstError(formElement);
-      return;
-    }
+    if (!form.isValid || amount === null) return;
     isSubmitting = true;
     error = null;
     const result = await onSave({
@@ -102,18 +98,7 @@
     />
   {/snippet}
 
-  <form
-    bind:this={formElement}
-    class="space-y-6"
-    novalidate
-    onsubmit={(event) => {
-      event.preventDefault();
-      void handleSubmit();
-    }}
-  >
-    <!-- Lets Enter submit the form; the visible button is in the footer -->
-    <button type="submit" class="hidden" aria-hidden="true" tabindex="-1"></button>
-
+  <DrawerForm class="space-y-6" onSubmit={handleSubmit}>
     <FormPrice
       id="extra-amount"
       label={m.budget_extra_amount_label()}
@@ -135,14 +120,13 @@
       bind:value={form.values.reason}
       error={form.errors.reason}
     />
-  </form>
+  </DrawerForm>
 
   {#snippet footer({ requestClose })}
     <DrawerFooter
       cancelLabel={m.common_cancel()}
       submitLabel={m.common_save()}
       onCancel={requestClose}
-      onSubmit={() => void handleSubmit()}
       submitting={isSubmitting}
     />
   {/snippet}

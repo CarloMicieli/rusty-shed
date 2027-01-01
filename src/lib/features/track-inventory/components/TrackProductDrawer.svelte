@@ -1,7 +1,12 @@
 <script lang="ts">
   import { type ManufacturerChoice } from '#lib/utils/favourite-options.ts';
   import * as m from '#lib/paraglide/messages.js';
-  import { DrawerFooter, DrawerHeader, DrawerShell } from '#lib/components/drawer/index.ts';
+  import {
+    DrawerFooter,
+    DrawerForm,
+    DrawerHeader,
+    DrawerShell
+  } from '#lib/components/drawer/index.ts';
   import Package from '@lucide/svelte/icons/package';
   import type { TrackProductView, UpdateTrackProductArgs } from '#lib/bindings.ts';
   import { createDrawerForm } from '#lib/components/drawer/createDrawerForm.svelte.ts';
@@ -17,7 +22,6 @@
     type TrackProductErrors,
     type TrackProductForm
   } from '../utils/track-product-form';
-  import { focusFirstError } from '#lib/utils/first-error.ts';
   import { localeState } from '#lib/state/locale.svelte.ts';
 
   interface TrackProductEdit {
@@ -44,7 +48,6 @@
     initial: () => (edit ? trackProductForm(edit.product) : emptyTrackProduct()),
     validate: trackProductErrors
   });
-  let formElement = $state<HTMLFormElement>();
   let error = $state<string | null>(null);
 
   function handleClose() {
@@ -70,15 +73,11 @@
     return result.ok ? { ok: true, data: product.track_id } : result;
   }
 
-  async function handleSubmit(e?: SubmitEvent) {
-    e?.preventDefault();
+  async function handleSubmit() {
     if (submitting) return;
     form.touch();
     error = null;
-    if (!form.isValid) {
-      void focusFirstError(formElement);
-      return;
-    }
+    if (!form.isValid) return;
     const result = await save();
     if (!result.ok) {
       const failure = edit ? m.track_product_update_failed() : m.track_product_toast_error();
@@ -107,9 +106,7 @@
     />
   {/snippet}
 
-  <form bind:this={formElement} novalidate onsubmit={handleSubmit} class="space-y-6">
-    <!-- Lets Enter submit the form, as the footer is outside of it -->
-    <button type="submit" class="hidden" aria-hidden="true" tabindex="-1"></button>
+  <DrawerForm onSubmit={handleSubmit} class="space-y-6">
     {#if edit}
       <p class="text-sm text-muted-foreground">{m.track_product_edit_hint()}</p>
     {/if}
@@ -126,14 +123,13 @@
       {submitting}
       {manufacturers}
     />
-  </form>
+  </DrawerForm>
 
   {#snippet footer({ requestClose })}
     <DrawerFooter
       cancelLabel={m.common_cancel()}
       submitLabel={edit ? m.common_save() : m.track_product_submit()}
       onCancel={requestClose}
-      onSubmit={() => void handleSubmit()}
       {submitting}
     />
   {/snippet}

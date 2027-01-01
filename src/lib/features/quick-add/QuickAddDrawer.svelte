@@ -3,6 +3,7 @@
   import Plus from '@lucide/svelte/icons/plus';
   import {
     DrawerFooter,
+    DrawerForm,
     DrawerHeader,
     DrawerShell,
     FormInput,
@@ -14,7 +15,6 @@
   import { quickAddFormSchema } from '#lib/schemas/quick-add-form.ts';
   import type { NormalizedError, SafeResult } from '#lib/shared/domain/index.ts';
   import { countryOptions, isCountryCode } from '#lib/utils/countries.ts';
-  import { focusFirstError } from '#lib/utils/first-error.ts';
   import { isNameRefused, quickAddFailureMessage } from './failure-message';
   import { QuickAddState } from './QuickAddState.svelte';
   import type { QuickAddEntity, QuickAddTarget, QuickAddValues } from './types';
@@ -59,7 +59,6 @@
   /** What the backend refused, until the next attempt */
   let refused = $state.raw<FieldErrors>({});
   let saveError = $state<string | null>(null);
-  let formElement = $state<HTMLFormElement>();
 
   const entityLabel = $derived.by(() => {
     switch (target) {
@@ -118,19 +117,14 @@
     } else {
       saveError = quickAddFailureMessage(error, entityLabel);
     }
-    void focusFirstError(formElement);
   }
 
-  async function handleSubmit(event?: SubmitEvent) {
-    event?.preventDefault();
+  async function handleSubmit() {
     if (quickAdd.isSaving) return;
     refused = {};
     saveError = null;
     form.touch();
-    if (!form.isValid || isDuplicate) {
-      void focusFirstError(formElement);
-      return;
-    }
+    if (!form.isValid || isDuplicate) return;
     const result = await quickAdd.save(target, $state.snapshot(form.values), onSubmit);
     if (result.ok) onSuccess(result.data);
     else showFailure(result.error);
@@ -155,9 +149,7 @@
     />
   {/snippet}
 
-  <form bind:this={formElement} class="space-y-5" novalidate onsubmit={handleSubmit}>
-    <!-- Lets Enter submit the form, as the footer is outside of it -->
-    <button type="submit" class="hidden" aria-hidden="true" tabindex="-1"></button>
+  <DrawerForm class="space-y-5" onSubmit={handleSubmit}>
     <FormInput
       id="quick-add-name"
       label={m.quick_add_field_name()}
@@ -187,14 +179,13 @@
       disabled={quickAdd.isSaving}
       isSearchable
     />
-  </form>
+  </DrawerForm>
 
   {#snippet footer({ requestClose })}
     <DrawerFooter
       cancelLabel={m.common_cancel()}
       submitLabel={submitLabel ?? m.common_save()}
       onCancel={requestClose}
-      onSubmit={() => void handleSubmit()}
       submitting={quickAdd.isSaving}
     />
   {/snippet}

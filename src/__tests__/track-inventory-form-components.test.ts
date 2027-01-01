@@ -120,7 +120,7 @@ describe('PurchaseFormFields', () => {
       }
     });
 
-    expect(screen.getByText('track_purchase_field_quantity')).toBeInTheDocument();
+    expect(screen.getByText(/track_purchase_field_quantity/)).toBeInTheDocument();
     expect(screen.getByText(/track_purchase_field_market_price/)).toBeInTheDocument();
     expect(screen.getByText('track_purchase_field_seller')).toBeInTheDocument();
   });

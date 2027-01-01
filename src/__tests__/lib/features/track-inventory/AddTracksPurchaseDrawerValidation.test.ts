@@ -20,7 +20,7 @@ vi.mock('#lib/features/track-inventory/TrackInventoryState.svelte.ts', () => ({
 import AddTracksPurchaseDrawer from '#lib/features/track-inventory/components/AddTracksPurchaseDrawer.svelte';
 import { makeTrackPurchase } from './fixtures';
 
-const quantity = () => screen.findByLabelText(m.track_purchase_field_quantity());
+const quantity = () => screen.findByLabelText(`${m.track_purchase_field_quantity()} *`);
 
 describe('AddTracksPurchaseDrawer validation', () => {
   beforeEach(() => {

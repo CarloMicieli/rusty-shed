@@ -4,17 +4,16 @@
   import { toaster } from '#lib/toaster.ts';
   import type { RailwayModelId, RollingStockId, RollingStockView } from '#lib/bindings.ts';
   import { getPrototypeLibrary } from '#lib/features/prototypes/index.ts';
-  import { focusFirstError } from '#lib/utils/first-error.ts';
   import { flagToBoolean } from '../utils/feature-flag';
   import { RollingStockForm, type VehicleChanges } from '../RollingStockForm.svelte';
   import type { SpecsSection } from '../specs-sections';
   import RollingStockPrototypeSection from './RollingStockPrototypeSection.svelte';
   import RollingStockTechnicalFields from './RollingStockTechnicalFields.svelte';
   import {
-    DrawerShell,
-    DrawerHeader,
     DrawerFooter,
-    DrawerLoadError
+    DrawerForm,
+    DrawerHeader,
+    DrawerShell
   } from '#lib/components/drawer/index.ts';
   import { superForm } from 'sveltekit-superforms';
   import { zod4 as zod } from 'sveltekit-superforms/adapters';
@@ -91,7 +90,6 @@
       dataType: 'json',
       validators: zod(rollingStockSpecsSchema)
     });
-  let fieldsElement = $state<HTMLElement>();
   let originalForm = $state<RollingStockSpecsFormData>({ ...emptyForm });
   let isLoading = $state(false);
   let loadFailed = $state(false);
@@ -258,7 +256,6 @@
     const { valid } = await validateForm({ update: true });
     if (!valid) {
       isSaving = false;
-      void focusFirstError(fieldsElement);
       return;
     }
     const result = await vehicleForm.save(railwayModelId, rollingStockId, changes());
@@ -329,69 +326,66 @@
     />
   {/snippet}
 
-  {#if isLoading}
-    <div class="flex h-32 items-center justify-center">
-      <div
-        class="h-6 w-6 animate-spin rounded-full border-2 border-amber-400 border-t-transparent"
-      ></div>
-    </div>
-  {:else if loadFailed}
-    <DrawerLoadError message={m.specs_drawer_error_load()} onRetry={() => void loadData()} />
-  {:else}
-    <div bind:this={fieldsElement} class="space-y-3">
-      <RollingStockPrototypeSection
-        bind:prototypeId={$form.prototypeId}
-        bind:liveryId={$form.liveryId}
-        bind:type={$form.type}
-        bind:serviceLevel={$form.serviceLevel}
-        bind:friendlyName={$form.friendlyName}
-        bind:roadNumber={$form.roadNumber}
-        bind:depot={$form.depot}
-        onPrototypeSelect={() => (expandTechnical = true)}
-        disabled={isSaving}
-      />
+  <DrawerForm
+    class="space-y-3"
+    onSubmit={handleSave}
+    {isLoading}
+    hasFailed={loadFailed}
+    failureMessage={m.specs_drawer_error_load()}
+    onRetry={() => void loadData()}
+  >
+    <RollingStockPrototypeSection
+      bind:prototypeId={$form.prototypeId}
+      prototypeError={$errors.prototypeId?.[0]}
+      bind:liveryId={$form.liveryId}
+      bind:type={$form.type}
+      bind:serviceLevel={$form.serviceLevel}
+      bind:friendlyName={$form.friendlyName}
+      bind:roadNumber={$form.roadNumber}
+      bind:depot={$form.depot}
+      onPrototypeSelect={() => (expandTechnical = true)}
+      disabled={isSaving}
+    />
 
-      <RollingStockTechnicalFields
-        bind:flywheelFitted={$form.flywheelFitted}
-        bind:sprungBuffers={$form.sprungBuffers}
-        bind:bodyShell={$form.bodyShell}
-        bind:chassis={$form.chassis}
-        bind:interiorLights={$form.interiorLights}
-        bind:lights={$form.lights}
-        bind:dccInterface={$form.dccInterface}
-        bind:control={$form.control}
-        bind:couplingSocket={$form.couplingSocket}
-        bind:closeCouplers={$form.closeCouplers}
-        bind:digitalShunting={$form.digitalShunting}
-        bind:isDummy={$form.isDummy}
-        bind:lengthMm={$form.lengthMm}
-        lengthErrors={$errors.lengthMm}
-        bind:minimumRadius={$form.minimumRadius}
-        radiusErrors={$errors.minimumRadius}
-        {category}
-        {bodyShellOptions}
-        {chassisOptions}
-        {controlOptions}
-        {dccInterfaceOptions}
-        {couplingSockeOptions}
-        bind:selectedCouplerTypeId={$form.selectedCouplerTypeId}
-        {showCouplerType}
-        {filteredCouplers}
-        {expandTechnical}
-        {section}
-      />
-    </div>
-  {/if}
+    <RollingStockTechnicalFields
+      bind:flywheelFitted={$form.flywheelFitted}
+      bind:sprungBuffers={$form.sprungBuffers}
+      bind:bodyShell={$form.bodyShell}
+      bind:chassis={$form.chassis}
+      bind:interiorLights={$form.interiorLights}
+      bind:lights={$form.lights}
+      bind:dccInterface={$form.dccInterface}
+      bind:control={$form.control}
+      bind:couplingSocket={$form.couplingSocket}
+      bind:closeCouplers={$form.closeCouplers}
+      bind:digitalShunting={$form.digitalShunting}
+      bind:isDummy={$form.isDummy}
+      bind:lengthMm={$form.lengthMm}
+      lengthErrors={$errors.lengthMm}
+      bind:minimumRadius={$form.minimumRadius}
+      radiusErrors={$errors.minimumRadius}
+      {category}
+      {bodyShellOptions}
+      {chassisOptions}
+      {controlOptions}
+      {dccInterfaceOptions}
+      {couplingSockeOptions}
+      bind:selectedCouplerTypeId={$form.selectedCouplerTypeId}
+      {showCouplerType}
+      {filteredCouplers}
+      {expandTechnical}
+      {section}
+    />
+  </DrawerForm>
 
   {#snippet footer({ requestClose })}
     <DrawerFooter
       cancelLabel={m.specs_drawer_cancel()}
       submitLabel={m.specs_drawer_save()}
       onCancel={requestClose}
-      onSubmit={handleSave}
       submitting={isSaving}
       {isLoading}
-      disabled={!$form.prototypeId || loadedVehicleId !== rollingStockId}
+      disabled={loadedVehicleId !== rollingStockId}
     />
   {/snippet}
 </DrawerShell>

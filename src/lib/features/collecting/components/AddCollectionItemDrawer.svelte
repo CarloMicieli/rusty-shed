@@ -12,7 +12,7 @@
     DrawerShell,
     DrawerHeader,
     DrawerFooter,
-    DrawerLoadError
+    DrawerForm
   } from '#lib/components/drawer/index.ts';
   import { settingsState } from '#lib/state/settings.svelte.ts';
   import { getCollectionContext } from '#lib/features/collecting/CollectionState.svelte.ts';
@@ -61,10 +61,10 @@
 
   // UI state
   let isSubmitting = $state(false);
+  let saveError = $state<string | null>(null);
   let isLoadingData = $state(false);
   let showPurchaseSection = $state(false);
   let isRollingStockExpanded = $state(false);
-  let formEl: HTMLFormElement | undefined = $state();
   let quickAddTarget = $state<'manufacturer' | 'seller' | null>(null);
 
   function createDefaultPurchaseState(): PurchaseFormState {
@@ -117,10 +117,11 @@
         if (fd.valid) {
           const args = toAddRailwayModelArgs($form);
           isSubmitting = true;
+          saveError = null;
           const result = await collectionState.addRailwayModel(args);
           isSubmitting = false;
           if (!result.ok) {
-            toaster.error(getErrorMessage(result.error), { duration: 5000 });
+            saveError = getErrorMessage(result.error);
             // Keep what was entered, so that it can be submitted again
             cancel();
             return;
@@ -154,6 +155,7 @@
 
   function handleOpen() {
     reset({ data: createDefaultFormState() });
+    saveError = null;
     showPurchaseSection = false;
     isRollingStockExpanded = false;
     void loadOptions();
@@ -257,10 +259,6 @@
     }))
   });
 
-  function handleSubmit() {
-    formEl?.requestSubmit();
-  }
-
   function handleQuickAddSuccess(entity: QuickAddEntity) {
     if (quickAddTarget === 'seller') {
       const created = entity as Seller;
@@ -290,7 +288,7 @@
   }
 </script>
 
-<DrawerShell {open} {onClose} size="xl" {hasChanges} labelledby="drawer-title">
+<DrawerShell {open} {onClose} size="xl" {hasChanges} labelledby="drawer-title" error={saveError}>
   {#snippet header({ requestClose })}
     <DrawerHeader
       id="drawer-title"
@@ -301,40 +299,38 @@
     />
   {/snippet}
 
-  {#if options.hasFailed}
-    <DrawerLoadError onRetry={() => void loadOptions()} />
-  {:else}
-    <form bind:this={formEl} {@attach fromAction(enhance)} class="space-y-6">
-      <!-- Hidden submit button to enable Enter-to-submit keyboard navigability -->
-      <button type="submit" class="hidden" aria-hidden="true" tabindex="-1"></button>
-      <ModelSearchSection
-        bind:form={$form}
-        manufacturers={options.manufacturers}
-        sellers={options.sellers}
-        bind:showPurchaseSection
-        bind:isRollingStockExpanded
-        validationErrors={mappedErrors}
-        isLoading={isLoadingData}
-        onCatalogueModelFound={handleCatalogueModelFound}
-        onAddRollingStock={handleAddRollingStock}
-        onRemoveRollingStock={handleRemoveRollingStock}
-        onTogglePurchaseSection={() => (showPurchaseSection = !showPurchaseSection)}
-        onQuickAddManufacturer={() => {
-          if (!quickAddTarget) quickAddTarget = 'manufacturer';
-        }}
-        onQuickAddSeller={() => {
-          if (!quickAddTarget) quickAddTarget = 'seller';
-        }}
-      />
-    </form>
-  {/if}
+  <DrawerForm
+    {@attach fromAction(enhance)}
+    class="space-y-6"
+    hasFailed={options.hasFailed}
+    onRetry={() => void loadOptions()}
+  >
+    <ModelSearchSection
+      bind:form={$form}
+      manufacturers={options.manufacturers}
+      sellers={options.sellers}
+      bind:showPurchaseSection
+      bind:isRollingStockExpanded
+      validationErrors={mappedErrors}
+      isLoading={isLoadingData}
+      onCatalogueModelFound={handleCatalogueModelFound}
+      onAddRollingStock={handleAddRollingStock}
+      onRemoveRollingStock={handleRemoveRollingStock}
+      onTogglePurchaseSection={() => (showPurchaseSection = !showPurchaseSection)}
+      onQuickAddManufacturer={() => {
+        if (!quickAddTarget) quickAddTarget = 'manufacturer';
+      }}
+      onQuickAddSeller={() => {
+        if (!quickAddTarget) quickAddTarget = 'seller';
+      }}
+    />
+  </DrawerForm>
 
   {#snippet footer({ requestClose })}
     <DrawerFooter
       cancelLabel={m.add_model_cancel()}
       submitLabel={isSubmitting ? m.add_model_submitting() : m.add_model_submit()}
       onCancel={requestClose}
-      onSubmit={handleSubmit}
       submitting={isSubmitting}
       isLoading={isLoadingData}
       disabled={options.hasFailed}

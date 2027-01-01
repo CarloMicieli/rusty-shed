@@ -78,7 +78,7 @@
       for="track-product-select"
       class="ml-1 text-[10px] font-bold tracking-[0.2em] text-muted-foreground uppercase"
     >
-      {m.track_purchase_field_product()}
+      {m.track_purchase_field_product()} *
     </label>
     <div class="flex gap-2">
       <div class="flex-1">
@@ -115,7 +115,7 @@
         for="purchase-quantity"
         class="ml-1 text-[10px] font-bold tracking-[0.2em] text-muted-foreground uppercase"
       >
-        {m.track_purchase_field_quantity()}
+        {m.track_purchase_field_quantity()} *
       </label>
       <div class="relative">
         <Input
@@ -177,7 +177,7 @@
       for="purchase-date"
       class="ml-1 text-[10px] font-bold tracking-[0.2em] text-muted-foreground uppercase"
     >
-      {m.track_purchase_field_transaction_date()}
+      {m.track_purchase_field_transaction_date()} *
     </label>
     <DatePickerInput
       id="purchase-date"

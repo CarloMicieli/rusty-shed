@@ -70,7 +70,6 @@ describe('SharedClassDrawer', () => {
   it('gives every vehicle the class, and keeps what still fits it', async () => {
     const { onClose, onModelUpdated, user } = await renderDrawer();
     expect(picker()).toHaveTextContent('E.646');
-    expect(save()).toBeDisabled();
 
     await choose(user, /E\.656/);
     await user.click(save());
@@ -108,9 +107,24 @@ describe('SharedClassDrawer', () => {
     ]);
   });
 
-  it('shows no class when the vehicles do not share one', async () => {
-    await renderDrawer([vehicle('unit-1', e646), vehicle('unit-2', e656)]);
+  it('asks for a class when the vehicles do not share one', async () => {
+    const { onClose, user } = await renderDrawer([
+      vehicle('unit-1', e646),
+      vehicle('unit-2', e656)
+    ]);
     expect(picker()).toHaveTextContent('Choose a prototype');
+
+    await user.click(save());
+    expect(picker()).toHaveAccessibleDescription('Choose a prototype');
+    await waitFor(() => expect(picker()).toHaveFocus());
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('saves nothing when the class is still the same', async () => {
+    const { onClose, user } = await renderDrawer();
+    await user.click(save());
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    expect(changes()).toEqual([]);
   });
 
   it('stays open with the choice when saving fails, so that it can be repeated', async () => {

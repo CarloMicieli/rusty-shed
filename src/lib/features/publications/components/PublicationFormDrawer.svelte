@@ -6,6 +6,7 @@
   import { Button, Textarea } from '#lib/components/index.ts';
   import {
     DrawerFooter,
+    DrawerForm,
     DrawerHeader,
     DrawerShell,
     FormInput,
@@ -29,7 +30,6 @@
   import { toaster } from '#lib/toaster.ts';
   import { localeState } from '#lib/state/locale.svelte.ts';
   import { currencyOptions } from '#lib/utils/enum-options.ts';
-  import { focusFirstError } from '#lib/utils/first-error.ts';
   import { getPublicationsContext } from '../PublicationsState.svelte';
   import { languageOptions } from '../utils/publications';
   import type { CoverFile } from '../services/PublicationsService';
@@ -57,7 +57,6 @@
 
   let isSaving = $state(false);
   let error = $state<string | null>(null);
-  let formElement = $state<HTMLFormElement>();
   /** Whether the name of the magazine is typed instead of chosen */
   let isNewSeries = $state(false);
   let cover = $state.raw<CoverFile | null>(null);
@@ -138,17 +137,13 @@
     return result.ok ? { ok: true as const, data: { id, isComplete: true } } : result;
   }
 
-  async function handleSubmit(event?: SubmitEvent) {
-    event?.preventDefault();
+  async function handleSubmit() {
     if (isSaving) return;
     isSaving = true;
     error = null;
     try {
       const result = await validateForm({ update: true });
-      if (!result.valid) {
-        void focusFirstError(formElement);
-        return;
-      }
+      if (!result.valid) return;
       const args = toPublicationArgs(result.data);
       const saved = publication
         ? await update(publication.id, args)
@@ -191,10 +186,7 @@
     />
   {/snippet}
 
-  <form bind:this={formElement} class="space-y-6" novalidate onsubmit={handleSubmit}>
-    <!-- Lets Enter submit the form, as the footer is outside of it -->
-    <button type="submit" class="hidden" aria-hidden="true" tabindex="-1"></button>
-
+  <DrawerForm class="space-y-6" onSubmit={handleSubmit}>
     {#if !publication}
       <div class="flex flex-wrap gap-2" role="group" aria-label={m.publications_type()}>
         {#each types as { value, label } (value)}
@@ -439,14 +431,13 @@
         {/if}
       </div>
     {/if}
-  </form>
+  </DrawerForm>
 
   {#snippet footer({ requestClose })}
     <DrawerFooter
       cancelLabel={m.common_cancel()}
       submitLabel={m.common_save()}
       onCancel={requestClose}
-      onSubmit={() => void handleSubmit()}
       submitting={isSaving}
     />
   {/snippet}

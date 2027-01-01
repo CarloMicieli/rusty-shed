@@ -1125,6 +1125,14 @@ This matches the app’s current drawer behavior, where a form retains a `hasCha
 - If a form is invalid and user tries to submit, the first error should be surfaced without losing the user’s typed values.
 - A closing action should not silently discard an invalid draft if the user has active or submitted changes.
 
+**In drawers**, put the fields in a `DrawerForm` inside of the `DrawerShell`. It keeps these rules in one place:
+
+- The button of the `DrawerFooter` submits it, and so does Enter.
+- After a save that didn't pass, the first field with `aria-invalid` gets the focus.
+- `isLoading` and `hasFailed` take the place of the form, the second with **Retry**.
+
+**Save** stays enabled, and tells what is missing. It is only disabled while the form loads or saves. Required fields have a `*`. The reason of a failed save goes to the `error` of the `DrawerShell`, not to a notification.
+
 **Example validation rules:**
 
 - required fields must block save until completed

@@ -15,12 +15,11 @@
     DrawerShell,
     DrawerHeader,
     DrawerFooter,
-    DrawerLoadError,
+    DrawerForm,
     FormInput,
     FormSelect
   } from '#lib/components/drawer/index.ts';
   import { todayIsoDate } from '#lib/utils/local-date.ts';
-  import { focusFirstError } from '#lib/utils/first-error.ts';
   import { Button, DatePickerInput } from '#lib/components/index.ts';
   import SearchableSelect from '#lib/components/SearchableSelect.svelte';
   import {
@@ -57,7 +56,6 @@
   let isSubmitting = $state(false);
   const serviceForm = new LogMaintenanceForm();
   let error = $state<string | null>(null);
-  let formEl: HTMLFormElement | undefined = $state();
 
   const validators = zod(maintenanceSchema);
   const { form, errors, tainted, reset, isTainted, validateForm } = superForm(
@@ -141,18 +139,14 @@
     if ($form.selectedLocoId) error = null;
   });
 
-  async function handleSubmit(event?: SubmitEvent) {
-    event?.preventDefault();
+  async function handleSubmit() {
     if (isSubmitting || missingPieces > 0) return;
     isSubmitting = true;
     error = null;
     try {
       const { valid } = await validateForm({ update: true });
       const { selectedLocoId, sparePieces } = $form;
-      if (!valid || !selectedLocoId) {
-        void focusFirstError(formEl);
-        return;
-      }
+      if (!valid || !selectedLocoId) return;
       const trimmedCondition = !hasMaintenanceCard ? $form.initialCondition.trim() : '';
       let notesText = $form.notes.trim();
       if (trimmedCondition) {
@@ -215,20 +209,20 @@
       <p class="font-medium text-foreground">{m.maintenance_create_card_no_vehicles()}</p>
       <p class="text-muted-foreground">{m.log_maintenance_no_vehicles_hint()}</p>
     </div>
-  {:else if serviceForm.hasFailed}
-    <DrawerLoadError onRetry={() => void serviceForm.loadVehicles(initialLocoId)} />
   {:else}
-    <form bind:this={formEl} onsubmit={handleSubmit} class="space-y-5" novalidate>
-      <!-- Hidden submit button to enable Enter-to-submit keyboard navigability -->
-      <button type="submit" class="hidden" aria-hidden="true" tabindex="-1"></button>
-
+    <DrawerForm
+      class="space-y-5"
+      onSubmit={handleSubmit}
+      hasFailed={serviceForm.hasFailed}
+      onRetry={() => void serviceForm.loadVehicles(initialLocoId)}
+    >
       <!-- Subject-First Selector: single searchable combobox -->
       <div class="space-y-2">
         <label
           for="loco-select"
           class="text-[10px] font-bold tracking-[0.2em] text-muted-foreground uppercase"
         >
-          {m.log_maintenance_select_loco_label()}
+          {m.log_maintenance_select_loco_label()} *
         </label>
         {#if serviceForm.isLoading}
           <div class="flex h-12 items-center px-4 text-sm text-muted-foreground">
@@ -314,7 +308,7 @@
               for="date-performed"
               class="text-[10px] font-bold tracking-[0.2em] text-muted-foreground uppercase"
             >
-              {m.maintenance_add_event_date_label()}
+              {m.maintenance_add_event_date_label()} *
             </label>
             <DatePickerInput
               id="date-performed"
@@ -459,7 +453,7 @@
           </div>
         </div>
       {/if}
-    </form>
+    </DrawerForm>
   {/if}
 
   {#snippet footer({ requestClose })}
@@ -475,7 +469,6 @@
         cancelLabel={m.maintenance_add_event_cancel()}
         submitLabel={m.log_maintenance_log_button()}
         onCancel={requestClose}
-        onSubmit={() => void handleSubmit()}
         submitting={isSubmitting}
         disabled={serviceForm.hasFailed || missingPieces > 0}
       />

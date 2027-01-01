@@ -62,7 +62,7 @@ const clearingOf = (id: string, decoderId: string | null) => [
 ];
 
 const typeAddress = (value: string) =>
-  fireEvent.input(screen.getByLabelText('DCC Address'), { target: { value } });
+  fireEvent.input(screen.getByLabelText(/^DCC Address( \*)?$/), { target: { value } });
 const save = () => fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
 describe('routes/dcc-management/+page.svelte', () => {
@@ -247,8 +247,8 @@ describe('routes/dcc-management/+page.svelte', () => {
   it('installs a decoder in a vehicle chosen in the drawer', async () => {
     await renderPage();
     await fireEvent.click(screen.getByRole('button', { name: 'Install decoder' }));
-    await choose('Vehicle', /E.656 400/);
-    await choose('Decoder', /ESU 59020/);
+    await choose('Vehicle *', /E.656 400/);
+    await choose('Decoder *', /ESU 59020/);
     await typeAddress('77');
     await save();
 
@@ -271,8 +271,8 @@ describe('routes/dcc-management/+page.svelte', () => {
   it('only offers decoders that fit the socket and drive a vehicle', async () => {
     await renderPage();
     await fireEvent.click(screen.getByRole('button', { name: 'Install decoder: E.656 300' }));
-    await waitFor(() => expect(screen.getByLabelText('Decoder')).toBeEnabled());
-    await fireEvent.click(screen.getByLabelText('Decoder'));
+    await waitFor(() => expect(screen.getByLabelText(/^Decoder( \*)?$/)).toBeEnabled());
+    await fireEvent.click(screen.getByLabelText(/^Decoder( \*)?$/));
     expect(await screen.findByRole('button', { name: /ESU 59020/ })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /ESU 59029/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /ESU 59110/ })).not.toBeInTheDocument();
@@ -281,7 +281,7 @@ describe('routes/dcc-management/+page.svelte', () => {
   it('asks for what is missing and checks the range of the address', async () => {
     await renderPage();
     await fireEvent.click(screen.getByRole('button', { name: 'Install decoder' }));
-    await waitFor(() => expect(screen.getByLabelText('Decoder')).toBeEnabled());
+    await waitFor(() => expect(screen.getByLabelText(/^Decoder( \*)?$/)).toBeEnabled());
     await typeAddress('10000');
     await save();
     expect(screen.getByText('Please select a rolling stock')).toBeInTheDocument();
@@ -304,8 +304,8 @@ describe('routes/dcc-management/+page.svelte', () => {
     await renderPage();
     await fireEvent.click(screen.getByRole('button', { name: 'Set address: E.656 200' }));
     expect(screen.getByRole('heading', { name: 'Set address' })).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByLabelText('Decoder')).toBeEnabled());
-    expect(screen.getByLabelText('Decoder')).toHaveTextContent('Not known');
+    await waitFor(() => expect(screen.getByLabelText(/^Decoder( \*)?$/)).toBeEnabled());
+    expect(screen.getByLabelText(/^Decoder( \*)?$/)).toHaveTextContent('Not known');
     await typeAddress('77');
     await save();
 
@@ -374,8 +374,8 @@ describe('routes/dcc-management/+page.svelte', () => {
   it('removes an address by emptying its field', async () => {
     await renderPage();
     await fireEvent.click(screen.getByRole('button', { name: /^Edit address or decoder: 44/ }));
-    await waitFor(() => expect(screen.getByLabelText('Decoder')).toBeEnabled());
-    expect(screen.getByLabelText('DCC Address')).toHaveAccessibleDescription(
+    await waitFor(() => expect(screen.getByLabelText(/^Decoder( \*)?$/)).toBeEnabled());
+    expect(screen.getByLabelText(/^DCC Address( \*)?$/)).toHaveAccessibleDescription(
       'Leave it empty to remove the address.'
     );
     await typeAddress('');
@@ -390,7 +390,9 @@ describe('routes/dcc-management/+page.svelte', () => {
     await renderPage();
     await fireEvent.click(screen.getByRole('button', { name: 'Set address: E.444 001' }));
     expect(screen.getByRole('heading', { name: 'Set address' })).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByLabelText('Decoder')).toHaveTextContent('ESU 58410'));
+    await waitFor(() =>
+      expect(screen.getByLabelText(/^Decoder( \*)?$/)).toHaveTextContent('ESU 58410')
+    );
 
     await save();
     expect(screen.getByText('Address must be between 1 and 9999')).toBeInTheDocument();
@@ -418,8 +420,10 @@ describe('routes/dcc-management/+page.svelte', () => {
   it('sends the address with the decoder it has', async () => {
     await renderPage();
     await fireEvent.click(screen.getByRole('button', { name: /^Edit address or decoder: 44/ }));
-    expect(screen.getByLabelText('DCC Address')).toHaveValue(44);
-    await waitFor(() => expect(screen.getByLabelText('Decoder')).toHaveTextContent('ESU 58410'));
+    expect(screen.getByLabelText(/^DCC Address( \*)?$/)).toHaveValue(44);
+    await waitFor(() =>
+      expect(screen.getByLabelText(/^Decoder( \*)?$/)).toHaveTextContent('ESU 58410')
+    );
 
     await typeAddress('45');
     await save();
@@ -441,7 +445,7 @@ describe('routes/dcc-management/+page.svelte', () => {
   it('replaces the decoder', async () => {
     await renderPage();
     await fireEvent.click(screen.getByRole('button', { name: /^Edit address or decoder: 44/ }));
-    await choose('Decoder', /ESU 59020/);
+    await choose('Decoder *', /ESU 59020/);
     await save();
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(changes()).toEqual([
@@ -462,7 +466,7 @@ describe('routes/dcc-management/+page.svelte', () => {
     await renderPage();
     fail('update_digital_rolling_stock', 'locked');
     await fireEvent.click(screen.getByRole('button', { name: /^Edit address or decoder: 44/ }));
-    await waitFor(() => expect(screen.getByLabelText('Decoder')).toBeEnabled());
+    await waitFor(() => expect(screen.getByLabelText(/^Decoder( \*)?$/)).toBeEnabled());
     await typeAddress('45');
     await save();
     expect(await screen.findByText('An unexpected error occurred.')).toBeInTheDocument();
@@ -533,8 +537,8 @@ describe('routes/dcc-management/+page.svelte', () => {
       answers.get_installable_rolling_stocks = [makeInstallable('300', { dcc_interface: null })];
       await renderPage();
       await fireEvent.click(screen.getByRole('button', { name: 'Install decoder: E.656 300' }));
-      await waitFor(() => expect(screen.getByLabelText('Decoder')).toBeEnabled());
-      await fireEvent.click(screen.getByLabelText('Decoder'));
+      await waitFor(() => expect(screen.getByLabelText(/^Decoder( \*)?$/)).toBeEnabled());
+      await fireEvent.click(screen.getByLabelText(/^Decoder( \*)?$/));
       expect(await screen.findByRole('button', { name: /ESU 59029/ })).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /ESU 59020.*2 available/ })).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /ESU 58410/ })).not.toBeInTheDocument();
@@ -616,8 +620,14 @@ describe('routes/dcc-management/+page.svelte', () => {
       await openDecoders();
       fail('get_sellers', 'Sellers unavailable');
       await fireEvent.click(screen.getByRole('button', { name: /^Edit purchase/ }));
-      expect(await screen.findByText('An unexpected error occurred.')).toBeInTheDocument();
+      expect(await screen.findByText('Could not load the form')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+
+      answers.get_sellers = [];
+      invoke.mockImplementation((name: string) => Promise.resolve(answers[name]));
+      await fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+      expect(await screen.findByLabelText('Quantity *')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
     });
 
     it('corrects a purchase, but keeps the units that are installed', async () => {

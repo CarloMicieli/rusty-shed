@@ -79,11 +79,12 @@
   $effect(() => {
     if (open) {
       // defer one tick to ensure the input is rendered
-      setTimeout(() => searchInputEl?.focus(), 0);
-    } else {
-      filter = '';
-      createError = null;
+      const timer = setTimeout(() => searchInputEl?.focus(), 0);
+      // A list that closes at once must not take the focus afterwards
+      return () => clearTimeout(timer);
     }
+    filter = '';
+    createError = null;
   });
 
   const allOptions: SelectOption[] = $derived(emptyOption ? [emptyOption, ...options] : options);

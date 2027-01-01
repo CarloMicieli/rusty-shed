@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { fromAction } from 'svelte/attachments';
   import Train from '@lucide/svelte/icons/train';
   import * as m from '#lib/paraglide/messages.js';
   import { toaster } from '#lib/toaster.ts';
@@ -14,7 +13,12 @@
   import { RollingStockForm } from '../RollingStockForm.svelte';
   import RollingStockPrototypeSection from './RollingStockPrototypeSection.svelte';
   import RollingStockTechnicalFields from './RollingStockTechnicalFields.svelte';
-  import { DrawerShell, DrawerHeader, DrawerFooter } from '#lib/components/drawer/index.ts';
+  import {
+    DrawerFooter,
+    DrawerForm,
+    DrawerHeader,
+    DrawerShell
+  } from '#lib/components/drawer/index.ts';
   import { getDccInterfaceOptions, getControlOptions } from '#lib/utils/vehicle-options.ts';
   import { superForm } from 'sveltekit-superforms';
   import { zod4 as zod } from 'sveltekit-superforms/adapters';
@@ -74,20 +78,11 @@
   let isSaving = $state(false);
   let inlineError = $state<string | null>(null);
   let expandTechnical = $state(false);
-  let formEl: HTMLFormElement | undefined = $state();
 
-  const { form, errors, tainted, enhance, reset, isTainted } = superForm(getInitialData(), {
+  const { form, errors, tainted, reset, isTainted, validateForm } = superForm(getInitialData(), {
     SPA: true,
     dataType: 'json',
-    validators: zod(rollingStockCreateSchema),
-    // The default scrolls the page, not the drawer
-    scrollToError: { behavior: 'smooth', block: 'center' },
-    onUpdate: async ({ form: fd, cancel }) => {
-      inlineError = null;
-      if (!fd.valid) return;
-      // Keep what was entered, so that it can be submitted again
-      if (!(await handleSave())) cancel();
-    }
+    validators: zod(rollingStockCreateSchema)
   });
 
   const hasChanges = $derived(isTainted($tainted));
@@ -177,9 +172,16 @@
   }
 
   // ── Save ─────────────────────────────────────────────────────────────────────
-  /** Returns false when nothing was stored */
-  async function handleSave(): Promise<boolean> {
+  async function handleSubmit() {
+    if (isSaving) return;
     isSaving = true;
+    inlineError = null;
+    const { valid } = await validateForm({ update: true });
+    if (valid) await save();
+    isSaving = false;
+  }
+
+  async function save() {
     const result = await vehicleForm.add(
       {
         railwayModelId,
@@ -216,21 +218,15 @@
       },
       $form.selectedCouplerTypeId
     );
-    isSaving = false;
     if (!result.ok) {
       inlineError = m.rolling_stock_create_error();
-      return false;
+      return;
     }
     // Without its coupler the rolling stock is stored too: submitting again would add it twice
     if (result.data.isCouplerSaved) toaster.success(m.rolling_stock_create_success());
     else toaster.error(m.rolling_stock_create_coupler_error());
     onCreated?.(result.data.rollingStockId);
     onClose();
-    return true;
-  }
-
-  function handleSubmit() {
-    formEl?.requestSubmit();
   }
 </script>
 
@@ -252,12 +248,11 @@
     />
   {/snippet}
 
-  <form bind:this={formEl} {@attach fromAction(enhance)} class="contents" novalidate>
-    <!-- Hidden submit button to enable Enter-to-submit keyboard navigability -->
-    <button type="submit" class="hidden" aria-hidden="true" tabindex="-1"></button>
+  <DrawerForm class="contents" onSubmit={handleSubmit}>
     <div class="space-y-3">
       <RollingStockPrototypeSection
         bind:prototypeId={$form.prototypeId}
+        prototypeError={$errors.prototypeId?.[0]}
         bind:liveryId={$form.liveryId}
         bind:type={$form.type}
         bind:serviceLevel={$form.serviceLevel}
@@ -298,16 +293,14 @@
         {showCouplerType}
       />
     </div>
-  </form>
+  </DrawerForm>
 
   {#snippet footer({ requestClose })}
     <DrawerFooter
       cancelLabel={m.specs_drawer_cancel()}
       submitLabel={m.specs_drawer_save()}
       onCancel={requestClose}
-      onSubmit={handleSubmit}
       submitting={isSaving}
-      disabled={!$form.prototypeId}
     />
   {/snippet}
 </DrawerShell>

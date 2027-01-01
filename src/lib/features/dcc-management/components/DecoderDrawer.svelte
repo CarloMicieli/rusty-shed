@@ -5,6 +5,7 @@
   import { Button } from '#lib/components/index.ts';
   import {
     DrawerFooter,
+    DrawerForm,
     DrawerHeader,
     DrawerShell,
     FormInput,
@@ -43,6 +44,7 @@
 
   let decoders = $state.raw<NamedDecoder[]>([]);
   let isLoading = $state(true);
+  let loadFailed = $state(false);
   let isSubmitting = $state(false);
   let isCreating = $state(false);
   /** The decoder that was just added, while its purchase is being recorded */
@@ -148,11 +150,12 @@
   onMount(() => void loadDecoders());
 
   async function loadDecoders() {
+    isLoading = true;
     const result = await roster.loadDecoders();
     isLoading = false;
+    loadFailed = !result.ok;
     // The ones for functions only don't drive a vehicle
     if (result.ok) decoders = result.data.filter(({ decoderType }) => decoderType !== 'FUNCTION');
-    else error = getErrorMessage(result.error);
   }
 
   async function handleDecoderCreated(id: string) {
@@ -169,7 +172,7 @@
   }
 
   async function handleSubmit() {
-    if (isSubmitting || isLoading) return;
+    if (isSubmitting || isLoading || loadFailed) return;
     form.touch();
     const { decoderId, address } = form.values;
     if (!form.isValid || addressOwner || !selectedVehicle) return;
@@ -216,21 +219,16 @@
     />
   {/snippet}
 
-  <form
+  <DrawerForm
     class="space-y-6"
-    novalidate
-    onsubmit={(event) => {
-      event.preventDefault();
-      void handleSubmit();
-    }}
+    onSubmit={handleSubmit}
+    hasFailed={loadFailed}
+    onRetry={() => void loadDecoders()}
   >
-    <!-- Lets Enter submit the form; the visible button is in the footer -->
-    <button type="submit" class="hidden" aria-hidden="true" tabindex="-1"></button>
-
     {#if !vehicle}
       <div class="space-y-1">
         <label for="decoder-vehicle" class="text-[10px] font-bold text-muted-foreground uppercase">
-          {m.depot_vehicle()}
+          {m.depot_vehicle()} *
         </label>
         <SearchableSelect
           id="decoder-vehicle"
@@ -238,6 +236,8 @@
           value={form.values.vehicleId ?? ''}
           placeholder={m.form_new_model_select_placeholder()}
           onSelect={selectVehicle}
+          aria-invalid={form.errors.vehicleId ? 'true' : undefined}
+          aria-describedby={form.errors.vehicleId ? 'decoder-vehicle-error' : undefined}
         />
         {@render FieldError('decoder-vehicle-error', form.errors.vehicleId)}
       </div>
@@ -257,6 +257,7 @@
         error={form.errors.decoderId}
         disabled={isLoading}
         isSearchable
+        required={usesStock}
         onQuickAdd={() => (isCreating = true)}
         quickAddLabel={m.decoder_create()}
       />
@@ -285,6 +286,7 @@
         form.values.address = Number.isNaN(number) ? null : number;
       }}
       error={addressError}
+      required={!isEdit}
       aria-describedby={isEdit ? 'decoder-address-hint' : undefined}
     />
     {#if isEdit}
@@ -292,16 +294,16 @@
         {m.dcc_management_address_clear_hint()}
       </p>
     {/if}
-  </form>
+  </DrawerForm>
 
   {#snippet footer({ requestClose })}
     <DrawerFooter
       cancelLabel={m.action_cancel()}
       submitLabel={m.dcc_management_save()}
       onCancel={requestClose}
-      onSubmit={() => void handleSubmit()}
       submitting={isSubmitting}
       {isLoading}
+      disabled={loadFailed}
     />
   {/snippet}
 </DrawerShell>

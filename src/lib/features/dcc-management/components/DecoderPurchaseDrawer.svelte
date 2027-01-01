@@ -7,6 +7,7 @@
   import { DatePickerInput } from '#lib/components/index.ts';
   import {
     DrawerFooter,
+    DrawerForm,
     DrawerHeader,
     DrawerShell,
     FormInput,
@@ -26,7 +27,7 @@
     decoderPurchaseSchema,
     type DecoderPurchaseFormData
   } from '#lib/schemas/decoder-purchase-form.ts';
-  import { getErrorMessage, type NormalizedError } from '#lib/shared/domain/index.ts';
+  import { getErrorMessage } from '#lib/shared/domain/index.ts';
   import { toaster } from '#lib/toaster.ts';
   import type { DccManagementState } from '../DccManagementState.svelte';
   import type { NamedDecoder } from '../services/DccService';
@@ -100,17 +101,20 @@
       : undefined;
   }
 
-  onMount(async () => {
+  onMount(() => void load());
+
+  async function load() {
+    isLoading = true;
     const [allDecoders, allSellers] = await Promise.all([
       roster.loadDecoders(),
       roster.loadSellers()
     ]);
     isLoading = false;
-    if (!allDecoders.ok) return showLoadFailure(allDecoders.error);
-    if (!allSellers.ok) return showLoadFailure(allSellers.error);
+    loadFailed = !allDecoders.ok || !allSellers.ok;
+    if (!allDecoders.ok || !allSellers.ok) return;
     decoders = allDecoders.data.map(toOption);
     sellers = allSellers.data;
-  });
+  }
 
   function toOption(decoder: NamedDecoder): Option {
     const { id, manufacturer, productCode, decoderType, decoderInterface } = decoder;
@@ -130,11 +134,6 @@
     }
     decoders = result.data.map(toOption);
     form.values.decoderId = id;
-  }
-
-  function showLoadFailure(failure: NormalizedError) {
-    loadFailed = true;
-    error = getErrorMessage(failure);
   }
 
   function handleSellerSaved({ id, name }: QuickAddEntity) {
@@ -187,17 +186,12 @@
     />
   {/snippet}
 
-  <form
+  <DrawerForm
     class="space-y-6"
-    novalidate
-    onsubmit={(event) => {
-      event.preventDefault();
-      void handleSubmit();
-    }}
+    onSubmit={handleSubmit}
+    hasFailed={loadFailed}
+    onRetry={() => void load()}
   >
-    <!-- Lets Enter submit the form; the visible button is in the footer -->
-    <button type="submit" class="hidden" aria-hidden="true" tabindex="-1"></button>
-
     <FormSelect
       id="decoder-purchase-decoder"
       label={m.dcc_management_decoder_label()}
@@ -273,14 +267,13 @@
         <p class="text-xs text-destructive">{form.errors.purchaseDate}</p>
       {/if}
     </div>
-  </form>
+  </DrawerForm>
 
   {#snippet footer({ requestClose })}
     <DrawerFooter
       cancelLabel={m.action_cancel()}
       submitLabel={m.dcc_management_save()}
       onCancel={requestClose}
-      onSubmit={() => void handleSubmit()}
       submitting={isSubmitting}
       disabled={loadFailed}
       {isLoading}

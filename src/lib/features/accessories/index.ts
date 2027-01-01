@@ -5,7 +5,6 @@ export { default as CreateInventoryDialog } from './components/CreateInventoryDi
 export { default as InventoryTabs } from './components/InventoryTabs.svelte';
 export { default as ProductImage } from './components/ProductImage.svelte';
 export { default as PurchaseHistory } from './components/PurchaseHistory.svelte';
-export { default as PurchaseLoadingState } from './components/PurchaseLoadingState.svelte';
 export { default as RenameInventoryDialog } from './components/RenameInventoryDialog.svelte';
 export { InventoryState } from './InventoryState.svelte';
 export type { PurchaseRow } from './utils/purchases';
