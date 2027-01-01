@@ -178,7 +178,6 @@ describe('AddCollectionItemDrawer catalogue lookup', () => {
   });
 
   it('keeps the form when saving fails', async () => {
-    const error = vi.spyOn(toaster, 'error').mockReturnValue('toast');
     collectionState.addRailwayModel.mockResolvedValue({
       ok: false,
       error: { kind: 'database', message: 'locked', retryable: true }
@@ -193,9 +192,7 @@ describe('AddCollectionItemDrawer catalogue lookup', () => {
 
     expect(descriptionInput().value).toBe(catalogueModel.description);
     expect(screen.getByText('ALe 601')).toBeInTheDocument();
-    expect(error).toHaveBeenCalledWith("The database can't be read or changed.", {
-      duration: 5000
-    });
+    expect(screen.getByRole('alert')).toHaveTextContent("The database can't be read or changed.");
     expect(onSuccess).not.toHaveBeenCalled();
   });
 

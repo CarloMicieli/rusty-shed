@@ -1,7 +1,12 @@
 <script lang="ts">
   import TrainFront from '@lucide/svelte/icons/train-front';
   import type { PrototypeView } from '#lib/bindings.ts';
-  import { DrawerFooter, DrawerHeader, DrawerShell } from '#lib/components/drawer/index.ts';
+  import {
+    DrawerFooter,
+    DrawerForm,
+    DrawerHeader,
+    DrawerShell
+  } from '#lib/components/drawer/index.ts';
   import { PrototypePicker } from '#lib/features/prototypes/index.ts';
   import * as m from '#lib/paraglide/messages.js';
   import type { RollingStockEditor } from '../RollingStockEditor.svelte';
@@ -18,6 +23,7 @@
   let selected = $state.raw<PrototypeView | null>(null);
   let isSaving = $state(false);
   let error = $state<string | null>(null);
+  let missing = $state<string>();
 
   // Vehicles of the same class can still have different prototypes
   const currentId = $derived.by(() => {
@@ -27,7 +33,16 @@
 
   async function save() {
     const prototype = selected;
-    if (!prototype || isSaving) return;
+    if (isSaving) return;
+    if (!prototype && currentId) {
+      // The class is still the one they have
+      onClose();
+      return;
+    }
+    if (!prototype) {
+      missing = m.prototypes_validation_required();
+      return;
+    }
     isSaving = true;
     error = null;
     const result = await editor.savePrototypeChanges(unitIds, (form) => {
@@ -65,21 +80,25 @@
     />
   {/snippet}
 
-  <PrototypePicker
-    id="shared-class-prototype"
-    selectedId={selected?.id ?? currentId}
-    onSelect={(prototype) => (selected = prototype)}
-    disabled={isSaving}
-  />
+  <DrawerForm onSubmit={save}>
+    <PrototypePicker
+      id="shared-class-prototype"
+      selectedId={selected?.id ?? currentId}
+      onSelect={(prototype) => {
+        selected = prototype;
+        missing = undefined;
+      }}
+      error={missing}
+      disabled={isSaving}
+    />
+  </DrawerForm>
 
   {#snippet footer({ requestClose })}
     <DrawerFooter
       cancelLabel={m.specs_drawer_cancel()}
       submitLabel={m.specs_drawer_save()}
       onCancel={requestClose}
-      onSubmit={save}
       submitting={isSaving}
-      disabled={!selected}
     />
   {/snippet}
 </DrawerShell>

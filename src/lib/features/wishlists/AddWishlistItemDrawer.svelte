@@ -9,13 +9,12 @@
     DrawerShell,
     DrawerHeader,
     DrawerFooter,
-    DrawerLoadError,
+    DrawerForm,
     ModelInfoSection,
     WishlistPickerSection
   } from '#lib/components/drawer/index.ts';
   import { onMount, untrack } from 'svelte';
   import { toaster } from '#lib/toaster.ts';
-  import { focusFirstError } from '#lib/utils/first-error.ts';
   import { superForm } from 'sveltekit-superforms';
   import { zod4 as zod } from 'sveltekit-superforms/adapters';
   import { existingModelMessage } from '#lib/features/catalog/index.ts';
@@ -64,7 +63,6 @@
   let catalogue = $state.raw<CatalogueModel | null>(null);
   let asyncError = $state<string | null>(null);
   let quickAddOpen = $state(false);
-  let formElement: HTMLFormElement | undefined = $state();
 
   const { form, errors, tainted, reset, isTainted, validateForm } = superForm(makeInitial(), {
     SPA: true,
@@ -130,10 +128,7 @@
   async function handleSubmit() {
     const { valid } = await validateForm({ update: true });
     const { manufacturerId, category, epoch } = $form;
-    if (!valid || !manufacturerId || !category || !epoch) {
-      void focusFirstError(formElement);
-      return;
-    }
+    if (!valid || !manufacturerId || !category || !epoch) return;
 
     isSubmitting = true;
     asyncError = null;
@@ -221,67 +216,67 @@
     />
   {/snippet}
 
-  {#if manufacturers.hasFailed}
-    <DrawerLoadError onRetry={() => void manufacturers.load()} />
-  {:else}
-    <form bind:this={formElement} class="contents" onsubmit={(e) => e.preventDefault()}>
-      <div class="space-y-6">
-        <!-- Section 1: Choose or create wishlist -->
-        <WishlistPickerSection
-          bind:wishlistId={$form.wishlistId}
-          bind:newListName={$form.newListName}
-          {wishlists}
-          disabled={isSubmitting}
-          disableWishlistSelection={lockWishlist}
-        />
+  <DrawerForm
+    class="contents"
+    onSubmit={handleSubmit}
+    hasFailed={manufacturers.hasFailed}
+    onRetry={() => void manufacturers.load()}
+  >
+    <div class="space-y-6">
+      <!-- Section 1: Choose or create wishlist -->
+      <WishlistPickerSection
+        bind:wishlistId={$form.wishlistId}
+        bind:newListName={$form.newListName}
+        {wishlists}
+        disabled={isSubmitting}
+        disableWishlistSelection={lockWishlist}
+      />
 
-        <!-- Section 2: Model Details -->
-        <ModelInfoSection
-          bind:manufacturerId={$form.manufacturerId}
-          bind:productCode={$form.productCode}
-          bind:description={$form.description}
-          bind:category={$form.category}
-          bind:scale={$form.scale}
-          bind:powerMethod={$form.powerMethod}
-          bind:epoch={$form.epoch}
-          manufacturers={manufacturers.items}
-          errors={mappedErrors}
-          isLoading={manufacturers.isLoading}
-          disabled={isSubmitting}
-          onQuickAddManufacturer={() => {
-            if (!quickAddOpen) quickAddOpen = true;
-          }}
-        >
-          {#snippet lookup()}
-            <CatalogueModelLookup
-              manufacturerId={$form.manufacturerId}
-              productCode={$form.productCode}
-              {catalogue}
-              {hasDetails}
-              disabled={isSubmitting}
-              onFound={handleCatalogueFound}
-            />
-          {/snippet}
-        </ModelInfoSection>
+      <!-- Section 2: Model Details -->
+      <ModelInfoSection
+        bind:manufacturerId={$form.manufacturerId}
+        bind:productCode={$form.productCode}
+        bind:description={$form.description}
+        bind:category={$form.category}
+        bind:scale={$form.scale}
+        bind:powerMethod={$form.powerMethod}
+        bind:epoch={$form.epoch}
+        manufacturers={manufacturers.items}
+        errors={mappedErrors}
+        isLoading={manufacturers.isLoading}
+        disabled={isSubmitting}
+        onQuickAddManufacturer={() => {
+          if (!quickAddOpen) quickAddOpen = true;
+        }}
+      >
+        {#snippet lookup()}
+          <CatalogueModelLookup
+            manufacturerId={$form.manufacturerId}
+            productCode={$form.productCode}
+            {catalogue}
+            {hasDetails}
+            disabled={isSubmitting}
+            onFound={handleCatalogueFound}
+          />
+        {/snippet}
+      </ModelInfoSection>
 
-        <!-- Section 3: Wishlist Preferences -->
-        <WishlistPreferencesSection
-          bind:priority={$form.priority}
-          bind:desiredPrice={$form.desiredPrice}
-          {currency}
-          errors={mappedErrors}
-          disabled={isSubmitting}
-        />
-      </div>
-    </form>
-  {/if}
+      <!-- Section 3: Wishlist Preferences -->
+      <WishlistPreferencesSection
+        bind:priority={$form.priority}
+        bind:desiredPrice={$form.desiredPrice}
+        {currency}
+        errors={mappedErrors}
+        disabled={isSubmitting}
+      />
+    </div>
+  </DrawerForm>
 
   {#snippet footer({ requestClose })}
     <DrawerFooter
       cancelLabel={m.wishlist_modal_cancel()}
       submitLabel={isSubmitting ? m.wishlist_modal_saving() : m.wishlist_modal_save()}
       onCancel={requestClose}
-      onSubmit={handleSubmit}
       submitting={isSubmitting}
       disabled={manufacturers.hasFailed}
     />

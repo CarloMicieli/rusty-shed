@@ -3,7 +3,12 @@
   import Languages from '@lucide/svelte/icons/languages';
   import type { RailwayModelId } from '#lib/bindings.ts';
   import LocalizedFields from '#lib/components/LocalizedFields.svelte';
-  import { DrawerFooter, DrawerHeader, DrawerShell } from '#lib/components/drawer/index.ts';
+  import {
+    DrawerFooter,
+    DrawerForm,
+    DrawerHeader,
+    DrawerShell
+  } from '#lib/components/drawer/index.ts';
   import { createDrawerForm } from '#lib/components/drawer/createDrawerForm.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { getErrorMessage } from '#lib/shared/domain/index.ts';
@@ -23,6 +28,7 @@
   const texts = new ModelTexts();
 
   let isLoaded = $state(false);
+  let hasFailed = $state(false);
   let isSaving = $state(false);
   let error = $state<string | null>(null);
 
@@ -39,19 +45,21 @@
     }
   }
 
-  onMount(async () => {
+  onMount(() => void load());
+
+  async function load() {
+    hasFailed = false;
     const result = await texts.load(railwayModelId);
     if (!result.ok || !result.data) {
-      error = m.model_texts_error_load();
+      hasFailed = true;
       return;
     }
     const { description, details } = result.data;
     form.reset({ description: localizedText(description), details: localizedText(details) });
     isLoaded = true;
-  });
+  }
 
-  async function handleSubmit(event?: SubmitEvent) {
-    event?.preventDefault();
+  async function handleSubmit() {
     if (isSaving || !isLoaded) return;
     form.touch();
     if (!form.isValid) return;
@@ -88,34 +96,36 @@
     />
   {/snippet}
 
-  {#if isLoaded}
-    <form class="space-y-6" novalidate onsubmit={handleSubmit}>
-      <!-- Lets Enter submit the form, as the footer is outside of it -->
-      <button type="submit" class="hidden" aria-hidden="true" tabindex="-1"></button>
-      <LocalizedFields
-        id="{fieldId}-description"
-        label={m.railway_model_field_description()}
-        bind:value={form.values.description}
-        error={form.errors.description}
-        disabled={isSaving}
-        required
-      />
-      <LocalizedFields
-        id="{fieldId}-details"
-        label={m.railway_model_field_details()}
-        bind:value={form.values.details}
-        disabled={isSaving}
-        multiline
-      />
-    </form>
-  {/if}
+  <DrawerForm
+    isLoading={!isLoaded && !hasFailed}
+    {hasFailed}
+    failureMessage={m.model_texts_error_load()}
+    onRetry={() => void load()}
+    class="space-y-6"
+    onSubmit={handleSubmit}
+  >
+    <LocalizedFields
+      id="{fieldId}-description"
+      label={m.railway_model_field_description()}
+      bind:value={form.values.description}
+      error={form.errors.description}
+      disabled={isSaving}
+      required
+    />
+    <LocalizedFields
+      id="{fieldId}-details"
+      label={m.railway_model_field_details()}
+      bind:value={form.values.details}
+      disabled={isSaving}
+      multiline
+    />
+  </DrawerForm>
 
   {#snippet footer({ requestClose })}
     <DrawerFooter
       cancelLabel={m.common_cancel()}
       submitLabel={m.common_save()}
       onCancel={requestClose}
-      onSubmit={() => void handleSubmit()}
       submitting={isSaving}
       disabled={!isLoaded}
     />

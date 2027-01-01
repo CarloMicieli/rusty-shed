@@ -6,6 +6,7 @@
   import { Button, Checkbox } from '#lib/components/index.ts';
   import {
     DrawerFooter,
+    DrawerForm,
     DrawerHeader,
     DrawerShell,
     FormInput,
@@ -120,10 +121,7 @@
     if (!hasServiceLevel(category)) values.serviceLevel = '';
   }
 
-  async function handleSubmit(event?: SubmitEvent) {
-    event?.preventDefault();
-    // It may be opened from another form
-    event?.stopPropagation();
+  async function handleSubmit() {
     if (isSaving) return;
     form.touch();
     if (!form.isValid || !category) return;
@@ -179,10 +177,7 @@
       />
     {/snippet}
 
-    <form class="space-y-6" novalidate onsubmit={handleSubmit}>
-      <!-- Lets Enter submit the form, as the footer is outside of it -->
-      <button type="submit" class="hidden" aria-hidden="true" tabindex="-1"></button>
-
+    <DrawerForm class="space-y-6" onSubmit={handleSubmit}>
       {#if category}
         <!-- Loaded when needed: the drawings are large, and the pickers bring this drawer everywhere -->
         {#await import('./PrototypePreview.svelte') then { default: PrototypePreview }}
@@ -354,14 +349,13 @@
           disabled={isSaving}
         />
       </section>
-    </form>
+    </DrawerForm>
 
     {#snippet footer({ requestClose })}
       <DrawerFooter
         cancelLabel={m.common_cancel()}
         submitLabel={m.common_save()}
         onCancel={requestClose}
-        onSubmit={() => void handleSubmit()}
         submitting={isSaving}
       />
     {/snippet}

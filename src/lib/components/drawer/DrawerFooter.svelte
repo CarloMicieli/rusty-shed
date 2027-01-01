@@ -1,11 +1,13 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { Button } from '#lib/components/ui/button/index.ts';
+  import { getDrawerFormId } from './drawer-form-id';
 
   interface Props {
     cancelLabel: string;
     submitLabel: string;
     onCancel: () => void;
+    /** Only without a `DrawerForm`, which is submitted otherwise */
     onSubmit?: () => void;
     /** Makes the main button a link, for a form that can't be filled in yet */
     submitHref?: string;
@@ -26,6 +28,9 @@
     disabled = false,
     leading
   }: Props = $props();
+
+  const formId = getDrawerFormId();
+  const isFormButton = $derived(!onSubmit && !submitHref);
 </script>
 
 <div
@@ -41,7 +46,8 @@
       {cancelLabel}
     </Button>
     <Button
-      type="button"
+      type={isFormButton ? 'submit' : 'button'}
+      form={isFormButton ? formId : undefined}
       href={submitHref}
       onclick={onSubmit}
       disabled={submitting || isLoading || disabled}

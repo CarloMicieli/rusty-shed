@@ -8,10 +8,14 @@
   import type { CatalogueModelView_Serialize, PowerMethod, Scale } from '#lib/bindings.ts';
   import type { CatalogueModel } from '#lib/utils/catalogue-extras.ts';
   import { Button } from '#lib/components/index.ts';
-  import { DrawerFooter, DrawerHeader, DrawerShell } from '#lib/components/drawer/index.ts';
-  import DrawerLoadError from '#lib/components/drawer/DrawerLoadError.svelte';
+  import {
+    DrawerFooter,
+    DrawerForm,
+    DrawerHeader,
+    DrawerShell
+  } from '#lib/components/drawer/index.ts';
   import { createDrawerForm } from '#lib/components/drawer/createDrawerForm.svelte.ts';
-  import { CreateInventoryDialog, PurchaseLoadingState } from '#lib/features/accessories/index.ts';
+  import { CreateInventoryDialog } from '#lib/features/accessories/index.ts';
   import {
     getPublicationsContext,
     PublicationFormDrawer
@@ -36,7 +40,6 @@
   } from '#lib/schemas/purchase-form.ts';
   import { getErrorMessage, type SafeResult } from '#lib/shared/domain/index.ts';
   import { toaster } from '#lib/toaster.ts';
-  import { focusFirstError } from '#lib/utils/first-error.ts';
   import PurchaseItemCard from './components/PurchaseItemCard.svelte';
   import PurchaseSharedFields from './components/PurchaseSharedFields.svelte';
   import { PurchaseState } from './PurchaseState.svelte';
@@ -70,7 +73,6 @@
   let loadFailed = $state(false);
   let isSaving = $state(false);
   let error = $state<string | null>(null);
-  let formElement = $state<HTMLFormElement>();
   /** What is being created on top of this drawer */
   let creating = $state<Creating | null>(null);
   /** The item it is for, still known once the other drawer has closed */
@@ -206,8 +208,7 @@
     closeQuickAdd();
   }
 
-  async function handleSubmit(event?: SubmitEvent) {
-    event?.preventDefault();
+  async function handleSubmit() {
     if (isSaving || isLoading || loadFailed) return;
     form.touch();
     error = null;
@@ -216,8 +217,6 @@
         const [field, index] = path.split('.');
         if (field === 'items' && index) expanded.add(form.values.items[Number(index)].uid);
       }
-      // The fields shared by the items are above the form
-      void focusFirstError(formElement?.closest<HTMLElement>('[role="dialog"]') ?? undefined);
       return;
     }
     isSaving = true;
@@ -267,55 +266,52 @@
     />
   {/snippet}
 
-  {#if isLoading}
-    <PurchaseLoadingState />
-  {:else if loadFailed}
-    <DrawerLoadError onRetry={() => void load()} />
-  {:else}
-    <form bind:this={formElement} class="space-y-3" novalidate onsubmit={handleSubmit}>
-      <!-- Lets Enter submit the form, as the footer is outside of it -->
-      <button type="submit" class="hidden" aria-hidden="true" tabindex="-1"></button>
-      <ol class="space-y-3">
-        {#each form.values.items as item, index (item.uid)}
-          <PurchaseItemCard
-            bind:item={form.values.items[index]}
-            {index}
-            {options}
-            {takenPublications}
-            errors={form.errors}
-            {currency}
-            expanded={expanded.has(item.uid)}
-            canRemove={form.values.items.length > 1}
-            disabled={isSaving}
-            onToggle={() => toggle(item.uid)}
-            onDuplicate={() => duplicate(index)}
-            onRemove={() => remove(index)}
-            onAddManufacturer={() => create('MANUFACTURER', item.uid)}
-            onAddProduct={() => create('PRODUCT', item.uid)}
-            onAddInventory={() => create('INVENTORY', item.uid)}
-            onCatalogueFound={(model, catalogue) => handleCatalogueFound(item, model, catalogue)}
-          />
-        {/each}
-      </ol>
-      <Button
-        type="button"
-        variant="outline"
-        class="h-11 w-full border-dashed"
-        disabled={isSaving}
-        onclick={() => insert(newPurchaseItem(), form.values.items.length)}
-      >
-        <Plus size={16} aria-hidden="true" />
-        {m.purchase_add_item()}
-      </Button>
-    </form>
-  {/if}
+  <DrawerForm
+    class="space-y-3"
+    onSubmit={handleSubmit}
+    {isLoading}
+    hasFailed={loadFailed}
+    onRetry={() => void load()}
+  >
+    <ol class="space-y-3">
+      {#each form.values.items as item, index (item.uid)}
+        <PurchaseItemCard
+          bind:item={form.values.items[index]}
+          {index}
+          {options}
+          {takenPublications}
+          errors={form.errors}
+          {currency}
+          expanded={expanded.has(item.uid)}
+          canRemove={form.values.items.length > 1}
+          disabled={isSaving}
+          onToggle={() => toggle(item.uid)}
+          onDuplicate={() => duplicate(index)}
+          onRemove={() => remove(index)}
+          onAddManufacturer={() => create('MANUFACTURER', item.uid)}
+          onAddProduct={() => create('PRODUCT', item.uid)}
+          onAddInventory={() => create('INVENTORY', item.uid)}
+          onCatalogueFound={(model, catalogue) => handleCatalogueFound(item, model, catalogue)}
+        />
+      {/each}
+    </ol>
+    <Button
+      type="button"
+      variant="outline"
+      class="h-11 w-full border-dashed"
+      disabled={isSaving}
+      onclick={() => insert(newPurchaseItem(), form.values.items.length)}
+    >
+      <Plus size={16} aria-hidden="true" />
+      {m.purchase_add_item()}
+    </Button>
+  </DrawerForm>
 
   {#snippet footer({ requestClose })}
     <DrawerFooter
       cancelLabel={m.common_cancel()}
       submitLabel={isSaving ? m.purchase_saving() : m.purchase_save()}
       onCancel={requestClose}
-      onSubmit={() => void handleSubmit()}
       submitting={isSaving}
       disabled={isLoading || loadFailed}
     >

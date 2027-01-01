@@ -15,6 +15,7 @@
 
   interface Props {
     prototypeId: string;
+    prototypeError?: string;
     liveryId: string | null;
     roadNumber: string;
     depot: string;
@@ -28,6 +29,7 @@
 
   let {
     prototypeId = $bindable(),
+    prototypeError,
     liveryId = $bindable(),
     roadNumber = $bindable(),
     depot = $bindable(),
@@ -62,6 +64,7 @@
       id="proto-prototype"
       selectedId={prototypeId}
       onSelect={selectPrototype}
+      error={prototypeError}
       {disabled}
     />
     <LiveryPicker

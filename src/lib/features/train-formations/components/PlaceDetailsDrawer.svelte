@@ -9,6 +9,7 @@
   } from '#lib/bindings.ts';
   import {
     DrawerFooter,
+    DrawerForm,
     DrawerHeader,
     DrawerShell,
     FormInput,
@@ -110,17 +111,7 @@
     />
   {/snippet}
 
-  <form
-    class="space-y-6"
-    novalidate
-    onsubmit={(event) => {
-      event.preventDefault();
-      void handleSubmit();
-    }}
-  >
-    <!-- Lets Enter submit the form; the visible button is in the footer -->
-    <button type="submit" class="hidden" aria-hidden="true" tabindex="-1"></button>
-
+  <DrawerForm class="space-y-6" onSubmit={handleSubmit}>
     <p class="text-sm text-muted-foreground">{m.formations_place_details_hint()}</p>
     {#if hasServiceLevel(element.prototype.category)}
       <FormSelect
@@ -162,14 +153,13 @@
         bind:value={form.values.note}
       />
     </div>
-  </form>
+  </DrawerForm>
 
   {#snippet footer({ requestClose })}
     <DrawerFooter
       cancelLabel={m.common_cancel()}
       submitLabel={m.common_save()}
       onCancel={requestClose}
-      onSubmit={() => void handleSubmit()}
       submitting={isSubmitting}
     />
   {/snippet}

@@ -7,6 +7,7 @@
   import { DatePickerInput } from '#lib/components/index.ts';
   import {
     DrawerFooter,
+    DrawerForm,
     DrawerHeader,
     DrawerShell,
     FormPrice,
@@ -18,7 +19,6 @@
   import { trackedPriceSchema } from '#lib/schemas/tracked-price-form.ts';
   import type { TrackedPriceForm } from '#lib/schemas/tracked-price-form.ts';
   import { getErrorMessage } from '#lib/shared/domain/index.ts';
-  import { focusFirstError } from '#lib/utils/first-error.ts';
   import { getWishlistContext } from '../WishlistState.svelte';
   import { sellerOptions } from '#lib/utils/favourite-options.ts';
 
@@ -52,7 +52,6 @@
 
   let isSaving = $state(false);
   let error = $state<string | null>(null);
-  let formElement = $state<HTMLFormElement>();
   let quickAddOpen = $state(false);
 
   const { form, errors, tainted, isTainted, reset, validateForm } = superForm(
@@ -80,17 +79,13 @@
     quickAddOpen = false;
   }
 
-  async function handleSubmit(event?: SubmitEvent) {
-    event?.preventDefault();
+  async function handleSubmit() {
     if (isSaving) return;
     isSaving = true;
     error = null;
     try {
       const { valid, data } = await validateForm({ update: true });
-      if (!valid || data.price === null) {
-        void focusFirstError(formElement);
-        return;
-      }
+      if (!valid || data.price === null) return;
       const result = await wishlistState.trackPrice({
         wishlistId,
         itemId,
@@ -129,9 +124,7 @@
     />
   {/snippet}
 
-  <form bind:this={formElement} class="space-y-5" novalidate onsubmit={handleSubmit}>
-    <!-- Lets Enter submit the form, as the footer is outside of it -->
-    <button type="submit" class="hidden" aria-hidden="true" tabindex="-1"></button>
+  <DrawerForm class="space-y-5" onSubmit={handleSubmit}>
     <FormSelect
       id="track-price-seller"
       label={m.track_purchase_field_seller()}
@@ -171,14 +164,13 @@
         <p id="track-price-date-error" class="text-xs text-destructive">{$errors.observedOn[0]}</p>
       {/if}
     </div>
-  </form>
+  </DrawerForm>
 
   {#snippet footer({ requestClose })}
     <DrawerFooter
       cancelLabel={m.common_cancel()}
       submitLabel={m.common_save()}
       onCancel={requestClose}
-      onSubmit={() => void handleSubmit()}
       submitting={isSaving}
     />
   {/snippet}

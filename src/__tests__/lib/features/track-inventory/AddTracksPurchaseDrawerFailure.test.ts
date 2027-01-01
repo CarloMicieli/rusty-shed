@@ -31,7 +31,7 @@ it('keeps the values when the purchase cannot be saved', async () => {
     inventoryId: 'main',
     purchase: makeTrackPurchase('42410', '2026-01-31', 1001)
   });
-  const quantity = await screen.findByLabelText(m.track_purchase_field_quantity());
+  const quantity = await screen.findByLabelText(`${m.track_purchase_field_quantity()} *`);
   await fireEvent.input(quantity, { target: { value: '7' } });
   // The validation of the edited field ends, as it does before anyone reaches the button
   await vi.advanceTimersByTimeAsync(500);

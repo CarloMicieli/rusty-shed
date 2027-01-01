@@ -387,7 +387,7 @@ describe('routes/accessories/tracks/+page.svelte', () => {
       )
     );
     await waitFor(() =>
-      expect(screen.getByLabelText('Track Product')).toHaveTextContent('Brand new turnout')
+      expect(screen.getByLabelText('Track Product *')).toHaveTextContent('Brand new turnout')
     );
   });
 
@@ -433,9 +433,9 @@ describe('routes/accessories/tracks/+page.svelte', () => {
     await fireEvent.click(screen.getByRole('button', { name: /^Edit purchase: Straight 42410/ }));
     const drawer = within(await screen.findByRole('dialog', { name: 'Edit track purchase' }));
 
-    expect(await drawer.findByLabelText('Quantity')).toHaveValue(4);
+    expect(await drawer.findByLabelText('Quantity *')).toHaveValue(4);
     expect(drawer.getByRole('textbox', { name: 'Total Price' })).toHaveValue('10.00');
-    expect(drawer.getByLabelText('Track Product')).toHaveTextContent('Straight 42410');
+    expect(drawer.getByLabelText('Track Product *')).toHaveTextContent('Straight 42410');
   });
 
   it('asks before it deletes a purchase', async () => {

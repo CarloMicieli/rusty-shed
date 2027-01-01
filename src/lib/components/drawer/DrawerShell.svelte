@@ -11,6 +11,7 @@
   import { guardNavigation } from '#lib/navigation-guard.ts';
   import { isMobilePlatform } from '#lib/platform.ts';
   import { focusFirstField } from '#lib/utils/first-field.ts';
+  import { setDrawerFormId } from './drawer-form-id';
 
   interface Props {
     open: boolean;
@@ -46,6 +47,9 @@
     discardConfirm,
     discardCancel
   }: Props = $props();
+
+  const uid = $props.id();
+  setDrawerFormId(`${uid}-form`);
 
   let showDiscardDialog = $state(false);
   /** What the keyboard of a phone covers at the bottom of the window */

@@ -9,6 +9,7 @@
   import { DatePickerInput } from '#lib/components/index.ts';
   import {
     DrawerFooter,
+    DrawerForm,
     DrawerHeader,
     DrawerShell,
     FormInput,
@@ -16,7 +17,6 @@
     FormPrice,
     FormSelect
   } from '#lib/components/drawer/index.ts';
-  import { PurchaseLoadingState } from '#lib/features/accessories/index.ts';
   import {
     QuickAddDrawer,
     SellerSelect,
@@ -31,7 +31,6 @@
   } from '#lib/schemas/spare-parts-forms.ts';
   import type { SparePurchaseForm } from '#lib/schemas/spare-parts-forms.ts';
   import { getErrorMessage } from '#lib/shared/domain/index.ts';
-  import { focusFirstError } from '#lib/utils/first-error.ts';
   import { getSparePartsContext } from '../SparePartsState.svelte';
   import { spareProductTitle, sparePartsErrorMessage } from '../utils/spare-parts';
   import { SparePurchaseOptions } from './SparePartsFormStates.svelte';
@@ -56,8 +55,6 @@
 
   let isSaving = $state(false);
   let saveError = $state<string | null>(null);
-  const error = $derived(options.hasFailed ? m.scenery_error_load_form() : saveError);
-  let formElement = $state<HTMLFormElement>();
   let productOpen = $state(false);
   let sellerOpen = $state(false);
 
@@ -122,8 +119,7 @@
     sellerOpen = false;
   }
 
-  async function handleSubmit(event?: SubmitEvent) {
-    event?.preventDefault();
+  async function handleSubmit() {
     if (isSaving || options.isLoading || options.hasFailed) return;
     isSaving = true;
     saveError = null;
@@ -133,12 +129,7 @@
 
   async function save() {
     const { valid, data } = await validateForm({ update: true });
-    if (!valid) {
-      // A disabled field can't take the focus
-      isSaving = false;
-      void focusFirstError(formElement);
-      return;
-    }
+    if (!valid) return;
     const args = toSparePurchaseArgs(data);
     if (!args) return;
     const result = await spareParts.savePurchase(data.spareProductId, purchase?.id ?? null, args);
@@ -161,7 +152,7 @@
   size="xl"
   hasChanges={isTainted($tainted)}
   labelledby="spare-purchase-title"
-  {error}
+  error={saveError}
 >
   {#snippet header({ requestClose })}
     <DrawerHeader
@@ -173,96 +164,95 @@
     />
   {/snippet}
 
-  {#if options.isLoading}
-    <PurchaseLoadingState />
-  {:else if !options.hasFailed}
-    <form bind:this={formElement} class="space-y-5" novalidate onsubmit={handleSubmit}>
-      <!-- Lets Enter submit the form, as the footer is outside of it -->
-      <button type="submit" class="hidden" aria-hidden="true" tabindex="-1"></button>
-      <!-- A purchase cannot move to another product, as its pieces may be in use -->
-      <FormSelect
-        id="spare-purchase-product"
-        label={m.scenery_product()}
-        options={options.products.map((product) => ({
-          value: product.id,
-          label: spareProductTitle(product)
-        }))}
-        bind:value={$form.spareProductId}
-        placeholder={m.scenery_product_placeholder()}
-        error={$errors.spareProductId?.[0]}
-        disabled={isSaving || purchase !== null}
-        onQuickAdd={purchase ? undefined : () => (productOpen = true)}
-        quickAddLabel={m.scenery_product_create()}
-        isSearchable
-        required
-      />
-      <div>
-        <div class="grid grid-cols-2 gap-4">
-          <FormInput
-            id="spare-purchase-quantity"
-            type="number"
-            min="1"
-            label={m.spare_parts_packages()}
-            bind:value={$form.quantity}
-            error={$errors.quantity?.[0]}
-            disabled={isSaving}
-            required
-          />
-          <FormPrice
-            id="spare-purchase-price"
-            label={m.spare_parts_package_price()}
-            bind:value={$form.unitPrice}
-            symbol={regionalManager.getCurrencySymbol($form.currency)}
-            placeholder={m.placeholder_amount()}
-            error={$errors.unitPrice?.[0]}
-            disabled={isSaving}
-            required
-          />
-        </div>
-        <!-- Always takes its space: it appears when the price loses the focus, and would otherwise
-             move the field being clicked -->
-        <p class="mt-2 min-h-5 text-sm text-muted-foreground tabular-nums" aria-live="polite">
-          {summary}
-        </p>
-      </div>
-      <FormCurrency id="spare-purchase-currency" bind:value={$form.currency} disabled={isSaving} />
-      <SellerSelect
-        id="spare-purchase-seller"
-        sellers={options.sellers}
-        bind:value={$form.sellerId}
-        disabled={isSaving}
-        onQuickAdd={() => (sellerOpen = true)}
-      />
-      <div class="space-y-1">
-        <label
-          for="spare-purchase-date"
-          class="text-[10px] font-bold text-muted-foreground uppercase"
-        >
-          {m.track_purchase_field_transaction_date()} *
-        </label>
-        <DatePickerInput
-          id="spare-purchase-date"
-          bind:value={$form.purchaseDate}
-          maxValue={today(getLocalTimeZone())}
+  <DrawerForm
+    class="space-y-5"
+    onSubmit={handleSubmit}
+    isLoading={options.isLoading}
+    hasFailed={options.hasFailed}
+    onRetry={() => void options.load()}
+  >
+    <!-- A purchase cannot move to another product, as its pieces may be in use -->
+    <FormSelect
+      id="spare-purchase-product"
+      label={m.scenery_product()}
+      options={options.products.map((product) => ({
+        value: product.id,
+        label: spareProductTitle(product)
+      }))}
+      bind:value={$form.spareProductId}
+      placeholder={m.scenery_product_placeholder()}
+      error={$errors.spareProductId?.[0]}
+      disabled={isSaving || purchase !== null}
+      onQuickAdd={purchase ? undefined : () => (productOpen = true)}
+      quickAddLabel={m.scenery_product_create()}
+      isSearchable
+      required
+    />
+    <div>
+      <div class="grid grid-cols-2 gap-4">
+        <FormInput
+          id="spare-purchase-quantity"
+          type="number"
+          min="1"
+          label={m.spare_parts_packages()}
+          bind:value={$form.quantity}
+          error={$errors.quantity?.[0]}
           disabled={isSaving}
-          aria-invalid={$errors.purchaseDate ? 'true' : undefined}
-          aria-describedby={$errors.purchaseDate ? 'spare-purchase-date-error' : undefined}
+          required
         />
-        {#if $errors.purchaseDate}
-          <p id="spare-purchase-date-error" class="text-xs text-destructive">
-            {$errors.purchaseDate[0]}
-          </p>
-        {/if}
+        <FormPrice
+          id="spare-purchase-price"
+          label={m.spare_parts_package_price()}
+          bind:value={$form.unitPrice}
+          symbol={regionalManager.getCurrencySymbol($form.currency)}
+          placeholder={m.placeholder_amount()}
+          error={$errors.unitPrice?.[0]}
+          disabled={isSaving}
+          required
+        />
       </div>
-    </form>
-  {/if}
+      <!-- Always takes its space: it appears when the price loses the focus, and would otherwise
+             move the field being clicked -->
+      <p class="mt-2 min-h-5 text-sm text-muted-foreground tabular-nums" aria-live="polite">
+        {summary}
+      </p>
+    </div>
+    <FormCurrency id="spare-purchase-currency" bind:value={$form.currency} disabled={isSaving} />
+    <SellerSelect
+      id="spare-purchase-seller"
+      sellers={options.sellers}
+      bind:value={$form.sellerId}
+      disabled={isSaving}
+      onQuickAdd={() => (sellerOpen = true)}
+    />
+    <div class="space-y-1">
+      <label
+        for="spare-purchase-date"
+        class="text-[10px] font-bold text-muted-foreground uppercase"
+      >
+        {m.track_purchase_field_transaction_date()} *
+      </label>
+      <DatePickerInput
+        id="spare-purchase-date"
+        bind:value={$form.purchaseDate}
+        maxValue={today(getLocalTimeZone())}
+        disabled={isSaving}
+        aria-invalid={$errors.purchaseDate ? 'true' : undefined}
+        aria-describedby={$errors.purchaseDate ? 'spare-purchase-date-error' : undefined}
+      />
+      {#if $errors.purchaseDate}
+        <p id="spare-purchase-date-error" class="text-xs text-destructive">
+          {$errors.purchaseDate[0]}
+        </p>
+      {/if}
+    </div>
+  </DrawerForm>
 
   {#snippet footer({ requestClose })}
     <DrawerFooter
       cancelLabel={m.common_cancel()}
       submitLabel={purchase ? m.common_save() : m.track_purchase_submit()}
       onCancel={requestClose}
-      onSubmit={() => void handleSubmit()}
       submitting={isSaving}
       disabled={options.isLoading || options.hasFailed}
     />

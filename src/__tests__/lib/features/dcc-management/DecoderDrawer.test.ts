@@ -54,7 +54,7 @@ async function addDecoder() {
   await fireEvent.click(form.getByRole('button', { name: 'Save' }));
 }
 
-const chosen = () => screen.getByLabelText('Decoder');
+const chosen = () => screen.getByLabelText(/^Decoder( \*)?$/);
 
 describe('DecoderDrawer', () => {
   beforeEach(() => {
