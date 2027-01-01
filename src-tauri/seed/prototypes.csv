@@ -167,8 +167,12 @@ trn:prototype:fs-e626-3,trn:railway-company:fs,E.626,3,LOCOMOTIVE,ELECTRIC_LOCOM
 trn:prototype:fs-e626-4,trn:railway-company:fs,E.626,4,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0,E.626
 trn:prototype:fs-e632,trn:railway-company:fs,E.632,,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0,E.632
 trn:prototype:fs-e632-1,trn:railway-company:fs,E.632,1,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0,E.632
+trn:prototype:fs-e632-2,trn:railway-company:fs,E.632,2,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0,E.632
 trn:prototype:fs-e632-proto,trn:railway-company:fs,E.632,PROTO,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0,E.632
-trn:prototype:fs-e633,trn:railway-company:fs,E.633,,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0,
+trn:prototype:fs-e633,trn:railway-company:fs,E.633,,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0,E.633
+trn:prototype:fs-e633-1,trn:railway-company:fs,E.633,1,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0,E.633
+trn:prototype:fs-e633-2,trn:railway-company:fs,E.633,2,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0,E.633
+trn:prototype:fs-e633-proto,trn:railway-company:fs,E.633,PROTO,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0,E.633
 trn:prototype:fs-e636,trn:railway-company:fs,E.636,,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0,E.636
 trn:prototype:fs-e636-1,trn:railway-company:fs,E.636,1,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0,E.636
 trn:prototype:fs-e636-2,trn:railway-company:fs,E.636,2,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0,E.636
@@ -183,6 +187,8 @@ trn:prototype:fs-e646-2,trn:railway-company:fs,E.646,2,LOCOMOTIVE,ELECTRIC_LOCOM
 trn:prototype:fs-e646-2-nav,trn:railway-company:fs,E.646,2-NAV,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0,E.646
 trn:prototype:fs-e646-proto,trn:railway-company:fs,E.646,PROTO,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0,E.646
 trn:prototype:fs-e652,trn:railway-company:fs,E.652,,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0,E.652
+trn:prototype:fs-e652-1,trn:railway-company:fs,E.652,1,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0,E.652
+trn:prototype:fs-e652-2,trn:railway-company:fs,E.652,2,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0,E.652
 trn:prototype:fs-e652-proto,trn:railway-company:fs,E.652,PROTO,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0,E.652
 trn:prototype:fs-e655,trn:railway-company:fs,E.655,,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0,
 trn:prototype:fs-e656,trn:railway-company:fs,E.656,,LOCOMOTIVE,ELECTRIC_LOCOMOTIVE,,,,1,0,E.656
