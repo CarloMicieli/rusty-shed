@@ -99,6 +99,7 @@ impl TryFrom<EnrichedRow> for DigitalRollingStockView {
             category,
             railway_company_name: row.railway_company_name,
             scale,
+            epoch: row.epoch,
             power_method,
             road_number: row.road_number,
             series_code: row.series_code,
@@ -122,6 +123,8 @@ impl From<InstallableRow> for InstallableRollingStockView {
             railway_company_name: row.railway_company_name,
             road_number: row.road_number,
             series_code: row.series_code,
+            scale: row.scale.as_deref().and_then(|s| Scale::try_from(s).ok()),
+            epoch: row.epoch,
             has_decoder: row.has_decoder != 0,
             dcc_interface: row.dcc_interface,
             control: row

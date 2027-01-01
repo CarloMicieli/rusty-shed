@@ -58,10 +58,27 @@ describe('groupVehicles', () => {
       [makeDigital('a', { dcc_address: 100 }), makeDigital('b', { dcc_address: 9 })],
       [makeInstallable('10'), makeInstallable('9'), makeInstallable('x', { control: null })]
     );
-    const groups = groupVehicles(vehicles);
+    const groups = groupVehicles(vehicles, { key: 'address', descending: false });
     expect(groups.map((group) => group.id)).toEqual(['addressed', 'ready']);
     expect(groups[0].vehicles.map((vehicle) => vehicle.address)).toEqual([9, 100]);
     expect(groups[1].vehicles.map((vehicle) => vehicle.title)).toEqual(['E.656 9', 'E.656 10']);
+  });
+
+  it('sorts by another column in either direction, with the missing values last', () => {
+    const vehicles = toDigitalVehicles(
+      [],
+      [
+        makeInstallable('1', { railway_company_name: 'DB' }),
+        makeInstallable('2', { railway_company_name: null }),
+        makeInstallable('3', { railway_company_name: 'SNCF' })
+      ]
+    );
+    const companies = (descending: boolean) =>
+      groupVehicles(vehicles, { key: 'company', descending })[0].vehicles.map(
+        (vehicle) => vehicle.company
+      );
+    expect(companies(false)).toEqual(['DB', 'SNCF', null]);
+    expect(companies(true)).toEqual(['SNCF', 'DB', null]);
   });
 });
 

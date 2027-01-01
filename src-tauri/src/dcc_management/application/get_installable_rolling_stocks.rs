@@ -53,6 +53,8 @@ mod tests {
             railway_company_name: Some("Test Railway".to_string()),
             road_number: Some("1001".to_string()),
             series_code: Some("E.656".to_string()),
+            scale: None,
+            epoch: None,
             has_decoder: false,
             dcc_interface: None,
             control: None,

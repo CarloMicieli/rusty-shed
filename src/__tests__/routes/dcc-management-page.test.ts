@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
+import userEvent from '@testing-library/user-event';
 
 const invoke = vi.hoisted(() => vi.fn());
 const toaster = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
@@ -139,8 +140,64 @@ describe('routes/dcc-management/+page.svelte', () => {
     expect(screen.getAllByRole('link')).toHaveLength(1);
 
     await fireEvent.input(screen.getByRole('searchbox'), { target: { value: 'nothing' } });
-    await fireEvent.click(screen.getByRole('button', { name: 'Clear filter' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Clear all filters' }));
     expect(screen.getAllByRole('link')).toHaveLength(3);
+  });
+
+  it('filters by prototype, scale, company and epoch, together with the search', async () => {
+    answers.get_digital_rolling_stocks = [
+      makeDigital('001', { epoch: 'III' }),
+      makeDigital('002', { series_code: 'E.656', dcc_address: 4, epoch: 'III' }),
+      makeDigital('003', { railway_company_name: 'DB', dcc_address: 5, scale: 'N', epoch: 'V' })
+    ];
+    answers.get_installable_rolling_stocks = [];
+    const user = userEvent.setup();
+    await renderPage();
+    const choose = async (menu: string, option: string) => {
+      await user.click(screen.getByRole('button', { name: new RegExp(`^${menu}`) }));
+      await user.click(await screen.findByRole('checkbox', { name: option }));
+      await user.keyboard('{Escape}');
+    };
+    const titles = () => screen.queryAllByRole('link').map((link) => link.textContent?.trim());
+
+    await choose('Epochs', 'III');
+    expect(titles()).toEqual(['E.444 001', 'E.656 002']);
+    await choose('Prototypes', 'E.656');
+    expect(titles()).toEqual(['E.656 002']);
+    await choose('Scales', 'N (1:160)');
+    expect(screen.getByText('No results found.')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Remove N (1:160) filter' }));
+    await user.click(screen.getByRole('button', { name: 'Remove E.656 filter' }));
+    await user.type(screen.getByRole('searchbox'), '001');
+    expect(titles()).toEqual(['E.444 001']);
+
+    await user.click(screen.getByRole('button', { name: 'Clear all' }));
+    expect(titles()).toHaveLength(3);
+    await choose('Companies', 'DB');
+    expect(titles()).toEqual(['E.444 003']);
+  });
+
+  it('sorts by a column, and reverses it', async () => {
+    answers.get_digital_rolling_stocks = [
+      makeDigital('001', { dcc_address: 9 }),
+      makeDigital('002', { dcc_address: 4 })
+    ];
+    answers.get_installable_rolling_stocks = [];
+    await renderPage();
+    const titles = () => screen.getAllByRole('link').map((link) => link.textContent?.trim());
+    const header = (name: string) => screen.getByRole('columnheader', { name });
+    expect(header('DCC')).toHaveAttribute('aria-sort', 'ascending');
+    expect(titles()).toEqual(['E.444 002', 'E.444 001']);
+
+    await fireEvent.click(within(header('Vehicle')).getByRole('button'));
+    expect(header('Vehicle')).toHaveAttribute('aria-sort', 'ascending');
+    expect(header('DCC')).not.toHaveAttribute('aria-sort');
+    expect(titles()).toEqual(['E.444 001', 'E.444 002']);
+
+    await fireEvent.click(within(header('Vehicle')).getByRole('button'));
+    expect(header('Vehicle')).toHaveAttribute('aria-sort', 'descending');
+    expect(titles()).toEqual(['E.444 002', 'E.444 001']);
   });
 
   it('offers to install a decoder only when there is a vehicle for it', async () => {

@@ -192,7 +192,6 @@
   "dcc_management_table_address": "Indirizzo DCC",
   "dcc_management_duplicate_address": "Indirizzo duplicato",
   "dcc_management_address_range_hint": "Deve essere 1–9999",
-  "dcc_management_clear_filter": "Cancella filtro",
   "dcc_management_validation_rolling_stock": "Seleziona un rotabile",
   "dcc_management_validation_decoder": "Seleziona un decoder",
   "dcc_management_subtitle": "Indirizzi DCC e decoder dei tuoi veicoli.",

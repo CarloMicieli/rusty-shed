@@ -7,12 +7,17 @@ import type {
 } from '#lib/bindings.ts';
 import type { NormalizedError, SafeResult } from '#lib/shared/domain/index.ts';
 import { logged } from '#lib/shared/services/index.ts';
+import { FacetFilters } from '#lib/state/facet-filters.svelte.ts';
+import { toggledSort } from '#lib/utils/sorting.ts';
+import { VEHICLE_FACETS } from '#lib/utils/vehicle-facets.ts';
 import * as service from './services/DccService';
 import {
   groupVehicles,
   matchesQuery,
   toDigitalVehicles,
   type DigitalGroup,
+  type DigitalSort,
+  type DigitalSortKey,
   type DigitalVehicle
 } from './utils/digital-vehicles';
 
@@ -36,6 +41,7 @@ export class DccManagementState {
   #request = 0;
 
   query = $state('');
+  #sort = $state.raw<DigitalSort>({ key: 'address', descending: false });
 
   readonly vehicles: DigitalVehicle[] = $derived(
     this.#roster ? toDigitalVehicles(this.#roster.digital, this.#roster.installable) : []
@@ -44,14 +50,46 @@ export class DccManagementState {
   readonly candidates: DigitalVehicle[] = $derived(
     this.vehicles.filter((vehicle) => vehicle.address === null)
   );
+  /** By prototype, scale, company and epoch, of the vehicles on the roster */
+  readonly filters = new FacetFilters<DigitalVehicle>(
+    () => this.vehicles.filter((vehicle) => vehicle.group !== null),
+    VEHICLE_FACETS
+  );
   readonly groups: DigitalGroup[] = $derived(
-    groupVehicles(this.vehicles.filter((vehicle) => matchesQuery(vehicle, this.query)))
+    groupVehicles(
+      this.vehicles.filter(
+        (vehicle) => matchesQuery(vehicle, this.query) && this.filters.matches(vehicle)
+      ),
+      this.#sort
+    )
+  );
+  readonly resultCount: number = $derived(
+    this.groups.reduce((count, group) => count + group.vehicles.length, 0)
   );
   readonly isEmpty: boolean = $derived(this.vehicles.every((vehicle) => vehicle.group === null));
 
   /** The stock of the decoders that were bought */
   readonly inventory: DecoderStockView[] = $derived(this.#roster?.inventory ?? []);
   readonly purchases: DecoderPurchaseView[] = $derived(this.#roster?.purchases ?? []);
+
+  get sort(): DigitalSort {
+    return this.#sort;
+  }
+
+  /** Sorts by the column, or reverses it when it already is the one in use */
+  toggleSort(key: DigitalSortKey): void {
+    this.#sort = toggledSort(this.#sort, key);
+  }
+
+  /** Whether there is something to clear, the search included */
+  get hasActiveFilters(): boolean {
+    return this.query !== '' || this.filters.isActive;
+  }
+
+  clearFilters(): void {
+    this.query = '';
+    this.filters.clear();
+  }
 
   get summary(): DigitalSummary | null {
     return this.#roster?.summary ?? null;

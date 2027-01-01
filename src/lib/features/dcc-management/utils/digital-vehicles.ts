@@ -3,11 +3,13 @@ import type {
   DccInterface,
   DecoderType,
   DigitalRollingStockView,
-  InstallableRollingStockView
+  InstallableRollingStockView,
+  Scale
 } from '#lib/bindings.ts';
 import { getDccInterfaceOptions } from '#lib/utils/vehicle-options.ts';
 import * as m from '#lib/paraglide/messages.js';
 import { controlLabel } from '#lib/utils/enum-options.ts';
+import { sortedBy, type Sort } from '#lib/utils/sorting.ts';
 import { vehicleName } from '#lib/utils/vehicle-name.ts';
 
 /** Running vehicles first, then what is still to set up */
@@ -27,6 +29,10 @@ export interface DigitalVehicle {
   /** Description of the model, when the title doesn't already show it */
   description: string | null;
   company: string | null;
+  /** The class of the real vehicle */
+  prototype: string | null;
+  scale: Scale | null;
+  epoch: string | null;
   address: number | null;
   /** Null as well when the vehicle came with a decoder and nobody knows which one */
   decoderId: string | null;
@@ -44,7 +50,9 @@ export interface DigitalGroup {
   vehicles: DigitalVehicle[];
 }
 
-const collator = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
+export type DigitalSortKey = 'address' | 'title' | 'company' | 'equipment';
+
+export type DigitalSort = Sort<DigitalSortKey>;
 
 function decoderTypeLabel(type: DecoderType): string | null {
   switch (type) {
@@ -142,7 +150,10 @@ function describe(view: DigitalRollingStockView | InstallableRollingStockView) {
     railwayModelId: view.railway_model_id,
     title: name ?? view.description ?? view.railway_company_name ?? '—',
     description: name ? (view.description ?? null) : null,
-    company: view.railway_company_name ?? null
+    company: view.railway_company_name ?? null,
+    prototype: view.series_code ?? null,
+    scale: view.scale ?? null,
+    epoch: view.epoch ?? null
   };
 }
 
@@ -159,13 +170,17 @@ export function matchesQuery(vehicle: DigitalVehicle, query: string): boolean {
   ].some((value) => value !== null && String(value).toLowerCase().includes(q));
 }
 
-/** Sorted by address, or by title where there is none. Groups with no vehicles are left out. */
-export function groupVehicles(vehicles: DigitalVehicle[]): DigitalGroup[] {
+/** Sorts the vehicles of each group; those with equal values by title. Empty groups are left out. */
+export function groupVehicles(vehicles: DigitalVehicle[], sort: DigitalSort): DigitalGroup[] {
+  const sorted = sortedBy(
+    vehicles,
+    sort.descending,
+    (vehicle) => vehicle[sort.key],
+    (vehicle) => vehicle.title
+  );
   return DIGITAL_GROUPS.map((id) => ({
     id,
-    vehicles: vehicles
-      .filter((vehicle) => vehicle.group === id)
-      .sort((a, b) => (a.address ?? 0) - (b.address ?? 0) || collator.compare(a.title, b.title))
+    vehicles: sorted.filter((vehicle) => vehicle.group === id)
   })).filter((group) => group.vehicles.length > 0);
 }
 

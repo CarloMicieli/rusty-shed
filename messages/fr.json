@@ -200,7 +200,6 @@
   "dcc_management_table_address": "Adresse DCC",
   "dcc_management_duplicate_address": "Adresse en double",
   "dcc_management_address_range_hint": "Doit être entre 1 et 9999",
-  "dcc_management_clear_filter": "Effacer le filtre",
   "dcc_management_validation_rolling_stock": "Veuillez sélectionner un véhicule",
   "dcc_management_validation_decoder": "Veuillez sélectionner un décodeur",
   "dcc_management_subtitle": "Adresses DCC et décodeurs de vos véhicules.",
