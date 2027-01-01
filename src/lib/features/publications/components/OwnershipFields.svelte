@@ -31,7 +31,6 @@
       <div class="flex items-center gap-2">
         <DatePickerInput
           id={`${id}-acquired`}
-          class="h-10"
           align="start"
           placeholder={m.publications_acquired_placeholder()}
           bind:value={acquiredAt}

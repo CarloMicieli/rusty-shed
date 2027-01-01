@@ -130,7 +130,7 @@ export function sceneryPurchaseSchema() {
       .max(MAX_COUNT, m.spare_parts_validation_count())
       .nullable()
       .refine((quantity) => quantity !== null, m.scenery_validation_quantity()),
-    /** Minor units: of one unit when adding, of the whole purchase when editing */
+    /** Minor units, for each unit */
     price: z
       .number()
       .nullable()

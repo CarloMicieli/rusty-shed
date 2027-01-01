@@ -7,18 +7,15 @@
   import { defaults, superForm } from 'sveltekit-superforms';
   import { zod4 as zod } from 'sveltekit-superforms/adapters';
   import type { SceneryPurchaseView } from '#lib/bindings.ts';
-  import { Button, DatePickerInput } from '#lib/components/index.ts';
+  import { Button } from '#lib/components/index.ts';
   import {
     DrawerFooter,
     DrawerForm,
     DrawerHeader,
-    DrawerShell,
-    FormInput,
-    FormCurrency,
-    FormPrice,
-    FormSelect
+    DrawerShell
   } from '#lib/components/drawer/index.ts';
-  import { regionalManager } from '#lib/state/regional.svelte.ts';
+  import { PurchaseFields } from '#lib/features/accessories/index.ts';
+  import { totalPriceOf, unitPriceOf, type PaidTotal } from '#lib/utils/unit-price.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { sceneryPurchaseSchema } from '#lib/schemas/scenery-forms.ts';
   import type { SceneryPurchaseForm } from '#lib/schemas/scenery-forms.ts';
@@ -27,7 +24,6 @@
   import { sceneryOption } from '../utils/scenery-items';
   import { SceneryPurchaseOptions } from './SceneryFormStates.svelte';
   import SceneryProductDrawer from './SceneryProductDrawer.svelte';
-  import { SellerSelect } from '#lib/features/quick-add/index.ts';
 
   interface Props {
     open?: boolean;
@@ -51,19 +47,21 @@
   let productOpen = $state(false);
   let editedProductId = $state<string | null>(null);
 
+  /** Only the total is stored, while the form asks for the price of one unit */
+  const paid = $derived<PaidTotal | null>(
+    purchase && { quantity: purchase.quantity, total: purchase.price.amount }
+  );
+
   const { form, errors, tainted, isTainted, reset, validateForm } = superForm(
     defaults(initialValues(), validators),
     { id: formId, SPA: true, dataType: 'json', validators }
   );
 
-  const total = $derived(($form.price ?? 0) * ($form.quantity ?? 0));
-
-  /** When editing, the price is the total: it is what gets stored */
   function initialValues(): SceneryPurchaseForm {
     return {
       sceneryId: purchase?.product.id ?? productId,
       quantity: purchase?.quantity ?? 1,
-      price: purchase?.price.amount ?? null,
+      price: paid && unitPriceOf(paid),
       currency: purchase?.price.currency ?? preferredCurrency(),
       sellerId: purchase?.sellerId ?? '',
       purchaseDate: purchase?.purchaseDate ?? today(getLocalTimeZone()).toString()
@@ -115,7 +113,7 @@
       sceneryId: data.sceneryId,
       quantity: data.quantity,
       price: {
-        amount: purchase ? data.price : data.price * data.quantity,
+        amount: totalPriceOf(data.price, data.quantity, paid),
         currency: data.currency
       },
       sellerId: data.sellerId || null,
@@ -137,7 +135,7 @@
 <DrawerShell
   {open}
   onClose={() => !isSaving && (open = false)}
-  size="xl"
+  size="md"
   hasChanges={isTainted($tainted)}
   labelledby="scenery-purchase-title"
   error={saveError}
@@ -159,92 +157,42 @@
     hasFailed={options.hasFailed}
     onRetry={() => void options.load()}
   >
-    <div>
-      <FormSelect
-        id="scenery-purchase-product"
-        label={m.scenery_product()}
-        options={options.products.map(sceneryOption)}
-        bind:value={$form.sceneryId}
-        placeholder={m.scenery_product_placeholder()}
-        error={$errors.sceneryId?.[0]}
-        disabled={isSaving}
-        onQuickAdd={() => openProduct(null)}
-        quickAddLabel={m.scenery_product_create()}
-        isSearchable
-        required
-      />
-      {#if $form.sceneryId}
-        <Button
-          type="button"
-          variant="ghost"
-          class="mt-1 h-11 px-2 text-muted-foreground md:h-9"
-          disabled={isSaving}
-          onclick={() => openProduct($form.sceneryId)}
-        >
-          <Pencil size={14} aria-hidden="true" />
-          {m.scenery_product_edit()}
-        </Button>
-      {/if}
-    </div>
-    <div class="grid grid-cols-2 gap-4">
-      <FormInput
-        id="scenery-purchase-quantity"
-        type="number"
-        min="1"
-        label={m.track_purchase_field_quantity()}
-        bind:value={$form.quantity}
-        error={$errors.quantity?.[0]}
-        disabled={isSaving}
-        required
-      />
-      <div>
-        <FormPrice
-          id="scenery-purchase-price"
-          label={purchase
-            ? m.track_purchase_field_total_price()
-            : m.track_purchase_field_market_price()}
-          bind:value={$form.price}
-          symbol={regionalManager.getCurrencySymbol($form.currency)}
-          placeholder={m.placeholder_amount()}
-          error={$errors.price?.[0]}
-          disabled={isSaving}
-          required
-        />
-        {#if !purchase && ($form.quantity ?? 0) > 1 && $form.price}
-          <p class="mt-1 text-xs text-muted-foreground">
-            {m.track_purchase_total()}: {regionalManager.formatCurrencyWith(total, $form.currency)}
-          </p>
-        {/if}
-      </div>
-    </div>
-    <FormCurrency id="scenery-purchase-currency" bind:value={$form.currency} disabled={isSaving} />
-    <SellerSelect
-      id="scenery-purchase-seller"
+    <PurchaseFields
+      id="scenery-purchase"
+      products={options.products.map(sceneryOption)}
       sellers={options.sellers}
-      bind:value={$form.sellerId}
+      {paid}
+      bind:productId={$form.sceneryId}
+      bind:quantity={$form.quantity}
+      bind:unitPrice={$form.price}
+      bind:currency={$form.currency}
+      bind:sellerId={$form.sellerId}
+      bind:purchaseDate={$form.purchaseDate}
+      onAddProduct={() => openProduct(null)}
+      addProductLabel={m.scenery_product_create()}
+      errors={{
+        productId: $errors.sceneryId?.[0],
+        quantity: $errors.quantity?.[0],
+        unitPrice: $errors.price?.[0],
+        purchaseDate: $errors.purchaseDate?.[0]
+      }}
       disabled={isSaving}
-    />
-    <div class="space-y-1">
-      <label
-        for="scenery-purchase-date"
-        class="text-[10px] font-bold text-muted-foreground uppercase"
-      >
-        {m.track_purchase_field_transaction_date()} *
-      </label>
-      <DatePickerInput
-        id="scenery-purchase-date"
-        bind:value={$form.purchaseDate}
-        maxValue={today(getLocalTimeZone())}
-        disabled={isSaving}
-        aria-invalid={$errors.purchaseDate ? 'true' : undefined}
-        aria-describedby={$errors.purchaseDate ? 'scenery-purchase-date-error' : undefined}
-      />
-      {#if $errors.purchaseDate}
-        <p id="scenery-purchase-date-error" class="text-xs text-destructive">
-          {$errors.purchaseDate[0]}
-        </p>
-      {/if}
-    </div>
+    >
+      {#snippet productActions()}
+        {#if $form.sceneryId}
+          <Button
+            type="button"
+            variant="ghost"
+            class="mt-1 h-11 px-2 text-muted-foreground md:h-9"
+            disabled={isSaving}
+            onclick={() => openProduct($form.sceneryId)}
+          >
+            <Pencil size={14} aria-hidden="true" />
+            {m.scenery_product_edit()}
+          </Button>
+        {/if}
+      {/snippet}
+    </PurchaseFields>
   </DrawerForm>
 
   {#snippet footer({ requestClose })}

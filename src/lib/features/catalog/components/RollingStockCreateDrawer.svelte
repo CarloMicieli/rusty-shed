@@ -233,7 +233,6 @@
 <DrawerShell
   {open}
   {onClose}
-  size="xl"
   {hasChanges}
   labelledby="rs-create-title"
   error={inlineError ?? (prototypeLibrary.error ? m.prototypes_error_load() : null)}

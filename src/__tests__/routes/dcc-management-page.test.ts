@@ -581,7 +581,7 @@ describe('routes/dcc-management/+page.svelte', () => {
       await fireEvent.input(price, { target: { value: '25' } });
       await fireEvent.blur(price);
       expect(screen.getByLabelText('Seller')).toHaveTextContent('No seller specified');
-      await save();
+      await fireEvent.click(screen.getByRole('button', { name: 'Add purchase' }));
       await waitFor(() => expect(changes()).toHaveLength(1));
       expect(changes()[0]).toEqual([
         'add_decoder_purchase',

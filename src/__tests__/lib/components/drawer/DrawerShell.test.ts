@@ -48,8 +48,7 @@ describe('DrawerShell', () => {
 
   it.each([
     ['md', 'max-w-lg'],
-    ['lg', 'max-w-2xl'],
-    ['xl', 'max-w-3xl']
+    ['lg', 'max-w-160']
   ] as const)('applies correct size class for size="%s"', async (size, expectedClass) => {
     const onClose = vi.fn();
     const { container } = render(DrawerShellWrapper, { props: { open: true, onClose, size } });

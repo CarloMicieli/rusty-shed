@@ -363,7 +363,7 @@ describe('routes/accessories/tracks/+page.svelte', () => {
   it('selects a product right after it was created in the purchase drawer', async () => {
     await renderPage();
     await fireEvent.click(screen.getByRole('button', { name: 'Add purchase' }));
-    await fireEvent.click(await screen.findByTitle('Create new product'));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Create new product' }));
 
     commands.createRailwayTrackProduct.mockResolvedValue('trn:track:new');
     commands.getRailwayTrackProducts.mockResolvedValue([
@@ -394,7 +394,7 @@ describe('routes/accessories/tracks/+page.svelte', () => {
   it('names every wrong field of a new product, next to it', async () => {
     await renderPage();
     await fireEvent.click(screen.getByRole('button', { name: 'Add purchase' }));
-    await fireEvent.click(await screen.findByTitle('Create new product'));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Create new product' }));
     const dialog = within(await screen.findByRole('dialog', { name: 'Create track product' }));
     // Not even the only manufacturer is chosen for the user
     expect(dialog.getByLabelText(/Manufacturer/)).not.toHaveTextContent('Roco');
@@ -420,7 +420,7 @@ describe('routes/accessories/tracks/+page.svelte', () => {
   it('closes only the product dialog on Escape', async () => {
     await renderPage();
     await fireEvent.click(screen.getByRole('button', { name: 'Add purchase' }));
-    await fireEvent.click(await screen.findByTitle('Create new product'));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Create new product' }));
     const dialog = await screen.findByRole('dialog', { name: 'Create track product' });
 
     await fireEvent.keyDown(dialog, { key: 'Escape' });
@@ -434,8 +434,22 @@ describe('routes/accessories/tracks/+page.svelte', () => {
     const drawer = within(await screen.findByRole('dialog', { name: 'Edit track purchase' }));
 
     expect(await drawer.findByLabelText('Quantity *')).toHaveValue(4);
-    expect(drawer.getByRole('textbox', { name: 'Total Price' })).toHaveValue('10.00');
+    expect(drawer.getByRole('textbox', { name: /^Unit Price/ })).toHaveValue('2.50');
     expect(drawer.getByLabelText('Track Product *')).toHaveTextContent('Straight 42410');
+  });
+
+  it('adds a purchase of the track whose details are shown', async () => {
+    commands.getRailwayTrackProducts.mockResolvedValue([
+      makeTrackItem('42410', 0, 0).track_product,
+      makeTrackItem('42425', 0, 0).track_product
+    ]);
+    await renderPage();
+    await chooseAction('More actions: Straight 42425', 'Show details');
+    const details = within(await screen.findByRole('dialog', { name: 'Straight 42425' }));
+    await fireEvent.click(details.getByRole('button', { name: 'Add purchase' }));
+
+    const drawer = within(await screen.findByRole('dialog', { name: 'Add track purchase' }));
+    expect(await drawer.findByLabelText('Track Product *')).toHaveTextContent('Straight 42425');
   });
 
   it('asks before it deletes a purchase', async () => {

@@ -23,7 +23,6 @@ vi.mock('#lib/components/DatePickerInput.svelte', () => ({
 }));
 
 import RenameInventoryDialog from '#lib/features/accessories/components/RenameInventoryDialog.svelte';
-import PurchaseFormFields from '#lib/features/track-inventory/components/PurchaseFormFields.svelte';
 import ProductFormFields from '#lib/features/track-inventory/components/ProductFormFields.svelte';
 
 describe('RenameInventoryDialog', () => {
@@ -102,56 +101,6 @@ describe('RenameInventoryDialog', () => {
 
     expect(await screen.findByText(/: error_toast_unknown$/)).toBeInTheDocument();
     expect(screen.getByRole('dialog')).toBeInTheDocument();
-  });
-});
-
-describe('PurchaseFormFields', () => {
-  beforeEach(() => cleanup());
-
-  it('renders quantity, market price, seller, and date fields', () => {
-    render(PurchaseFormFields, {
-      props: {
-        products: [],
-        sellers: [],
-        quantity: 1,
-        priceAmount: null,
-        priceCurrency: 'EUR',
-        purchaseDate: '2026-11-27'
-      }
-    });
-
-    expect(screen.getByText(/track_purchase_field_quantity/)).toBeInTheDocument();
-    expect(screen.getByText(/track_purchase_field_market_price/)).toBeInTheDocument();
-    expect(screen.getByText('track_purchase_field_seller')).toBeInTheDocument();
-  });
-
-  it('shows total for multiple units and a unit price', () => {
-    render(PurchaseFormFields, {
-      props: {
-        products: [],
-        sellers: [],
-        quantity: 4,
-        priceAmount: 1250,
-        priceCurrency: 'EUR',
-        purchaseDate: '2026-11-27'
-      }
-    });
-
-    expect(screen.getByText(/50.00 EUR/)).toBeInTheDocument();
-  });
-
-  it('does not show quantity total for a single unit', () => {
-    render(PurchaseFormFields, {
-      props: {
-        products: [],
-        sellers: [],
-        quantity: 1,
-        priceAmount: 1250,
-        priceCurrency: 'EUR'
-      }
-    });
-
-    expect(screen.queryByText(/50.00 EUR/)).not.toBeInTheDocument();
   });
 });
 

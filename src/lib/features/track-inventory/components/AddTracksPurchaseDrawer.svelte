@@ -15,7 +15,9 @@
   } from '#lib/components/drawer/index.ts';
   import ShoppingCart from '@lucide/svelte/icons/shopping-cart';
   import TrackProductDrawer from './TrackProductDrawer.svelte';
-  import PurchaseFormFields from './PurchaseFormFields.svelte';
+  import { PurchaseFields } from '#lib/features/accessories/index.ts';
+  import { totalPriceOf, unitPriceOf, type PaidTotal } from '#lib/utils/unit-price.ts';
+  import { trackOption } from '../utils/track-items';
   import { getLocalTimeZone, today } from '@internationalized/date';
   import { superForm } from 'sveltekit-superforms';
   import { zod4 as zod } from 'sveltekit-superforms/adapters';
@@ -30,10 +32,18 @@
     inventoryId: string | null;
     /** The purchase to edit; a new one is added when missing */
     purchase?: TrackPurchaseView | null;
+    /** The product already chosen for a new purchase */
+    productId?: string;
     onClose?: () => void;
   }
 
-  let { open = $bindable(false), inventoryId, purchase = null, onClose }: Props = $props();
+  let {
+    open = $bindable(false),
+    inventoryId,
+    purchase = null,
+    productId = '',
+    onClose
+  }: Props = $props();
 
   const tracks = getTrackInventoryContext();
   const options = new TrackPurchaseOptions();
@@ -42,20 +52,24 @@
   let isSubmitting = $state(false);
   let asyncError = $state<string | null>(null);
 
-  /** When editing, the price field holds the total: it is what gets stored */
+  /** Only the total is stored, while the form asks for the price of one piece */
+  const paid = $derived<PaidTotal | null>(
+    purchase && { quantity: purchase.quantity, total: purchase.price.amount }
+  );
+
   function getInitialData(): TrackPurchaseFormData {
-    if (purchase) {
+    if (purchase && paid) {
       return {
         selectedProductId: purchase.track_product.track_id,
         quantity: purchase.quantity,
-        priceAmount: purchase.price.amount,
+        priceAmount: unitPriceOf(paid),
         priceCurrency: purchase.price.currency,
         selectedSellerId: purchase.seller_id ?? '',
         purchaseDate: purchase.purchase_date
       };
     }
     return {
-      selectedProductId: '',
+      selectedProductId: productId,
       quantity: 1,
       priceAmount: null,
       priceCurrency: preferredCurrency(),
@@ -70,7 +84,7 @@
     validators: zod(trackPurchaseSchema),
     onUpdate: async ({ form: fd, cancel }) => {
       const { selectedProductId: trackId, quantity, priceAmount, purchaseDate } = $form;
-      if (!fd.valid || quantity === null || isSubmitting) return;
+      if (!fd.valid || quantity === null || priceAmount === null || isSubmitting) return;
       isSubmitting = true;
       asyncError = null;
       const values = {
@@ -79,19 +93,19 @@
         sellerId: $form.selectedSellerId || null,
         purchaseDate
       };
-      const price = { amount: priceAmount ?? 0, currency: $form.priceCurrency };
+      const currency = $form.priceCurrency;
       const result =
         purchase && inventoryId
           ? await tracks.updatePurchase({
               ...values,
               inventoryId,
               purchaseId: purchase.id,
-              price
+              price: { amount: totalPriceOf(priceAmount, quantity, paid), currency }
             })
           : await tracks.addPurchase({
               ...values,
               id: inventoryId,
-              unitPrice: price
+              unitPrice: { amount: priceAmount, currency }
             });
       isSubmitting = false;
 
@@ -149,7 +163,7 @@
 <DrawerShell
   {open}
   onClose={handleClose}
-  size="xl"
+  size="md"
   {hasChanges}
   labelledby="add-purchase-title"
   error={asyncError}
@@ -166,30 +180,39 @@
 
   <DrawerForm
     {@attach fromAction(enhance)}
-    class="contents"
+    class="space-y-5"
     isLoading={options.isLoading}
     hasFailed={options.hasFailed}
     onRetry={() => void options.load()}
   >
-    <PurchaseFormFields
-      products={options.products}
+    <PurchaseFields
+      id="track-purchase"
+      products={options.products.map(trackOption)}
       sellers={options.sellers}
-      priceIsTotal={purchase !== null}
-      bind:selectedProductId={$form.selectedProductId}
+      {paid}
+      bind:productId={$form.selectedProductId}
       bind:quantity={$form.quantity}
-      bind:priceAmount={$form.priceAmount}
-      bind:priceCurrency={$form.priceCurrency}
-      bind:selectedSellerId={$form.selectedSellerId}
+      bind:unitPrice={$form.priceAmount}
+      bind:currency={$form.priceCurrency}
+      bind:sellerId={$form.selectedSellerId}
       bind:purchaseDate={$form.purchaseDate}
-      errors={$errors}
-      submitting={isSubmitting}
-      onCreateProduct={() => (showCreateProduct = true)}
+      productLabel={m.track_purchase_field_product()}
+      productPlaceholder={m.track_purchase_field_product_placeholder()}
+      onAddProduct={() => (showCreateProduct = true)}
+      addProductLabel={m.track_purchase_create_product()}
+      errors={{
+        productId: $errors.selectedProductId?.[0],
+        quantity: $errors.quantity?.[0],
+        unitPrice: $errors.priceAmount?.[0],
+        purchaseDate: $errors.purchaseDate?.[0]
+      }}
+      disabled={isSubmitting}
     />
   </DrawerForm>
 
   {#snippet footer({ requestClose })}
     <DrawerFooter
-      cancelLabel={m.track_purchase_cancel()}
+      cancelLabel={m.common_cancel()}
       submitLabel={purchase ? m.common_save() : m.track_purchase_submit()}
       onCancel={requestClose}
       submitting={isSubmitting}

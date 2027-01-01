@@ -76,7 +76,7 @@
 <DrawerShell
   open
   onClose={() => !isSaving && onClose()}
-  size="xl"
+  size="md"
   hasChanges={form.isDirty}
   labelledby="add-product-title"
   {error}

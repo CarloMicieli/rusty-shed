@@ -96,7 +96,7 @@
             id={fieldId}
             aria-invalid={error ? 'true' : undefined}
             aria-describedby={describedBy}
-            class="h-10 w-full rounded-sm border border-border bg-background px-3 text-foreground"
+            class="w-full rounded-sm border border-border bg-background px-3 text-foreground data-[size=default]:h-10"
           >
             {#if trigger}
               {@render trigger(selectedOption)}

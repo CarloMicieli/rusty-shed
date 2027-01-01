@@ -308,14 +308,7 @@
   }
 </script>
 
-<DrawerShell
-  {open}
-  {onClose}
-  size="xl"
-  {hasChanges}
-  labelledby="rs-specs-title"
-  error={inlineError}
->
+<DrawerShell {open} {onClose} {hasChanges} labelledby="rs-specs-title" error={inlineError}>
   {#snippet header({ requestClose })}
     <DrawerHeader
       id="rs-specs-title"

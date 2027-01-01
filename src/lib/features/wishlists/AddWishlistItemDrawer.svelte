@@ -197,7 +197,6 @@
 <DrawerShell
   {open}
   onClose={resetAndClose}
-  size="xl"
   {hasChanges}
   labelledby="wishlist-item-drawer-title"
   error={asyncError}

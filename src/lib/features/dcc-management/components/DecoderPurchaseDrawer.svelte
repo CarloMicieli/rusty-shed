@@ -4,24 +4,14 @@
   import { getLocalTimeZone, today } from '@internationalized/date';
   import ShoppingCart from '@lucide/svelte/icons/shopping-cart';
   import type { Currency, DecoderPurchaseView, SellerView } from '#lib/bindings.ts';
-  import { DatePickerInput } from '#lib/components/index.ts';
   import {
     DrawerFooter,
     DrawerForm,
     DrawerHeader,
-    DrawerShell,
-    FormInput,
-    FormCurrency,
-    FormPrice,
-    FormSelect
+    DrawerShell
   } from '#lib/components/drawer/index.ts';
   import { createDrawerForm } from '#lib/components/drawer/createDrawerForm.svelte.ts';
-  import {
-    QuickAddDrawer,
-    SellerSelect,
-    type QuickAddEntity
-  } from '#lib/features/quick-add/index.ts';
-  import { regionalManager } from '#lib/state/regional.svelte.ts';
+  import { PurchaseFields } from '#lib/features/accessories/index.ts';
   import * as m from '#lib/paraglide/messages.js';
   import {
     decoderPurchaseSchema,
@@ -60,7 +50,6 @@
   let decoders = $state.raw<Option[]>([]);
   let sellers = $state.raw<Pick<SellerView, 'id' | 'name' | 'isFavourite'>[]>([]);
   let decoderOpen = $state(false);
-  let sellerOpen = $state(false);
   let isLoading = $state(true);
   let loadFailed = $state(false);
   let isSubmitting = $state(false);
@@ -87,9 +76,6 @@
       };
     }
   });
-
-  const currency = $derived(form.values.currency);
-  const total = $derived((form.values.unitPrice ?? 0) * (form.values.quantity ?? 0));
 
   /** A purchase can't lose the units that are already in the vehicles */
   function unitsInUse({ decoderId, quantity }: FormValues): string | undefined {
@@ -136,16 +122,10 @@
     form.values.decoderId = id;
   }
 
-  function handleSellerSaved({ id, name }: QuickAddEntity) {
-    sellers = [...sellers, { id, name, isFavourite: false }];
-    form.values.sellerId = id;
-    sellerOpen = false;
-  }
-
   async function handleSubmit() {
     if (isSubmitting || isLoading || loadFailed) return;
     form.touch();
-    const { decoderId, quantity, unitPrice, sellerId, purchaseDate } = form.values;
+    const { decoderId, quantity, unitPrice, currency, sellerId, purchaseDate } = form.values;
     if (!form.isValid || quantity === null || unitPrice === null) return;
 
     isSubmitting = true;
@@ -187,92 +167,40 @@
   {/snippet}
 
   <DrawerForm
-    class="space-y-6"
+    class="space-y-5"
     onSubmit={handleSubmit}
+    {isLoading}
     hasFailed={loadFailed}
     onRetry={() => void load()}
   >
-    <FormSelect
-      id="decoder-purchase-decoder"
-      label={m.dcc_management_decoder_label()}
-      options={decoders}
-      bind:value={form.values.decoderId}
-      placeholder={isLoading ? m.app_loading() : m.form_new_model_select_placeholder()}
-      error={form.errors.decoderId}
-      disabled={isLoading || isSubmitting}
-      isSearchable
-      required
-      onQuickAdd={() => (decoderOpen = true)}
-      quickAddLabel={m.decoder_create()}
-    />
-    <div class="grid grid-cols-2 gap-4">
-      <FormInput
-        id="decoder-purchase-quantity"
-        type="number"
-        min="1"
-        label={m.track_purchase_field_quantity()}
-        value={form.values.quantity}
-        oninput={(event) => {
-          const number = event.currentTarget.valueAsNumber;
-          form.values.quantity = Number.isNaN(number) ? null : number;
-        }}
-        error={form.errors.quantity}
-        disabled={isSubmitting}
-        required
-      />
-      <div>
-        <FormPrice
-          id="decoder-purchase-price"
-          label={m.track_purchase_field_market_price()}
-          bind:value={form.values.unitPrice}
-          symbol={regionalManager.getCurrencySymbol(currency)}
-          placeholder={m.placeholder_amount()}
-          error={form.errors.unitPrice}
-          disabled={isSubmitting}
-          required
-        />
-        {#if (form.values.quantity ?? 0) > 1 && form.values.unitPrice}
-          <p class="mt-1 text-xs text-muted-foreground">
-            {m.track_purchase_total()}: {regionalManager.formatCurrencyWith(total, currency)}
-          </p>
-        {/if}
-      </div>
-    </div>
-    <FormCurrency
-      id="decoder-purchase-currency"
-      bind:value={form.values.currency}
+    <PurchaseFields
+      id="decoder-purchase"
+      products={decoders}
+      {sellers}
+      bind:productId={form.values.decoderId}
+      bind:quantity={form.values.quantity}
+      bind:unitPrice={form.values.unitPrice}
+      bind:currency={form.values.currency}
+      bind:sellerId={form.values.sellerId}
+      bind:purchaseDate={form.values.purchaseDate}
+      productLabel={m.dcc_management_decoder_label()}
+      productPlaceholder={m.form_new_model_select_placeholder()}
+      onAddProduct={() => (decoderOpen = true)}
+      addProductLabel={m.decoder_create()}
+      errors={{
+        productId: form.errors.decoderId,
+        quantity: form.errors.quantity,
+        unitPrice: form.errors.unitPrice,
+        purchaseDate: form.errors.purchaseDate
+      }}
       disabled={isSubmitting}
     />
-    <SellerSelect
-      id="decoder-purchase-seller"
-      {sellers}
-      bind:value={form.values.sellerId}
-      disabled={isLoading || isSubmitting}
-      onQuickAdd={() => (sellerOpen = true)}
-    />
-    <div class="space-y-1">
-      <label
-        for="decoder-purchase-date"
-        class="text-[10px] font-bold text-muted-foreground uppercase"
-      >
-        {m.track_purchase_field_transaction_date()} *
-      </label>
-      <DatePickerInput
-        id="decoder-purchase-date"
-        bind:value={form.values.purchaseDate}
-        maxValue={today(getLocalTimeZone())}
-        disabled={isSubmitting}
-      />
-      {#if form.errors.purchaseDate}
-        <p class="text-xs text-destructive">{form.errors.purchaseDate}</p>
-      {/if}
-    </div>
   </DrawerForm>
 
   {#snippet footer({ requestClose })}
     <DrawerFooter
-      cancelLabel={m.action_cancel()}
-      submitLabel={m.dcc_management_save()}
+      cancelLabel={m.common_cancel()}
+      submitLabel={purchase ? m.common_save() : m.track_purchase_submit()}
       onCancel={requestClose}
       submitting={isSubmitting}
       disabled={loadFailed}
@@ -285,14 +213,5 @@
   <DecoderFormDrawer
     onClose={() => (decoderOpen = false)}
     onSaved={(id) => void handleDecoderCreated(id)}
-  />
-{/if}
-
-{#if sellerOpen}
-  <QuickAddDrawer
-    target="seller"
-    existingNames={sellers.map(({ name }) => name)}
-    onSuccess={handleSellerSaved}
-    onClose={() => (sellerOpen = false)}
   />
 {/if}

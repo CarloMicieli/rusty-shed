@@ -187,7 +187,7 @@ describe('DatePickerInput', () => {
     });
 
     const button = container.querySelector('button');
-    expect(button?.className).toContain('h-9');
+    expect(button?.className).toContain('h-10');
     expect(button?.className).toContain('rounded-sm');
     expect(button?.className).toContain('border');
     expect(button?.className).toContain('border-border');
@@ -392,7 +392,7 @@ describe('DatePickerInput', () => {
 
     const button = container.querySelector('button');
     const classString = button?.className || '';
-    expect(classString).toContain('h-9');
+    expect(classString).toContain('h-10');
     expect(classString).toContain('custom-class');
   });
 
