@@ -11,6 +11,8 @@
     onSubmit?: () => void;
     /** Makes the main button a link, for a form that can't be filled in yet */
     submitHref?: string;
+    /** Another way to submit the `DrawerForm`, chosen just before it is submitted */
+    alternative?: { label: string; onChoose: () => void };
     submitting?: boolean;
     isLoading?: boolean;
     disabled?: boolean;
@@ -23,6 +25,7 @@
     onCancel,
     onSubmit,
     submitHref,
+    alternative,
     submitting = false,
     isLoading = false,
     disabled = false,
@@ -41,10 +44,21 @@
   {#if leading}
     <div>{@render leading()}</div>
   {/if}
-  <div class="ml-auto flex gap-3">
+  <div class="ml-auto flex flex-wrap justify-end gap-3">
     <Button type="button" variant="ghost" onclick={onCancel} disabled={submitting}>
       {cancelLabel}
     </Button>
+    {#if alternative}
+      <Button
+        type="submit"
+        form={formId}
+        variant="outline"
+        onclick={alternative.onChoose}
+        disabled={submitting || isLoading || disabled}
+      >
+        {alternative.label}
+      </Button>
+    {/if}
     <Button
       type={isFormButton ? 'submit' : 'button'}
       form={isFormButton ? formId : undefined}

@@ -248,6 +248,23 @@ describe('Collection', () => {
     await expect($('//main//*[normalize-space(text())="Sold"]')).not.toBeExisting();
   });
 
+  it('adds the vehicles of a set one after the other', async () => {
+    const drawer = await openDialog(
+      '//main//button[contains(., "Add rolling stock")]',
+      'Add rolling stock'
+    );
+    await pressUntil('#proto-prototype', () => $('[data-popover-content]').isExisting());
+    await press($('(//*[@data-popover-content]//button[contains(., "·")])[1]'));
+    await $('#proto-road-number').setValue('E2E 201');
+    await press(buttonIn(drawer, 'Save and add another'));
+    await expect($('#proto-road-number')).toHaveValue('');
+    await $('#proto-road-number').setValue('E2E 202');
+    await press(buttonIn(drawer, 'Save'));
+    await drawer.waitForExist({ reverse: true });
+    await expect($('main')).toHaveText(expect.stringContaining('E2E 201'));
+    await expect($('main')).toHaveText(expect.stringContaining('E2E 202'));
+  });
+
   it('deletes a model from its page', async () => {
     const name = 'Added by mistake';
     const row = `//main//tr//a[contains(., "${name}")]`;

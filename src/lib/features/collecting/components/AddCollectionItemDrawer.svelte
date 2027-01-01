@@ -1,6 +1,6 @@
 <script lang="ts">
   import { fromAction } from 'svelte/attachments';
-  import { untrack } from 'svelte';
+  import { untrack, tick } from 'svelte';
   import { preferredCurrency } from '#lib/utils/preferred-currency.ts';
   import { todayIsoDate } from '#lib/utils/local-date.ts';
   import * as m from '#lib/paraglide/messages.js';
@@ -192,6 +192,17 @@
     $form.rollingStocks = stocks.filter((rs) => rs.uid !== uid);
   }
 
+  /** The vehicles of a set are often the same but for the road number, which is asked next */
+  async function handleDuplicateRollingStock(uid: string) {
+    const stocks = $state.snapshot($form.rollingStocks) as RollingStockFormEntry[];
+    const index = stocks.findIndex((stock) => stock.uid === uid);
+    if (index < 0) return;
+    const copy = { ...stocks[index], uid: crypto.randomUUID(), roadNumber: '' };
+    $form.rollingStocks = stocks.toSpliced(index + 1, 0, copy);
+    await tick();
+    document.getElementById(`road-number-${copy.uid}`)?.focus();
+  }
+
   function handleCatalogueModelFound(model: CatalogueModelView_Serialize): boolean {
     const current = $form;
     const initial = favourites();
@@ -354,6 +365,7 @@
       onStoredModelForgotten={handleStoredModelForgotten}
       onAddRollingStock={handleAddRollingStock}
       onRemoveRollingStock={handleRemoveRollingStock}
+      onDuplicateRollingStock={(uid) => void handleDuplicateRollingStock(uid)}
       onTogglePurchaseSection={() => (showPurchaseSection = !showPurchaseSection)}
       onCreateManufacturer={createManufacturerNamed}
       onQuickAddManufacturer={() => {

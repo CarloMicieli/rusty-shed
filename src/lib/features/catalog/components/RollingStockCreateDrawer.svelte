@@ -8,7 +8,7 @@
     RailwayModelId,
     RollingStockId
   } from '#lib/bindings.ts';
-  import { onMount, untrack } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import { getPrototypeLibrary } from '#lib/features/prototypes/index.ts';
   import { RollingStockForm } from '../RollingStockForm.svelte';
   import RollingStockPrototypeSection from './RollingStockPrototypeSection.svelte';
@@ -78,6 +78,8 @@
   let isSaving = $state(false);
   let inlineError = $state<string | null>(null);
   let expandTechnical = $state(false);
+  /** Whether the next submit keeps the drawer open for another vehicle */
+  let addsAnother = false;
 
   const { form, errors, tainted, reset, isTainted, validateForm } = superForm(getInitialData(), {
     SPA: true,
@@ -173,15 +175,29 @@
 
   // ── Save ─────────────────────────────────────────────────────────────────────
   async function handleSubmit() {
+    const staysOpen = addsAnother;
+    addsAnother = false;
     if (isSaving) return;
     isSaving = true;
     inlineError = null;
     const { valid } = await validateForm({ update: true });
-    if (valid) await save();
+    const isSaved = valid && (await save());
     isSaving = false;
+    if (!isSaved) return;
+    if (staysOpen) await startAnother();
+    else onClose();
   }
 
-  async function save() {
+  /** The vehicles of a set are often the same but for the road number */
+  async function startAnother() {
+    // With `data` the fields would still count as changed
+    reset({ newState: { ...$form, roadNumber: '' } });
+    await tick();
+    document.getElementById('proto-road-number')?.focus();
+  }
+
+  /** Returns whether the vehicle is stored */
+  async function save(): Promise<boolean> {
     const result = await vehicleForm.add(
       {
         railwayModelId,
@@ -220,13 +236,13 @@
     );
     if (!result.ok) {
       inlineError = m.rolling_stock_create_error();
-      return;
+      return false;
     }
     // Without its coupler the rolling stock is stored too: submitting again would add it twice
     if (result.data.isCouplerSaved) toaster.success(m.rolling_stock_create_success());
     else toaster.error(m.rolling_stock_create_coupler_error());
     onCreated?.(result.data.rollingStockId);
-    onClose();
+    return true;
   }
 </script>
 
@@ -298,6 +314,10 @@
     <DrawerFooter
       cancelLabel={m.specs_drawer_cancel()}
       submitLabel={m.specs_drawer_save()}
+      alternative={{
+        label: m.rolling_stock_create_save_another(),
+        onChoose: () => (addsAnother = true)
+      }}
       onCancel={requestClose}
       submitting={isSaving}
     />
