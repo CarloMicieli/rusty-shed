@@ -33,6 +33,7 @@ work done on them, the trains you run and what you spend. This page lists what t
 - Follow a preorder: deposit paid, balance left, expected delivery and arrival.
 - Record the sale of a model, and still find it among the sold ones.
 - Filter by status, scale, railway company, category and epoch.
+- Sort by date added, name, category, railway company, epoch, scale, price or status.
 
 ### Wishlists
 

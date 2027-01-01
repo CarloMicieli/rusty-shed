@@ -1,5 +1,6 @@
 import type { DepotRollingStockView } from '#lib/bindings.ts';
 import { controlLabel } from '#lib/utils/enum-options.ts';
+import { sortedBy, type Sort } from '#lib/utils/sorting.ts';
 import { vehicleName } from '#lib/utils/vehicle-name.ts';
 
 export const DEPOT_GROUPS = [
@@ -37,10 +38,7 @@ export interface DepotGroup {
 
 export type DepotSortKey = 'title' | 'company' | 'livery' | 'epoch' | 'productCode' | 'dccAddress';
 
-export interface DepotSort {
-  key: DepotSortKey;
-  descending: boolean;
-}
+export type DepotSort = Sort<DepotSortKey>;
 
 const GROUP_BY_CATEGORY: Record<DepotRollingStockView['category'], DepotGroupId> = {
   LOCOMOTIVE: 'locomotives',
@@ -49,9 +47,6 @@ const GROUP_BY_CATEGORY: Record<DepotRollingStockView['category'], DepotGroupId>
   PASSENGER_CAR: 'passengerCars',
   FREIGHT_CAR: 'freightCars'
 };
-
-// Numeric, so that road number 9 comes before 10
-const collator = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
 
 export function toDepotVehicle(view: DepotRollingStockView): DepotVehicle {
   const name = vehicleName(view.seriesCode, view.roadNumber);
@@ -91,18 +86,12 @@ export function matchesQuery(vehicle: DepotVehicle, query: string): boolean {
 
 /** Vehicles without a value go last in either direction; equal ones are sorted by title. */
 export function sortVehicles(vehicles: DepotVehicle[], sort: DepotSort): DepotVehicle[] {
-  const direction = sort.descending ? -1 : 1;
-  return [...vehicles].sort((a, b) => {
-    const left = a[sort.key];
-    const right = b[sort.key];
-    if (left !== right) {
-      if (left === null) return 1;
-      if (right === null) return -1;
-      const order = collator.compare(String(left), String(right));
-      if (order !== 0) return order * direction;
-    }
-    return collator.compare(a.title, b.title);
-  });
+  return sortedBy(
+    vehicles,
+    sort.descending,
+    (vehicle) => vehicle[sort.key],
+    (vehicle) => vehicle.title
+  );
 }
 
 /** Splits the vehicles by kind, leaving out the kinds with none. */

@@ -45,10 +45,7 @@ describe('Collection', () => {
   it('finds a model and opens its page', async () => {
     await goTo('/collection');
     await $('main input[type="search"]').setValue('E2E-COLL');
-    const panel = $('main aside');
-    await press($('//main//tr//button[contains(., "Collected locomotive")]'));
-    await expect(panel).toHaveText(expect.stringContaining('Collected locomotive'));
-    await pressUntil('//main//aside//button[normalize-space()="Open model"]', async () =>
+    await pressUntil('//main//tr//a[contains(., "Collected locomotive")]', async () =>
       /^\/collection\/.+/.test(new URL(await browser.getUrl()).pathname)
     );
     await expect($('main h1')).toHaveElementProperty(
@@ -135,10 +132,7 @@ describe('Collection', () => {
   });
 
   it('opens the menu of a condition where there is room for it', async () => {
-    await pressUntil('//main//tr//button[contains(., "Collected locomotive")]', () =>
-      $('main aside').isExisting()
-    );
-    await pressUntil('//main//aside//button[normalize-space()="Open model"]', async () =>
+    await pressUntil('//main//tr//a[contains(., "Collected locomotive")]', async () =>
       /^\/collection\/.+/.test(new URL(await browser.getUrl()).pathname)
     );
     const width = () => browser.execute(() => window.innerWidth);
@@ -231,32 +225,20 @@ describe('Collection', () => {
     await expect($('//main//*[normalize-space(text())="Sold"]')).not.toBeExisting();
   });
 
-  for (const [place, productCode] of [
-    ['side panel', 'E2E-OOPS-1'],
-    ['page of the model', 'E2E-OOPS-2']
-  ]) {
-    it(`deletes a model from the ${place}`, async () => {
-      const name = `Mistake in the ${place}`;
-      const row = `//main//tr//button[contains(., "${name}")]`;
-      const path = async () => new URL(await browser.getUrl()).pathname;
-      await addLocomotive({ productCode, description: name });
-      await browser.refresh();
-      await goTo('/collection');
-      await pressUntil(row, async () =>
-        (await $('main aside').getProperty('textContent')).includes(name)
-      );
-      if (place === 'page of the model') {
-        await pressUntil('//main//aside//button[normalize-space()="Open model"]', async () =>
-          /^\/collection\/.+/.test(await path())
-        );
-      }
+  it('deletes a model from its page', async () => {
+    const name = 'Added by mistake';
+    const row = `//main//tr//a[contains(., "${name}")]`;
+    const path = async () => new URL(await browser.getUrl()).pathname;
+    await addLocomotive({ productCode: 'E2E-OOPS', description: name });
+    await browser.refresh();
+    await goTo('/collection');
+    await pressUntil(row, async () => /^\/collection\/.+/.test(await path()));
 
-      await pressUntil('//main//button[normalize-space()="Delete model"]', () =>
-        $('[role="alertdialog"]').isExisting()
-      );
-      await confirm('Delete');
-      await browser.waitUntil(async () => (await path()) === '/collection');
-      await expect($(row)).not.toBeExisting();
-    });
-  }
+    await pressUntil('//main//button[normalize-space()="Delete model"]', () =>
+      $('[role="alertdialog"]').isExisting()
+    );
+    await confirm('Delete');
+    await browser.waitUntil(async () => (await path()) === '/collection');
+    await expect($(row)).not.toBeExisting();
+  });
 });

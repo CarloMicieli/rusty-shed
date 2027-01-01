@@ -3,9 +3,6 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/sv
 
 // ── Mocks ────────────────────────────────────────────────────
 
-vi.mock('#lib/state/global-drawers.svelte.ts', () => ({
-  getGlobalDrawers: () => ({ logMaintenance: vi.fn() })
-}));
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
 
 vi.mock('#lib/paraglide/messages.js', async (importOriginal) => {
@@ -82,10 +79,6 @@ vi.mock('#lib/features/collecting/CollectionState.svelte.ts', () => ({
 
 vi.mock('#lib/features/collecting/components/AddCollectionItemDrawer.svelte', () => ({
   default: function AddCollectionItemDrawerStub() {}
-}));
-
-vi.mock('#lib/features/collecting/components/CollectionItemPanel.svelte', () => ({
-  default: function CollectionItemPanelStub() {}
 }));
 
 vi.mock('#lib/features/catalog/components/RailwayModelPreviewCard.svelte', () => ({

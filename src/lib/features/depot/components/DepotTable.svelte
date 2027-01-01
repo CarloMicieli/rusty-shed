@@ -1,11 +1,10 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
-  import ArrowDown from '@lucide/svelte/icons/arrow-down';
-  import ArrowUp from '@lucide/svelte/icons/arrow-up';
   import type { FormationUsageView } from '#lib/bindings.ts';
   import FormationLinks from '#lib/components/FormationLinks.svelte';
   import ModelThumbnail from '#lib/components/ModelThumbnail.svelte';
+  import SortHeader from '#lib/components/SortHeader.svelte';
   import * as m from '#lib/paraglide/messages.js';
   import type { DepotGroup, DepotSort, DepotSortKey, DepotVehicle } from '../utils/depot-vehicles';
   import { groupTitle } from '../utils/group-title';
@@ -32,28 +31,8 @@
   }
 </script>
 
-{#snippet SortHeader(key: DepotSortKey, label: string, className = '')}
-  {const active = $derived(sort.key === key)}
-  <th
-    scope="col"
-    class="{headClass} {className}"
-    aria-sort={active ? (sort.descending ? 'descending' : 'ascending') : undefined}
-  >
-    <button
-      type="button"
-      class={[
-        'flex min-h-11 cursor-pointer items-center gap-1 rounded-sm text-left md:min-h-9',
-        active ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'
-      ]}
-      onclick={() => onSort(key)}
-    >
-      {label}
-      {#if active}
-        {const Arrow = $derived(sort.descending ? ArrowDown : ArrowUp)}
-        <Arrow size={14} aria-hidden="true" />
-      {/if}
-    </button>
-  </th>
+{#snippet header(key: DepotSortKey, label: string, className = '')}
+  <SortHeader {key} {label} {sort} {onSort} class={className} />
 {/snippet}
 
 <!-- Columns follow the space the table gets, not the window, as the sidebar varies -->
@@ -64,12 +43,12 @@
         <th scope="col" class="{headClass} w-22 text-muted-foreground">
           {m.collection_table_photo()}
         </th>
-        {@render SortHeader('title', m.depot_vehicle())}
-        {@render SortHeader('company', m.depot_company(), 'hidden @2xl:table-cell')}
-        {@render SortHeader('livery', m.depot_livery(), 'hidden @2xl:table-cell')}
-        {@render SortHeader('epoch', m.depot_era(), 'hidden @3xl:table-cell')}
-        {@render SortHeader('productCode', m.depot_model(), 'hidden @4xl:table-cell')}
-        {@render SortHeader('dccAddress', m.depot_dcc_address(), 'w-24')}
+        {@render header('title', m.depot_vehicle())}
+        {@render header('company', m.depot_company(), 'hidden @2xl:table-cell')}
+        {@render header('livery', m.depot_livery(), 'hidden @2xl:table-cell')}
+        {@render header('epoch', m.depot_era(), 'hidden @3xl:table-cell')}
+        {@render header('productCode', m.depot_model(), 'hidden @4xl:table-cell')}
+        {@render header('dccAddress', m.depot_dcc_address(), 'w-24')}
       </tr>
     </thead>
     {#each groups as group (group.id)}

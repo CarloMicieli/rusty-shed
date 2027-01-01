@@ -17,7 +17,13 @@ import type { NormalizedError, SafeResult } from '#lib/shared/domain/index.ts';
 import { logged } from '#lib/shared/services/index.ts';
 import { todayIsoDate } from '#lib/utils/local-date.ts';
 import { isDeletedItem, isOwnedItem, isSoldItem } from '#lib/utils/collection-item.ts';
+import { toggledSort } from '#lib/utils/sorting.ts';
 import * as service from './services/CollectionService';
+import {
+  sortCollection,
+  type CollectionSort,
+  type CollectionSortKey
+} from './utils/collection-sort';
 
 export type StatusFilter = 'active' | 'preordered' | 'sold';
 
@@ -73,6 +79,8 @@ export class CollectionState {
   /** Null until the user chooses, and again after the filters are cleared */
   #chosenStatuses = $state<SvelteSet<StatusFilter> | null>(null);
   #isLoading = $state(false);
+  /** Null for the order in which the items were recorded. Kept while the app is open. */
+  #sort = $state.raw<CollectionSort | null>(null);
 
   /** The items to show: all but the deleted ones, which `rawItems` still has */
   visibleItems = $derived.by(() => this.rawItems.filter((item) => !isDeletedItem(item)));
@@ -213,7 +221,13 @@ export class CollectionState {
     return true;
   }
 
-  filteredItems = $derived.by(() => this.visibleItems.filter((item) => this.#matches(item)));
+  /** The items that pass the filters, in the chosen order */
+  filteredItems = $derived.by(() =>
+    sortCollection(
+      this.visibleItems.filter((item) => this.#matches(item)),
+      this.#sort
+    )
+  );
 
   /** Models each status would show, given the other filters */
   statusCounts = $derived.by((): Record<StatusFilter, number> => {
@@ -267,6 +281,10 @@ export class CollectionState {
     return { ...this.#filters, statuses: this.#statuses };
   }
 
+  get sort(): CollectionSort | null {
+    return this.#sort;
+  }
+
   /** Why the collection could not be read the last time */
   get error(): NormalizedError | null {
     return this.#error;
@@ -313,6 +331,20 @@ export class CollectionState {
     this.#collection = result.data;
     this.#language = language;
   }
+
+  /** Sorts by the column, or reverses it when it already is the one in use */
+  toggleSort = (key: CollectionSortKey) => {
+    this.#sort = toggledSort(this.#sort, key);
+  };
+
+  /** Sorts from the start of the order, which for the dates is the newest. Null removes the sort. */
+  sortBy = (key: CollectionSortKey | null) => {
+    this.#sort = key && { key, descending: key === 'addedDate' };
+  };
+
+  reverseSort = () => {
+    if (this.#sort) this.#sort = { ...this.#sort, descending: !this.#sort.descending };
+  };
 
   setQuery = (query: string) => {
     this.#filters.query = query;
