@@ -21,7 +21,11 @@
     crop_use_original,
     crop_cancel,
     crop_aspect_free,
+    crop_aspect_free_hint,
+    crop_aspect_label,
+    crop_aspect_standard_hint,
     crop_aspect_wide,
+    crop_aspect_wide_hint,
     crop_flip_horizontal,
     crop_rotate_left,
     crop_rotate_right,
@@ -34,7 +38,21 @@
   import { getErrorMessage, type SafeResult } from '#lib/shared/domain/index.ts';
   import { encodeAvif } from '#lib/state/images.ts';
   import { log } from '#lib/tauri-logger.ts';
+  import { frameWithRatio, intersection } from '#lib/utils/crop-frame.ts';
   import { AVIF_TYPE, imageTypeOf, isTooLarge, MAX_IMAGE_SIZE_MB } from '#lib/utils/image-types.ts';
+
+  /** What the frame can be held to. A train is long and low, so its format is the widest. */
+  const RATIOS = [
+    { id: 'free', value: NaN, label: crop_aspect_free, hint: crop_aspect_free_hint },
+    { id: '16:9', value: 16 / 9, label: () => '16:9', hint: crop_aspect_standard_hint },
+    {
+      id: '3:1',
+      value: 3,
+      label: () => `${crop_aspect_wide()} (3:1)`,
+      hint: crop_aspect_wide_hint
+    }
+  ] as const;
+  type Ratio = (typeof RATIOS)[number];
 
   // Module-level cache — not $state so setting it never re-triggers the $effect
   let _cropperCtor: (new (image: HTMLImageElement) => Cropper) | null = null;
@@ -72,8 +90,10 @@
   let isReady = $state(false);
   let isSaving = $state(false);
   let saveError = $state<string | null>(null);
-  let activeRatio = $state<'free' | '16:9' | '3:1'>('free');
+  let activeRatio = $state<Ratio['id']>('free');
   let resetKey = $state(0);
+
+  const ratioHint = $derived(RATIOS.find(({ id }) => id === activeRatio)?.hint());
 
   /** Puts the frame on the edges of an image that is centered and fully visible */
   function frameImage(
@@ -157,14 +177,29 @@
     };
   });
 
-  // Sync aspect ratio to cropper whenever activeRatio changes
-  $effect(() => {
-    if (!cropperInstance || !isReady) return;
-    const sel = cropperInstance.getCropperSelection()!;
-    if (activeRatio === 'free') sel.aspectRatio = NaN;
-    else if (activeRatio === '16:9') sel.aspectRatio = 16 / 9;
-    else if (activeRatio === '3:1') sel.aspectRatio = 3 / 1;
-  });
+  /** Holds the frame to a ratio and reshapes it at once. A free frame stays as it is. */
+  function chooseRatio({ id, value }: Ratio) {
+    const selection = cropperInstance?.getCropperSelection();
+    if (!isReady || !selection) return;
+    activeRatio = id;
+    selection.aspectRatio = value;
+    if (id === 'free') return;
+
+    const canvas = cropperInstance?.getCropperCanvas()?.getBoundingClientRect();
+    const image = cropperInstance?.getCropperImage()?.getBoundingClientRect();
+    if (!canvas || !image) return;
+    const area = { x: 0, y: 0, width: canvas.width, height: canvas.height };
+    const picture = {
+      x: image.x - canvas.x,
+      y: image.y - canvas.y,
+      width: image.width,
+      height: image.height
+    };
+    // Within what can be seen of the picture, as it may have been zoomed or moved
+    const bounds = intersection(picture, area) ?? area;
+    const { x, y, width, height } = frameWithRatio(value, selection, bounds);
+    selection.$change(x, y, width, height);
+  }
 
   function handleRotate(degrees: number) {
     cropperInstance?.getCropperImage()?.$rotate(degrees);
@@ -242,7 +277,7 @@
 </script>
 
 <Dialog bind:open={() => true, (next) => !next && handleCancel()}>
-  <DialogContent class="max-w-5xl gap-3">
+  <DialogContent class="gap-3 sm:max-w-3xl">
     <DialogHeader>
       <DialogTitle>{crop_dialog_title()}</DialogTitle>
     </DialogHeader>
@@ -267,17 +302,21 @@
     <!-- Toolbar -->
     <div class="flex flex-wrap items-center gap-2">
       <!-- Aspect ratio segmented control -->
-      <div class="flex items-center gap-0.5 rounded-lg bg-zinc-800/60 p-0.5 ring-1 ring-white/10">
-        {#each [['free', 'free'] as const, ['16:9', '16:9'] as const, ['3:1', '3:1'] as const] as [ratio] (ratio)}
+      <div
+        role="group"
+        aria-label={crop_aspect_label()}
+        class="flex items-center gap-0.5 rounded-lg border border-border bg-muted p-0.5"
+      >
+        {#each RATIOS as ratio (ratio.id)}
           <Button
             size="sm"
-            class={activeRatio === ratio
-              ? 'bg-zinc-700 text-white hover:bg-zinc-600'
-              : 'bg-transparent text-zinc-400 shadow-none hover:bg-transparent hover:text-zinc-200'}
-            onclick={() => (activeRatio = ratio)}
+            variant={activeRatio === ratio.id ? 'default' : 'ghost'}
+            aria-pressed={activeRatio === ratio.id}
+            aria-describedby="crop-ratio-hint"
+            onclick={() => chooseRatio(ratio)}
             disabled={!isReady}
           >
-            {ratio === 'free' ? crop_aspect_free() : ratio === '3:1' ? crop_aspect_wide() : '16:9'}
+            {ratio.label()}
           </Button>
         {/each}
       </div>
@@ -324,6 +363,8 @@
         {crop_reset()}
       </Button>
     </div>
+
+    <p id="crop-ratio-hint" class="text-sm text-muted-foreground" aria-live="polite">{ratioHint}</p>
 
     <!-- What the image belongs to -->
     <p class="font-mono text-xs text-zinc-600">{label}</p>

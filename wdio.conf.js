@@ -45,6 +45,7 @@ const sharedSpecs = [
   'train-formations',
   'accessories',
   'dcc',
+  'images',
   'library',
   'navigation'
 ];
