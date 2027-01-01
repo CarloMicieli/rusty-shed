@@ -10,16 +10,17 @@ import type {
 } from '#lib/bindings.ts';
 import type { NormalizedError, SafeResult } from '#lib/shared/domain/index.ts';
 import { logged } from '#lib/shared/services/index.ts';
+import { FacetFilters } from '#lib/state/facet-filters.svelte.ts';
 import { clearCachedImage } from '#lib/state/image-cache.ts';
 import { regionalManager } from '#lib/state/regional.svelte.ts';
+import { toggledSort, type Sort } from '#lib/utils/sorting.ts';
 import * as service from './services/PublicationsService';
 import {
-  filterPublications,
   groupBySeries,
+  PUBLICATION_FACETS,
+  searchPublications,
   sortPublications,
-  type PublicationSort,
-  type StatusFilter,
-  type TypeFilter
+  type PublicationColumn
 } from './utils/publications';
 
 /**
@@ -35,20 +36,19 @@ export class PublicationsState {
   #latestLoad: Promise<void> = Promise.resolve();
 
   query = $state('');
-  type = $state<TypeFilter>('ALL');
-  status = $state<StatusFilter>('ALL');
-  sort = $state<PublicationSort>('TITLE');
+  readonly filters = new FacetFilters<PublicationView>(
+    () => this.#library?.publications ?? [],
+    PUBLICATION_FACETS
+  );
+  #sort = $state.raw<Sort<PublicationColumn>>({ key: 'title', descending: false });
   bySeries = $state(false);
 
   readonly visible = $derived(
     sortPublications(
-      filterPublications(this.#library?.publications ?? [], {
-        query: this.query,
-        type: this.type,
-        status: this.status
-      }),
-      this.sort,
-      regionalManager.locale
+      searchPublications(this.#library?.publications ?? [], this.query).filter((view) =>
+        this.filters.matches(view)
+      ),
+      this.#sort
     )
   );
   readonly groups = $derived(groupBySeries(this.visible, this.series, regionalManager.locale));
@@ -60,6 +60,15 @@ export class PublicationsState {
 
   get series(): MagazineSeriesView[] {
     return this.#library?.series ?? [];
+  }
+
+  get sort(): Sort<PublicationColumn> {
+    return this.#sort;
+  }
+
+  /** Whether the search or a filter is in use */
+  get hasActiveFilters(): boolean {
+    return this.query.trim() !== '' || this.filters.isActive;
   }
 
   /** Why the last load failed. The publications of the load before are kept. */
@@ -87,10 +96,14 @@ export class PublicationsState {
     if (result.ok) this.#library = result.data;
   }
 
+  /** Sorts by a column, or reverses the order when it is sorted by it already */
+  toggleSort(column: PublicationColumn): void {
+    this.#sort = toggledSort(this.#sort, column);
+  }
+
   clearFilters(): void {
     this.query = '';
-    this.type = 'ALL';
-    this.status = 'ALL';
+    this.filters.clear();
   }
 
   loadSellers(): Promise<SafeResult<SellerView[]>> {

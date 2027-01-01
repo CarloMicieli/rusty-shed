@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const commands = vi.hoisted(() => ({
@@ -75,6 +76,18 @@ async function renderPage() {
 }
 
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+
+/** Picks an option of a filter. The header of a column may have the same name. */
+async function choose(filter: string, option: string) {
+  const user = userEvent.setup();
+  const menu = screen
+    .getAllByRole('button', { name: new RegExp(`^${filter}`) })
+    .find((button) => !button.closest('table'));
+  await user.click(menu!);
+  await user.click(await screen.findByRole('checkbox', { name: option }));
+  await user.keyboard('{Escape}');
+}
+
 const type = (element: HTMLElement, value: string) =>
   fireEvent.input(element, { target: { value } });
 const titles = () =>
@@ -131,8 +144,8 @@ describe('routes/publications/+page.svelte', () => {
     const { unmount } = await renderPage();
     expect(titles()).toEqual(['Alpine Lines', 'iTreni no. 100', 'iTreni no. 102', 'Steam']);
 
-    await click('Magazines');
-    await click('Owned');
+    await choose('Type', 'Magazines');
+    await choose('Status', 'Owned');
     await type(screen.getByRole('searchbox'), 'itreni');
     expect(titles()).toEqual(['iTreni no. 102']);
 
@@ -140,14 +153,39 @@ describe('routes/publications/+page.svelte', () => {
     await renderPage();
     expect(titles()).toEqual(['iTreni no. 102']);
     expect(screen.getByRole('searchbox')).toHaveValue('itreni');
-    expect(screen.getByRole('button', { name: 'Magazines' })).toHaveAttribute(
-      'aria-pressed',
-      'true'
-    );
+    expect(screen.getByRole('button', { name: 'Remove Magazines filter' })).toBeInTheDocument();
 
     await type(screen.getByRole('searchbox'), 'nothing');
     await click('Clear all filters');
     expect(titles()).toHaveLength(4);
+  });
+
+  it('takes several values of a filter, and removes them one by one', async () => {
+    await renderPage();
+    await choose('Status', 'Owned');
+    await choose('Status', 'Wanted');
+    expect(titles()).toEqual(['iTreni no. 100', 'iTreni no. 102', 'Steam']);
+
+    await click('Remove Owned filter');
+    expect(titles()).toEqual(['iTreni no. 100']);
+    await choose('Type', 'Books');
+    expect(screen.queryAllByRole('rowheader')).toHaveLength(0);
+    await click('Clear all filters');
+    expect(titles()).toHaveLength(4);
+  });
+
+  it('sorts by the header of a column, and reverses it', async () => {
+    await renderPage();
+    const header = () => screen.getByRole('columnheader', { name: 'Period' });
+    await click('Period');
+    expect(header()).toHaveAttribute('aria-sort', 'ascending');
+    expect(titles()).toEqual(['iTreni no. 100', 'iTreni no. 102', 'Alpine Lines', 'Steam']);
+    await click('Period');
+    expect(header()).toHaveAttribute('aria-sort', 'descending');
+    expect(titles()).toEqual(['iTreni no. 102', 'iTreni no. 100', 'Alpine Lines', 'Steam']);
+
+    await type(screen.getByRole('searchbox'), 'itreni');
+    expect(titles()).toEqual(['iTreni no. 102', 'iTreni no. 100']);
   });
 
   it('adds a book to the collection', async () => {

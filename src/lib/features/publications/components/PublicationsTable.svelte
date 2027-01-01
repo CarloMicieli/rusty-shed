@@ -5,23 +5,27 @@
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import type { Publication, PublicationView } from '#lib/bindings.ts';
   import ActionMenu from '#lib/components/ActionMenu.svelte';
+  import SortHeader from '#lib/components/SortHeader.svelte';
   import ModelThumbnail from '#lib/components/ModelThumbnail.svelte';
   import { regionalManager } from '#lib/state/regional.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { loadPublicationImage } from '#lib/state/images.ts';
-  import { periodLabel, publicationTitle } from '../utils/publications';
+  import type { Sort } from '#lib/utils/sorting.ts';
+  import { periodLabel, publicationTitle, type PublicationColumn } from '../utils/publications';
   import StatusBadge from './StatusBadge.svelte';
 
   interface Props {
     items: PublicationView[];
     /** Accessible name of the table */
     label: string;
+    sort: Sort<PublicationColumn>;
+    onSort: (column: PublicationColumn) => void;
     onShow: (item: PublicationView) => void;
     onEdit: (item: PublicationView) => void;
     onDelete: (item: PublicationView) => void;
   }
 
-  const { items, label, onShow, onEdit, onDelete }: Props = $props();
+  const { items, label, sort, onSort, onShow, onEdit, onDelete }: Props = $props();
 
   const headClass =
     'border-b border-border px-3 py-2 text-left text-xs font-medium text-muted-foreground';
@@ -45,12 +49,38 @@
   <table class="w-full border-separate border-spacing-0 text-sm" aria-label={label}>
     <thead>
       <tr>
-        <th scope="col" class={headClass}>{m.publications_title()}</th>
-        <th scope="col" class="{headClass} hidden @2xl:table-cell">{m.publications_type()}</th>
-        <th scope="col" class="{headClass} hidden @3xl:table-cell">
+        <SortHeader key="title" label={m.publications_title()} {sort} {onSort} />
+        <SortHeader
+          key="type"
+          label={m.publications_type()}
+          {sort}
+          {onSort}
+          class="hidden @2xl:table-cell"
+        />
+        <SortHeader
+          key="period"
+          label={m.publications_period()}
+          {sort}
+          {onSort}
+          class="hidden @2xl:table-cell"
+        />
+        <th scope="col" class="{headClass} hidden @4xl:table-cell">
           {m.publications_isbn()} / {m.publications_number()}
         </th>
-        <th scope="col" class="{headClass} hidden @lg:table-cell">{m.publications_status()}</th>
+        <SortHeader
+          key="acquired"
+          label={m.publications_acquired_at()}
+          {sort}
+          {onSort}
+          class="hidden @3xl:table-cell"
+        />
+        <SortHeader
+          key="status"
+          label={m.publications_status()}
+          {sort}
+          {onSort}
+          class="hidden @lg:table-cell"
+        />
         <th scope="col" class="{headClass} w-16">
           <span class="sr-only">{m.publications_actions()}</span>
         </th>
@@ -78,7 +108,15 @@
                 >
                   <span class="line-clamp-2 text-base font-medium text-foreground">{title}</span>
                 </button>
-                <span class="line-clamp-1 text-muted-foreground">{subtitle(publication)}</span>
+                <!-- The period of an issue has its own column when there is room for it -->
+                <span
+                  class={[
+                    'line-clamp-1 text-muted-foreground',
+                    publication.details.type === 'MAGAZINE' && '@2xl:hidden'
+                  ]}
+                >
+                  {subtitle(publication)}
+                </span>
                 {#if ownership}
                   <span class="block @lg:hidden"><StatusBadge status={ownership.status} /></span>
                 {/if}
@@ -90,7 +128,13 @@
               ? m.publications_type_book()
               : m.publications_type_magazine()}
           </td>
-          <td class="{cellClass} hidden font-mono @3xl:table-cell">{reference(publication)}</td>
+          <td class="{cellClass} hidden @2xl:table-cell">
+            {publication.details.type === 'MAGAZINE' ? subtitle(publication) : ''}
+          </td>
+          <td class="{cellClass} hidden font-mono @4xl:table-cell">{reference(publication)}</td>
+          <td class="{cellClass} hidden whitespace-nowrap @3xl:table-cell">
+            {ownership?.acquiredAt ? regionalManager.formatDate(ownership.acquiredAt) : ''}
+          </td>
           <td class="{cellClass} hidden @lg:table-cell">
             {#if ownership}<StatusBadge status={ownership.status} />{/if}
           </td>
