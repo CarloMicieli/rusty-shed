@@ -60,7 +60,7 @@ work done on them, the trains you run and what you spend. This page lists what t
 
 ### Spare parts
 
-- Keep a stock of couplers, with their purchases.
+- Keep a stock of couplers, with their product codes and purchases.
 - Use them in a service: the pieces are taken out of the stock.
 
 ### Depot

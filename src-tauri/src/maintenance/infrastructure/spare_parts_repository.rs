@@ -21,7 +21,7 @@ use std::str::FromStr;
 macro_rules! select_products {
     ($rest:literal) => {
         concat!(
-            "SELECT p.id, p.name, p.manufacturer_id, m.name AS manufacturer_name, p.description, \
+            "SELECT p.id, p.name, p.manufacturer_id, m.name AS manufacturer_name, p.product_code, p.description, \
                     p.part_type, p.package_size, \
                     COALESCE((SELECT SUM(s.quantity) FROM spare_stock_movements s \
                               WHERE s.spare_product_id = p.id), 0) AS stock \
@@ -37,6 +37,7 @@ struct ProductRow {
     name: String,
     manufacturer_id: String,
     manufacturer_name: String,
+    product_code: Option<String>,
     description: Option<String>,
     part_type: String,
     package_size: u32,
@@ -53,6 +54,7 @@ impl TryFrom<ProductRow> for SpareProductView {
             manufacturer_id: ManufacturerId::try_from(row.manufacturer_id)
                 .map_err(DomainError::invalid_identifier)?,
             manufacturer_name: row.manufacturer_name,
+            product_code: row.product_code,
             description: row.description,
             part_type: SparePartType::from_str(&row.part_type).map_err(|_| {
                 DomainError::validation(format!("unknown spare part type: {}", row.part_type))
@@ -164,8 +166,8 @@ impl SqliteSparePartsRepository<'_> {
             SpareProductEvent::Created => {
                 let result = sqlx::query(
                     "INSERT INTO spare_products \
-                     (id, name, manufacturer_id, description, part_type, package_size) \
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                     (id, name, manufacturer_id, description, part_type, package_size, product_code) \
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
                 )
                 .bind(id)
                 .bind(&details.name)
@@ -173,6 +175,7 @@ impl SqliteSparePartsRepository<'_> {
                 .bind(&details.description)
                 .bind(details.part_type.to_string())
                 .bind(details.package_size)
+                .bind(&details.product_code)
                 .execute(&mut *self.executor)
                 .await;
                 result.map_err(name_conflict)?;
@@ -181,7 +184,7 @@ impl SqliteSparePartsRepository<'_> {
                 let result = sqlx::query(
                     "UPDATE spare_products \
                      SET name = ?2, manufacturer_id = ?3, description = ?4, part_type = ?5, \
-                         package_size = ?6 \
+                         package_size = ?6, product_code = ?7 \
                      WHERE id = ?1",
                 )
                 .bind(id)
@@ -190,6 +193,7 @@ impl SqliteSparePartsRepository<'_> {
                 .bind(&details.description)
                 .bind(details.part_type.to_string())
                 .bind(details.package_size)
+                .bind(&details.product_code)
                 .execute(&mut *self.executor)
                 .await;
                 result.map_err(name_conflict)?;
@@ -304,6 +308,7 @@ impl SparePartsRepository for SqliteSparePartsRepository<'_> {
             SpareProductDetails {
                 name: view.name,
                 manufacturer_id: view.manufacturer_id,
+                product_code: view.product_code,
                 description: view.description,
                 part_type: view.part_type,
                 package_size: view.package_size,

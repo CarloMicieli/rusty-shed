@@ -35,6 +35,7 @@
     product
       ? [
           [m.scenery_manufacturer(), product.manufacturerName],
+          ...(product.productCode ? [[m.scenery_product_code(), product.productCode]] : []),
           [m.spare_parts_type(), sparePartTypeLabel(product.partType)],
           [m.spare_parts_package_size(), String(product.packageSize)],
           [m.scenery_stock(), String(product.stock)]

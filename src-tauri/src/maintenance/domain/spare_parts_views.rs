@@ -13,6 +13,7 @@ pub struct SpareProductView {
     pub name: String,
     pub manufacturer_id: ManufacturerId,
     pub manufacturer_name: String,
+    pub product_code: Option<String>,
     pub description: Option<String>,
     pub part_type: SparePartType,
     /// Pieces in one package.

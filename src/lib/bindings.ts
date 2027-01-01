@@ -7735,6 +7735,8 @@ export type SpareProductArgs = SpareProductArgs_Serialize | SpareProductArgs_Des
 export type SpareProductArgs_Deserialize = {
 	name: string,
 	manufacturerId: ManufacturerId,
+	/**  The code that the manufacturer sells it with. */
+	productCode?: string | null,
 	description?: string | null,
 	partType: SparePartType,
 	/**  Pieces in one package. */
@@ -7745,6 +7747,8 @@ export type SpareProductArgs_Deserialize = {
 export type SpareProductArgs_Serialize = {
 	name: string,
 	manufacturerId: ManufacturerId,
+	/**  The code that the manufacturer sells it with. */
+	productCode: string | null,
 	description: string | null,
 	partType: SparePartType,
 	/**  Pieces in one package. */
@@ -7780,6 +7784,7 @@ export type SpareProductView_Deserialize = {
 	name: string,
 	manufacturerId: ManufacturerId,
 	manufacturerName: string,
+	productCode?: string | null,
 	description?: string | null,
 	partType: SparePartType,
 	/**  Pieces in one package. */
@@ -7794,6 +7799,7 @@ export type SpareProductView_Serialize = {
 	name: string,
 	manufacturerId: ManufacturerId,
 	manufacturerName: string,
+	productCode: string | null,
 	description: string | null,
 	partType: SparePartType,
 	/**  Pieces in one package. */

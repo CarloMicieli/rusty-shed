@@ -1804,7 +1804,7 @@
   "spare_parts_empty_message": "Aggiungi un prodotto e i suoi acquisti per sapere quanti pezzi hai",
   "spare_parts_loading": "Caricamento dei ricambi...",
   "spare_parts_error_load": "Impossibile caricare i ricambi",
-  "spare_parts_search": "Cerca per nome o produttore",
+  "spare_parts_search": "Cerca per nome, codice o produttore",
   "spare_parts_name": "Nome",
   "spare_parts_type": "Tipo",
   "spare_parts_type_couplers": "Ganci",

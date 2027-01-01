@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   acceptedSparePart,
   filterSpareProducts,
+  spareProductTitle,
   sparePartsErrorMessage
 } from '#lib/features/spare-parts/utils/spare-parts.ts';
 import { maintenanceSchema } from '#lib/features/maintenance/schemas/maintenance-form.ts';
@@ -17,6 +18,7 @@ import { makeSpareProduct, stockError } from './fixtures';
 const product = {
   name: ' Close couplers ',
   manufacturerId: 'roco',
+  productCode: ' 40270 ',
   description: ' ',
   partType: 'COUPLERS',
   packageSize: 50
@@ -37,15 +39,28 @@ describe('spare parts utilities', () => {
     expect(acceptedSparePart(null)).toBeNull();
   });
 
-  it('finds every word in the name or the manufacturer', () => {
+  it('finds every word in the name, the manufacturer or the code', () => {
     const products = [
-      makeSpareProduct('a', { name: 'Close couplers' }),
+      makeSpareProduct('a', { name: 'Close couplers', productCode: '40270' }),
       makeSpareProduct('b', { name: 'Loop couplers', manufacturerName: 'Fleischmann' })
     ];
     const find = (query: string) => filterSpareProducts(products, query).map(({ id }) => id);
     expect(find('')).toEqual(['a', 'b']);
     expect(find('COUPLERS fleisch')).toEqual(['b']);
     expect(find('close fleisch')).toEqual([]);
+    expect(find('roco 402')).toEqual(['a']);
+  });
+
+  it('shows the code of a product when it is known', () => {
+    const title = (productCode: string | null) =>
+      spareProductTitle(makeSpareProduct('a', { productCode }));
+    expect(title('40270')).toBe('Couplers a · Roco 40270');
+    expect(title(null)).toBe('Couplers a · Roco');
+  });
+
+  it('accepts a product without a code', () => {
+    const { data } = spareProductSchema().safeParse({ ...product, productCode: ' ' });
+    expect(toSpareProductArgs(data!)?.productCode).toBeNull();
   });
 
   it('explains a stock that is not enough', () => {
@@ -66,6 +81,7 @@ describe('spare parts forms', () => {
     expect(toSpareProductArgs(data!)).toEqual({
       ...product,
       name: 'Close couplers',
+      productCode: '40270',
       description: null
     });
   });
@@ -73,6 +89,7 @@ describe('spare parts forms', () => {
   it.each([
     ['name', '  '],
     ['manufacturerId', ''],
+    ['productCode', 'x'.repeat(21)],
     ['packageSize', null],
     ['packageSize', 0],
     ['packageSize', 1.5],

@@ -1516,6 +1516,10 @@
           "$ref": "#/$defs/ManufacturerId",
           "description": "References manufacturers[].id"
         },
+        "productCode": {
+          "type": "string",
+          "description": "The code that the manufacturer sells the product with"
+        },
         "description": {
           "type": "string",
           "description": "Optional description of the product"
