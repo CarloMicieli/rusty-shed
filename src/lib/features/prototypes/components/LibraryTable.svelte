@@ -3,9 +3,14 @@
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import type { LiveryView, PrototypeView } from '#lib/bindings.ts';
   import ActionMenu from '#lib/components/ActionMenu.svelte';
+  import SortHeader from '#lib/components/SortHeader.svelte';
   import * as m from '#lib/paraglide/messages.js';
 
+  import { sortedBy, toggledSort, type Sort } from '#lib/utils/sorting.ts';
+
   interface Column {
+    /** What the table is sorted by when its header is pressed */
+    key: string;
     title: string;
     /** When the table is wide enough to show it; always when missing */
     class?: string;
@@ -18,14 +23,40 @@
     label: string;
     nameTitle: string;
     name: (item: T) => string;
-    /** The line below the name, for what the columns have no room for */
-    subtitle: (item: T) => string;
     columns: Column[];
+    /** The column in use; the items keep their own order until one is chosen */
+    sort: Sort<string> | null;
     onEdit: (item: T) => void;
     onDelete: (item: T) => void;
   }
 
-  const { items, label, nameTitle, name, subtitle, columns, onEdit, onDelete }: Props = $props();
+  let {
+    items,
+    label,
+    nameTitle,
+    name,
+    columns,
+    sort = $bindable(),
+    onEdit,
+    onDelete
+  }: Props = $props();
+
+  const company = (item: T) => item.railwayCompanyName;
+
+  const sorted = $derived.by(() => {
+    if (!sort) return items;
+    const { key, descending } = sort;
+    return sortedBy(items, descending, (item) => sortValue(item, key), name);
+  });
+
+  function sortValue(item: T, key: string): string | number | null {
+    if (key === 'name') return name(item);
+    if (key === 'company') return company(item);
+    if (key === 'usage') return item.usageCount;
+    return columns.find((column) => column.key === key)?.value(item) ?? null;
+  }
+
+  const onSort = (key: string) => (sort = toggledSort(sort, key));
 
   const headClass =
     'border-b border-border px-3 py-2 text-left text-xs font-medium text-muted-foreground';
@@ -58,18 +89,31 @@
   <table class="w-full border-separate border-spacing-0 text-sm" aria-label={label}>
     <thead>
       <tr>
-        <th scope="col" class={headClass}>{nameTitle}</th>
-        {#each columns as column (column.title)}
-          <th scope="col" class={[headClass, column.class]}>{column.title}</th>
+        <SortHeader key="name" label={nameTitle} {sort} {onSort} />
+        <SortHeader
+          key="company"
+          label={m.depot_company()}
+          {sort}
+          {onSort}
+          class="hidden @lg:table-cell"
+        />
+        {#each columns as column (column.key)}
+          <SortHeader key={column.key} label={column.title} {sort} {onSort} class={column.class} />
         {/each}
-        <th scope="col" class={[headClass, 'hidden @lg:table-cell']}>{m.prototypes_usage()}</th>
+        <SortHeader
+          key="usage"
+          label={m.prototypes_usage()}
+          {sort}
+          {onSort}
+          class="hidden @lg:table-cell"
+        />
         <th scope="col" class={[headClass, 'w-16']}>
           <span class="sr-only">{m.prototypes_actions()}</span>
         </th>
       </tr>
     </thead>
     <tbody>
-      {#each items as item (item.id)}
+      {#each sorted as item (item.id)}
         <tr class="hover:bg-muted/50">
           <th scope="row" class={[cellClass, 'text-left font-normal wrap-anywhere']}>
             <button
@@ -78,10 +122,12 @@
               onclick={() => onEdit(item)}
             >
               <span class="text-base font-medium text-foreground">{name(item)}</span>
-              <span class="block text-muted-foreground">{subtitle(item)}</span>
+              <!-- It has its own column when there is room for it -->
+              <span class="block text-muted-foreground @lg:hidden">{company(item)}</span>
             </button>
           </th>
-          {#each columns as column (column.title)}
+          <td class={[cellClass, 'hidden @lg:table-cell']}>{company(item)}</td>
+          {#each columns as column (column.key)}
             <td class={[cellClass, column.class]}>{column.value(item) ?? '—'}</td>
           {/each}
           <td class={[cellClass, 'hidden whitespace-nowrap tabular-nums @lg:table-cell']}>

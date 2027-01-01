@@ -1,10 +1,9 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import Plus from '@lucide/svelte/icons/plus';
-  import type { LiveryView, PrototypeView, RollingStockCategory } from '#lib/bindings.ts';
-  import { Button, HeaderAction, Input, PageHeader, Skeleton } from '#lib/components/index.ts';
-  import FilterChip from '#lib/components/FilterChip.svelte';
-  import SearchableSelect from '#lib/components/SearchableSelect.svelte';
+  import type { LiveryView, PrototypeView } from '#lib/bindings.ts';
+  import { Button, HeaderAction, PageHeader, Skeleton } from '#lib/components/index.ts';
+  import FilterBar from '#lib/components/filters/FilterBar.svelte';
   import { getCategoryOptions, getSubcategoryOptions } from '#lib/utils/vehicle-options.ts';
   import * as AlertDialog from '#lib/components/ui/alert-dialog/index.ts';
   import { Tabs, TabsContent, TabsList, TabsTrigger } from '#lib/components/ui/tabs/index.ts';
@@ -12,15 +11,12 @@
   import LibraryTable from '#lib/features/prototypes/components/LibraryTable.svelte';
   import LiveryFormDrawer from '#lib/features/prototypes/components/LiveryFormDrawer.svelte';
   import PrototypeFormDrawer from '#lib/features/prototypes/components/PrototypeFormDrawer.svelte';
-  import {
-    filterLiveries,
-    filterPrototypes,
-    groupByCompany,
-    prototypeName
-  } from '#lib/utils/prototypes.ts';
+  import { filterLiveries, filterPrototypes, prototypeName } from '#lib/utils/prototypes.ts';
   import * as m from '#lib/paraglide/messages.js';
   import type { SafeResult } from '#lib/shared/domain/index.ts';
+  import { FacetFilters } from '#lib/state/facet-filters.svelte.ts';
   import { toaster } from '#lib/toaster.ts';
+  import type { Sort } from '#lib/utils/sorting.ts';
 
   const prototypeLibrary = getPrototypeLibrary();
 
@@ -32,8 +28,8 @@
 
   let tab = $state<Tab>('prototypes');
   let query = $state('');
-  let companyId = $state('');
-  let category = $state<RollingStockCategory | null>(null);
+  let prototypeSort = $state.raw<Sort<string> | null>(null);
+  let liverySort = $state.raw<Sort<string> | null>(null);
   let editing = $state.raw<Editing | null>(null);
   let deletion = $state.raw<{
     title: string;
@@ -41,26 +37,70 @@
     run: () => Promise<SafeResult<null>>;
   } | null>(null);
 
+  const categories = getCategoryOptions();
   const all = $derived([
     ...(prototypeLibrary.prototypes ?? []),
     ...(prototypeLibrary.liveries ?? [])
   ]);
-  const companies = $derived(
-    groupByCompany<PrototypeView | LiveryView>(all)
-      .map((group) => ({ value: group.companyId, label: group.companyName }))
-      .sort((a, b) => a.label.localeCompare(b.label))
+
+  // Kept when the tab changes, as both lists have companies
+  const companyFilter = new FacetFilters<PrototypeView | LiveryView>(
+    () => all,
+    [
+      {
+        id: 'companies',
+        title: m.controlpanel_section_companies,
+        valueOf: (item) => item.railwayCompanyId,
+        label: (id) => all.find((item) => item.railwayCompanyId === id)?.railwayCompanyName ?? id
+      }
+    ]
   );
+  const categoryFilter = new FacetFilters<PrototypeView>(
+    () => prototypeLibrary.prototypes ?? [],
+    [
+      {
+        id: 'categories',
+        title: m.controlpanel_section_categories,
+        valueOf: (item) => item.category,
+        label: (id) => categories.find((option) => option.id === id)?.label ?? id,
+        order: categories.map(({ id }) => id)
+      }
+    ]
+  );
+
   const prototypes = $derived(
-    filterPrototypes(prototypeLibrary.prototypes ?? [], { query, companyId, category })
+    filterPrototypes(prototypeLibrary.prototypes ?? [], { query }).filter(
+      (item) => companyFilter.matches(item) && categoryFilter.matches(item)
+    )
   );
-  const liveries = $derived(filterLiveries(prototypeLibrary.liveries ?? [], { query, companyId }));
+  const liveries = $derived(
+    filterLiveries(prototypeLibrary.liveries ?? [], { query }).filter((item) =>
+      companyFilter.matches(item)
+    )
+  );
+  const filterGroups = $derived(
+    tab === 'prototypes'
+      ? [...companyFilter.groups, ...categoryFilter.groups]
+      : companyFilter.groups
+  );
+  const hasActiveFilters = $derived(
+    query.trim() !== '' ||
+      companyFilter.isActive ||
+      (tab === 'prototypes' && categoryFilter.isActive)
+  );
+  /** For a new livery: the company that is looked at, unless there are more */
+  const onlyCompanyId = $derived.by(() => {
+    const [company, ...others] = companyFilter.groups
+      .flatMap((group) => group.options)
+      .filter((option) => option.selected);
+    return company && others.length === 0 ? company.value : '';
+  });
   const searchLabel = $derived(tab === 'prototypes' ? m.prototypes_search() : m.liveries_search());
 
   const tabs = [
     { value: 'prototypes', label: m.prototypes_tab_prototypes() },
     { value: 'liveries', label: m.prototypes_tab_liveries() }
   ];
-  const categories = getCategoryOptions();
 
   function typeLabel(prototype: PrototypeView): string | null {
     return (
@@ -76,8 +116,8 @@
 
   function clearFilters() {
     query = '';
-    companyId = '';
-    category = null;
+    companyFilter.clear();
+    categoryFilter.clear();
   }
 
   async function handleDelete() {
@@ -156,40 +196,16 @@
         {/each}
       </TabsList>
 
-      <div class="flex flex-col gap-3 md:flex-row md:items-center">
-        <Input
-          type="search"
-          class="h-11 w-full md:h-10 md:max-w-xl"
-          aria-label={searchLabel}
-          placeholder={searchLabel}
-          bind:value={query}
-        />
-        <div class="w-full md:w-64">
-          <SearchableSelect
-            id="prototypes-company"
-            options={[{ value: '', label: m.prototypes_company_all() }, ...companies]}
-            bind:value={companyId}
-            placeholder={m.prototypes_company_all()}
-          />
-        </div>
-      </div>
+      <FilterBar
+        bind:query
+        {searchLabel}
+        groups={filterGroups}
+        {hasActiveFilters}
+        resultCount={tab === 'prototypes' ? prototypes.length : liveries.length}
+        onClear={clearFilters}
+      />
 
-      <TabsContent value="prototypes" class="space-y-4">
-        <div
-          class="flex flex-wrap gap-2"
-          role="group"
-          aria-label={m.rolling_stock_field_category()}
-        >
-          {#each categories as { id, label } (id)}
-            <FilterChip
-              option={{
-                label,
-                selected: category === id,
-                onSelect: () => (category = category === id ? null : (id as RollingStockCategory))
-              }}
-            />
-          {/each}
-        </div>
+      <TabsContent value="prototypes">
         {#if prototypes.length === 0}
           {@render noResults(m.rolling_stock_prototype_no_results())}
         {:else}
@@ -198,24 +214,28 @@
             label={m.prototypes_tab_prototypes()}
             nameTitle={m.prototypes_class()}
             name={prototypeName}
-            subtitle={(item) => item.railwayCompanyName}
+            bind:sort={prototypeSort}
             columns={[
               {
+                key: 'nickname',
                 title: m.prototypes_nickname(),
                 class: 'hidden @xl:table-cell',
                 value: (item) => item.friendlyName ?? null
               },
               {
+                key: 'family',
                 title: m.prototypes_family(),
                 class: 'hidden @2xl:table-cell',
                 value: (item) => item.familyCode ?? null
               },
               {
+                key: 'category',
                 title: m.rolling_stock_field_category(),
                 class: 'hidden @3xl:table-cell',
                 value: categoryLabel
               },
               {
+                key: 'type',
                 title: m.rolling_stock_field_type(),
                 class: 'hidden @4xl:table-cell',
                 value: typeLabel
@@ -241,7 +261,7 @@
             label={m.prototypes_tab_liveries()}
             nameTitle={m.rolling_stock_field_livery()}
             name={(item) => item.name}
-            subtitle={(item) => item.railwayCompanyName}
+            bind:sort={liverySort}
             columns={[]}
             onEdit={(item) => (editing = { kind: 'liveries', item })}
             onDelete={(item) =>
@@ -266,7 +286,7 @@
 {:else if editing?.kind === 'liveries'}
   <LiveryFormDrawer
     livery={editing.item}
-    {companyId}
+    companyId={onlyCompanyId}
     onSaved={() => (editing = null)}
     onClose={() => (editing = null)}
   />
