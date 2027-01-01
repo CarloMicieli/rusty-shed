@@ -394,8 +394,9 @@ How to write them is in the [testing guide](testing.md).
 
 ## 12. Localization
 
-- Every text that the user sees MUST be a Paraglide message, in both `messages/en.json` and
-  `messages/it.json`. This includes `aria-label`, `title`, `placeholder` and toasts.
+- Every text that the user sees MUST be a Paraglide message, in `messages/en.json`,
+  `messages/it.json`, `messages/de.json` and `messages/fr.json`. This includes `aria-label`, `title`,
+  `placeholder` and toasts.
 - After editing them, run `pnpm prepare`.
 - A message that the app no longer uses is deleted from every language. `pnpm test` fails for an unused
   one, and for one that a language lacks.

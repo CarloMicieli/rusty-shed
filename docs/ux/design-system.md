@@ -24,7 +24,7 @@ The rusty-shed design language embraces a **steampunk aesthetic** inspired by Vi
 3. **Consistency**: Shared visual identity and component tokens remain consistent; platform-specific behavior is intentional and documented
 4. **Motion with Purpose**: Animations respect `prefers-reduced-motion` and enhance mechanical feel across input methods
 5. **Cross-Platform by Design**: Leverage Tauri 2.0 desktop capabilities and Android mobile behavior without treating either surface as a simplified variant of the other
-6. **Internationalization**: All user-facing text via Paraglide-JS (English + Italian)
+6. **Internationalization**: All user-facing text via Paraglide-JS (English, Italian, German and French)
 7. **Type Safety**: tauri-specta bindings + TypeScript strictness; no manual type redefinitions
 
 ### 1.3 Design Goals
@@ -1675,9 +1675,9 @@ if (Array.isArray(data)) {
 
 **All user-facing strings must use Paraglide-JS:**
 
-1. **Add message keys to both locales:**
+1. **Add message keys to all four locales:**
 
-   **`src/lib/paraglide/messages/en.json`:**
+   **`messages/en.json`:**
 
    ```json
    {
@@ -1687,13 +1687,33 @@ if (Array.isArray(data)) {
    }
    ```
 
-   **`src/lib/paraglide/messages/it.json`:**
+   **`messages/it.json`:**
 
    ```json
    {
      "core.actions.save": "Salva",
      "delete_button": "Elimina",
      "error_required": "Questo campo è obbligatorio"
+   }
+   ```
+
+   **`messages/de.json`:**
+
+   ```json
+   {
+     "core.actions.save": "Speichern",
+     "delete_button": "Löschen",
+     "error_required": "Dieses Feld ist erforderlich"
+   }
+   ```
+
+   **`messages/fr.json`:**
+
+   ```json
+   {
+     "core.actions.save": "Enregistrer",
+     "delete_button": "Supprimer",
+     "error_required": "Ce champ est obligatoire"
    }
    ```
 
