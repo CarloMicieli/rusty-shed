@@ -1,6 +1,6 @@
 ---
 name: release-it
-description: Release a new version of Rusty Shed, one confirmed step at a time (version bump, changelog, checks, release commit, tag, GitHub release). Bumps the minor version unless told otherwise.
+description: Release a new version of Rusty Shed, one confirmed step at a time (version bump, changelog, checks, release commit, tag, GitHub release, next dev version). Bumps the minor version unless told otherwise.
 argument-hint: '[patch|minor|major|X.Y.Z]'
 disable-model-invocation: true
 ---
@@ -57,8 +57,10 @@ Choose the version from the latest tag:
 Keep the minor default even if the commits suggest another bump; mention it if they include a
 breaking change (`!` or `BREAKING CHANGE`).
 
-Stop and ask if `package.json` does not match the latest tag (a release may be half done), or
-if the new tag already exists.
+Between releases `package.json` has a development version, `X.Y.Z-dev`, higher than the latest
+tag. It does not choose the release version: the table above does. Stop and ask if the version
+is neither such a development version nor the one of the latest tag (a release may be half
+done), or if the new tag already exists.
 
 Report: the current and the new version, the commits since the latest tag
 (`git log --oneline vPREVIOUS..HEAD`), and any draft releases or failed or stuck release runs.
@@ -159,3 +161,18 @@ Check also that the notes are not empty: the workflow writes them from the commi
 previous tag with `scripts/release-notes.sh`.
 
 Report the result and the release page URL.
+
+## Step 9: Start the next development version
+
+Only when step 8 passed. `A.B.0` is the minor after the released version.
+
+```bash
+git switch main
+git pull --ff-only
+pnpm release:version A.B.0-dev
+cargo check --manifest-path src-tauri/Cargo.toml
+git add package.json src-tauri/Cargo.toml src-tauri/Cargo.lock src-tauri/tauri.conf.json
+git diff --cached
+git commit -m "chore: start A.B.0-dev"
+git push origin main
+```

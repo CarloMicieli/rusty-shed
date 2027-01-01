@@ -24,6 +24,9 @@ jobs:
           # The notes need the commits and the tags since the previous release
           fetch-depth: 0
 
+      - name: 🔖 Check the version matches the tag
+        run: bash scripts/check-release-version.sh "$GITHUB_REF_NAME"
+
       - name: 🚀 Create draft release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -83,16 +86,6 @@ jobs:
           key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
           restore-keys: |
             ${{ runner.os }}-cargo-
-
-      - name: 🔖 Sync version from tag
-        run: |
-          TAG_VERSION="${GITHUB_REF_NAME}"
-          APP_VERSION="${TAG_VERSION#v}"
-
-          jq --arg v "$APP_VERSION" '.version = $v' \
-            src-tauri/tauri.conf.json > /tmp/tauri.conf.json
-
-          mv /tmp/tauri.conf.json src-tauri/tauri.conf.json
 
       - name: 🏗️ Build Linux and upload assets
         uses: tauri-apps/tauri-action@v1
@@ -179,16 +172,6 @@ jobs:
         uses: dtolnay/rust-toolchain@1.101.0
         with:
           targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
-
-      - name: 🔖 Sync version from tag
-        run: |
-          TAG_VERSION="${GITHUB_REF_NAME}"
-          APP_VERSION="${TAG_VERSION#v}"
-
-          jq --arg v "$APP_VERSION" '.version = $v' \
-            src-tauri/tauri.conf.json > /tmp/tauri.conf.json
-
-          mv /tmp/tauri.conf.json src-tauri/tauri.conf.json
 
       - name: 📱 Build Android APK and upload assets
         uses: tauri-apps/tauri-action@v1
