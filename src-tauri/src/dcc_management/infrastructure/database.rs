@@ -1,6 +1,6 @@
 use crate::collecting::domain::OwnedRollingStockId;
 use crate::core::domain::Language;
-use crate::dcc_management::domain::{DecoderId, DigitalRollingStockId};
+use crate::dcc_management::domain::{Decoder, DecoderId, DigitalRollingStockId};
 use crate::dcc_management::infrastructure::entities::{
     DecoderRow, DigitalRollingStockRow, EnrichedRow, InstallableRow, SummaryRow,
 };
@@ -384,4 +384,48 @@ pub async fn find_all_decoders(
     sqlx::query_as::<_, DecoderRow>(sql)
         .fetch_all(executor)
         .await
+}
+/// Tell whether a decoder has the same id, or the same manufacturer and product code.
+///
+/// A merge moves decoders to another manufacturer without changing their ids, so neither check is
+/// enough alone.
+///
+/// # Errors
+/// Propagates any [`sqlx::Error`] from the underlying query.
+pub async fn has_decoder(
+    executor: &mut sqlx::SqliteConnection,
+    decoder: &Decoder,
+) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM decoders \
+         WHERE id = ?1 OR (manufacturer_id = ?2 AND product_code = ?3 COLLATE NOCASE))",
+    )
+    .bind(&decoder.id)
+    .bind(&decoder.manufacturer_id)
+    .bind(&decoder.product_code)
+    .fetch_one(executor)
+    .await
+}
+
+/// Insert a decoder.
+///
+/// # Errors
+/// Propagates any [`sqlx::Error`] from the underlying query.
+pub async fn insert_decoder(
+    executor: &mut sqlx::SqliteConnection,
+    decoder: &Decoder,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "INSERT INTO decoders (id, manufacturer_id, product_code, decoder_type, protocol, decoder_interface) \
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+    )
+    .bind(&decoder.id)
+    .bind(&decoder.manufacturer_id)
+    .bind(&decoder.product_code)
+    .bind(&decoder.decoder_type)
+    .bind(&decoder.protocol)
+    .bind(decoder.decoder_interface)
+    .execute(executor)
+    .await?;
+    Ok(())
 }

@@ -21,6 +21,7 @@
     getPublicationsContext,
     PublicationFormDrawer
   } from '#lib/features/publications/index.ts';
+  import { DecoderFormDrawer } from '#lib/features/dcc-management/index.ts';
   import { QuickAddEntityForm, type QuickAddEntity } from '#lib/features/quick-add/index.ts';
   import { SceneryProductDrawer } from '#lib/features/scenery-inventory/index.ts';
   import { regionalManager } from '#lib/state/regional.svelte.ts';
@@ -35,9 +36,10 @@
     purchaseErrors,
     toRecordPurchaseArgs,
     type PurchaseErrors,
-    type PurchaseItemForm
+    type PurchaseItemForm,
+    type PurchaseKind
   } from '#lib/schemas/purchase-form.ts';
-  import { getErrorMessage } from '#lib/shared/domain/index.ts';
+  import { getErrorMessage, type SafeResult } from '#lib/shared/domain/index.ts';
   import { toaster } from '#lib/toaster.ts';
   import { focusFirstError } from '#lib/utils/first-error.ts';
   import PurchaseItemCard from './components/PurchaseItemCard.svelte';
@@ -162,14 +164,26 @@
   async function handleProductCreated(id: string) {
     const item = target;
     if (!item) return;
-    if (item.kind === 'TRACK' || item.kind === 'SCENERY' || item.kind === 'SPARE_PART') {
-      const result = await options.loadProducts(item.kind);
-      if (!result.ok) {
-        error = m.scenery_error_load_form();
-        return;
-      }
+    const result = await reloadProducts(item.kind);
+    if (!result.ok) {
+      error = m.scenery_error_load_form();
+      return;
     }
     item.productId = id;
+  }
+
+  function reloadProducts(kind: PurchaseKind): Promise<SafeResult<unknown>> {
+    switch (kind) {
+      case 'DECODER':
+        return options.loadDecoders();
+      case 'TRACK':
+      case 'SCENERY':
+      case 'SPARE_PART':
+        return options.loadProducts(kind);
+      default:
+        // The publications are shared, so a new one is already there
+        return Promise.resolve({ ok: true, data: null });
+    }
   }
 
   async function handleCreateInventory(name: string, description: string) {
@@ -355,6 +369,15 @@
   manufacturers={options.manufacturers}
   onSaved={(id) => void handleProductCreated(id)}
 />
+{#if creating === 'PRODUCT' && target?.kind === 'DECODER'}
+  <DecoderFormDrawer
+    onClose={() => (creating = null)}
+    onSaved={(id) => {
+      creating = null;
+      void handleProductCreated(id);
+    }}
+  />
+{/if}
 <CreateInventoryDialog
   bind:open={() => creating === 'INVENTORY', (open) => !open && (creating = null)}
   title={target?.kind === 'SCENERY'

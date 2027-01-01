@@ -1,15 +1,17 @@
 //! The decoder stock from the commands down to the database.
 
 use super::command_args::{
-    DecoderPurchaseArgs, NewDigitalRollingStockArgs, RemoveDecoderArgs,
+    DecoderPurchaseArgs, NewDecoderArgs, NewDigitalRollingStockArgs, RemoveDecoderArgs,
     UpdateDigitalRollingStockArgs,
 };
 use super::command_handlers::*;
+use crate::catalog::domain::railway_model::DccInterface;
 use crate::core::domain::Language;
 use crate::core::domain::currency::Currency;
+use crate::core::domain::domain_error::RefusalReason;
 use crate::core::domain::monetary_amount::MonetaryAmount;
 use crate::core::infrastructure::error::CommandError;
-use crate::dcc_management::domain::{DecoderId, DecoderPurchaseId};
+use crate::dcc_management::domain::{DecoderId, DecoderPurchaseId, DecoderType, DigitalProtocol};
 use crate::sellers::domain::seller_id::SellerId;
 use crate::state::AppState;
 use chrono::NaiveDate;
@@ -449,4 +451,87 @@ async fn it_should_ask_for_the_decoder_of_a_vehicle_that_came_without_one(pool: 
         installed,
         Err(CommandError::ValidationError { .. })
     ));
+}
+
+fn new_decoder(manufacturer: &str, product_code: &str) -> NewDecoderArgs {
+    NewDecoderArgs {
+        manufacturer_id: manufacturer.try_into().expect("valid id"),
+        product_code: product_code.to_string(),
+        decoder_type: DecoderType::Sound,
+        protocol: DigitalProtocol::Mfx,
+        decoder_interface: DccInterface::Plux22,
+    }
+}
+
+#[sqlx::test(
+    migrations = "./migrations",
+    fixtures("../../../fixtures/test_dcc_management.sql")
+)]
+async fn it_should_buy_and_install_a_decoder_that_the_user_added(pool: SqlitePool) {
+    let state = state(&pool).await;
+    remove(&state).await;
+
+    let id = create_decoder_inner(&state, new_decoder("trn:manufacturer:acme", " MS 450 "))
+        .await
+        .expect("create");
+    assert_eq!(id.as_ref(), "trn:decoder:acme:ms-450");
+    let decoders = get_decoders_inner(&state).await.expect("decoders");
+    let added = decoders.iter().find(|other| other.id == id).expect("added");
+    assert_eq!(added.product_code, "MS 450");
+    assert_eq!(added.decoder_type, DecoderType::Sound);
+    assert_eq!(added.protocol, DigitalProtocol::Mfx);
+    assert_eq!(added.decoder_interface, DccInterface::Plux22);
+
+    buy(&state, id.as_ref(), 2).await;
+    install(&state, id.as_ref()).await.expect("install");
+    assert_eq!(stock(&state).await, [row("MS 450", 1, 1, 2)]);
+}
+
+#[sqlx::test(
+    migrations = "./migrations",
+    fixtures("../../../fixtures/test_dcc_management.sql")
+)]
+async fn it_should_refuse_a_decoder_that_is_already_there(pool: SqlitePool) {
+    let state = state(&pool).await;
+    // As after a merge, its id still has the other manufacturer
+    sqlx::query(
+        "INSERT INTO decoders (id, manufacturer_id, product_code, decoder_type, protocol, decoder_interface) \
+         VALUES ('trn:decoder:old:x-1', 'trn:manufacturer:acme', 'X-1', 'PLAIN', 'DCC', 'WIRES')",
+    )
+    .execute(&pool)
+    .await
+    .expect("merged decoder");
+
+    for code in ["D-100", "d 100", "x-1"] {
+        let result = create_decoder_inner(&state, new_decoder("trn:manufacturer:acme", code)).await;
+        assert!(
+            matches!(
+                result,
+                Err(CommandError::Conflict {
+                    reason: RefusalReason::DuplicateCode,
+                    ..
+                })
+            ),
+            "{code} gave {result:?}"
+        );
+    }
+}
+
+#[sqlx::test(
+    migrations = "./migrations",
+    fixtures("../../../fixtures/test_dcc_management.sql")
+)]
+async fn it_should_refuse_a_decoder_without_a_code_or_a_known_manufacturer(pool: SqlitePool) {
+    let state = state(&pool).await;
+    for (manufacturer, code) in [
+        ("trn:manufacturer:acme", ""),
+        ("trn:manufacturer:acme", " - "),
+        ("trn:manufacturer:nobody", "MS 450"),
+    ] {
+        assert!(
+            create_decoder_inner(&state, new_decoder(manufacturer, code))
+                .await
+                .is_err()
+        );
+    }
 }

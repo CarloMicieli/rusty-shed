@@ -1,3 +1,4 @@
+pub mod create_decoder;
 pub mod decoder_purchases;
 mod decoder_source;
 pub mod get_decoders;
@@ -11,6 +12,7 @@ pub mod testing;
 pub mod update_digital_rolling_stock;
 pub mod views;
 
+pub use create_decoder::CreateDecoderUseCase;
 pub use decoder_purchases::{
     AddDecoderPurchaseUseCase, DecoderPurchaseInput, DeleteDecoderPurchaseUseCase,
     GetDecoderInventoryQuery, GetDecoderPurchasesQuery, UpdateDecoderPurchaseUseCase,

@@ -128,6 +128,18 @@ impl<'conn> DigitalRollingStockRepository for SqliteDigitalRollingStockRepositor
         Ok(rows.into_iter().map(Decoder::from).collect())
     }
 
+    async fn has_decoder(&mut self, decoder: &Decoder) -> Result<bool, DomainError> {
+        database::has_decoder(&mut *self.executor, decoder)
+            .await
+            .map_err(DomainError::from)
+    }
+
+    async fn insert_decoder(&mut self, decoder: &Decoder) -> Result<(), DomainError> {
+        database::insert_decoder(&mut *self.executor, decoder)
+            .await
+            .map_err(DomainError::from)
+    }
+
     async fn find_all_digital_rolling_stocks(
         &mut self,
         lang: Language,

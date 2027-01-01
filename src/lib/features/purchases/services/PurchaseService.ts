@@ -44,6 +44,10 @@ export function getPurchaseChoices(): Promise<SafeResult<PurchaseChoices>> {
   });
 }
 
+export function getDecoders(): Promise<SafeResult<Decoder[]>> {
+  return safeCmd(() => commands.getDecoders());
+}
+
 function toOptions<T>(
   result: SafeResult<T[]>,
   toOption: (one: T) => SelectOption

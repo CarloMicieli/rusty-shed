@@ -140,6 +140,9 @@ Shown by the root layout in place of the app until the welcome is completed.
     - **DecoderDrawer**  
       _Location:_ src/lib/features/dcc-management/components/DecoderDrawer.svelte  
       _Summary:_ Drawer for installing a decoder, or changing the decoder and address of a vehicle. Offers the decoders in stock that fit.
+    - **DecoderFormDrawer**  
+      _Location:_ src/lib/features/dcc-management/components/DecoderFormDrawer.svelte  
+      _Summary:_ Drawer for adding a decoder that is not in the list. Opened with **+** from the purchases and from **DecoderDrawer**.
     - **DecoderInventoryTable**  
       _Location:_ src/lib/features/dcc-management/components/DecoderInventoryTable.svelte  
       _Summary:_ Table of the decoders bought: available, installed and total.

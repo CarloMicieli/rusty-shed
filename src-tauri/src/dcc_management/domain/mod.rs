@@ -13,7 +13,7 @@ mod repositories;
 mod views;
 
 pub use dcc_address::DccAddress;
-pub use decoder::Decoder;
+pub use decoder::{Decoder, DecoderDetails};
 pub use decoder_id::DecoderId;
 pub use decoder_purchase::DecoderPurchase;
 pub use decoder_purchase_id::DecoderPurchaseId;

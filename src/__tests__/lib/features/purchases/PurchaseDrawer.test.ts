@@ -7,6 +7,7 @@ const commands = vi.hoisted(() => ({
   getManufacturers: vi.fn(),
   getSellers: vi.fn(),
   getDecoders: vi.fn(),
+  createDecoder: vi.fn(),
   getPublications: vi.fn(),
   getMagazineSeries: vi.fn(),
   getRailwayTrackInventories: vi.fn(),
@@ -469,6 +470,40 @@ describe('PurchaseDrawer', () => {
     await waitFor(() =>
       expect(screen.getByLabelText('Product *')).toHaveTextContent('Short couplers')
     );
+  });
+
+  it('adds a decoder that is not in the list', async () => {
+    const created = {
+      manufacturerId: 'trn:manufacturer:roco',
+      productCode: 'MS 450',
+      decoderType: 'PLAIN',
+      protocol: 'DCC',
+      decoderInterface: 'PLUX_22'
+    };
+    commands.createDecoder.mockImplementation(() => {
+      commands.getDecoders.mockResolvedValue([{ id: 'trn:decoder:roco:ms-450', ...created }]);
+      return Promise.resolve('trn:decoder:roco:ms-450');
+    });
+    await open();
+    await select('Product type *', 'Decoder');
+    await click('New product');
+    const drawer = within(await screen.findByRole('dialog', { name: 'Add decoder' }));
+    await fireEvent.click(await drawer.findByLabelText('Manufacturer *'));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Roco' }));
+    await fireEvent.click(drawer.getByRole('button', { name: 'Save' }));
+    expect(commands.createDecoder).not.toHaveBeenCalled();
+    expect(drawer.getByText('Choose the interface of the decoder')).toBeInTheDocument();
+
+    await fireEvent.input(drawer.getByLabelText('Product code *'), {
+      target: { value: ' MS 450 ' }
+    });
+    await select('Interface *', 'PluX 22');
+    await fireEvent.click(drawer.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() =>
+      expect(screen.getByLabelText('Product *')).toHaveTextContent('Roco MS 450 · PluX 22')
+    );
+    expect(commands.createDecoder).toHaveBeenCalledWith(created);
   });
 
   it('tells when a created product cannot be listed', async () => {

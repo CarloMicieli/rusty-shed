@@ -7,7 +7,8 @@
     DrawerFooter,
     DrawerHeader,
     DrawerShell,
-    FormInput
+    FormInput,
+    FormSelect
   } from '#lib/components/drawer/index.ts';
   import { createDrawerForm } from '#lib/components/drawer/createDrawerForm.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
@@ -23,6 +24,9 @@
   import type { NamedDecoder } from '../services/DccService';
   import { decoderLabel, findAddressOwner, interfaceLabel } from '../utils/digital-vehicles';
   import type { DigitalVehicle } from '../utils/digital-vehicles';
+
+  import DecoderFormDrawer from './DecoderFormDrawer.svelte';
+  import DecoderPurchaseDrawer from './DecoderPurchaseDrawer.svelte';
 
   interface Props {
     roster: DccManagementState;
@@ -40,6 +44,9 @@
   let decoders = $state.raw<NamedDecoder[]>([]);
   let isLoading = $state(true);
   let isSubmitting = $state(false);
+  let isCreating = $state(false);
+  /** The decoder that was just added, while its purchase is being recorded */
+  let decoderToBuy = $state<string | null>(null);
   let error = $state<string | null>(null);
 
   const isEdit = $derived(vehicle !== null && vehicle.address !== null);
@@ -138,13 +145,28 @@
     }
   }
 
-  onMount(async () => {
+  onMount(() => void loadDecoders());
+
+  async function loadDecoders() {
     const result = await roster.loadDecoders();
     isLoading = false;
     // The ones for functions only don't drive a vehicle
     if (result.ok) decoders = result.data.filter(({ decoderType }) => decoderType !== 'FUNCTION');
     else error = getErrorMessage(result.error);
-  });
+  }
+
+  async function handleDecoderCreated(id: string) {
+    isCreating = false;
+    await loadDecoders();
+    // A decoder that didn't come with the vehicle has to be bought before it can be installed
+    if (usesStock) decoderToBuy = id;
+    else choose(id);
+  }
+
+  /** Chooses the decoder, unless it doesn't fit the vehicle */
+  function choose(id: string) {
+    if (decoderOptions.some(({ value }) => value === id)) form.values.decoderId = id;
+  }
 
   async function handleSubmit() {
     if (isSubmitting || isLoading) return;
@@ -222,27 +244,22 @@
     {/if}
 
     <div class="space-y-1">
-      <label for="decoder-model" class="text-[10px] font-bold text-muted-foreground uppercase">
-        {m.dcc_management_decoder_label()}
-      </label>
-      <SearchableSelect
+      <FormSelect
         id="decoder-model"
+        label={m.dcc_management_decoder_label()}
         options={decoderOptions}
-        value={form.values.decoderId ?? ''}
+        bind:value={() => form.values.decoderId ?? '', (id) => (form.values.decoderId = id || null)}
         placeholder={isLoading ? m.app_loading() : m.form_new_model_select_placeholder()}
-        disabled={isLoading}
         emptyOption={usesStock
           ? undefined
           : { value: '', label: m.dcc_management_decoder_unknown() }}
-        aria-describedby={usesStock ? undefined : 'decoder-model-hint'}
-        onSelect={(id) => (form.values.decoderId = id || null)}
+        hint={usesStock ? undefined : m.dcc_management_decoder_unknown_hint()}
+        error={form.errors.decoderId}
+        disabled={isLoading}
+        isSearchable
+        onQuickAdd={() => (isCreating = true)}
+        quickAddLabel={m.decoder_create()}
       />
-      {#if !usesStock}
-        <p id="decoder-model-hint" class="text-xs text-muted-foreground">
-          {m.dcc_management_decoder_unknown_hint()}
-        </p>
-      {/if}
-      {@render FieldError('decoder-model-error', form.errors.decoderId)}
       {#if !isLoading && usesStock && decoderOptions.length === 0}
         <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
           <p class="text-sm text-muted-foreground">
@@ -288,3 +305,23 @@
     />
   {/snippet}
 </DrawerShell>
+
+{#if isCreating}
+  <DecoderFormDrawer
+    socket={selectedVehicle?.dccInterface}
+    isForVehicle
+    onClose={() => (isCreating = false)}
+    onSaved={(id) => void handleDecoderCreated(id)}
+  />
+{/if}
+
+{#if decoderToBuy}
+  {const decoderId = $derived(decoderToBuy)}
+  <DecoderPurchaseDrawer
+    {roster}
+    purchase={null}
+    {decoderId}
+    onClose={() => (decoderToBuy = null)}
+    onSaved={() => choose(decoderId)}
+  />
+{/if}
