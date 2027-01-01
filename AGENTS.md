@@ -37,6 +37,26 @@ A task is **Complete** only when this sequence passes with **zero** errors/warni
 4. **Format & Lint**: Run project formatters. **Clippy warnings are errors** (`cargo clippy -- -D warnings`).
 5. **Verify**: Run `pnpm svelte-check`, Vitest, and Cargo tests.
 
+# 🧠 Memory Limits (local Linux machines)
+
+Builds, tests and the Android emulator can together fill the memory and halt the desktop. This applies to agents working on a developer's machine, not to CI.
+
+- **One shared cap**: Run every heavy command in the same systemd slice. A separate `MemoryMax` per command is not enough, because the limits add up.
+
+  ```bash
+  systemctl --user set-property --runtime rustyshed.slice MemoryHigh=8G MemoryMax=10G MemorySwapMax=512M
+  systemd-run --user --scope -q --slice=rustyshed.slice <command>
+  ```
+
+  - Heavy commands: `cargo build` / `clippy` / `test`, `pnpm specta:generate`, `pnpm check`, `pnpm lint`, the full Vitest suite, `pnpm tauri build`, e2e tests, Gradle and the emulator.
+  - The first line is needed once per login. It does not survive a reboot.
+
+- **One at a time**: Never run two heavy commands in parallel, including in the background or from subagents. Run the frontend checks, clippy and the Cargo tests one after the other.
+- **Limit the workers**: Use `-j4` for Cargo and `--maxWorkers=4` for Vitest. While iterating, run only the affected test files.
+- **Android**: Run the emulator only when the task needs it, headless, and never during another build or test. Stop it right after use. Build with `GRADLE_OPTS="-Dorg.gradle.daemon=false"`, otherwise the Gradle daemon keeps its memory after the build.
+- **Check first**: Run `free -m` before a heavy command. With less than 12 GB available, stop your own leftover processes, or ask the user. Never stop processes you did not start.
+- **When a command is killed** (exit code 137, or an `oom-kill` in `journalctl --user`): do not run it again unchanged. Lower the number of workers or split the work, and never raise the cap without asking.
+
 # 📝 Commit Convention
 
 - Follow the commit conventions configured in the root `.cz.toml`.
