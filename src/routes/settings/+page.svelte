@@ -6,7 +6,11 @@
   import SettingsForm from '#lib/components/SettingsForm.svelte';
   import { CloudBackupSection, isCloudBackupAvailable } from '#lib/features/cloud-backup/index.ts';
   import { ExportArchiveSection } from '#lib/features/backup/index.ts';
-  import { LibrarySection, PurchaseCurrencyState } from '#lib/features/settings/index.ts';
+  import {
+    AboutSection,
+    LibrarySection,
+    PurchaseCurrencyState
+  } from '#lib/features/settings/index.ts';
   import { getCollectionContext } from '#lib/features/collecting/index.ts';
   import { settingsState } from '#lib/state/settings.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
@@ -29,7 +33,8 @@
   const tabs = [
     { value: 'preferences', label: m.settings_tab_preferences() },
     { value: 'library', label: m.settings_library_title() },
-    { value: 'data', label: m.settings_tab_backup() }
+    { value: 'data', label: m.settings_tab_backup() },
+    { value: 'about', label: m.settings_tab_about() }
   ];
 
   onMount(() => {
@@ -158,6 +163,10 @@
         {#if isCloudBackupAvailable()}
           <CloudBackupSection />
         {/if}
+      </TabsContent>
+
+      <TabsContent value="about" class="max-w-4xl">
+        <AboutSection />
       </TabsContent>
     </Tabs>
     <p class="mt-8 max-w-4xl text-xs wrap-anywhere text-muted-foreground select-text">

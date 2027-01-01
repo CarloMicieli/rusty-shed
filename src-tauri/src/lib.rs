@@ -189,6 +189,7 @@ fn create_specta_builder() -> Builder<tauri::Wry> {
         .constant("DEFAULT_CATALOGUE_BASE_URL", DEFAULT_CATALOGUE_BASE_URL)
         .commands(collect_commands![
             core_command_handlers::get_app_version,
+            core_command_handlers::get_app_info,
             debug_command_handlers::get_db_stats,
             debug_command_handlers::get_recent_logs,
             init_database,

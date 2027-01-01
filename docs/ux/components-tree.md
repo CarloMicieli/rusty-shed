@@ -320,7 +320,7 @@ Both pages log services through the **LogMaintenanceDrawer** of the root layout.
 
 - **Settings Page**
   - **Location:** src/routes/settings/+page.svelte
-  - **Summary:** Three tabs: preferences, library, and data (archives and cloud backup).
+  - **Summary:** Four tabs: preferences, library, data (archives and cloud backup), and about.
   - **Children:**
     - **SettingsForm**  
       _Location:_ src/lib/components/SettingsForm.svelte  
@@ -334,6 +334,9 @@ Both pages log services through the **LogMaintenanceDrawer** of the root layout.
     - **CloudBackupSection**  
       _Location:_ src/lib/features/cloud-backup/components/CloudBackupSection.svelte  
       _Summary:_ Google Drive account, backing up now, and the backups to restore. Shown only in development, until its setup is finished. Holds **ConnectivityIndicator**, **GoogleConnectButton** and **BackupList**, which holds **RestoreConfirmModal**.
+    - **AboutSection**  
+      _Location:_ src/lib/features/settings/components/AboutSection.svelte  
+      _Summary:_ Name, description, version, authors and licence of the app, read from `Cargo.toml` by the backend.
 
 ---
 
