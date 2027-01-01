@@ -600,7 +600,7 @@ describe('routes/dcc-management/+page.svelte', () => {
       await waitFor(() => expect(screen.getByLabelText('Seller')).toBeEnabled());
       await fireEvent.click(screen.getByRole('button', { name: 'Add seller' }));
       const quickAdd = within(await screen.findByRole('dialog', { name: 'Add seller' }));
-      await fireEvent.input(quickAdd.getByLabelText('Name'), { target: { value: 'Fair' } });
+      await fireEvent.input(quickAdd.getByLabelText('Name *'), { target: { value: 'Fair' } });
       await fireEvent.click(quickAdd.getByRole('button', { name: 'Save' }));
       await waitFor(() => expect(screen.getByLabelText('Seller')).toHaveTextContent('Fair'));
 

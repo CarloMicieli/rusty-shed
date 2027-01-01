@@ -40,8 +40,8 @@ async function createSeller() {
   const panel = within(
     screen.getByRole('dialog', { name: m.quick_add_drawer_title_seller(), hidden: true })
   );
-  await userEvent.type(panel.getByLabelText(m.quick_add_field_name()), 'New Shop');
-  await userEvent.click(panel.getByRole('button', { name: m.quick_add_save(), hidden: true }));
+  await userEvent.type(panel.getByLabelText(`${m.quick_add_field_name()} *`), 'New Shop');
+  await userEvent.click(panel.getByRole('button', { name: m.common_save(), hidden: true }));
 }
 
 describe('TrackPriceDrawer', () => {

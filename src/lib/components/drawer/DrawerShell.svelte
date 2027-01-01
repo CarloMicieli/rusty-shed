@@ -10,9 +10,7 @@
   import { Button } from '#lib/components/ui/button/index.ts';
   import { guardNavigation } from '#lib/navigation-guard.ts';
   import { isMobilePlatform } from '#lib/platform.ts';
-  import { cn } from '#lib/utils.ts';
   import { focusFirstField } from '#lib/utils/first-field.ts';
-  import { openQuickAdds } from './QuickAddShell.svelte';
 
   interface Props {
     open: boolean;
@@ -24,7 +22,6 @@
     children: Snippet;
     footer: Snippet<[{ requestClose: () => void }]>;
     stickyBand?: Snippet;
-    dimmed?: boolean;
     /** Why the last action failed, shown above the footer */
     error?: string | null;
     discardTitle?: string;
@@ -43,7 +40,6 @@
     children,
     footer,
     stickyBand,
-    dimmed = false,
     error = null,
     discardTitle,
     discardDescription,
@@ -52,6 +48,8 @@
   }: Props = $props();
 
   let showDiscardDialog = $state(false);
+  /** What the keyboard of a phone covers at the bottom of the window */
+  let keyboardInset = $state(0);
   let panelElement: HTMLDivElement | null = $state(null);
   let contentElement: HTMLDivElement | null = $state(null);
   let discardElement: HTMLDivElement | null = $state(null);
@@ -71,6 +69,25 @@
     openDrawers.push(drawer);
     return () => {
       openDrawers.splice(openDrawers.indexOf(drawer), 1);
+    };
+  });
+
+  $effect(() => {
+    const viewport = window.visualViewport;
+    if (!isOpen || !viewport) return;
+    const measure = () => {
+      // A page that was zoomed in shows less of itself, too
+      keyboardInset =
+        viewport.scale > 1
+          ? 0
+          : Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
+    };
+    measure();
+    viewport.addEventListener('resize', measure);
+    viewport.addEventListener('scroll', measure);
+    return () => {
+      viewport.removeEventListener('resize', measure);
+      viewport.removeEventListener('scroll', measure);
     };
   });
 
@@ -153,10 +170,8 @@
   }
 
   function handleKeydown(e: KeyboardEvent) {
-    // Menus, dialogs, quick add panels and drawers opened from this one come first
+    // Menus, dialogs and drawers opened from this one come first
     if (e.defaultPrevented || openDrawers.at(-1) !== drawer) return;
-    // The question about leaving the page is above the quick add panel
-    if (openQuickAdds.length > 0 && !showDiscardDialog) return;
     if (e.key === 'Escape') {
       e.preventDefault();
       if (showDiscardDialog) {
@@ -210,6 +225,7 @@
     bind:this={panelElement}
     tabindex="-1"
     class="fixed right-0 bottom-0 left-0 z-50 flex h-[85dvh] w-full flex-col rounded-t-lg border-t-2 border-primary bg-card shadow-2xl transition-transform duration-300 sm:inset-y-0 sm:left-auto sm:h-full {sizeClass} sm:translate-x-0 sm:rounded-none sm:border-t-0 sm:border-l-2"
+    style:padding-bottom={keyboardInset > 0 ? `${keyboardInset}px` : undefined}
     role="dialog"
     aria-modal="true"
     aria-labelledby={labelledby}
@@ -229,12 +245,7 @@
       {/if}
 
       <!-- Body -->
-      <div
-        class={cn(
-          'p-4 transition-opacity max-sm:shrink-0 sm:min-h-0 sm:flex-1 sm:overflow-y-auto',
-          dimmed && 'pointer-events-none opacity-70'
-        )}
-      >
+      <div class="p-4 max-sm:shrink-0 sm:min-h-0 sm:flex-1 sm:overflow-y-auto">
         {@render children()}
       </div>
     </div>

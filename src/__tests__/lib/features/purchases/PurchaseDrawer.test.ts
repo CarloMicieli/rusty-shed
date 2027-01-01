@@ -31,8 +31,8 @@ vi.mock('#lib/toaster.ts', () => ({ toaster }));
 vi.mock('#lib/state/settings.svelte.ts', () => ({
   settingsState: { settings: { currency: 'EUR', favouriteScale: 'H0', powerMethod: 'DC' } }
 }));
-vi.mock('#lib/features/quick-add/QuickAddEntityForm.svelte', async () => ({
-  default: (await import('../../../stubs/QuickAddEntityFormStub.svelte')).default
+vi.mock('#lib/features/quick-add/QuickAddDrawer.svelte', async () => ({
+  default: (await import('../../../stubs/QuickAddDrawerStub.svelte')).default
 }));
 
 import type { RecordPurchaseArgs_Deserialize } from '#lib/bindings.ts';

@@ -58,7 +58,7 @@ describe('Library save errors', () => {
   });
 
   async function saveAs(name: string, button: string): Promise<void> {
-    await fireEvent.input(await screen.findByLabelText('Name'), { target: { value: name } });
+    await fireEvent.input(await screen.findByLabelText('Name *'), { target: { value: name } });
     await fireEvent.click(screen.getByRole('button', { name: button }));
   }
 
@@ -66,7 +66,7 @@ describe('Library save errors', () => {
   async function expectFailureInForm(name: string): Promise<void> {
     const form = within(screen.getByRole('dialog'));
     expect(await form.findByRole('alert')).toHaveTextContent(/save/i);
-    expect(form.getByLabelText('Name')).toHaveValue(name);
+    expect(form.getByLabelText('Name *')).toHaveValue(name);
     expect(mockSignal).not.toHaveBeenCalled();
   }
 

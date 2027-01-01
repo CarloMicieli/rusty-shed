@@ -169,8 +169,8 @@ vi.mock('#lib/features/collecting/components/ModelSearchSection.svelte', async (
   return { default: mod.default };
 });
 
-vi.mock('#lib/features/quick-add/QuickAddEntityForm.svelte', async () => {
-  const mod = await import('../stubs/QuickAddEntityFormStub.svelte');
+vi.mock('#lib/features/quick-add/QuickAddDrawer.svelte', async () => {
+  const mod = await import('../stubs/QuickAddDrawerStub.svelte');
   return { default: mod.default };
 });
 

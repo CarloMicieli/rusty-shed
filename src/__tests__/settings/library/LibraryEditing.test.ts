@@ -68,7 +68,7 @@ describe('editing the library', () => {
       maker('roco', 'Roco')
     ]);
     const form = await openEditor(user, 'ACME');
-    const name = form.getByLabelText('Name');
+    const name = form.getByLabelText('Name *');
     const country = form.getByLabelText('Country');
     expect(name).toHaveValue('ACME');
     expect(country).toHaveTextContent('Italy (IT)');
@@ -100,11 +100,12 @@ describe('editing the library', () => {
     const update = form.getByRole('button', { name: 'Update' });
     expect(update).toBeEnabled();
 
-    await user.clear(form.getByLabelText('Name'));
-    await user.type(form.getByLabelText('Name'), 'roco');
+    await user.clear(form.getByLabelText('Name *'));
+    await user.type(form.getByLabelText('Name *'), 'roco');
 
     expect(form.getByText('A manufacturer with this name already exists.')).toBeInTheDocument();
-    expect(update).toBeDisabled();
+    await user.click(update);
+    expect(commands.updateManufacturer).not.toHaveBeenCalled();
   });
 
   it('keeps the form and the list as they were when the change is refused', async () => {
@@ -113,7 +114,7 @@ describe('editing the library', () => {
     });
     const user = await renderLibrary();
     const form = await openEditor(user, 'ACME');
-    await user.type(form.getByLabelText('Name'), ' 2');
+    await user.type(form.getByLabelText('Name *'), ' 2');
     await user.click(form.getByRole('button', { name: 'Update' }));
 
     expect(
@@ -121,7 +122,7 @@ describe('editing the library', () => {
         'A manufacturer with a very similar name already exists. Choose a different name.'
       )
     ).toBeInTheDocument();
-    expect(form.getByLabelText('Name')).toHaveValue('ACME 2');
+    expect(form.getByLabelText('Name *')).toHaveValue('ACME 2');
     expect(toaster.success).not.toHaveBeenCalled();
     expect(screen.getAllByText('ACME').length).toBeGreaterThan(0);
   });
@@ -143,7 +144,7 @@ describe('editing the library', () => {
     await user.click(screen.getByRole('button', { name: 'Add new' }));
     let form = within(await screen.findByRole('dialog', { name: 'Add railway company' }));
     expect(form.queryByLabelText('Website')).not.toBeInTheDocument();
-    await user.type(form.getByLabelText('Name'), ' UP ');
+    await user.type(form.getByLabelText('Name *'), ' UP ');
     await user.click(form.getByLabelText('Country'));
     await user.click(await screen.findByRole('button', { name: /United States \(US\)/ }));
     await user.click(form.getByRole('button', { name: 'Save' }));
@@ -156,8 +157,8 @@ describe('editing the library', () => {
     commands.updateRailwayCompany.mockResolvedValue(company('Union Pacific', 'US'));
     commands.getRailwayCompanies.mockResolvedValue([company('Union Pacific', 'US')]);
     form = await openEditor(user, 'UP');
-    await user.clear(form.getByLabelText('Name'));
-    await user.type(form.getByLabelText('Name'), 'Union Pacific');
+    await user.clear(form.getByLabelText('Name *'));
+    await user.type(form.getByLabelText('Name *'), 'Union Pacific');
     await user.click(form.getByRole('button', { name: 'Update' }));
     await screen.findAllByText('Union Pacific');
     expect(commands.updateRailwayCompany).toHaveBeenCalledExactlyOnceWith(

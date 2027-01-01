@@ -10,7 +10,6 @@
     DrawerHeader,
     DrawerFooter,
     DrawerLoadError,
-    QuickAddShell,
     ModelInfoSection,
     WishlistPickerSection
   } from '#lib/components/drawer/index.ts';
@@ -22,7 +21,7 @@
   import { existingModelMessage } from '#lib/features/catalog/index.ts';
   import { wishlistFormSchema, type WishlistFormValues } from '#lib/schemas/wishlist-form.ts';
   import { getErrorMessage } from '#lib/shared/domain/index.ts';
-  import { QuickAddEntityForm } from '#lib/features/quick-add/index.ts';
+  import { QuickAddDrawer } from '#lib/features/quick-add/index.ts';
 
   import WishlistPreferencesSection from './components/WishlistPreferencesSection.svelte';
   import { POWER_METHODS, SCALES } from './constants';
@@ -66,7 +65,6 @@
   let asyncError = $state<string | null>(null);
   let quickAddOpen = $state(false);
   let formElement: HTMLFormElement | undefined = $state();
-  let quickAddDirty = $state(false);
 
   const { form, errors, tainted, reset, isTainted, validateForm } = superForm(makeInitial(), {
     SPA: true,
@@ -193,19 +191,10 @@
     }
   }
 
-  function closeQuickAdd() {
-    if (quickAddDirty && !window.confirm(m.quick_add_dirty_discard_confirm())) {
-      return;
-    }
-    quickAddOpen = false;
-    quickAddDirty = false;
-  }
-
   function handleQuickAddSuccess(entity: Manufacturer) {
     manufacturers.add(entity);
     $form.manufacturerId = entity.id;
     quickAddOpen = false;
-    quickAddDirty = false;
     toaster.success(m.quick_add_manufacturer_success({ name: entity.name }));
   }
 </script>
@@ -215,7 +204,6 @@
   onClose={resetAndClose}
   size="xl"
   {hasChanges}
-  dimmed={quickAddOpen}
   labelledby="wishlist-item-drawer-title"
   error={asyncError}
   discardTitle={m.wishlist_add_item_drawer_discard_title()}
@@ -300,20 +288,11 @@
   {/snippet}
 </DrawerShell>
 
-<QuickAddShell
-  open={quickAddOpen}
-  title={m.quick_add_drawer_title_manufacturer()}
-  onDismiss={closeQuickAdd}
->
-  <QuickAddEntityForm
+{#if quickAddOpen}
+  <QuickAddDrawer
     target="manufacturer"
     existingNames={manufacturers.items.map((entry) => entry.name)}
     onSuccess={(entity) => handleQuickAddSuccess(entity as Manufacturer)}
-    onCancel={closeQuickAdd}
-    onDirtyChange={(dirty) => (quickAddDirty = dirty)}
+    onClose={() => (quickAddOpen = false)}
   />
-
-  {#snippet footer()}
-    <div class="text-xs text-muted-foreground">{m.quick_add_footer_hint()}</div>
-  {/snippet}
-</QuickAddShell>
+{/if}

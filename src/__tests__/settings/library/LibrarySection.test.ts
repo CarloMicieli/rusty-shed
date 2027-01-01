@@ -46,8 +46,8 @@ vi.mock('#lib/bindings.ts', () => ({
   }
 }));
 
-vi.mock('#lib/features/quick-add/QuickAddEntityForm.svelte', async () => {
-  const module = await import('../../stubs/QuickAddEntityFormStub.svelte');
+vi.mock('#lib/features/quick-add/QuickAddDrawer.svelte', async () => {
+  const module = await import('../../stubs/QuickAddDrawerStub.svelte');
   return { default: module.default };
 });
 

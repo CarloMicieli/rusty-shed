@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { DrawerShell, FormSelect, QuickAddShell } from '#lib/components/drawer/index.ts';
+  import { DrawerShell, FormSelect } from '#lib/components/drawer/index.ts';
   import DatePickerInput from '#lib/components/DatePickerInput.svelte';
 
   interface Props {
@@ -26,7 +26,11 @@
   {#snippet footer()}{/snippet}
 </DrawerShell>
 
-<QuickAddShell open={quickAddOpen} title="Quick add" onDismiss={() => onDismiss?.()}>
+<!-- As a form that adds an option of the first one -->
+<DrawerShell open={quickAddOpen} onClose={() => onDismiss?.()} labelledby="quick-add-title">
+  {#snippet header()}
+    <h2 id="quick-add-title">Quick add</h2>
+  {/snippet}
   <input aria-label="Name" />
   {#snippet footer()}{/snippet}
-</QuickAddShell>
+</DrawerShell>

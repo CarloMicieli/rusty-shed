@@ -399,6 +399,33 @@ describe('DrawerShell', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
+  it('leaves room for the keyboard of a phone', async () => {
+    const listeners: Record<string, EventListener> = {};
+    Object.defineProperty(window, 'visualViewport', {
+      configurable: true,
+      value: {
+        height: 600,
+        offsetTop: 0,
+        addEventListener: (name: string, cb: EventListener) => {
+          listeners[name] = cb;
+        },
+        removeEventListener: vi.fn()
+      }
+    });
+
+    Object.defineProperty(window, 'innerHeight', {
+      configurable: true,
+      value: 900
+    });
+
+    render(DrawerShellWrapper, { props: { open: true, onClose: vi.fn() } });
+
+    listeners.resize?.(new Event('resize'));
+    const dialog = screen.getByRole('dialog');
+    await waitFor(() => expect(dialog).toHaveStyle({ paddingBottom: '300px' }));
+    Reflect.deleteProperty(window, 'visualViewport');
+  });
+
   // ── Scroll lock ──────────────────────────────────────────────────────────────
 
   it('sets body overflow hidden when open', async () => {

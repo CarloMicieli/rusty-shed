@@ -12,12 +12,11 @@
     FormInput,
     FormCurrency,
     FormPrice,
-    FormSelect,
-    QuickAddShell
+    FormSelect
   } from '#lib/components/drawer/index.ts';
   import { createDrawerForm } from '#lib/components/drawer/createDrawerForm.svelte.ts';
   import {
-    QuickAddEntityForm,
+    QuickAddDrawer,
     SellerSelect,
     type QuickAddEntity
   } from '#lib/features/quick-add/index.ts';
@@ -61,7 +60,6 @@
   let sellers = $state.raw<Pick<SellerView, 'id' | 'name' | 'isFavourite'>[]>([]);
   let decoderOpen = $state(false);
   let sellerOpen = $state(false);
-  let sellerDirty = $state(false);
   let isLoading = $state(true);
   let loadFailed = $state(false);
   let isSubmitting = $state(false);
@@ -139,17 +137,10 @@
     error = getErrorMessage(failure);
   }
 
-  function closeSeller() {
-    if (sellerDirty && !window.confirm(m.quick_add_dirty_discard_confirm())) return;
-    sellerOpen = false;
-    sellerDirty = false;
-  }
-
   function handleSellerSaved({ id, name }: QuickAddEntity) {
     sellers = [...sellers, { id, name, isFavourite: false }];
     form.values.sellerId = id;
     sellerOpen = false;
-    sellerDirty = false;
   }
 
   async function handleSubmit() {
@@ -304,18 +295,11 @@
   />
 {/if}
 
-<QuickAddShell open={sellerOpen} title={m.quick_add_drawer_title_seller()} onDismiss={closeSeller}>
-  {#if sellerOpen}
-    <QuickAddEntityForm
-      target="seller"
-      existingNames={sellers.map(({ name }) => name)}
-      onSuccess={handleSellerSaved}
-      onCancel={closeSeller}
-      onDirtyChange={(dirty) => (sellerDirty = dirty)}
-    />
-  {/if}
-
-  {#snippet footer()}
-    <div class="text-xs text-muted-foreground">{m.quick_add_footer_hint()}</div>
-  {/snippet}
-</QuickAddShell>
+{#if sellerOpen}
+  <QuickAddDrawer
+    target="seller"
+    existingNames={sellers.map(({ name }) => name)}
+    onSuccess={handleSellerSaved}
+    onClose={() => (sellerOpen = false)}
+  />
+{/if}

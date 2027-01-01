@@ -110,4 +110,49 @@ describe('Mixed purchase', () => {
     await goTo('/finance');
     await expect($('main')).toHaveText(expect.stringContaining('Decoders €26.00'));
   });
+
+  it('adds a seller without the mouse, and keeps the purchase', async () => {
+    await browser.execute(() => window.location.assign('/'));
+    await press($('(//main//button[normalize-space()="Add purchase"])[1]'));
+    const drawer = dialog('Add purchase');
+    await select('purchase-item-1-kind', 'Decoder');
+    await $('#purchase-item-1-price').setValue('20.00');
+
+    const open = drawer.$('.//button[@aria-label="Add seller"]');
+    await press(open);
+    const panel = dialog('Add seller');
+    const name = $('#quick-add-name');
+    await browser.waitUntil(() => name.isFocused(), {
+      timeoutMsg: 'The focus did not go to the name'
+    });
+    // More times than there are controls: the focus stays in the panel
+    const isInside = () =>
+      browser.execute(() =>
+        Boolean(
+          document.activeElement?.closest('[role="dialog"]')?.querySelector('#quick-add-name')
+        )
+      );
+    for (let i = 0; i < 8; i++) {
+      await browser.keys('Tab');
+      expect(await isInside()).toBe(true);
+    }
+
+    await name.setValue('E2E Club');
+    await browser.keys('Escape');
+    await press($('//*[@role="alertdialog"]//button[normalize-space()="Keep editing"]'));
+    await expect(name).toHaveValue('E2E Club');
+
+    await name.click();
+    await browser.keys('Enter');
+    await panel.waitForExist({ reverse: true });
+    await expect($('#purchase-seller')).toHaveElementProperty(
+      'textContent',
+      expect.stringContaining('E2E Club')
+    );
+    await expect($('#purchase-item-1-price')).toHaveValue('20.00');
+
+    await browser.keys('Escape');
+    await press($('//*[@role="alertdialog"]//button[normalize-space()="Discard"]'));
+    await drawer.waitForExist({ reverse: true });
+  });
 });

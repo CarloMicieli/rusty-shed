@@ -14,12 +14,11 @@
     FormInput,
     FormCurrency,
     FormPrice,
-    FormSelect,
-    QuickAddShell
+    FormSelect
   } from '#lib/components/drawer/index.ts';
   import { PurchaseLoadingState } from '#lib/features/accessories/index.ts';
   import {
-    QuickAddEntityForm,
+    QuickAddDrawer,
     SellerSelect,
     type QuickAddEntity
   } from '#lib/features/quick-add/index.ts';
@@ -61,7 +60,6 @@
   let formElement = $state<HTMLFormElement>();
   let productOpen = $state(false);
   let sellerOpen = $state(false);
-  let sellerDirty = $state(false);
 
   const { form, errors, tainted, isTainted, reset, validateForm } = superForm(
     defaults(initialValues(), validators),
@@ -118,17 +116,10 @@
     }
   }
 
-  function closeSeller() {
-    if (sellerDirty && !window.confirm(m.quick_add_dirty_discard_confirm())) return;
-    sellerOpen = false;
-    sellerDirty = false;
-  }
-
   function handleSellerSaved({ id, name }: QuickAddEntity) {
     options.addSeller({ id, name });
     $form.sellerId = id;
     sellerOpen = false;
-    sellerDirty = false;
   }
 
   async function handleSubmit(event?: SubmitEvent) {
@@ -280,18 +271,11 @@
 
 <SpareProductDrawer bind:open={productOpen} onSaved={(id) => void handleProductSaved(id)} />
 
-<QuickAddShell open={sellerOpen} title={m.quick_add_drawer_title_seller()} onDismiss={closeSeller}>
-  {#if sellerOpen}
-    <QuickAddEntityForm
-      target="seller"
-      existingNames={options.sellers.map(({ name }) => name)}
-      onSuccess={handleSellerSaved}
-      onCancel={closeSeller}
-      onDirtyChange={(dirty) => (sellerDirty = dirty)}
-    />
-  {/if}
-
-  {#snippet footer()}
-    <div class="text-xs text-muted-foreground">{m.quick_add_footer_hint()}</div>
-  {/snippet}
-</QuickAddShell>
+{#if sellerOpen}
+  <QuickAddDrawer
+    target="seller"
+    existingNames={options.sellers.map(({ name }) => name)}
+    onSuccess={handleSellerSaved}
+    onClose={() => (sellerOpen = false)}
+  />
+{/if}

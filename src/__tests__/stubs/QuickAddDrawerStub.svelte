@@ -11,19 +11,10 @@
     submitLabel?: string;
     onSubmit?: (values: FormValues) => Promise<{ ok: boolean; data?: unknown }>;
     onSuccess: (entity: unknown) => void;
-    onCancel: () => void;
-    onDirtyChange?: (dirty: boolean) => void;
+    onClose: () => void;
   }
 
-  let {
-    target,
-    initialValues = {},
-    submitLabel,
-    onSubmit,
-    onSuccess,
-    onCancel,
-    onDirtyChange
-  }: Props = $props();
+  let { target, initialValues = {}, submitLabel, onSubmit, onSuccess, onClose }: Props = $props();
 
   async function triggerSuccess() {
     if (onSubmit) {
@@ -63,8 +54,7 @@
 </script>
 
 <button type="button" onclick={triggerSuccess}>quick-form-success</button>
-<button type="button" onclick={() => onDirtyChange?.(true)}>quick-form-dirty</button>
-<button type="button" onclick={onCancel}>quick-form-cancel</button>
+<button type="button" onclick={onClose}>quick-form-cancel</button>
 {#if submitLabel}
   <span>{submitLabel}</span>
 {/if}
