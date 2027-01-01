@@ -17,6 +17,8 @@
    * ```
    */
   import * as m from '#lib/paraglide/messages.js';
+  import { followAnchor } from '#lib/utils/anchored-panel.ts';
+  import { searchOptions } from '#lib/utils/search-options.ts';
   import { toaster } from '#lib/toaster.ts';
   import Pencil from '@lucide/svelte/icons/pencil';
 
@@ -40,22 +42,42 @@
     display?: (id: string) => string;
     /** Something to know before choosing, shown above the options. */
     note?: string;
+    /** Puts a search field above a long list of options. Said when none matches the search. */
+    noResults?: string;
     /** Called with the selected option id when the user picks a value. */
     onSelect: (id: string) => Promise<void>;
   }
 
-  const { value, options, label, describedby, placeholder, display, note, onSelect }: Props =
-    $props();
+  const {
+    value,
+    options,
+    label,
+    describedby,
+    placeholder,
+    display,
+    note,
+    noResults,
+    onSelect
+  }: Props = $props();
+
+  const uid = $props.id();
 
   let isOpen = $state(false);
   let isSaving = $state(false);
   /** Optimistic selected id/value — reverted if onSelect rejects. */
   let selectedValue = $derived(value);
   let focusedIndex = $state(0);
-  let panelTop = $state(0);
-  let panelLeft = $state(0);
+  let position = $state({ x: 0, y: 0 });
+  let search = $state('');
   let triggerEl = $state<HTMLDivElement | null>(null);
+  let panelEl = $state<HTMLDivElement | null>(null);
   let listEl = $state<HTMLUListElement | null>(null);
+  let searchEl = $state<HTMLInputElement | null>(null);
+
+  const isSearchable = $derived(noResults !== undefined);
+  const shown = $derived(searchOptions(options, search));
+  const optionId = (index: number) => `${uid}-option-${index}`;
+  const activeOption = $derived(shown.length > 0 ? optionId(focusedIndex) : undefined);
 
   let displayValue = $derived.by(() => {
     if (display) return display(selectedValue) || (placeholder ?? '');
@@ -65,20 +87,25 @@
   });
 
   $effect(() => {
-    if (isOpen && listEl) {
-      listEl.focus();
-    }
+    if (isOpen) (searchEl ?? listEl)?.focus();
+  });
+
+  $effect(() => {
+    if (!isOpen || !triggerEl || !panelEl) return;
+    return followAnchor(triggerEl, panelEl, (next) => (position = next));
+  });
+
+  // The option reached with the keyboard stays in sight
+  $effect(() => {
+    if (!isOpen) return;
+    document.getElementById(optionId(focusedIndex))?.scrollIntoView?.({ block: 'nearest' });
   });
 
   function open() {
     if (isSaving) return;
     focusedIndex = options.findIndex((o) => o.id === selectedValue || o.label === selectedValue);
     if (focusedIndex < 0) focusedIndex = 0;
-    if (triggerEl) {
-      const rect = triggerEl.getBoundingClientRect();
-      panelTop = rect.bottom + 4;
-      panelLeft = rect.left;
-    }
+    search = '';
     isOpen = true;
   }
 
@@ -112,19 +139,20 @@
   }
 
   function handleListKeydown(e: KeyboardEvent) {
+    if (e.isComposing) return;
     if (e.key === 'Escape') {
       e.preventDefault();
       close();
       triggerEl?.focus();
     } else if (e.key === 'ArrowDown') {
       e.preventDefault();
-      focusedIndex = (focusedIndex + 1) % options.length;
+      focusedIndex = (focusedIndex + 1) % Math.max(shown.length, 1);
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
-      focusedIndex = (focusedIndex - 1 + options.length) % options.length;
+      focusedIndex = (focusedIndex - 1 + shown.length) % Math.max(shown.length, 1);
     } else if (e.key === 'Enter') {
       e.preventDefault();
-      const opt = options[focusedIndex];
+      const opt = shown[focusedIndex];
       if (opt) void select(opt.id);
     }
   }
@@ -134,8 +162,8 @@
       isOpen &&
       triggerEl &&
       !triggerEl.contains(e.target as Node) &&
-      listEl &&
-      !listEl.contains(e.target as Node)
+      panelEl &&
+      !panelEl.contains(e.target as Node)
     ) {
       close();
     }
@@ -176,8 +204,9 @@
 <!-- Picker panel: position:fixed so it never affects document flow or scroll containers -->
 {#if isOpen}
   <div
+    bind:this={panelEl}
     class="fixed z-50 max-w-[13.5rem] min-w-[10rem] overflow-hidden rounded-lg border border-border bg-card shadow-xl"
-    style="top: {panelTop}px; left: max(0.5rem, min({panelLeft}px, calc(100vw - 14rem)));"
+    style="top: {position.y}px; left: {position.x}px;"
   >
     <div class="flex items-center justify-between border-b border-border px-2 py-1">
       <span class="text-[10px] font-medium tracking-wider text-muted-foreground uppercase">
@@ -187,16 +216,42 @@
     {#if note}
       <p class="border-b border-border px-3 py-1.5 text-xs text-muted-foreground">{note}</p>
     {/if}
+    {#if isSearchable}
+      <div class="border-b border-border p-2">
+        <input
+          bind:this={searchEl}
+          bind:value={search}
+          type="text"
+          role="combobox"
+          aria-expanded="true"
+          aria-controls="{uid}-list"
+          aria-activedescendant={activeOption}
+          aria-label={[label, m.searchable_select_search_placeholder()].filter(Boolean).join(': ')}
+          placeholder={m.searchable_select_search_placeholder()}
+          class="h-8 w-full rounded-sm border border-border bg-background px-2 text-xs text-foreground placeholder:text-muted-foreground focus:border-primary/60 focus:ring-1 focus:ring-primary focus:outline-none"
+          oninput={() => (focusedIndex = 0)}
+          onkeydown={handleListKeydown}
+        />
+      </div>
+      {#if shown.length === 0}
+        <p class="px-3 py-3 text-center text-xs text-muted-foreground" role="status">
+          {noResults}
+        </p>
+      {/if}
+    {/if}
     <ul
       bind:this={listEl}
+      id="{uid}-list"
       role="listbox"
       aria-label={label}
+      aria-activedescendant={isSearchable ? undefined : activeOption}
       tabindex="-1"
       class="max-h-48 overflow-y-auto py-1 outline-none"
       onkeydown={handleListKeydown}
     >
-      {#each options as option, i (option.id)}
+      {#each shown as option, i (option.id)}
         <li
+          id={optionId(i)}
           role="option"
           aria-selected={option.id === selectedValue || option.label === selectedValue}
           class="flex cursor-pointer items-center px-3 py-1.5 text-xs transition-colors
