@@ -180,6 +180,43 @@ describe('DrawerShell', () => {
     expect(closeButton).toHaveFocus();
   });
 
+  it.each([
+    ['field', 'First field'],
+    ['picker', 'Picker'],
+    ['options', 'Monthly']
+  ] as const)('starts from the first %s of the body', async (content, label) => {
+    render(DrawerShellWrapper, { props: { open: true, onClose: vi.fn(), content } });
+    await waitFor(() => expect(screen.getByLabelText(label)).toHaveFocus());
+  });
+
+  it('goes to the first field once it is loaded', async () => {
+    const props = { open: true, onClose: vi.fn() };
+    const { rerender } = render(DrawerShellWrapper, { props });
+    await waitFor(() => expect(screen.getByLabelText('close drawer')).toHaveFocus());
+
+    await rerender({ ...props, content: 'field' });
+    await waitFor(() => expect(screen.getByLabelText('First field')).toHaveFocus());
+  });
+
+  it('leaves the focus where the user moved it while the fields were loading', async () => {
+    const props = { open: true, onClose: vi.fn() };
+    const { rerender } = render(DrawerShellWrapper, { props });
+    await waitFor(() => expect(screen.getByLabelText('close drawer')).toHaveFocus());
+    const action = screen.getByRole('button', { name: 'Body action' });
+    action.focus();
+
+    await rerender({ ...props, content: 'field' });
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(action).toHaveFocus();
+  });
+
+  it('does not open the keyboard of a phone', async () => {
+    const userAgent = vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Android');
+    render(DrawerShellWrapper, { props: { open: true, onClose: vi.fn(), content: 'field' } });
+    await waitFor(() => expect(screen.getByRole('dialog')).toHaveFocus());
+    userAgent.mockRestore();
+  });
+
   it('restores focus to the opening control when the drawer closes', async () => {
     const opener = document.createElement('button');
     opener.textContent = 'Open drawer';

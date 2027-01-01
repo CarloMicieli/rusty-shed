@@ -52,7 +52,7 @@ describe('AddTracksPurchaseDrawer validation', () => {
 
     await fireEvent.click(screen.getByRole('button', { name: m.track_purchase_submit() }));
 
+    expect(await screen.findByText(m.track_purchase_validation_product())).toBeInTheDocument();
     await waitFor(() => expect(document.getElementById('track-product-select')).toHaveFocus());
-    expect(screen.getByText(m.track_purchase_validation_product())).toBeInTheDocument();
   });
 });

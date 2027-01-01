@@ -11,6 +11,8 @@
     discardDescription?: string;
     discardConfirm?: string;
     discardCancel?: string;
+    /** What the body shows besides its text and its button */
+    content?: 'none' | 'field' | 'picker' | 'options';
   }
 
   let {
@@ -22,7 +24,8 @@
     discardTitle,
     discardDescription,
     discardConfirm,
-    discardCancel
+    discardCancel,
+    content = 'none'
   }: Props = $props();
 </script>
 
@@ -49,6 +52,18 @@
 
   <p>Drawer body content</p>
   <button type="button">Body action</button>
+  {#if content === 'field'}
+    <button type="submit" aria-hidden="true" tabindex="-1">Hidden</button>
+    <input aria-label="Disabled field" disabled />
+    <input aria-label="First field" />
+    <input aria-label="Second field" />
+  {:else if content === 'picker'}
+    <label for="picker">Picker</label>
+    <button type="button" id="picker">Choose</button>
+  {:else if content === 'options'}
+    <input type="radio" name="mode" aria-label="Yearly" />
+    <input type="radio" name="mode" aria-label="Monthly" checked />
+  {/if}
 
   {#snippet footer({ requestClose: _rc })}
     <div>Footer</div>

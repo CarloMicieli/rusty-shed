@@ -9,7 +9,9 @@
   import * as m from '#lib/paraglide/messages.js';
   import { Button } from '#lib/components/ui/button/index.ts';
   import { guardNavigation } from '#lib/navigation-guard.ts';
+  import { isMobilePlatform } from '#lib/platform.ts';
   import { cn } from '#lib/utils.ts';
+  import { focusFirstField } from '#lib/utils/first-field.ts';
   import { openQuickAdds } from './QuickAddShell.svelte';
 
   interface Props {
@@ -51,17 +53,21 @@
 
   let showDiscardDialog = $state(false);
   let panelElement: HTMLDivElement | null = $state(null);
+  let contentElement: HTMLDivElement | null = $state(null);
   let discardElement: HTMLDivElement | null = $state(null);
   /** Goes on to the page that was requested while the drawer had changes */
   let leavePage: (() => void) | null = null;
   const drawer = Symbol('drawer');
+
+  /** Only changes when the drawer opens or closes, not each time the parent works out `open` */
+  const isOpen = $derived(open);
 
   const sizeClass = $derived(
     size === 'md' ? 'max-w-lg' : size === 'xl' ? 'max-w-3xl' : 'max-w-2xl'
   );
 
   $effect(() => {
-    if (!open) return;
+    if (!isOpen) return;
     openDrawers.push(drawer);
     return () => {
       openDrawers.splice(openDrawers.indexOf(drawer), 1);
@@ -70,21 +76,30 @@
 
   $effect(() => {
     let opener: Element | null = null;
-    if (open) {
+    let stopWaiting: (() => void) | null = null;
+    if (isOpen) {
       const mainElement = document.querySelector('main');
       document.body.style.overflow = 'hidden';
       if (mainElement) mainElement.style.overflow = 'hidden';
       void tick().then(() => {
-        if (!panelElement) return;
+        if (!panelElement || !contentElement) return;
         // By now a menu that opened the drawer has closed, and its button has the focus again
         opener = document.activeElement;
-        const focusTarget = panelElement.querySelector<HTMLElement>(
-          'input:not([disabled]), button:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        // A field would open the keyboard of a phone over the form
+        if (isMobilePlatform()) {
+          panelElement.focus();
+          return;
+        }
+        // Drawers that only show details have no field
+        const control = panelElement.querySelector<HTMLElement>(
+          'button:not([disabled]), [tabindex]:not([tabindex="-1"])'
         );
-        (focusTarget ?? panelElement).focus();
+        (control ?? panelElement).focus();
+        stopWaiting = focusFirstField(contentElement);
       });
     }
     return () => {
+      stopWaiting?.();
       // Also when the drawer is removed instead of closed
       if (opener instanceof HTMLElement) opener.focus();
       // The drawer below, if any, still needs the page behind it to stay put
@@ -96,7 +111,7 @@
   });
 
   $effect(() => {
-    if (!open) return;
+    if (!isOpen) return;
     return guardNavigation({
       hasChanges: () => {
         commitFocusedField();
@@ -205,7 +220,7 @@
     </div>
 
     <!-- In small windows the band scrolls with the body, as it would leave little room for it -->
-    <div class="flex min-h-0 flex-1 flex-col max-sm:overflow-y-auto">
+    <div bind:this={contentElement} class="flex min-h-0 flex-1 flex-col max-sm:overflow-y-auto">
       <!-- Optional sticky band (e.g. batch fields) -->
       {#if stickyBand}
         <div class="shrink-0 border-b border-border">
