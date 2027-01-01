@@ -25,7 +25,8 @@ import {
 export interface DecoderSettings {
   /** Null for an unknown one that came with the vehicle */
   decoderId: string | null;
-  address: number;
+  /** Null to clear the address of a vehicle that has one */
+  address: number | null;
 }
 
 /**
@@ -46,9 +47,9 @@ export class DccManagementState {
   readonly vehicles: DigitalVehicle[] = $derived(
     this.#roster ? toDigitalVehicles(this.#roster.digital, this.#roster.installable) : []
   );
-  /** Vehicles that can get a decoder, whatever is known about their DCC support */
+  /** Vehicles without a decoder on record, whatever is known about their DCC support */
   readonly candidates: DigitalVehicle[] = $derived(
-    this.vehicles.filter((vehicle) => vehicle.address === null)
+    this.vehicles.filter((vehicle) => vehicle.address === null && vehicle.decoderId === null)
   );
   /** By prototype, scale, company and epoch, of the vehicles on the roster */
   readonly filters = new FacetFilters<DigitalVehicle>(
@@ -143,12 +144,20 @@ export class DccManagementState {
     vehicle: DigitalVehicle,
     { decoderId, address }: DecoderSettings
   ): Promise<SafeResult<unknown>> {
-    return vehicle.address === null
+    return vehicle.address === null && address !== null
       ? this.#thenLoad(
           'install the decoder',
           service.installDecoder(vehicle.id, decoderId, address)
         )
       : this.#thenLoad('change the decoder', service.updateDecoder(vehicle.id, decoderId, address));
+  }
+
+  /** The vehicle keeps its decoder, if any */
+  clearAddress(vehicle: DigitalVehicle): Promise<SafeResult<null>> {
+    return this.#thenLoad(
+      'clear the address',
+      service.updateDecoder(vehicle.id, vehicle.decoderId, null)
+    );
   }
 
   removeDecoder(vehicle: DigitalVehicle): Promise<SafeResult<null>> {

@@ -64,4 +64,6 @@ export interface RollingStock {
   is_dummy?: boolean;
   /** Set on the owned vehicle only */
   dcc_address?: number | null;
+  /** The decoder in it, when it is on record; it may have no address */
+  installed_decoder_id?: string | null;
 }

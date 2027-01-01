@@ -146,7 +146,8 @@ function transformOwnedRollingStock(
       road_number: owned.roadNumber ?? null,
       control_type: owned.control ?? null,
       dcc_interface: owned.digital?.interface ?? owned.dccInterface ?? null,
-      dcc_address: owned.digital?.dcc_address ?? null
+      dcc_address: owned.digital?.dcc_address ?? null,
+      installed_decoder_id: owned.digital?.installed_decoder_id ?? null
     };
   });
 }

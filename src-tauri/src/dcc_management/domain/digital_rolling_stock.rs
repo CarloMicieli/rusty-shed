@@ -11,8 +11,8 @@ pub struct DigitalRollingStock {
     /// Reference to the owning rolling stock (from the collecting domain).
     pub owned_rolling_stock_id: OwnedRollingStockId,
 
-    /// Assigned DCC address.
-    pub dcc_address: DccAddress,
+    /// Assigned DCC address. `None` when it was cleared, which leaves the decoder in its place.
+    pub dcc_address: Option<DccAddress>,
 
     /// Decoder reference (master record). `None` when the vehicle came with a decoder and nobody
     /// knows which one.
@@ -41,7 +41,7 @@ impl DigitalRollingStock {
         let mut aggregate = Self {
             id,
             owned_rolling_stock_id: owned_rolling_stock_id.clone(),
-            dcc_address,
+            dcc_address: Some(dcc_address),
             decoder_id: decoder_id.clone(),
             pending_events: Vec::new(),
             metadata: Metadata::default(),
@@ -64,7 +64,7 @@ impl DigitalRollingStock {
     pub(crate) fn reconstitute(
         id: DigitalRollingStockId,
         owned_rolling_stock_id: OwnedRollingStockId,
-        dcc_address: DccAddress,
+        dcc_address: Option<DccAddress>,
         decoder_id: Option<DecoderId>,
     ) -> Self {
         Self {
@@ -103,8 +103,8 @@ impl DigitalRollingStock {
             .push(DigitalRollingStockEvent::DecoderRemoved);
     }
 
-    /// Change the DCC address and emit an event.
-    pub fn change_dcc_address(&mut self, new_address: DccAddress) {
+    /// Change the DCC address, or clear it with `None`, and emit an event.
+    pub fn change_dcc_address(&mut self, new_address: Option<DccAddress>) {
         self.dcc_address = new_address;
         self.pending_events
             .push(DigitalRollingStockEvent::DccAddressChanged {
@@ -154,7 +154,8 @@ mod tests {
         let addr = crate::dcc_management::domain::DccAddress::new(500).unwrap();
         let decoder = DecoderId::try_from("trn:decoder:acme:d-100").expect("should parse");
 
-        let drs = DigitalRollingStock::reconstitute(id.clone(), owned.clone(), addr, Some(decoder));
+        let drs =
+            DigitalRollingStock::reconstitute(id.clone(), owned.clone(), Some(addr), Some(decoder));
 
         assert_eq!(drs.pending_events.len(), 0);
     }

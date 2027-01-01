@@ -69,11 +69,11 @@ export function installDecoder(
   });
 }
 
-/** Changes the decoder and the address, or none when one is refused */
+/** Changes the decoder and the address, or none when one is refused. Null clears the address. */
 export function updateDecoder(
   id: string,
   decoderId: string | null,
-  dccAddress: number
+  dccAddress: number | null
 ): Promise<SafeResult<null>> {
   return safeCmd(() => commands.updateDigitalRollingStock({ id, decoderId, dccAddress }));
 }

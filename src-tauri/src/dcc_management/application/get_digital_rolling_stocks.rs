@@ -54,7 +54,7 @@ mod tests {
         let view = DigitalRollingStockView {
             id: DigitalRollingStockId::from_uuid(Uuid::new_v4()),
             owned_rolling_stock_id: OwnedRollingStockId::from(Uuid::new_v4()),
-            dcc_address: DccAddress::new(1).unwrap(),
+            dcc_address: Some(DccAddress::new(1).unwrap()),
             decoder: Some(crate::dcc_management::application::DecoderView {
                 id: DecoderId::try_from("trn:decoder:acme:d-100").unwrap(),
                 manufacturer: "ACME".to_string(),

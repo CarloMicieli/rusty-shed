@@ -58,7 +58,7 @@
 
   const fittedParts = new FittedParts();
   const hasCoupler = $derived(units.some((unit) => unit.currentCouplerId));
-  const hasDecoder = $derived(units.some((unit) => unit.dcc_address));
+  const hasDecoder = $derived(units.some((unit) => unit.installed_decoder_id));
 
   $effect(() => {
     if (hasCoupler) void fittedParts.loadCouplers();

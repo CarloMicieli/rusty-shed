@@ -110,8 +110,8 @@ export function toDigitalVehicles(
     );
     return {
       ...describe(view),
-      group: 'addressed',
-      address: view.dcc_address,
+      group: view.dcc_address === null ? 'unaddressed' : 'addressed',
+      address: view.dcc_address ?? null,
       decoderId: view.decoder?.id ?? null,
       equipment: view.decoder
         ? decoderLabel(

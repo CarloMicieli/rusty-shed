@@ -55,6 +55,12 @@ async function choose(field: string, option: RegExp) {
   await fireEvent.click(await screen.findByRole('button', { name: option }));
 }
 
+/** The command that clears the address and keeps the decoder */
+const clearingOf = (id: string, decoderId: string | null) => [
+  'update_digital_rolling_stock',
+  { args: { id: `trn:owned-rolling-stock:${id}`, decoderId, dccAddress: null } }
+];
+
 const typeAddress = (value: string) =>
   fireEvent.input(screen.getByLabelText('DCC Address'), { target: { value } });
 const save = () => fireEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -313,6 +319,74 @@ describe('routes/dcc-management/+page.svelte', () => {
       expect(toaster.success).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({ title: 'Address removed' })
       )
+    );
+    expect(changes()).toEqual([clearingOf('001', null)]);
+  });
+
+  it('removes an address and keeps the decoder, from the menu', async () => {
+    await renderPage();
+    const menu = screen.getByRole('button', { name: 'More actions: E.444 001' });
+    await fireEvent.pointerDown(menu, { button: 0 });
+    await fireEvent.click(menu);
+    const item = await screen.findByRole('menuitem', { name: 'Remove address' });
+    await fireEvent.pointerUp(item);
+    await fireEvent.click(item);
+    const dialog = await screen.findByRole('alertdialog', { name: 'Remove the address?' });
+    expect(dialog).toHaveTextContent('Address 44 of E.444 001 is free again.');
+    expect(changes()).toEqual([]);
+
+    answers.get_digital_rolling_stocks = [makeDigital('001', { dcc_address: null })];
+    await fireEvent.click(within(dialog).getByRole('button', { name: 'Remove address' }));
+
+    expect(
+      await screen.findByRole('button', { name: 'Set address: E.444 001' })
+    ).toBeInTheDocument();
+    expect(changes()).toEqual([clearingOf('001', 'trn:decoder:esu:58410')]);
+    expect(screen.queryByText('44')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'E.444 001' })).toBeInTheDocument();
+  });
+
+  it('removes an address by emptying its field', async () => {
+    await renderPage();
+    await fireEvent.click(screen.getByRole('button', { name: /^Edit address or decoder: 44/ }));
+    await waitFor(() => expect(screen.getByLabelText('Decoder')).toBeEnabled());
+    expect(screen.getByLabelText('DCC Address')).toHaveAccessibleDescription(
+      'Leave it empty to remove the address.'
+    );
+    await typeAddress('');
+    await save();
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(changes()).toEqual([clearingOf('001', 'trn:decoder:esu:58410')]);
+  });
+
+  it('gives an address again to a decoder that lost it', async () => {
+    answers.get_digital_rolling_stocks = [makeDigital('001', { dcc_address: null })];
+    await renderPage();
+    await fireEvent.click(screen.getByRole('button', { name: 'Set address: E.444 001' }));
+    expect(screen.getByRole('heading', { name: 'Set address' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText('Decoder')).toHaveTextContent('ESU 58410'));
+
+    await save();
+    expect(screen.getByText('Address must be between 1 and 9999')).toBeInTheDocument();
+    await typeAddress('12');
+    await save();
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(changes()).toEqual([
+      [
+        'new_digital_rolling_stock',
+        {
+          args: {
+            ownedRollingStockId: 'trn:owned-rolling-stock:001',
+            dccAddress: 12,
+            decoderId: 'trn:decoder:esu:58410'
+          }
+        }
+      ]
+    ]);
+    expect(toaster.success).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ title: 'Address saved' })
     );
   });
 
