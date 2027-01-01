@@ -3,6 +3,8 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::path::PathBuf;
+use std::sync::Arc;
+use tempfile::TempPath;
 use uuid::Uuid;
 
 /// Represents the state of an import session.
@@ -40,6 +42,9 @@ pub struct ImportSession {
     pub id: String,
     /// Path to the original archive file
     pub source_path: PathBuf,
+    /// Set when `source_path` is a copy made for this import. The file is deleted when the session
+    /// no longer needs it.
+    pub copy: Option<Arc<TempPath>>,
     /// Archive format detected
     pub format: ArchiveFormat,
     /// Current state of the session
@@ -58,12 +63,18 @@ impl ImportSession {
         Self {
             id: Uuid::new_v4().to_string(),
             source_path,
+            copy: None,
             format,
             state: ImportState::Pending,
             created_at: Utc::now(),
             completed_at: None,
             validated_manifest: None,
         }
+    }
+
+    /// Keep the copy of the archive that `source_path` points to, until the import completes.
+    pub fn keep_copy(&mut self, copy: TempPath) {
+        self.copy = Some(Arc::new(copy));
     }
 
     /// Transition to the next state.
@@ -74,6 +85,9 @@ impl ImportSession {
             ImportState::Completed | ImportState::Failed { .. }
         ) {
             self.completed_at = Some(Utc::now());
+        }
+        if self.state == ImportState::Completed {
+            self.copy = None;
         }
     }
 

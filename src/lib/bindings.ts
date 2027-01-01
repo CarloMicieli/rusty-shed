@@ -604,10 +604,11 @@ export const commands = {
 	 * Analyze an import package archive.
 	 *
 	 * This command:
-	 * 1. Validates the archive format
-	 * 2. Extracts and validates the manifest
-	 * 3. Creates an import session
-	 * 4. Returns validation results and record counts
+	 * 1. Copies the archive first, when it has an address instead of a path
+	 * 2. Validates the archive format
+	 * 3. Extracts and validates the manifest
+	 * 4. Creates an import session
+	 * 5. Returns validation results and record counts
 	 */
 	analyzeImportPackage: (args: AnalyzeImportPackageArgs, options?: InvokeOptions) => __TAURI_INVOKE<AnalyzeImportPackageResponse>("analyze_import_package", { args }, options),
 	/**
