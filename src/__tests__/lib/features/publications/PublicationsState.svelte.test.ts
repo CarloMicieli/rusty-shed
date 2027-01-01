@@ -15,6 +15,8 @@ const steam = makeBook('Steam', owned());
 const args = {
   language: 'en',
   pages: null,
+  coverPrice: null,
+  description: { lang: 'en' as const, value: '' },
   details: {
     type: 'BOOK' as const,
     title: 'Diesel',

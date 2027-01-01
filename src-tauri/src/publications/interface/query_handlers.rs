@@ -1,3 +1,4 @@
+use crate::core::domain::Language;
 use crate::core::infrastructure::error::CommandError;
 use crate::publications::application::{GetMagazineSeriesQuery, GetPublicationsQuery};
 use crate::publications::domain::{MagazineSeriesView, PublicationView};
@@ -6,19 +7,21 @@ use tracing::info;
 
 pub async fn get_publications_inner(
     state: &AppState,
+    lang: Language,
 ) -> Result<Vec<PublicationView>, CommandError> {
     info!("get_publications");
     let mut session = state.read_session().await?;
-    Ok(GetPublicationsQuery::execute(&mut session).await?)
+    Ok(GetPublicationsQuery::execute(&mut session, lang).await?)
 }
 
-/// Return all the books and magazine issues.
+/// Return all the books and magazine issues, with their description in a language.
 #[tauri::command]
 #[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
 pub async fn get_publications(
     state: tauri::State<'_, AppState>,
+    lang: Language,
 ) -> Result<Vec<PublicationView>, CommandError> {
-    get_publications_inner(&state).await
+    get_publications_inner(&state, lang).await
 }
 
 pub async fn get_magazine_series_inner(

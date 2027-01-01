@@ -9,10 +9,8 @@ import {
 } from '#lib/features/publications/schemas/publication-forms.ts';
 import { makeBook, makeIssue } from './fixtures';
 
-const book = publicationForm(makeBook('Steam').publication);
-const issue = publicationForm(
-  makeIssue('iTreni', '9', { kind: 'month', year: 2025, month: 6 }).publication
-);
+const book = publicationForm(makeBook('Steam'));
+const issue = publicationForm(makeIssue('iTreni', '9', { kind: 'month', year: 2025, month: 6 }));
 
 function failingPaths(input: PublicationForm): string[] {
   const result = publicationSchema().safeParse(input);
@@ -36,7 +34,8 @@ describe('publication form', () => {
     ['isbn', { isbn: '123' }],
     ['pages', { pages: 0 }],
     ['pages', { pages: 1.5 }],
-    ['authors', { authors: [' ', ''] }]
+    ['authors', { authors: [' ', ''] }],
+    ['coverPrice', { coverPrice: 0 }]
   ])('refuses a wrong %s', (field, change) => {
     expect(failingPaths({ ...book, ...change })).toEqual([field]);
   });
@@ -57,7 +56,7 @@ describe('publication form', () => {
     { kind: 'quarter', year: 2025, quarter: 4 },
     { kind: 'year', year: 2025 }
   ] as const)('keeps a period of the kind $kind', (period) => {
-    const form = publicationForm(makeIssue('iTreni', '9', period).publication);
+    const form = publicationForm(makeIssue('iTreni', '9', period));
     expect(failingPaths(form)).toEqual([]);
     expect(toPublicationArgs(form).details).toEqual({
       type: 'MAGAZINE',
@@ -77,6 +76,25 @@ describe('publication form', () => {
       isbn: null,
       edition: null
     });
+  });
+
+  it('keeps the cover price in its own currency, apart from what was paid', () => {
+    const coverPrice = { amount: 2500, currency: 'GBP' as const };
+    const form = publicationForm(makeBook('Steam', null, { coverPrice }));
+    expect(toPublicationArgs(form).coverPrice).toEqual(coverPrice);
+    expect(toPurchase({ ...form, acquiredAt: '2025-01-31' })).toBeNull();
+    expect(toPublicationArgs({ ...form, coverPrice: null }).coverPrice).toBeNull();
+  });
+
+  it('describes a publication in the language in use only', () => {
+    const described = (lang: 'en' | 'it') =>
+      publicationForm(makeBook('Steam', null, { description: { lang, value: 'Engines' } }));
+    expect(toPublicationArgs(described('en')).description).toEqual({
+      lang: 'en',
+      value: 'Engines'
+    });
+    // The one in another language is no draft for this one
+    expect(toPublicationArgs(described('it')).description).toEqual({ lang: 'en', value: '' });
   });
 
   it('keeps the date only of what is owned', () => {

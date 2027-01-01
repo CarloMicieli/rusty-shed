@@ -1,4 +1,10 @@
-import type { Ownership, PublicationPeriod, PublicationView } from '#lib/bindings.ts';
+import type {
+  LocalizedField,
+  MonetaryAmount,
+  Ownership,
+  PublicationPeriod,
+  PublicationView
+} from '#lib/bindings.ts';
 
 export function owned(acquiredAt: string | null = null, notes: string | null = null): Ownership {
   return { status: 'OWNED', acquiredAt, notes };
@@ -9,13 +15,20 @@ export const wanted: Ownership = { status: 'WANTED', acquiredAt: null, notes: nu
 export function makeBook(
   title: string,
   ownership: Ownership | null = null,
-  overrides: { authors?: string[]; publisher?: string; isbn?: string | null } = {}
+  overrides: {
+    authors?: string[];
+    publisher?: string;
+    isbn?: string | null;
+    coverPrice?: MonetaryAmount;
+    description?: LocalizedField;
+  } = {}
 ): PublicationView {
   return {
     publication: {
       id: `trn:publication:${title.toLowerCase().replaceAll(' ', '-')}`,
       language: 'en',
       pages: 200,
+      coverPrice: overrides.coverPrice ?? null,
       details: {
         type: 'BOOK',
         title,
@@ -25,6 +38,7 @@ export function makeBook(
         edition: null
       }
     },
+    description: overrides.description ?? null,
     ownership,
     purchase: null
   };
@@ -42,6 +56,7 @@ export function makeIssue(
       id: `trn:publication:${slug}-issue-${number}`,
       language: 'it',
       pages: null,
+      coverPrice: null,
       details: {
         type: 'MAGAZINE',
         series: { id: `trn:magazine-series:${slug}`, name: series },
@@ -49,6 +64,7 @@ export function makeIssue(
         period
       }
     },
+    description: null,
     ownership,
     purchase: null
   };

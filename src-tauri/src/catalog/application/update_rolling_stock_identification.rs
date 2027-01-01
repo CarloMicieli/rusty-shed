@@ -58,12 +58,12 @@ mod tests {
     use super::*;
     use crate::catalog::application::testing::FakeUow;
     use crate::catalog::domain::manufacturer::ManufacturerId;
-    use crate::catalog::domain::railway_model::localized_field::LocalizedField;
     use crate::catalog::domain::railway_model::{
         Category, MockRailwayModelRepository, PowerMethod, ProductCode, RailwayModel,
         RailwayModelId, RollingStock,
     };
     use crate::catalog::domain::scale::Scale;
+    use crate::core::domain::LocalizedField;
     use crate::prototypes::domain::classification::RollingStockCategory;
     use crate::prototypes::domain::prototype::Prototype;
 

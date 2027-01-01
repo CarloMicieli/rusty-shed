@@ -114,7 +114,6 @@ impl RecordAcquisition {
 mod tests {
     use super::*;
     use crate::catalog::domain::manufacturer::ManufacturerId;
-    use crate::catalog::domain::railway_model::localized_field::LocalizedField;
     use crate::catalog::domain::railway_model::{
         Category, MockRailwayModelRepository, PowerMethod, ProductCode, RailwayModel,
         RailwayModelEvent, RailwayModelId,
@@ -122,6 +121,7 @@ mod tests {
     use crate::catalog::domain::scale::Scale;
     use crate::collecting::application::testing::FakeUow;
     use crate::collecting::domain::{Collection, MockCollectionRepository};
+    use crate::core::domain::LocalizedField;
     use crate::core::domain::identifiers::Identifier;
     use crate::core::domain::test_utils::SequentialIdProvider;
     use crate::core::domain::{Currency, LocalizedText};

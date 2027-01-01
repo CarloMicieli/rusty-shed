@@ -8,6 +8,7 @@ import {
   type PublicationView,
   type SellerView
 } from '#lib/bindings.ts';
+import { getLocale } from '#lib/paraglide/runtime.js';
 import { uploadImage } from '#lib/services/images.ts';
 import type { SafeResult } from '#lib/shared/domain/index.ts';
 import { safeCmd } from '#lib/shared/services/index.ts';
@@ -23,11 +24,11 @@ export interface CoverFile {
   fileData: number[];
 }
 
-/** Every publication, with the magazines that the issues belong to */
+/** Every publication, described in the language in use, with the magazines of the issues */
 export function getLibrary(): Promise<SafeResult<Library>> {
   return safeCmd(async () => {
     const [publications, series] = await Promise.all([
-      commands.getPublications(),
+      commands.getPublications(getLocale()),
       commands.getMagazineSeries()
     ]);
     return { publications, series };

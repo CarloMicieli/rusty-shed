@@ -51,13 +51,13 @@ mod tests {
     use super::*;
     use crate::catalog::application::testing::FakeUow;
     use crate::catalog::domain::manufacturer::ManufacturerId;
-    use crate::catalog::domain::railway_model::localized_field::LocalizedField;
     use crate::catalog::domain::railway_model::{
         Category, MockRailwayModelRepository, PowerMethod, ProductCode, RailwayModel,
         RailwayModelId,
     };
     use crate::catalog::domain::scale::Scale;
     use crate::core::domain::Language;
+    use crate::core::domain::LocalizedField;
 
     fn make_model(id: RailwayModelId) -> RailwayModel {
         let manufacturer = ManufacturerId::try_from("trn:manufacturer:acme").unwrap();

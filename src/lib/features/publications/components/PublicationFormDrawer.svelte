@@ -2,16 +2,18 @@
   import BookOpen from '@lucide/svelte/icons/book-open';
   import { defaults, superForm } from 'sveltekit-superforms';
   import { zod4 as zod } from 'sveltekit-superforms/adapters';
-  import type { Publication, PublicationArgs } from '#lib/bindings.ts';
-  import { Button } from '#lib/components/index.ts';
+  import type { Currency, PublicationArgs, PublicationView } from '#lib/bindings.ts';
+  import { Button, Textarea } from '#lib/components/index.ts';
   import {
     DrawerFooter,
     DrawerHeader,
     DrawerShell,
     FormInput,
+    FormPrice,
     FormSelect
   } from '#lib/components/drawer/index.ts';
   import FilterChip from '#lib/components/FilterChip.svelte';
+  import TextReference from '#lib/components/TextReference.svelte';
   import { regionalManager } from '#lib/state/regional.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
   import {
@@ -26,6 +28,7 @@
   import { purchaseFailureMessage } from '#lib/services/purchase-errors.ts';
   import { toaster } from '#lib/toaster.ts';
   import { localeState } from '#lib/state/locale.svelte.ts';
+  import { currencyOptions } from '#lib/utils/enum-options.ts';
   import { focusFirstError } from '#lib/utils/first-error.ts';
   import { getPublicationsContext } from '../PublicationsState.svelte';
   import { languageOptions } from '../utils/publications';
@@ -39,15 +42,16 @@
   interface Props {
     open?: boolean;
     /** The publication to edit; a new one is created when missing */
-    publication?: Publication | null;
+    item?: PublicationView | null;
     /** What a new publication starts with */
     initial?: Partial<PublicationForm>;
     onSaved?: (id: string) => void;
   }
 
-  let { open = $bindable(false), publication = null, initial = {}, onSaved }: Props = $props();
+  let { open = $bindable(false), item = null, initial = {}, onSaved }: Props = $props();
 
   const formId = $props.id();
+  const publication = $derived(item?.publication ?? null);
   const publications = getPublicationsContext();
   const validators = zod(publicationSchema());
 
@@ -85,8 +89,16 @@
     isNewSeries = false;
     cover = null;
     reset({
-      data: publicationForm(publication, { language: localeState.activeLocale, ...initial })
+      data: publicationForm(item, { language: localeState.activeLocale, ...initial })
     });
+  });
+
+  /** The description in another language, when there is none in the one in use */
+  const reference = $derived.by(() => {
+    const description = item?.description;
+    return description && description.lang !== localeState.activeLocale
+      ? { lang: description.lang, text: description.value }
+      : null;
   });
 
   function chooseSeries(isNew: boolean) {
@@ -308,6 +320,43 @@
         error={$errors.pages?.[0]}
         disabled={isSaving}
       />
+      <div>
+        <FormPrice
+          id="publication-cover-price"
+          label={m.publications_cover_price()}
+          bind:value={$form.coverPrice}
+          symbol={regionalManager.getCurrencySymbol($form.coverCurrency)}
+          placeholder={m.placeholder_amount()}
+          error={$errors.coverPrice?.[0]}
+          disabled={isSaving}
+        />
+        {#if !$errors.coverPrice}
+          <p class="mt-1 text-xs text-muted-foreground">{m.publications_cover_price_hint()}</p>
+        {/if}
+      </div>
+      <FormSelect
+        id="publication-cover-currency"
+        label={m.publications_cover_price_currency()}
+        options={currencyOptions()}
+        bind:value={() => $form.coverCurrency, (value) => ($form.coverCurrency = value as Currency)}
+        disabled={isSaving}
+      />
+    </div>
+
+    <div class="space-y-2">
+      <label
+        for="publication-description"
+        class="text-[10px] font-bold text-muted-foreground uppercase"
+      >
+        {m.publications_description()}
+      </label>
+      <Textarea
+        id="publication-description"
+        class="min-h-28 rounded-sm bg-background"
+        bind:value={() => $form.description, (value) => ($form.description = value ?? '')}
+        disabled={isSaving}
+      />
+      {#if reference}<TextReference {reference} />{/if}
     </div>
 
     <!-- The status of an existing publication is changed in its details -->

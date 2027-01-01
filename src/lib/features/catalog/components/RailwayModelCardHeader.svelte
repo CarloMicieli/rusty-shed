@@ -10,7 +10,7 @@
   import { manufacturerLogos } from '#lib/state/manufacturer-logos.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { MAX_DESCRIPTION_LENGTH, type ReferenceText } from '#lib/utils/localized-text.ts';
-  import TextReference from './TextReference.svelte';
+  import TextReference from '#lib/components/TextReference.svelte';
   import { modelTitle } from '#lib/utils/rolling-stock-summary.ts';
 
   interface _Props {

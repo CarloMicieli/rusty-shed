@@ -1,8 +1,9 @@
 //! Moves publications between the database and the archive.
 
 use crate::backup::domain::{
-    BackupError, BookRecord, DataContainerDto, ImportRecordType, MagazineIssueRecord,
-    MagazineSeriesRecord, MoneyRecord, PublicationPurchaseRecord, PublicationRecord,
+    BackupError, BookRecord, DataContainerDto, ImportRecordType, LocalizedTextRecord,
+    MagazineIssueRecord, MagazineSeriesRecord, MoneyRecord, PublicationPurchaseRecord,
+    PublicationRecord,
 };
 use crate::backup::infrastructure::import_issues::IssueLog;
 use crate::core::domain::currency::Currency;
@@ -10,8 +11,8 @@ use crate::core::domain::domain_error::DomainError;
 use crate::core::domain::monetary_amount::MonetaryAmount;
 use crate::publications::domain::{
     Book, Isbn, MagazineIssue, MagazineSeries, MagazineSeriesId, Ownership, Publication,
-    PublicationDetails, PublicationId, PublicationPurchase, PublicationRepository,
-    PublicationStatus, PublicationView,
+    PublicationDetails, PublicationEntry, PublicationId, PublicationPurchase,
+    PublicationRepository, PublicationStatus,
 };
 use crate::publications::infrastructure::SqlitePublicationRepository;
 use crate::sellers::domain::seller_id::SellerId;
@@ -37,11 +38,12 @@ pub async fn export_publications(
 }
 
 fn to_record(
-    PublicationView {
+    PublicationEntry {
         publication,
+        description,
         ownership,
         purchase,
-    }: PublicationView,
+    }: PublicationEntry,
 ) -> PublicationRecord {
     let (book, issue) = match publication.details {
         PublicationDetails::Book(book) => (
@@ -67,20 +69,34 @@ fn to_record(
         id: publication.id.to_string(),
         language: publication.language.to_string(),
         pages: publication.pages,
+        cover_price: publication.cover_price.as_ref().map(to_money),
+        description: (!description.is_empty()).then(|| description.into()),
         book,
         issue,
         ownership: ownership.map(Into::into),
         purchase: purchase.map(|purchase| PublicationPurchaseRecord {
-            price: MoneyRecord {
-                amount: purchase.price.amount.unsigned_abs(),
-                currency: purchase.price.currency.to_code().to_string(),
-            },
+            price: to_money(&purchase.price),
             seller_id: purchase.seller_id.map(|id| id.to_string()),
             purchase_date: purchase.purchase_date,
             conversion: None,
         }),
         image: None,
     }
+}
+
+fn to_money(price: &MonetaryAmount) -> MoneyRecord {
+    MoneyRecord {
+        amount: price.amount.unsigned_abs(),
+        currency: price.currency.to_code().to_string(),
+    }
+}
+
+fn from_money(record: &MoneyRecord) -> Result<MonetaryAmount, DomainError> {
+    let currency = Currency::from_code(&record.currency)
+        .map_err(|e| DomainError::validation(e.to_string()))?;
+    let amount =
+        i64::try_from(record.amount).map_err(|e| DomainError::validation(e.to_string()))?;
+    Ok(MonetaryAmount::new(amount, currency))
 }
 
 /// The ids of the publications here, by their id in the archive.
@@ -161,6 +177,14 @@ pub async fn persist_publications(
         };
         repo.insert(&publication).await.map_err(database_error)?;
         added += 1;
+        if let Some(description) = &record.description {
+            for language in LocalizedTextRecord::LANGUAGES {
+                let text = description.get(language);
+                repo.set_description(&publication.id, language, text)
+                    .await
+                    .map_err(database_error)?;
+            }
+        }
         if ownership.is_some() {
             repo.set_ownership(&publication.id, ownership.as_ref())
                 .await
@@ -220,7 +244,13 @@ async fn publication<'d>(
         .map_err(|e| invalid(&record.id, e))?;
     let purchase = purchase(record, ownership.as_ref()).map_err(|e| invalid(&record.id, e))?;
     let id = publication_id(record)?;
-    let publication = Publication::new(id, &record.language, record.pages, details)
+    let cover_price = record
+        .cover_price
+        .as_ref()
+        .map(from_money)
+        .transpose()
+        .map_err(|e| invalid(&record.id, e))?;
+    let publication = Publication::new(id, &record.language, record.pages, cover_price, details)
         .map_err(|e| invalid(&record.id, e))?;
     Ok((publication, ownership, purchase))
 }
@@ -237,8 +267,6 @@ fn purchase(
             "Only owned publications have a purchase",
         ));
     }
-    let currency = Currency::from_code(&purchase.price.currency)
-        .map_err(|e| DomainError::validation(e.to_string()))?;
     let seller_id = purchase
         .seller_id
         .as_deref()
@@ -246,7 +274,7 @@ fn purchase(
         .transpose()
         .map_err(|e| DomainError::validation(e.to_string()))?;
     PublicationPurchase {
-        price: MonetaryAmount::new(purchase.price.amount as i64, currency),
+        price: from_money(&purchase.price)?,
         seller_id,
         purchase_date: purchase.purchase_date,
     }

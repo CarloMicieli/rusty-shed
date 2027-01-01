@@ -1,12 +1,12 @@
 use crate::catalog::domain::manufacturer::ManufacturerId;
 use crate::catalog::domain::railway_model::RailwayModelEvent;
 use crate::catalog::domain::railway_model::RollingStockId;
-use crate::catalog::domain::railway_model::localized_field::LocalizedField;
 use crate::catalog::domain::railway_model::{
     AvailabilityStatus, Category, DeliveryDate, Epoch, PowerMethod, ProductCode, RailwayModelId,
     RollingStock, TotalLength, validate_description,
 };
 use crate::catalog::domain::scale::Scale;
+use crate::core::domain::LocalizedField;
 use crate::core::domain::{Language, LocalizedText, domain_error::DomainError};
 use rust_decimal::prelude::ToPrimitive;
 use serde_json::json;

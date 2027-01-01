@@ -1,13 +1,14 @@
 import { z } from 'zod';
 import type {
   Ownership,
-  Publication,
   PublicationArgs,
   PublicationPeriod,
-  PublicationPurchase
+  PublicationPurchase,
+  PublicationView
 } from '#lib/bindings.ts';
 import { toIsbn13 } from '../utils/isbn';
 import * as m from '#lib/paraglide/messages.js';
+import { getLocale } from '#lib/paraglide/runtime.js';
 import { currencySchema, purchaseDateSchema } from '#lib/schemas/common.ts';
 import { preferredCurrency } from '#lib/utils/preferred-currency.ts';
 
@@ -20,6 +21,11 @@ export function publicationSchema() {
       type: z.enum(['BOOK', 'MAGAZINE']),
       language: z.string().min(1, m.publications_validation_language()),
       pages: z.number().nullable().default(null),
+      /** The price printed on it, in minor units */
+      coverPrice: z.number().nullable().default(null),
+      coverCurrency: currencySchema,
+      /** In the language of the interface only */
+      description: z.string(),
       title: z.string(),
       authors: z.array(z.string()),
       publisher: z.string(),
@@ -53,6 +59,11 @@ export function publicationSchema() {
         form.pages === null || isWhole(form.pages, 1, MAX_PAGES),
         'pages',
         m.publications_validation_pages()
+      );
+      check(
+        form.coverPrice === null || form.coverPrice > 0,
+        'coverPrice',
+        m.publications_validation_cover_price()
       );
       // Without a price there is nowhere to keep the seller
       if (form.status === 'OWNED' && (form.price !== null || form.sellerId)) {
@@ -121,13 +132,16 @@ function periodFields(period: PublicationPeriod): Partial<PublicationForm> {
 
 /** @param defaults What a new publication starts with */
 export function publicationForm(
-  publication: Publication | null,
+  view: PublicationView | null,
   defaults: Partial<PublicationForm> = {}
 ): PublicationForm {
   const empty: PublicationForm = {
     type: 'BOOK',
     language: '',
     pages: null,
+    coverPrice: null,
+    coverCurrency: preferredCurrency(),
+    description: '',
     title: '',
     authors: [''],
     publisher: '',
@@ -147,10 +161,19 @@ export function publicationForm(
     currency: preferredCurrency(),
     sellerId: ''
   };
-  if (!publication) return { ...empty, ...defaults };
+  if (!view) return { ...empty, ...defaults };
 
-  const { language, pages = null, details } = publication;
-  const common = { ...empty, type: details.type, language, pages };
+  const { language, pages = null, coverPrice, details } = view.publication;
+  const common: PublicationForm = {
+    ...empty,
+    type: details.type,
+    language,
+    pages,
+    coverPrice: coverPrice?.amount ?? null,
+    coverCurrency: coverPrice?.currency ?? empty.coverCurrency,
+    // A text in another language is not a draft for this one
+    description: view.description?.lang === getLocale() ? view.description.value : ''
+  };
   if (details.type === 'BOOK') {
     return {
       ...common,
@@ -187,6 +210,9 @@ export function toPublicationArgs(form: PublicationForm): PublicationArgs {
   return {
     language: form.language,
     pages: form.pages,
+    coverPrice:
+      form.coverPrice === null ? null : { amount: form.coverPrice, currency: form.coverCurrency },
+    description: { lang: getLocale(), value: form.description.trim() },
     details:
       form.type === 'BOOK'
         ? {

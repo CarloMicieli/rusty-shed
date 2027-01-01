@@ -1,12 +1,13 @@
 use crate::core::domain::currency::Currency;
 use crate::core::domain::domain_error::DomainError;
+use crate::core::domain::language::Language;
+use crate::core::domain::localized_text::LocalizedText;
 use crate::core::domain::monetary_amount::MonetaryAmount;
 use crate::core::infrastructure::unit_of_work::SqliteUnitOfWork;
 use crate::publications::domain::{
     Book, Isbn, MagazineIssue, MagazineSeries, MagazineSeriesId, Ownership, Publication,
-    PublicationDetails, PublicationId, PublicationPeriod, PublicationPurchase,
-    PublicationPurchaseView, PublicationRepository, PublicationStatus, PublicationView,
-    PublicationsUowExt,
+    PublicationDetails, PublicationEntry, PublicationId, PublicationPeriod, PublicationPurchase,
+    PublicationPurchaseView, PublicationRepository, PublicationStatus, PublicationsUowExt,
 };
 use crate::sellers::domain::seller_id::SellerId;
 use chrono::NaiveDate;
@@ -17,7 +18,7 @@ use std::collections::HashMap;
 macro_rules! select_publications {
     ($condition:literal) => {
         concat!(
-            "SELECT p.id, p.language, p.pages, \
+            "SELECT p.id, p.language, p.pages, p.cover_price_amount, p.cover_price_currency, \
                     b.title, b.publisher, b.isbn, b.edition, \
                     s.id AS series_id, s.name AS series_name, i.number, i.period_kind, \
                     i.period_year, i.start_month, i.end_month, \
@@ -41,6 +42,8 @@ struct PublicationRow {
     id: PublicationId,
     language: String,
     pages: Option<u32>,
+    cover_price_amount: Option<i64>,
+    cover_price_currency: Option<String>,
     title: Option<String>,
     publisher: Option<String>,
     isbn: Option<String>,
@@ -63,7 +66,11 @@ struct PublicationRow {
 }
 
 impl PublicationRow {
-    fn into_view(self, authors: Vec<String>) -> Result<PublicationView, DomainError> {
+    fn into_entry(
+        self,
+        authors: Vec<String>,
+        description: LocalizedText,
+    ) -> Result<PublicationEntry, DomainError> {
         let incomplete =
             || DomainError::infrastructure(format!("The data of {} is incomplete", self.id));
         let details = if let Some(series_id) = self.series_id {
@@ -102,25 +109,48 @@ impl PublicationRow {
             }),
             None => None,
         };
-        let purchase = match (self.price_amount, self.price_currency, self.purchase_date) {
-            (Some(amount), Some(currency), Some(purchase_date)) => Some(PublicationPurchaseView {
-                price: MonetaryAmount::new(
-                    amount,
-                    Currency::from_code(&currency)
-                        .map_err(|e| DomainError::infrastructure(e.to_string()))?,
-                ),
+        let price = to_price(self.price_amount, self.price_currency)?;
+        let purchase = match (price, self.purchase_date) {
+            (Some(price), Some(purchase_date)) => Some(PublicationPurchaseView {
+                price,
                 seller_id: self.seller_id,
                 seller_name: self.seller_name,
                 purchase_date,
             }),
             _ => None,
         };
-        Ok(PublicationView {
-            publication: Publication::new(self.id, &self.language, self.pages, details)?,
+        let cover_price = to_price(self.cover_price_amount, self.cover_price_currency)?;
+        Ok(PublicationEntry {
+            publication: Publication::new(
+                self.id,
+                &self.language,
+                self.pages,
+                cover_price,
+                details,
+            )?,
+            description,
             ownership,
             purchase,
         })
     }
+}
+
+fn to_price(
+    amount: Option<i64>,
+    currency: Option<String>,
+) -> Result<Option<MonetaryAmount>, DomainError> {
+    let (Some(amount), Some(currency)) = (amount, currency) else {
+        return Ok(None);
+    };
+    let currency =
+        Currency::from_code(&currency).map_err(|e| DomainError::infrastructure(e.to_string()))?;
+    Ok(Some(MonetaryAmount::new(amount, currency)))
+}
+
+fn add_text(text: &mut LocalizedText, code: &str, description: String) -> Result<(), DomainError> {
+    let language = Language::try_from(code).map_err(DomainError::infrastructure)?;
+    text.set(language, Some(description));
+    Ok(())
 }
 
 /// SQLite-backed repository for publications.
@@ -206,7 +236,7 @@ fn to_series((id, name): (MagazineSeriesId, String)) -> MagazineSeries {
 
 #[async_trait::async_trait]
 impl PublicationRepository for SqlitePublicationRepository<'_> {
-    async fn find_all(&mut self) -> Result<Vec<PublicationView>, DomainError> {
+    async fn find_all(&mut self) -> Result<Vec<PublicationEntry>, DomainError> {
         let rows: Vec<PublicationRow> = sqlx::query_as(select_publications!("ORDER BY p.id"))
             .fetch_all(&mut *self.executor)
             .await?;
@@ -219,10 +249,20 @@ impl PublicationRepository for SqlitePublicationRepository<'_> {
         for (id, name) in all_authors {
             authors.entry(id).or_default().push(name);
         }
+        let texts: Vec<(PublicationId, String, String)> = sqlx::query_as(
+            "SELECT publication_id, language_code, description FROM publication_translations",
+        )
+        .fetch_all(&mut *self.executor)
+        .await?;
+        let mut descriptions: HashMap<PublicationId, LocalizedText> = HashMap::new();
+        for (id, code, description) in texts {
+            add_text(descriptions.entry(id).or_default(), &code, description)?;
+        }
         rows.into_iter()
             .map(|row| {
                 let authors = authors.remove(&row.id).unwrap_or_default();
-                row.into_view(authors)
+                let description = descriptions.remove(&row.id).unwrap_or_default();
+                row.into_entry(authors, description)
             })
             .collect()
     }
@@ -230,7 +270,7 @@ impl PublicationRepository for SqlitePublicationRepository<'_> {
     async fn find_by_id(
         &mut self,
         id: &PublicationId,
-    ) -> Result<Option<PublicationView>, DomainError> {
+    ) -> Result<Option<PublicationEntry>, DomainError> {
         let row: Option<PublicationRow> = sqlx::query_as(select_publications!("WHERE p.id = ?1"))
             .bind(id)
             .fetch_optional(&mut *self.executor)
@@ -244,7 +284,18 @@ impl PublicationRepository for SqlitePublicationRepository<'_> {
         .bind(id)
         .fetch_all(&mut *self.executor)
         .await?;
-        row.into_view(authors).map(Some)
+        let texts: Vec<(String, String)> = sqlx::query_as(
+            "SELECT language_code, description FROM publication_translations \
+             WHERE publication_id = ?1",
+        )
+        .bind(id)
+        .fetch_all(&mut *self.executor)
+        .await?;
+        let mut description = LocalizedText::default();
+        for (code, text) in texts {
+            add_text(&mut description, &code, text)?;
+        }
+        row.into_entry(authors, description).map(Some)
     }
 
     async fn find_id_by_isbn(&mut self, isbn: &Isbn) -> Result<Option<PublicationId>, DomainError> {
@@ -274,19 +325,28 @@ impl PublicationRepository for SqlitePublicationRepository<'_> {
     }
 
     async fn insert(&mut self, publication: &Publication) -> Result<(), DomainError> {
-        sqlx::query("INSERT INTO publications (id, type, language, pages) VALUES (?1, ?2, ?3, ?4)")
-            .bind(&publication.id)
-            .bind(publication.details.type_code())
-            .bind(&publication.language)
-            .bind(publication.pages)
-            .execute(&mut *self.executor)
-            .await?;
+        let price = publication.cover_price.as_ref();
+        sqlx::query(
+            "INSERT INTO publications \
+             (id, type, language, pages, cover_price_amount, cover_price_currency) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+        )
+        .bind(&publication.id)
+        .bind(publication.details.type_code())
+        .bind(&publication.language)
+        .bind(publication.pages)
+        .bind(price.map(|price| price.amount))
+        .bind(price.map(|price| price.currency.to_code()))
+        .execute(&mut *self.executor)
+        .await?;
         self.save_details(publication).await
     }
 
     async fn update(&mut self, publication: &Publication) -> Result<(), DomainError> {
+        let price = publication.cover_price.as_ref();
         let updated = sqlx::query(
             "UPDATE publications SET language = ?3, pages = ?4, \
+                 cover_price_amount = ?5, cover_price_currency = ?6, \
                  updated_at = CURRENT_TIMESTAMP, version = version + 1 \
              WHERE id = ?1 AND type = ?2",
         )
@@ -294,6 +354,8 @@ impl PublicationRepository for SqlitePublicationRepository<'_> {
         .bind(publication.details.type_code())
         .bind(&publication.language)
         .bind(publication.pages)
+        .bind(price.map(|price| price.amount))
+        .bind(price.map(|price| price.currency.to_code()))
         .execute(&mut *self.executor)
         .await?
         .rows_affected();
@@ -313,6 +375,37 @@ impl PublicationRepository for SqlitePublicationRepository<'_> {
             .await?
             .rows_affected();
         Ok(deleted > 0)
+    }
+
+    async fn set_description<'a>(
+        &mut self,
+        id: &PublicationId,
+        language: Language,
+        description: Option<&'a str>,
+    ) -> Result<(), DomainError> {
+        let Some(description) = description else {
+            sqlx::query(
+                "DELETE FROM publication_translations \
+                 WHERE publication_id = ?1 AND language_code = ?2",
+            )
+            .bind(id)
+            .bind(language.to_string())
+            .execute(&mut *self.executor)
+            .await?;
+            return Ok(());
+        };
+        sqlx::query(
+            "INSERT INTO publication_translations (publication_id, language_code, description) \
+             VALUES (?1, ?2, ?3) \
+             ON CONFLICT (publication_id, language_code) DO UPDATE SET \
+                 description = excluded.description, updated_at = CURRENT_TIMESTAMP",
+        )
+        .bind(id)
+        .bind(language.to_string())
+        .bind(description)
+        .execute(&mut *self.executor)
+        .await?;
+        Ok(())
     }
 
     async fn set_ownership<'a>(
@@ -472,6 +565,7 @@ mod tests {
             id: id(value),
             language: PublicationLanguage::parse("de").expect("valid language"),
             pages: Some(120),
+            cover_price: Some(MonetaryAmount::new(2_950, Currency::CHF)),
             details: PublicationDetails::Book(Book {
                 title: "Güterwagen".to_string(),
                 authors: vec!["Zoe Smith".to_string(), "Hans Müller".to_string()],
@@ -487,6 +581,7 @@ mod tests {
             id: id(value),
             language: PublicationLanguage::parse("en").expect("valid language"),
             pages: None,
+            cover_price: None,
             details: PublicationDetails::Magazine(MagazineIssue {
                 series: railway_modeller(),
                 number: number.to_string(),
@@ -517,11 +612,12 @@ mod tests {
 
         assert_eq!(
             view,
-            Some(PublicationView {
+            Some(PublicationEntry {
                 publication: Publication {
                     id: id(BOOK),
                     language: PublicationLanguage::parse("en").expect("valid language"),
                     pages: Some(320),
+                    cover_price: None,
                     details: PublicationDetails::Book(Book {
                         title: "Freight Cars".to_string(),
                         authors: vec!["Zoe Smith".to_string(), "Adam Brown".to_string()],
@@ -530,6 +626,7 @@ mod tests {
                         edition: Some("Second".to_string()),
                     }),
                 },
+                description: LocalizedText::default(),
                 ownership: Some(Ownership {
                     status: PublicationStatus::Owned,
                     acquired_at: NaiveDate::from_ymd_opt(2025, 1, 10),
@@ -720,8 +817,9 @@ mod tests {
             let found = repository.find_by_id(&publication.id).await.expect("find");
             assert_eq!(
                 found,
-                Some(PublicationView {
+                Some(PublicationEntry {
                     publication,
+                    description: LocalizedText::default(),
                     ownership: None,
                     purchase: None,
                 })
@@ -776,8 +874,9 @@ mod tests {
             let found = repository.find_by_id(&publication.id).await.expect("find");
             assert_eq!(
                 found,
-                Some(PublicationView {
+                Some(PublicationEntry {
                     publication,
+                    description: LocalizedText::default(),
                     ownership: before.ownership,
                     purchase: before.purchase,
                 })
@@ -816,6 +915,10 @@ mod tests {
         let mut conn = pool.acquire().await.expect("should acquire connection");
         let mut repository = SqlitePublicationRepository::new(&mut conn);
 
+        repository
+            .set_description(&id(BOOK), Language::English, Some("About wagons"))
+            .await
+            .expect("describe");
         assert!(repository.delete(&id(BOOK)).await.expect("delete book"));
         assert!(repository.delete(&id(ISSUE)).await.expect("delete issue"));
         assert!(!repository.delete(&id(BOOK)).await.expect("delete again"));
@@ -827,9 +930,62 @@ mod tests {
             ("book_authors", 1),
             ("magazine_issues", 0),
             ("user_publications", 0),
+            ("publication_translations", 0),
             ("magazine_series", 3),
         ] {
             assert_eq!(count(&mut conn, table).await, expected, "{table}");
+        }
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_publications.sql")
+    )]
+    async fn it_should_describe_a_publication_in_each_language(pool: SqlitePool) {
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        let mut repository = SqlitePublicationRepository::new(&mut conn);
+        let text = |en: Option<&str>, it: Option<&str>| LocalizedText {
+            en: en.map(str::to_string),
+            it: it.map(str::to_string),
+            ..Default::default()
+        };
+
+        for (language, description, expected) in [
+            (Language::English, Some("Old"), text(Some("Old"), None)),
+            (Language::English, Some("New"), text(Some("New"), None)),
+            (
+                Language::Italian,
+                Some("Carri"),
+                text(Some("New"), Some("Carri")),
+            ),
+            (Language::English, None, text(None, Some("Carri"))),
+        ] {
+            repository
+                .set_description(&id(BOOK), language, description)
+                .await
+                .expect("set description");
+            let found = repository.find_by_id(&id(BOOK)).await.expect("find");
+            assert_eq!(found.expect("should exist").description, expected);
+            let all = repository.find_all().await.expect("find all");
+            assert_eq!(all[0].description, expected);
+            assert_eq!(all[1].description, LocalizedText::default());
+        }
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_publications.sql")
+    )]
+    async fn it_should_refuse_half_a_cover_price(pool: SqlitePool) {
+        for change in [
+            "cover_price_amount = 100",
+            "cover_price_currency = 'EUR'",
+            "cover_price_amount = 0, cover_price_currency = 'EUR'",
+            "cover_price_amount = 100, cover_price_currency = 'XXX'",
+        ] {
+            let sql = format!("UPDATE publications SET {change}");
+            let result = sqlx::query(sqlx::AssertSqlSafe(sql)).execute(&pool).await;
+            assert!(result.is_err(), "{change}");
         }
     }
 

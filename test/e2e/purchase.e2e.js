@@ -11,6 +11,8 @@ async function addProducts() {
       publication: {
         language: 'en',
         pages: null,
+        coverPrice: null,
+        description: { lang: 'en', value: '' },
         details: {
           type: 'BOOK',
           title: 'E2E Steam',
@@ -70,7 +72,7 @@ describe('Mixed purchase', () => {
     expect(
       collection.items.some(({ railwayModel }) => railwayModel.productCode === 'E2E-194')
     ).toBe(true);
-    const publications = await invoke('get_publications');
+    const publications = await invoke('get_publications', { lang: 'en' });
     const book = publications.find(({ publication }) => publication.details.title === 'E2E Steam');
     expect(book.ownership.status).toBe('OWNED');
     expect(book.purchase).toMatchObject({ price: { amount: 1500 }, sellerName: 'E2E Fair' });

@@ -4,6 +4,7 @@ use super::{
 };
 use crate::core::domain::domain_error::DomainError;
 use crate::core::domain::identifiers::Identifier;
+use crate::core::domain::{Language, LocalizedField, LocalizedText, MonetaryAmount};
 use serde::Serialize;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
@@ -93,6 +94,8 @@ pub struct Publication {
     pub id: PublicationId,
     pub language: PublicationLanguage,
     pub pages: Option<u32>,
+    /// The list price printed on it. It is not what the user paid, so it is no spending.
+    pub cover_price: Option<MonetaryAmount>,
     pub details: PublicationDetails,
 }
 
@@ -101,6 +104,7 @@ impl Publication {
         id: PublicationId,
         language: &str,
         pages: Option<u32>,
+        cover_price: Option<MonetaryAmount>,
         details: PublicationDetails,
     ) -> Result<Self, DomainError> {
         if pages.is_some_and(|pages| pages == 0 || pages > i32::MAX as u32) {
@@ -108,10 +112,16 @@ impl Publication {
                 "The number of pages must be greater than zero",
             ));
         }
+        if cover_price.as_ref().is_some_and(|price| price.amount <= 0) {
+            return Err(DomainError::validation_general(
+                "The cover price must be greater than zero",
+            ));
+        }
         Ok(Self {
             id,
             language: PublicationLanguage::parse(language)?,
             pages,
+            cover_price,
             details,
         })
     }
@@ -130,11 +140,37 @@ impl Publication {
     }
 }
 
+/// A publication as it is stored, with its texts in every language.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PublicationEntry {
+    pub publication: Publication,
+    /// What it is about. Not related to the language it is printed in.
+    pub description: LocalizedText,
+    /// `None` when it is neither owned nor wanted.
+    pub ownership: Option<Ownership>,
+    /// Only for owned publications, when what was paid is known.
+    pub purchase: Option<PublicationPurchaseView>,
+}
+
+impl PublicationEntry {
+    /// The publication with its description in the given language, or else in another one.
+    pub fn into_view(self, language: Language) -> PublicationView {
+        PublicationView {
+            description: LocalizedField::resolve(&self.description, language),
+            publication: self.publication,
+            ownership: self.ownership,
+            purchase: self.purchase,
+        }
+    }
+}
+
 /// A publication together with what the user has to do with it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct PublicationView {
     pub publication: Publication,
+    /// What it is about, in the language of the user or else in another one.
+    pub description: Option<LocalizedField>,
     /// `None` when it is neither owned nor wanted.
     pub ownership: Option<Ownership>,
     /// Only for owned publications, when what was paid is known.
@@ -144,6 +180,7 @@ pub struct PublicationView {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::core::domain::Currency;
     use pretty_assertions::assert_eq;
     use rstest::rstest;
 
@@ -186,7 +223,19 @@ mod tests {
     fn it_should_reject_invalid_attributes(#[case] language: &str, #[case] pages: Option<u32>) {
         let details = issue("Railway Modeller", "125");
         let id = Publication::id_for(&details, 0);
-        assert!(Publication::new(id, language, pages, details).is_err());
+        assert!(Publication::new(id, language, pages, None, details).is_err());
+    }
+
+    #[rstest]
+    #[case(1, true)]
+    #[case(0, false)]
+    #[case(-1, false)]
+    fn it_should_only_accept_a_cover_price_above_zero(#[case] amount: i64, #[case] is_valid: bool) {
+        let details = issue("Railway Modeller", "125");
+        let id = Publication::id_for(&details, 0);
+        let price = MonetaryAmount::new(amount, Currency::EUR);
+        let publication = Publication::new(id, "en", None, Some(price), details);
+        assert_eq!(publication.is_ok(), is_valid);
     }
 
     #[test]

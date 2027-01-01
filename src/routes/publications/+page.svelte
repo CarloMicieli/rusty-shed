@@ -6,7 +6,6 @@
     MagazineSeriesView,
     MissingIssues,
     Ownership,
-    Publication,
     PublicationStatus,
     PublicationView
   } from '#lib/bindings.ts';
@@ -46,7 +45,7 @@
 
   let shownId = $state<string | null>(null);
   let formOpen = $state(false);
-  let edited = $state.raw<Publication | null>(null);
+  let edited = $state.raw<PublicationView | null>(null);
   let initial = $state.raw<Partial<PublicationForm>>({});
   let statusChange = $state.raw<{ item: PublicationView; status: PublicationStatus } | null>(null);
   let purchased = $state.raw<PublicationView | null>(null);
@@ -80,7 +79,7 @@
         Number(details.number) === from - 1 &&
         (year == null || details.period.year === year)
     );
-    const { language, periodKind } = publicationForm((previous ?? issues[0])?.publication ?? null);
+    const { language, periodKind } = publicationForm(previous ?? issues[0] ?? null);
     add({
       type: 'MAGAZINE',
       ...(language && { language }),
@@ -92,8 +91,8 @@
     });
   }
 
-  function edit({ publication }: PublicationView) {
-    edited = publication;
+  function edit(item: PublicationView) {
+    edited = item;
     formOpen = true;
   }
 
@@ -270,7 +269,7 @@
   onEditPurchase={() => (purchased = shown)}
   onRemovePurchase={() => shown && removePurchase(shown)}
 />
-<PublicationFormDrawer bind:open={formOpen} publication={edited} {initial} />
+<PublicationFormDrawer bind:open={formOpen} item={edited} {initial} />
 <RenameInventoryDialog
   bind:open={renameOpen}
   title={m.publications_series_rename()}

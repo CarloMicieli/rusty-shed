@@ -1135,7 +1135,6 @@ mod tests {
     use super::*;
     use crate::catalog::domain::manufacturer::ManufacturerId;
     use crate::catalog::domain::railway_company::RailwayCompanyId;
-    use crate::catalog::domain::railway_model::localized_field::LocalizedField;
     use crate::catalog::domain::railway_model::{
         Category, PowerMethod, ProductCode, RailwayModel, RollingStock,
     };
@@ -1145,6 +1144,7 @@ mod tests {
         BoxCondition, CollectionItemUpdate, ModelCondition, OwnedRollingStockId, PurchaseCondition,
         PurchaseInfo, UpdateCollectionItemInput,
     };
+    use crate::core::domain::LocalizedField;
     use crate::core::domain::identifiers::Identifier;
     use crate::core::domain::{Currency, MonetaryAmount};
     use crate::core::infrastructure::logging;

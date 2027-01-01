@@ -1,18 +1,19 @@
 use super::{
-    Isbn, MagazineSeries, MagazineSeriesId, Ownership, Publication, PublicationId,
-    PublicationPurchase, PublicationView,
+    Isbn, MagazineSeries, MagazineSeriesId, Ownership, Publication, PublicationEntry,
+    PublicationId, PublicationPurchase,
 };
+use crate::core::domain::Language;
 use crate::core::domain::domain_error::DomainError;
 
 #[cfg_attr(test, mockall::automock)]
 #[async_trait::async_trait]
 pub trait PublicationRepository: Send + Sync {
-    async fn find_all(&mut self) -> Result<Vec<PublicationView>, DomainError>;
+    async fn find_all(&mut self) -> Result<Vec<PublicationEntry>, DomainError>;
 
     async fn find_by_id(
         &mut self,
         id: &PublicationId,
-    ) -> Result<Option<PublicationView>, DomainError>;
+    ) -> Result<Option<PublicationEntry>, DomainError>;
 
     async fn find_id_by_isbn(&mut self, isbn: &Isbn) -> Result<Option<PublicationId>, DomainError>;
 
@@ -32,6 +33,14 @@ pub trait PublicationRepository: Send + Sync {
 
     /// Returns whether there was such a publication.
     async fn delete(&mut self, id: &PublicationId) -> Result<bool, DomainError>;
+
+    /// Replaces the description of a publication in one language; `None` removes it.
+    async fn set_description<'a>(
+        &mut self,
+        id: &PublicationId,
+        language: Language,
+        description: Option<&'a str>,
+    ) -> Result<(), DomainError>;
 
     /// Replaces the ownership of a publication; `None` when neither owned nor wanted.
     async fn set_ownership<'a>(
