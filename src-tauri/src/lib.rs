@@ -190,6 +190,8 @@ fn create_specta_builder() -> Builder<tauri::Wry> {
         .commands(collect_commands![
             core_command_handlers::get_app_version,
             core_command_handlers::get_app_info,
+            core_command_handlers::has_network_access,
+            core_command_handlers::open_network_settings,
             debug_command_handlers::get_db_stats,
             debug_command_handlers::get_recent_logs,
             init_database,
@@ -516,6 +518,11 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
 
             Ok(())
         });
+
+    #[cfg(target_os = "android")]
+    {
+        builder = builder.plugin(crate::core::infrastructure::network::init());
+    }
 
     // Desktop-only plugins
     #[cfg(not(target_os = "android"))]

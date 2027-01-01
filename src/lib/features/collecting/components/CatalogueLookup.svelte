@@ -5,7 +5,9 @@
   import type { CatalogueModelView_Serialize } from '#lib/bindings.ts';
   import { Button } from '#lib/components/ui/button/index.ts';
   import { lookupErrorMessage } from '#lib/features/collecting/utils/catalogueMapper.ts';
+  import { lacksNetworkAccess } from '#lib/state/network.svelte.ts';
   import { CatalogueLookupState } from './CollectionFormStates.svelte';
+  import NetworkAccessNotice from './NetworkAccessNotice.svelte';
   import * as m from '#lib/paraglide/messages.js';
 
   interface Props {
@@ -20,6 +22,7 @@
 
   const lookup = new CatalogueLookupState(() => ({ manufacturerId, productCode }));
   const outcome = $derived(lookup.outcome);
+  const isOffline = $derived(lacksNetworkAccess());
 
   onDestroy(() => lookup.stop());
 </script>
@@ -29,7 +32,7 @@
     type="button"
     variant="outline"
     size="sm"
-    disabled={disabled || !lookup.canLookUp || lookup.isLoading}
+    disabled={disabled || isOffline || !lookup.canLookUp || lookup.isLoading}
     onclick={() => void lookup.lookUp(onFound)}
   >
     {#if lookup.isLoading}
@@ -39,6 +42,10 @@
     {/if}
     {m.catalogue_lookup_button()}
   </Button>
+
+  {#if isOffline}
+    <NetworkAccessNotice />
+  {/if}
 
   <p
     class={[
@@ -53,7 +60,7 @@
       {m.catalogue_lookup_success()}
     {:else if outcome?.status === 'error'}
       {lookupErrorMessage(outcome.error)}
-    {:else if !lookup.canLookUp}
+    {:else if !lookup.canLookUp && !isOffline}
       {m.catalogue_lookup_hint()}
     {/if}
   </p>

@@ -5,6 +5,7 @@ mod domain_context;
 pub mod error;
 pub mod logging;
 pub mod logos;
+pub mod network;
 pub mod runtime_id_provider;
 pub mod seed_check;
 pub mod seed_files;

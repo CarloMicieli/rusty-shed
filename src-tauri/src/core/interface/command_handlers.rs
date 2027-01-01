@@ -1,3 +1,6 @@
+use crate::core::infrastructure::error::CommandError;
+use crate::core::infrastructure::network;
+use crate::core::infrastructure::tracing::RecordTraceErrExt;
 use serde::Serialize;
 use specta::Type;
 
@@ -31,6 +34,22 @@ pub fn get_app_info_inner() -> AppInfo {
         description: env!("CARGO_PKG_DESCRIPTION").to_string(),
         license: env!("CARGO_PKG_LICENSE").to_string(),
     }
+}
+
+/// Tells whether the system lets the app use the network. Always true on desktop.
+#[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
+pub async fn has_network_access(app: tauri::AppHandle) -> Result<bool, CommandError> {
+    network::has_network_access(&app).await.record_trace_err()
+}
+
+/// Opens the settings where the user can connect the device, or let the app use the network.
+#[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
+pub async fn open_network_settings(app: tauri::AppHandle) -> Result<(), CommandError> {
+    network::open_network_settings(&app)
+        .await
+        .record_trace_err()
 }
 
 /// Cargo separates the authors with colons, each as `Name <email>`.

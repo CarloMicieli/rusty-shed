@@ -1,4 +1,5 @@
 import { exit, onBackButtonPress } from '@tauri-apps/api/app';
+import { isAndroid } from '#lib/platform.ts';
 import { log } from '#lib/tauri-logger.ts';
 
 const LAYERS = '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]';
@@ -23,7 +24,7 @@ function closeTopLayer(): boolean {
  * before, or leaves the app. Returns the function that stops it.
  */
 export function handleBackButton(): () => void {
-  if (!navigator.userAgent.includes('Android')) return () => {};
+  if (!isAndroid()) return () => {};
   const listener = onBackButtonPress(({ canGoBack }) => {
     if (closeTopLayer()) return;
     if (canGoBack) history.back();

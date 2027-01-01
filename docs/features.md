@@ -137,6 +137,7 @@ work done on them, the trains you run and what you spend. This page lists what t
 
 - Everything is stored on your device, and no account is needed.
 - The app goes online to look up a model in the catalogue and to get exchange rates.
+- On Android, the lookup says when the app can't use the network, and opens the settings to fix it.
 - Export the whole collection, images included, to a ZIP archive.
 - Import an archive to merge it with your data or to replace them. You see a preview first, and a
   safety copy is saved before anything is replaced.
