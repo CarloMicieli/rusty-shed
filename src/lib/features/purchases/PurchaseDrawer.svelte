@@ -8,12 +8,7 @@
   import type { CatalogueModelView_Serialize, PowerMethod, Scale } from '#lib/bindings.ts';
   import type { CatalogueModel } from '#lib/utils/catalogue-extras.ts';
   import { Button } from '#lib/components/index.ts';
-  import {
-    DrawerFooter,
-    DrawerHeader,
-    DrawerShell,
-    QuickAddShell
-  } from '#lib/components/drawer/index.ts';
+  import { DrawerFooter, DrawerHeader, DrawerShell } from '#lib/components/drawer/index.ts';
   import DrawerLoadError from '#lib/components/drawer/DrawerLoadError.svelte';
   import { createDrawerForm } from '#lib/components/drawer/createDrawerForm.svelte.ts';
   import { CreateInventoryDialog, PurchaseLoadingState } from '#lib/features/accessories/index.ts';
@@ -22,7 +17,7 @@
     PublicationFormDrawer
   } from '#lib/features/publications/index.ts';
   import { DecoderFormDrawer } from '#lib/features/dcc-management/index.ts';
-  import { QuickAddEntityForm, type QuickAddEntity } from '#lib/features/quick-add/index.ts';
+  import { QuickAddDrawer, type QuickAddEntity } from '#lib/features/quick-add/index.ts';
   import { SceneryProductDrawer } from '#lib/features/scenery-inventory/index.ts';
   import { regionalManager } from '#lib/state/regional.svelte.ts';
   import { settingsState } from '#lib/state/settings.svelte.ts';
@@ -81,7 +76,6 @@
   /** The item it is for, still known once the other drawer has closed */
   let createdFor = $state('');
   let sellerOpen = $state(false);
-  let quickAddDirty = $state(false);
 
   const currency = $derived(form.values.currency);
   const total = $derived(form.values.items.reduce((sum, item) => sum + itemAmount(item), 0));
@@ -195,10 +189,8 @@
   }
 
   function closeQuickAdd() {
-    if (quickAddDirty && !window.confirm(m.quick_add_dirty_discard_confirm())) return;
     sellerOpen = false;
     creating = null;
-    quickAddDirty = false;
   }
 
   function handleQuickAdded({ id, name }: QuickAddEntity) {
@@ -211,7 +203,6 @@
       target.manufacturerId = id;
       toaster.success({ title: m.quick_add_manufacturer_success({ name }) });
     }
-    quickAddDirty = false;
     closeQuickAdd();
   }
 
@@ -251,7 +242,6 @@
   onClose={() => !isSaving && onClose()}
   size="xl"
   hasChanges={form.isDirty}
-  dimmed={quickAddTarget !== null}
   labelledby="purchase-drawer-title"
   {error}
 >
@@ -389,26 +379,13 @@
   onCreate={handleCreateInventory}
 />
 
-<QuickAddShell
-  open={quickAddTarget !== null}
-  title={quickAddTarget === 'seller'
-    ? m.quick_add_drawer_title_seller()
-    : m.quick_add_drawer_title_manufacturer()}
-  onDismiss={closeQuickAdd}
->
-  {#if quickAddTarget}
-    <QuickAddEntityForm
-      target={quickAddTarget}
-      existingNames={(quickAddTarget === 'seller' ? options.sellers : options.manufacturers).map(
-        ({ name }) => name
-      )}
-      onSuccess={handleQuickAdded}
-      onCancel={closeQuickAdd}
-      onDirtyChange={(dirty) => (quickAddDirty = dirty)}
-    />
-  {/if}
-
-  {#snippet footer()}
-    <div class="text-xs text-muted-foreground">{m.quick_add_footer_hint()}</div>
-  {/snippet}
-</QuickAddShell>
+{#if quickAddTarget}
+  <QuickAddDrawer
+    target={quickAddTarget}
+    existingNames={(quickAddTarget === 'seller' ? options.sellers : options.manufacturers).map(
+      ({ name }) => name
+    )}
+    onSuccess={handleQuickAdded}
+    onClose={closeQuickAdd}
+  />
+{/if}

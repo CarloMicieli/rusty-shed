@@ -12,8 +12,7 @@
     DrawerShell,
     DrawerHeader,
     DrawerFooter,
-    DrawerLoadError,
-    QuickAddShell
+    DrawerLoadError
   } from '#lib/components/drawer/index.ts';
   import { settingsState } from '#lib/state/settings.svelte.ts';
   import { getCollectionContext } from '#lib/features/collecting/CollectionState.svelte.ts';
@@ -41,7 +40,7 @@
   import { getPrototypeLibrary } from '#lib/features/prototypes/index.ts';
   import { NewModelFormOptions } from './CollectionFormStates.svelte';
   import ModelSearchSection from './ModelSearchSection.svelte';
-  import { QuickAddEntityForm, type QuickAddEntity } from '#lib/features/quick-add/index.ts';
+  import { QuickAddDrawer, type QuickAddEntity } from '#lib/features/quick-add/index.ts';
 
   const collectionState = getCollectionContext();
   const prototypeLibrary = getPrototypeLibrary();
@@ -67,7 +66,6 @@
   let isRollingStockExpanded = $state(false);
   let formEl: HTMLFormElement | undefined = $state();
   let quickAddTarget = $state<'manufacturer' | 'seller' | null>(null);
-  let quickAddDirty = $state(false);
 
   function createDefaultPurchaseState(): PurchaseFormState {
     return {
@@ -263,14 +261,6 @@
     formEl?.requestSubmit();
   }
 
-  function closeQuickAdd() {
-    if (quickAddDirty && !window.confirm(m.quick_add_dirty_discard_confirm())) {
-      return;
-    }
-    quickAddTarget = null;
-    quickAddDirty = false;
-  }
-
   function handleQuickAddSuccess(entity: QuickAddEntity) {
     if (quickAddTarget === 'seller') {
       const created = entity as Seller;
@@ -297,18 +287,10 @@
     }
 
     quickAddTarget = null;
-    quickAddDirty = false;
   }
 </script>
 
-<DrawerShell
-  {open}
-  {onClose}
-  size="xl"
-  {hasChanges}
-  dimmed={quickAddTarget !== null}
-  labelledby="drawer-title"
->
+<DrawerShell {open} {onClose} size="xl" {hasChanges} labelledby="drawer-title">
   {#snippet header({ requestClose })}
     <DrawerHeader
       id="drawer-title"
@@ -360,24 +342,13 @@
   {/snippet}
 </DrawerShell>
 
-<QuickAddShell
-  open={quickAddTarget !== null}
-  title={quickAddTarget === 'seller'
-    ? m.quick_add_drawer_title_seller()
-    : m.quick_add_drawer_title_manufacturer()}
-  onDismiss={closeQuickAdd}
->
-  <QuickAddEntityForm
-    target={quickAddTarget === 'seller' ? 'seller' : 'manufacturer'}
+{#if quickAddTarget}
+  <QuickAddDrawer
+    target={quickAddTarget}
     existingNames={(quickAddTarget === 'seller' ? options.sellers : options.manufacturers).map(
       (entry) => entry.name
     )}
     onSuccess={handleQuickAddSuccess}
-    onCancel={closeQuickAdd}
-    onDirtyChange={(dirty) => (quickAddDirty = dirty)}
+    onClose={() => (quickAddTarget = null)}
   />
-
-  {#snippet footer()}
-    <div class="text-xs text-muted-foreground">{m.quick_add_footer_hint()}</div>
-  {/snippet}
-</QuickAddShell>
+{/if}

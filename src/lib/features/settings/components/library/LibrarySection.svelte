@@ -1,10 +1,9 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import Plus from '@lucide/svelte/icons/plus';
-  import { QuickAddShell } from '#lib/components/drawer/index.ts';
   import { Button } from '#lib/components/ui/button/index.ts';
   import { Skeleton } from '#lib/components/ui/skeleton/index.ts';
-  import { QuickAddEntityForm, type QuickAddEntity } from '#lib/features/quick-add/index.ts';
+  import { QuickAddDrawer, type QuickAddEntity } from '#lib/features/quick-add/index.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { getErrorMessage, type NormalizedError } from '#lib/shared/domain/index.ts';
   import { toaster } from '#lib/toaster.ts';
@@ -225,18 +224,16 @@
   onConfirm={() => void handleDelete()}
 />
 
-<QuickAddShell open={form !== null} title={formTitle} onDismiss={() => (form = null)}>
-  {#if form}
-    {const row = $derived(form.row)}
-    <QuickAddEntityForm
-      target={text.target}
-      mode="FULL"
-      existingNames={otherNames}
-      {initialValues}
-      submitLabel={row ? m.settings_library_update_action() : m.quick_add_save()}
-      onSubmit={row ? (values) => library.update(row, values) : undefined}
-      onSuccess={handleSaved}
-      onCancel={() => (form = null)}
-    />
-  {/if}
-</QuickAddShell>
+{#if form}
+  {const row = $derived(form.row)}
+  <QuickAddDrawer
+    target={text.target}
+    title={formTitle}
+    existingNames={otherNames}
+    {initialValues}
+    submitLabel={row ? m.settings_library_update_action() : undefined}
+    onSubmit={row ? (values) => library.update(row, values) : undefined}
+    onSuccess={handleSaved}
+    onClose={() => (form = null)}
+  />
+{/if}

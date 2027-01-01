@@ -50,7 +50,7 @@ describe('Escape with a popup open in a drawer', () => {
     }
   );
 
-  it('dismisses only the quick add panel, then the drawer', async () => {
+  it('closes only the drawer on top, then the one below', async () => {
     const user = userEvent.setup();
     const onClose = vi.fn();
     const onDismiss = vi.fn();

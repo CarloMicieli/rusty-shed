@@ -10,10 +10,9 @@
     DrawerHeader,
     DrawerShell,
     FormPrice,
-    FormSelect,
-    QuickAddShell
+    FormSelect
   } from '#lib/components/drawer/index.ts';
-  import { QuickAddEntityForm } from '#lib/features/quick-add/index.ts';
+  import { QuickAddDrawer } from '#lib/features/quick-add/index.ts';
   import { regionalManager } from '#lib/state/regional.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { trackedPriceSchema } from '#lib/schemas/tracked-price-form.ts';
@@ -55,7 +54,6 @@
   let error = $state<string | null>(null);
   let formElement = $state<HTMLFormElement>();
   let quickAddOpen = $state(false);
-  let quickAddDirty = $state(false);
 
   const { form, errors, tainted, isTainted, reset, validateForm } = superForm(
     defaults(initialValues(), validators),
@@ -76,17 +74,10 @@
     reset({ data: initialValues() });
   });
 
-  function closeQuickAdd() {
-    if (quickAddDirty && !window.confirm(m.quick_add_dirty_discard_confirm())) return;
-    quickAddOpen = false;
-    quickAddDirty = false;
-  }
-
   function handleSellerCreated(seller: Seller) {
     onSellerCreated(seller);
     $form.sellerId = seller.id;
     quickAddOpen = false;
-    quickAddDirty = false;
   }
 
   async function handleSubmit(event?: SubmitEvent) {
@@ -124,7 +115,6 @@
   {open}
   onClose={() => !isSaving && (open = false)}
   hasChanges={isTainted($tainted)}
-  dimmed={quickAddOpen}
   labelledby="track-price-title"
   {error}
 >
@@ -194,20 +184,11 @@
   {/snippet}
 </DrawerShell>
 
-<QuickAddShell
-  open={quickAddOpen}
-  title={m.quick_add_drawer_title_seller()}
-  onDismiss={closeQuickAdd}
->
-  <QuickAddEntityForm
+{#if quickAddOpen}
+  <QuickAddDrawer
     target="seller"
     existingNames={sellers.map((seller) => seller.name)}
     onSuccess={(entity) => handleSellerCreated(entity as Seller)}
-    onCancel={closeQuickAdd}
-    onDirtyChange={(dirty) => (quickAddDirty = dirty)}
+    onClose={() => (quickAddOpen = false)}
   />
-
-  {#snippet footer()}
-    <div class="text-xs text-muted-foreground">{m.quick_add_footer_hint()}</div>
-  {/snippet}
-</QuickAddShell>
+{/if}

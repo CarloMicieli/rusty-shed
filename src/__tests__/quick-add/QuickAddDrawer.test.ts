@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/svelte';
+import { render, screen } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import type { ComponentProps } from 'svelte';
 
@@ -25,9 +25,15 @@ vi.mock('#lib/paraglide/messages.js', () => ({
   quick_add_country_none: () => 'No country',
   quick_add_country_unknown: () => 'Unknown country.',
   seller_form_validation_website_invalid: () => 'Invalid URL',
-  quick_add_cancel: () => 'Cancel',
-  quick_add_save: () => 'Save',
-  settings_saving_button: () => 'Saving...'
+  quick_add_drawer_title_manufacturer: () => 'Add manufacturer',
+  quick_add_drawer_title_seller: () => 'Add seller',
+  common_cancel: () => 'Cancel',
+  common_save: () => 'Save',
+  action_close: () => 'Close',
+  drawer_discard_title: () => 'Discard changes?',
+  drawer_discard_description: () => 'You have unsaved changes.',
+  drawer_discard_confirm: () => 'Discard',
+  drawer_discard_cancel: () => 'Keep editing'
 }));
 
 const createManufacturer = vi.fn();
@@ -40,11 +46,10 @@ vi.mock('#lib/bindings.ts', () => ({
   }
 }));
 
-import QuickAddEntityForm from '#lib/features/quick-add/QuickAddEntityForm.svelte';
+import QuickAddDrawer from '#lib/features/quick-add/QuickAddDrawer.svelte';
 import { normalizeError } from '#lib/shared/services/index.ts';
-import QuickAddShellHarness from './QuickAddShellHarness.svelte';
 
-describe('QuickAddEntityForm', () => {
+describe('QuickAddDrawer', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
@@ -53,21 +58,36 @@ describe('QuickAddEntityForm', () => {
     vi.unstubAllGlobals();
   });
 
-  it('disables save for duplicate manufacturer names (case-insensitive)', async () => {
+  it('refuses the name of an existing manufacturer, whatever its case', async () => {
     const user = userEvent.setup();
-    render(QuickAddEntityForm, {
+    render(QuickAddDrawer, {
       props: {
         target: 'manufacturer',
         existingNames: ['ACME'],
         onSuccess: vi.fn(),
-        onCancel: vi.fn()
+        onClose: vi.fn()
       }
     });
 
-    await user.type(screen.getByLabelText('Name'), 'acme');
+    await user.type(screen.getByLabelText('Name *'), 'acme');
 
     expect(screen.getByText('A manufacturer with this name already exists.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    expect(screen.getByLabelText('Name *')).toBeInvalid();
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(createManufacturer).not.toHaveBeenCalled();
+  });
+
+  it('starts from the name, and tells that it is missing', async () => {
+    const user = userEvent.setup();
+    render(QuickAddDrawer, {
+      props: { target: 'seller', existingNames: [], onSuccess: vi.fn(), onClose: vi.fn() }
+    });
+    await vi.waitFor(() => expect(screen.getByLabelText('Name *')).toHaveFocus());
+
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByLabelText('Name *')).toHaveAccessibleDescription('Name is required.');
+    await vi.waitFor(() => expect(screen.getByLabelText('Name *')).toHaveFocus());
+    expect(createSeller).not.toHaveBeenCalled();
   });
 
   it('calls createManufacturer and emits success when valid', async () => {
@@ -82,16 +102,16 @@ describe('QuickAddEntityForm', () => {
       websiteUrl: null
     });
 
-    render(QuickAddEntityForm, {
+    render(QuickAddDrawer, {
       props: {
         target: 'manufacturer',
         existingNames: [],
         onSuccess,
-        onCancel: vi.fn()
+        onClose: vi.fn()
       }
     });
 
-    await user.type(screen.getByLabelText('Name'), 'ACME');
+    await user.type(screen.getByLabelText('Name *'), 'ACME');
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(createManufacturer).toHaveBeenCalledOnce();
@@ -109,11 +129,11 @@ describe('QuickAddEntityForm', () => {
       const onSuccess = vi.fn();
       create.mockRejectedValue({ Conflict: { message: 'clash', error_id: 'c-1' } });
 
-      render(QuickAddEntityForm, {
-        props: { target, existingNames: ['QA Twin'], onSuccess, onCancel: vi.fn() }
+      render(QuickAddDrawer, {
+        props: { target, existingNames: ['QA Twin'], onSuccess, onClose: vi.fn() }
       });
 
-      await user.type(screen.getByLabelText('Name'), 'QA-Twin');
+      await user.type(screen.getByLabelText('Name *'), 'QA-Twin');
       await user.click(screen.getByRole('button', { name: 'Save' }));
 
       const message = `A ${target} with a very similar name already exists.`;
@@ -126,11 +146,11 @@ describe('QuickAddEntityForm', () => {
     const user = userEvent.setup();
     createSeller.mockRejectedValue({ DatabaseError: { message: 'locked', error_id: 'd-1' } });
 
-    render(QuickAddEntityForm, {
-      props: { target: 'seller', existingNames: [], onSuccess: vi.fn(), onCancel: vi.fn() }
+    render(QuickAddDrawer, {
+      props: { target: 'seller', existingNames: [], onSuccess: vi.fn(), onClose: vi.fn() }
     });
 
-    await user.type(screen.getByLabelText('Name'), 'QA Twin');
+    await user.type(screen.getByLabelText('Name *'), 'QA Twin');
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(await screen.findByText('Could not save. Please try again.')).toBeInTheDocument();
@@ -141,14 +161,14 @@ describe('QuickAddEntityForm', () => {
     createSeller.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
     const user = userEvent.setup();
     const onSuccess = vi.fn();
-    render(QuickAddEntityForm, {
-      props: { target: 'seller', existingNames: [], onSuccess, onCancel: vi.fn() }
+    render(QuickAddDrawer, {
+      props: { target: 'seller', existingNames: [], onSuccess, onClose: vi.fn() }
     });
 
-    await user.type(screen.getByLabelText('Name'), 'Model Shop');
+    await user.type(screen.getByLabelText('Name *'), 'Model Shop');
     await user.click(screen.getByRole('button', { name: 'Save' }));
-    expect(screen.getByRole('button', { name: 'Saving...' })).toBeDisabled();
-    await user.click(screen.getByRole('button', { name: 'Saving...' }));
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Save' }));
     answer({ id: 'trn:seller:model-shop', name: 'Model Shop' });
 
     await vi.waitFor(() => expect(onSuccess).toHaveBeenCalledOnce());
@@ -158,137 +178,65 @@ describe('QuickAddEntityForm', () => {
 
   it('shows at the website field that its address is wrong', async () => {
     const user = userEvent.setup();
-    render(QuickAddEntityForm, {
-      props: { target: 'seller', existingNames: [], onSuccess: vi.fn(), onCancel: vi.fn() }
+    render(QuickAddDrawer, {
+      props: { target: 'seller', existingNames: [], onSuccess: vi.fn(), onClose: vi.fn() }
     });
 
-    await user.type(screen.getByLabelText('Name'), 'Model Shop');
+    await user.type(screen.getByLabelText('Name *'), 'Model Shop');
     await user.type(screen.getByLabelText('Website'), 'not a url');
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(screen.getByLabelText('Website')).toBeInvalid();
     expect(screen.getByLabelText('Website')).toHaveAccessibleDescription('Invalid URL');
-    expect(screen.getByLabelText('Name')).not.toBeInvalid();
+    expect(screen.getByLabelText('Name *')).not.toBeInvalid();
     expect(screen.getByLabelText('Country')).not.toBeInvalid();
     expect(createSeller).not.toHaveBeenCalled();
   });
 
-  it('calls onCancel when cancel is pressed', async () => {
+  it('calls onClose when cancel is pressed', async () => {
     const user = userEvent.setup();
-    const onCancel = vi.fn();
+    const onClose = vi.fn();
 
-    render(QuickAddEntityForm, {
+    render(QuickAddDrawer, {
       props: {
         target: 'seller',
         existingNames: [],
         onSuccess: vi.fn(),
-        onCancel
+        onClose
       }
     });
 
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(onCancel).toHaveBeenCalledOnce();
+    expect(onClose).toHaveBeenCalledOnce();
   });
 
-  it('renders quick-add as a mobile bottom sheet with swipe dismiss', async () => {
-    const onDismiss = vi.fn();
-
-    Object.defineProperty(window, 'matchMedia', {
-      configurable: true,
-      value: vi.fn().mockImplementation((query: string) => ({
-        matches: query === '(max-width: 767px)',
-        media: query,
-        onchange: null,
-        addListener: vi.fn(),
-        removeListener: vi.fn(),
-        addEventListener: vi.fn(),
-        removeEventListener: vi.fn(),
-        dispatchEvent: vi.fn()
-      }))
-    });
-
-    const { container } = render(QuickAddShellHarness, {
-      props: {
-        open: true,
-        title: 'Add manufacturer',
-        onDismiss
-      }
-    });
-
-    const dialog = screen.getByRole('dialog');
-    expect(dialog.className).toContain('h-[82vh]');
-
-    fireEvent.touchStart(dialog, { touches: [{ clientY: 10 }] });
-    fireEvent.touchMove(dialog, { touches: [{ clientY: 130 }] });
-    fireEvent.touchEnd(dialog);
-
-    expect(onDismiss).toHaveBeenCalledOnce();
-    expect(container.querySelector('[aria-labelledby="quick-add-title"]')).toBeInTheDocument();
-  });
-
-  it('applies keyboard-safe visual viewport inset to bottom padding', async () => {
-    const listeners: Record<string, EventListener> = {};
-    Object.defineProperty(window, 'visualViewport', {
-      configurable: true,
-      value: {
-        height: 600,
-        offsetTop: 0,
-        addEventListener: (name: string, cb: EventListener) => {
-          listeners[name] = cb;
-        },
-        removeEventListener: vi.fn()
-      }
-    });
-
-    Object.defineProperty(window, 'innerHeight', {
-      configurable: true,
-      value: 900
-    });
-
-    render(QuickAddShellHarness, {
-      props: {
-        open: true,
-        title: 'Add manufacturer',
-        onDismiss: vi.fn()
-      }
-    });
-
-    listeners.resize?.(new Event('resize'));
-    const dialog = screen.getByRole('dialog');
-    expect(dialog.getAttribute('style')).toContain('padding-bottom: 300px');
-  });
-
-  it('uses dirty-form dismiss confirmation before closing from scrim', async () => {
+  it('asks before it discards what was typed', async () => {
     const user = userEvent.setup();
-    const confirmSpy = vi.fn(() => false);
-    vi.stubGlobal('confirm', confirmSpy);
-    const onCancel = vi.fn();
-
-    render(QuickAddEntityForm, {
-      props: {
-        target: 'manufacturer',
-        existingNames: [],
-        onSuccess: vi.fn(),
-        onCancel,
-        onDirtyChange: vi.fn()
-      }
+    const onClose = vi.fn();
+    render(QuickAddDrawer, {
+      props: { target: 'manufacturer', existingNames: [], onSuccess: vi.fn(), onClose }
     });
+    await user.type(screen.getByLabelText('Name *'), 'ACME');
 
-    await user.type(screen.getByLabelText('Name'), 'ACME');
-    const dirty = screen.getByLabelText('Name') as HTMLInputElement;
-    expect(dirty.value).toBe('ACME');
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    await user.click(await screen.findByRole('button', { name: 'Keep editing' }));
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Name *')).toHaveValue('ACME');
 
-    const shouldClose = () => {
-      if (dirty.value.length > 0 && !window.confirm('Discard quick-add changes?')) {
-        return false;
-      }
-      onCancel();
-      return true;
-    };
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    await user.click(await screen.findByRole('button', { name: 'Discard' }));
+    expect(onClose).toHaveBeenCalledOnce();
+  });
 
-    expect(shouldClose()).toBe(false);
-    expect(onCancel).not.toHaveBeenCalled();
-    expect(confirmSpy).toHaveBeenCalled();
+  it('closes without a question when nothing was changed', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    const initialValues = { name: 'ACME', countryCode: 'it' };
+    render(QuickAddDrawer, {
+      props: { target: 'seller', existingNames: [], initialValues, onSuccess: vi.fn(), onClose }
+    });
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    expect(onClose).toHaveBeenCalledOnce();
   });
 
   describe('name without letters or digits', () => {
@@ -308,16 +256,16 @@ describe('QuickAddEntityForm', () => {
         createManufacturer.mockRejectedValue(refusal);
         const user = userEvent.setup();
         const onSuccess = vi.fn();
-        render(QuickAddEntityForm, {
-          props: { target, existingNames: [], onSuccess, onCancel: vi.fn() }
+        render(QuickAddDrawer, {
+          props: { target, existingNames: [], onSuccess, onClose: vi.fn() }
         });
 
-        await user.type(screen.getByLabelText('Name'), '!!!');
+        await user.type(screen.getByLabelText('Name *'), '!!!');
         await user.click(screen.getByRole('button', { name: 'Save' }));
 
         const message = 'The name needs a letter or digit.';
         expect(await screen.findByText(message)).toBeInTheDocument();
-        const input = screen.getByLabelText('Name');
+        const input = screen.getByLabelText('Name *');
         expect(input).toHaveAttribute('aria-invalid', 'true');
         expect(input).toHaveAccessibleDescription(message);
         expect(screen.queryByText('Could not save. Please try again.')).not.toBeInTheDocument();
@@ -344,11 +292,11 @@ describe('QuickAddEntityForm', () => {
         }
       });
       const user = userEvent.setup();
-      render(QuickAddEntityForm, {
-        props: { target: 'seller', existingNames: [], onSuccess: vi.fn(), onCancel: vi.fn() }
+      render(QuickAddDrawer, {
+        props: { target: 'seller', existingNames: [], onSuccess: vi.fn(), onClose: vi.fn() }
       });
 
-      await user.type(screen.getByLabelText('Name'), 'Model Shop');
+      await user.type(screen.getByLabelText('Name *'), 'Model Shop');
       await user.click(screen.getByRole('button', { name: 'Save' }));
 
       expect(await screen.findByText('Could not save. Please try again.')).toBeInTheDocument();
@@ -369,14 +317,14 @@ describe('QuickAddEntityForm', () => {
 
     async function saveWithCountry(
       country: RegExp,
-      props: Partial<ComponentProps<typeof QuickAddEntityForm>>
+      props: Partial<ComponentProps<typeof QuickAddDrawer>>
     ) {
       const user = userEvent.setup();
       const onSuccess = vi.fn();
-      render(QuickAddEntityForm, {
-        props: { target: 'seller', existingNames: [], onSuccess, onCancel: vi.fn(), ...props }
+      render(QuickAddDrawer, {
+        props: { target: 'seller', existingNames: [], onSuccess, onClose: vi.fn(), ...props }
       });
-      await user.type(screen.getByLabelText('Name'), 'Model Shop');
+      await user.type(screen.getByLabelText('Name *'), 'Model Shop');
       await user.click(screen.getByLabelText('Country'));
       await user.click(await screen.findByRole('button', { name: country }));
       await user.click(screen.getByRole('button', { name: 'Save' }));
@@ -411,8 +359,8 @@ describe('QuickAddEntityForm', () => {
 
     it('finds a country by its name', async () => {
       const user = userEvent.setup();
-      render(QuickAddEntityForm, {
-        props: { target: 'seller', existingNames: [], onSuccess: vi.fn(), onCancel: vi.fn() }
+      render(QuickAddDrawer, {
+        props: { target: 'seller', existingNames: [], onSuccess: vi.fn(), onClose: vi.fn() }
       });
 
       await user.click(screen.getByLabelText('Country'));
@@ -426,14 +374,14 @@ describe('QuickAddEntityForm', () => {
     it('shows a stored code that is not a country, and refuses to save it again', async () => {
       const user = userEvent.setup();
       const onSubmit = vi.fn().mockResolvedValue({ ok: true, data: { name: 'Model Shop' } });
-      render(QuickAddEntityForm, {
+      render(QuickAddDrawer, {
         props: {
           target: 'seller',
           existingNames: [],
           initialValues: { name: 'Model Shop', countryCode: 'SP' },
           onSubmit,
           onSuccess: vi.fn(),
-          onCancel: vi.fn()
+          onClose: vi.fn()
         }
       });
       expect(screen.getByLabelText('Country')).toHaveTextContent('SP');
