@@ -65,6 +65,11 @@ export class WishlistState {
     return this.#isLoading;
   }
 
+  /** The list to start from when none is chosen: the default one, or the only one there is */
+  get preferredWishlist() {
+    return this.#defaultWishlist ?? (this.#wishlists.length === 1 ? this.#wishlists[0] : null);
+  }
+
   get defaultWishlist() {
     return this.#defaultWishlist;
   }
@@ -140,8 +145,7 @@ export class WishlistState {
         return;
       }
 
-      const first =
-        this.#defaultWishlist ?? (this.#wishlists.length === 1 ? this.#wishlists[0] : null);
+      const first = this.preferredWishlist;
       if (!first) return;
       this.#activeWishlistId = first.id;
       await this.loadWishlistItems(first.id);

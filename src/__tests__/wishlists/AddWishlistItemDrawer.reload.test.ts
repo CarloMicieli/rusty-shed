@@ -57,3 +57,42 @@ it('closes without a question when only the open list was filled in', async () =
   expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
   expect(onClose).toHaveBeenCalledOnce();
 });
+
+const picker = () => screen.getByLabelText(`${m.wishlist_picker_label()} *`);
+const fair = { id: 'w2', name: 'Fair', isDefault: false, count: 0, openCount: 0 };
+
+it('chooses the only list, also when it is read after the form was opened', async () => {
+  commands.getWishlists.mockResolvedValue([]);
+  const state = getWishlistContext();
+  await state.fetchWishlists();
+  const onClose = vi.fn();
+  render(AddWishlistItemDrawer, { open: true, onClose, onSaved: vi.fn() });
+  const code = screen.getByLabelText(new RegExp(m.wishlist_modal_product_code()));
+  await userEvent.type(code, '60100');
+
+  commands.getWishlists.mockResolvedValue([fair]);
+  commands.getWishlistById.mockResolvedValue({ ...fair, items: [] });
+  await state.fetchWishlists();
+  await vi.advanceTimersByTimeAsync(0);
+
+  expect(picker()).toHaveTextContent('Fair');
+  expect(code).toHaveValue('60100');
+});
+
+it('marks the field when a list has to be chosen', async () => {
+  commands.getWishlists.mockResolvedValue([fair, { ...fair, id: 'w3', name: 'Birthday' }]);
+  await getWishlistContext().fetchWishlists();
+  render(AddWishlistItemDrawer, { open: true, onClose: vi.fn(), onSaved: vi.fn() });
+
+  await userEvent.click(screen.getByRole('button', { name: m.wishlist_modal_save() }));
+
+  await vi.waitFor(() => expect(picker()).toBeInvalid());
+  expect(picker()).toHaveAccessibleDescription(m.wishlist_modal_select_list_error());
+  // With the other fields, which are wrong too
+  expect(screen.getByText(m.wishlist_modal_missing_product_code())).toBeInTheDocument();
+  await vi.waitFor(() => expect(picker()).toHaveFocus());
+
+  await userEvent.click(picker());
+  await userEvent.click(await screen.findByRole('option', { name: 'Birthday' }));
+  await vi.waitFor(() => expect(picker()).not.toBeInvalid());
+});

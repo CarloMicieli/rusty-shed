@@ -6,7 +6,7 @@ import * as m from '#lib/paraglide/messages.js';
 // Unlike AddWishlistItemDrawer.test.ts, this file validates with the real Superforms and schema
 const mockWishlistService = vi.hoisted(() => ({
   wishlists: [{ id: 'default-wishlist', name: 'Default', isDefault: true }],
-  defaultWishlist: { id: 'default-wishlist', name: 'Default', isDefault: true },
+  preferredWishlist: { id: 'default-wishlist', name: 'Default', isDefault: true },
   createWishlist: vi.fn(),
   addRailwayModelToWishlist: vi.fn()
 }));

@@ -40,11 +40,11 @@
   let { open, preselectedWishlistId = null, onClose, onSaved }: Props = $props();
 
   const wishlists = $derived(wishlistState.wishlists);
-  const defaultWishlist = $derived(wishlistState.defaultWishlist);
+  const preferredWishlist = $derived(wishlistState.preferredWishlist);
 
   function makeInitial(): WishlistFormValues {
     return {
-      wishlistId: preselectedWishlistId ?? defaultWishlist?.id ?? '',
+      wishlistId: preselectedWishlistId ?? preferredWishlist?.id ?? '',
       newListName: '',
       manufacturerId: null,
       productCode: '',
@@ -75,6 +75,7 @@
   const hasChanges = $derived(isTainted($tainted));
 
   const mappedErrors = $derived({
+    wishlistId: $errors.wishlistId?.[0],
     manufacturerId: $errors.manufacturerId?.[0],
     productCode: $errors.productCode?.[0],
     description: $errors.description?.[0],
@@ -95,8 +96,10 @@
   });
 
   $effect(() => {
-    if (defaultWishlist && $form.wishlistId === '' && !$form.newListName) {
-      reset({ data: makeInitial() });
+    // The lists may arrive after the form is open; what was typed meanwhile stays
+    const wishlistId = preferredWishlist?.id;
+    if (wishlistId && $form.wishlistId === '' && !$form.newListName) {
+      form.update((values) => ({ ...values, wishlistId }), { taint: false });
     }
   });
 
@@ -143,11 +146,6 @@
         // The list exists now: saving again after a failure below must not create another
         $form.wishlistId = created.data.id;
         $form.newListName = '';
-      }
-
-      if (!$form.wishlistId) {
-        asyncError = m.wishlist_modal_select_list_error();
-        return;
       }
 
       const productCode = $form.productCode.trim();
@@ -227,6 +225,7 @@
         bind:wishlistId={$form.wishlistId}
         bind:newListName={$form.newListName}
         {wishlists}
+        errors={mappedErrors}
         disabled={isSubmitting}
         disableWishlistSelection={lockWishlist}
       />

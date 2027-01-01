@@ -287,6 +287,8 @@
   "wishlist_picker_search_placeholder": "Wunschlisten suchen oder Namen für neue eingeben...",
   "wishlist_picker_new_badge": "[neu]",
   "wishlist_picker_create_label": "Erstellen",
+  "wishlist_picker_label": "Wunschliste",
+  "wishlist_picker_default": "{name} (Standard)",
   "wishlist_picker_no_results": "Keine Wunschlisten gefunden",
   "wishlist_modal_title": "Artikel zur Wunschliste hinzufügen",
   "wishlist_modal_choose_or_create": "Wunschliste wählen oder erstellen",

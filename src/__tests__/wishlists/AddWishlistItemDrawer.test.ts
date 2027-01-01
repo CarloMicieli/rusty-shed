@@ -21,6 +21,7 @@ type FormState = {
 type MockStore<T> = {
   subscribe: (run: (value: T) => void) => () => void;
   set: (value: T) => void;
+  update: (change: (value: T) => T) => void;
   get: () => T;
 };
 
@@ -29,6 +30,9 @@ function createMockStore<T>(initialValue: T): MockStore<T> {
   const subscribers = new Set<(value: T) => void>();
 
   return {
+    update(change) {
+      this.set(change(value));
+    },
     subscribe(run) {
       run(value);
       subscribers.add(run);
@@ -60,7 +64,7 @@ const DEFAULT_FORM_STATE: FormState = {
 
 const mockWishlistService = vi.hoisted(() => ({
   wishlists: [{ id: 'default-wishlist', name: 'Default', isDefault: true }],
-  defaultWishlist: { id: 'default-wishlist', name: 'Default', isDefault: true },
+  preferredWishlist: { id: 'default-wishlist', name: 'Default', isDefault: true },
   createWishlist: vi.fn(),
   addRailwayModelToWishlist: vi.fn()
 }));
