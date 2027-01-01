@@ -288,7 +288,7 @@
   }
 </script>
 
-<DrawerShell {open} {onClose} size="xl" {hasChanges} labelledby="drawer-title" error={saveError}>
+<DrawerShell {open} {onClose} {hasChanges} labelledby="drawer-title" error={saveError}>
   {#snippet header({ requestClose })}
     <DrawerHeader
       id="drawer-title"

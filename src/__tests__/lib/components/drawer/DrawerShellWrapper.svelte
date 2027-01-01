@@ -5,7 +5,7 @@
     open: boolean;
     onClose: () => void;
     hasChanges?: boolean;
-    size?: 'md' | 'lg' | 'xl';
+    size?: 'md' | 'lg';
     error?: string | null;
     discardTitle?: string;
     discardDescription?: string;

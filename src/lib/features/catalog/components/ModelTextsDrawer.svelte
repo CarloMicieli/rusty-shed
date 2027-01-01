@@ -80,7 +80,6 @@
 <DrawerShell
   open
   onClose={() => !isSaving && onClose()}
-  size="lg"
   hasChanges={form.isDirty}
   labelledby="{fieldId}-title"
   {error}

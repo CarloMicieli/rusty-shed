@@ -171,7 +171,6 @@
 <DrawerShell
   {open}
   onClose={() => !isSaving && (open = false)}
-  size="xl"
   hasChanges={isTainted($tainted) || cover !== null}
   labelledby="publication-form-title"
   {error}

@@ -83,7 +83,7 @@
 <DrawerShell
   {open}
   onClose={() => !isSaving && (open = false)}
-  size="xl"
+  size="md"
   hasChanges={isTainted($tainted)}
   labelledby="spare-product-title"
   error={saveError}

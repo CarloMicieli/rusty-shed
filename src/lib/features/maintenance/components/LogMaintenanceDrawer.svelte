@@ -186,14 +186,7 @@
   }
 </script>
 
-<DrawerShell
-  {open}
-  {onClose}
-  size="xl"
-  {hasChanges}
-  labelledby="log-maintenance-drawer-title"
-  {error}
->
+<DrawerShell {open} {onClose} {hasChanges} labelledby="log-maintenance-drawer-title" {error}>
   {#snippet header({ requestClose })}
     <DrawerHeader
       id="log-maintenance-drawer-title"
@@ -312,7 +305,6 @@
             </label>
             <DatePickerInput
               id="date-performed"
-              class="h-10"
               bind:value={$form.datePerformed}
               maxValue={today(getLocalTimeZone())}
               aria-invalid={$errors.datePerformed ? 'true' : undefined}
@@ -335,7 +327,6 @@
             <div class="flex items-center gap-2">
               <DatePickerInput
                 id="next-maintenance-date"
-                class="h-10"
                 bind:value={$form.nextMaintenanceDate}
                 minValue={parseDate($form.datePerformed)}
                 aria-invalid={$errors.nextMaintenanceDate ? 'true' : undefined}

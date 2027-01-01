@@ -95,11 +95,11 @@ describe('DecoderDrawer', () => {
     await addDecoder();
 
     const purchase = within(await screen.findByRole('dialog', { name: 'Record purchase' }));
-    const price = purchase.getByLabelText(/^Unit price/i);
+    const price = await purchase.findByLabelText(/^Unit price/i);
     await waitFor(() => expect(purchase.getByLabelText('Decoder *')).toHaveTextContent('MS450'));
     await fireEvent.input(price, { target: { value: '95' } });
     await fireEvent.blur(price);
-    await fireEvent.click(purchase.getByRole('button', { name: 'Save' }));
+    await fireEvent.click(purchase.getByRole('button', { name: 'Add purchase' }));
 
     await waitFor(() => expect(chosen()).toHaveTextContent('ZIMO MS450'));
     expect(commands.addDecoderPurchase).toHaveBeenCalledWith(

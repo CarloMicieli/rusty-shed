@@ -239,7 +239,6 @@
 <DrawerShell
   open
   onClose={() => !isSaving && onClose()}
-  size="xl"
   hasChanges={form.isDirty}
   labelledby="purchase-drawer-title"
   {error}

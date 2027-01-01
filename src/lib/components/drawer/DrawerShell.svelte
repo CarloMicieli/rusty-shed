@@ -16,7 +16,8 @@
   interface Props {
     open: boolean;
     onClose: () => void;
-    size?: 'md' | 'lg' | 'xl';
+    /** `md` for short forms; `lg` is as wide as a drawer can be */
+    size?: 'md' | 'lg';
     hasChanges?: boolean;
     labelledby?: string;
     header: Snippet<[{ requestClose: () => void }]>;
@@ -64,9 +65,7 @@
   /** Only changes when the drawer opens or closes, not each time the parent works out `open` */
   const isOpen = $derived(open);
 
-  const sizeClass = $derived(
-    size === 'md' ? 'max-w-lg' : size === 'xl' ? 'max-w-3xl' : 'max-w-2xl'
-  );
+  const sizeClass = $derived(size === 'md' ? 'max-w-lg' : 'max-w-160');
 
   $effect(() => {
     if (!isOpen) return;

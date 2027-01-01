@@ -108,7 +108,6 @@
 <DrawerShell
   {open}
   onClose={() => !isSaving && (open = false)}
-  size="xl"
   hasChanges={isTainted($tainted)}
   labelledby="scenery-product-title"
   error={saveError}

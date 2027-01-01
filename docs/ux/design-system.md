@@ -1018,6 +1018,7 @@ Do not use a full-size side drawer for simple interactions that can be handled m
 - Drawers open from the right side of the application.
 - Standard width: 480px–560px.
 - Complex forms may use a width of up to 640px.
+- `DrawerShell` has these two widths: `md` (512px) for short forms, and `lg` (640px), the default.
 - Drawers must not exceed the available viewport width.
 - The underlying page remains visible but visually de-emphasised.
 - Use a subtle overlay to communicate a modal interaction.

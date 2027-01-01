@@ -6,22 +6,13 @@
   import { defaults, superForm } from 'sveltekit-superforms';
   import { zod4 as zod } from 'sveltekit-superforms/adapters';
   import type { SparePurchaseView } from '#lib/bindings.ts';
-  import { DatePickerInput } from '#lib/components/index.ts';
   import {
     DrawerFooter,
     DrawerForm,
     DrawerHeader,
-    DrawerShell,
-    FormInput,
-    FormCurrency,
-    FormPrice,
-    FormSelect
+    DrawerShell
   } from '#lib/components/drawer/index.ts';
-  import {
-    QuickAddDrawer,
-    SellerSelect,
-    type QuickAddEntity
-  } from '#lib/features/quick-add/index.ts';
+  import { PurchaseFields } from '#lib/features/accessories/index.ts';
   import { regionalManager } from '#lib/state/regional.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
   import {
@@ -56,7 +47,6 @@
   let isSaving = $state(false);
   let saveError = $state<string | null>(null);
   let productOpen = $state(false);
-  let sellerOpen = $state(false);
 
   const { form, errors, tainted, isTainted, reset, validateForm } = superForm(
     defaults(initialValues(), validators),
@@ -113,12 +103,6 @@
     }
   }
 
-  function handleSellerSaved({ id, name }: QuickAddEntity) {
-    options.addSeller({ id, name });
-    $form.sellerId = id;
-    sellerOpen = false;
-  }
-
   async function handleSubmit() {
     if (isSaving || options.isLoading || options.hasFailed) return;
     isSaving = true;
@@ -149,7 +133,7 @@
 <DrawerShell
   {open}
   onClose={() => !isSaving && (open = false)}
-  size="xl"
+  size="md"
   hasChanges={isTainted($tainted)}
   labelledby="spare-purchase-title"
   error={saveError}
@@ -172,80 +156,32 @@
     onRetry={() => void options.load()}
   >
     <!-- A purchase cannot move to another product, as its pieces may be in use -->
-    <FormSelect
-      id="spare-purchase-product"
-      label={m.scenery_product()}
-      options={options.products.map((product) => ({
+    <PurchaseFields
+      id="spare-purchase"
+      products={options.products.map((product) => ({
         value: product.id,
         label: spareProductTitle(product)
       }))}
-      bind:value={$form.spareProductId}
-      placeholder={m.scenery_product_placeholder()}
-      error={$errors.spareProductId?.[0]}
-      disabled={isSaving || purchase !== null}
-      onQuickAdd={purchase ? undefined : () => (productOpen = true)}
-      quickAddLabel={m.scenery_product_create()}
-      isSearchable
-      required
-    />
-    <div>
-      <div class="grid grid-cols-2 gap-4">
-        <FormInput
-          id="spare-purchase-quantity"
-          type="number"
-          min="1"
-          label={m.spare_parts_packages()}
-          bind:value={$form.quantity}
-          error={$errors.quantity?.[0]}
-          disabled={isSaving}
-          required
-        />
-        <FormPrice
-          id="spare-purchase-price"
-          label={m.spare_parts_package_price()}
-          bind:value={$form.unitPrice}
-          symbol={regionalManager.getCurrencySymbol($form.currency)}
-          placeholder={m.placeholder_amount()}
-          error={$errors.unitPrice?.[0]}
-          disabled={isSaving}
-          required
-        />
-      </div>
-      <!-- Always takes its space: it appears when the price loses the focus, and would otherwise
-             move the field being clicked -->
-      <p class="mt-2 min-h-5 text-sm text-muted-foreground tabular-nums" aria-live="polite">
-        {summary}
-      </p>
-    </div>
-    <FormCurrency id="spare-purchase-currency" bind:value={$form.currency} disabled={isSaving} />
-    <SellerSelect
-      id="spare-purchase-seller"
       sellers={options.sellers}
-      bind:value={$form.sellerId}
+      bind:productId={$form.spareProductId}
+      bind:quantity={$form.quantity}
+      bind:unitPrice={$form.unitPrice}
+      bind:currency={$form.currency}
+      bind:sellerId={$form.sellerId}
+      bind:purchaseDate={$form.purchaseDate}
+      onAddProduct={purchase ? undefined : () => (productOpen = true)}
+      addProductLabel={m.scenery_product_create()}
+      quantityLabel={m.spare_parts_packages()}
+      priceLabel={m.spare_parts_package_price()}
+      {summary}
+      errors={{
+        productId: $errors.spareProductId?.[0],
+        quantity: $errors.quantity?.[0],
+        unitPrice: $errors.unitPrice?.[0],
+        purchaseDate: $errors.purchaseDate?.[0]
+      }}
       disabled={isSaving}
-      onQuickAdd={() => (sellerOpen = true)}
     />
-    <div class="space-y-1">
-      <label
-        for="spare-purchase-date"
-        class="text-[10px] font-bold text-muted-foreground uppercase"
-      >
-        {m.track_purchase_field_transaction_date()} *
-      </label>
-      <DatePickerInput
-        id="spare-purchase-date"
-        bind:value={$form.purchaseDate}
-        maxValue={today(getLocalTimeZone())}
-        disabled={isSaving}
-        aria-invalid={$errors.purchaseDate ? 'true' : undefined}
-        aria-describedby={$errors.purchaseDate ? 'spare-purchase-date-error' : undefined}
-      />
-      {#if $errors.purchaseDate}
-        <p id="spare-purchase-date-error" class="text-xs text-destructive">
-          {$errors.purchaseDate[0]}
-        </p>
-      {/if}
-    </div>
   </DrawerForm>
 
   {#snippet footer({ requestClose })}
@@ -260,12 +196,3 @@
 </DrawerShell>
 
 <SpareProductDrawer bind:open={productOpen} onSaved={(id) => void handleProductSaved(id)} />
-
-{#if sellerOpen}
-  <QuickAddDrawer
-    target="seller"
-    existingNames={options.sellers.map(({ name }) => name)}
-    onSuccess={handleSellerSaved}
-    onClose={() => (sellerOpen = false)}
-  />
-{/if}

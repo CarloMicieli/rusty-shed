@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Plus from '@lucide/svelte/icons/plus';
   import TrainTrack from '@lucide/svelte/icons/train-track';
   import { Button } from '#lib/components/index.ts';
   import type { TrackInventoryItemView, TrackProductView } from '#lib/bindings.ts';
@@ -21,6 +22,7 @@
     onClose: () => void;
     onEditProduct: () => void;
     onEditQuantities: () => void;
+    onAddPurchase: () => void;
     onEditPurchase: (id: string) => void;
     onDeletePurchase: (id: string) => void;
   }
@@ -32,6 +34,7 @@
     onClose,
     onEditProduct,
     onEditQuantities,
+    onAddPurchase,
     onEditPurchase,
     onDeletePurchase
   }: Props = $props();
@@ -77,6 +80,10 @@
         {/each}
       </dl>
       <PurchaseHistory {purchases} onEdit={onEditPurchase} onDelete={onDeletePurchase} />
+      <Button variant="outline" class="h-11 md:h-9" onclick={onAddPurchase}>
+        <Plus size={16} aria-hidden="true" />
+        {m.track_inventory_detail_add_purchase()}
+      </Button>
     </div>
   {/if}
 

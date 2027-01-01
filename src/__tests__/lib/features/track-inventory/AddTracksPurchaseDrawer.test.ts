@@ -47,6 +47,12 @@ import { normalizeError } from '#lib/shared/services/index.ts';
 import { settingsState } from '#lib/state/settings.svelte.ts';
 import { makeTrackPurchase } from './fixtures';
 
+async function enterPrice(value: string) {
+  const price = await screen.findByLabelText('Unit Price *');
+  await fireEvent.input(price, { target: { value } });
+  await fireEvent.blur(price);
+}
+
 describe('AddTracksPurchaseDrawer', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -79,18 +85,29 @@ describe('AddTracksPurchaseDrawer', () => {
     await waitFor(() => expect(onClose).toHaveBeenCalled());
   });
 
+  it('shows the price of one piece of the edited purchase, and the total that was paid', async () => {
+    render(AddTracksPurchaseDrawer, {
+      open: true,
+      inventoryId: 'main',
+      purchase: makeTrackPurchase('42410', '2026-01-31', 1001)
+    });
+    const price = await screen.findByLabelText('Unit Price *');
+    expect(price).toHaveValue('2.50');
+    // Four pieces of 2.50 would be 10.00
+    expect(screen.getByText(/^Total:/)).toHaveTextContent('10.01');
+
+    await fireEvent.input(price, { target: { value: '3' } });
+    await fireEvent.blur(price);
+    await captured.onUpdate?.({ form: { valid: true }, cancel: () => {} });
+    expect(service.updatePurchase).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ quantity: 4, price: { amount: 1200, currency: 'EUR' } })
+    );
+  });
+
   it('sends the price of one piece with the quantity of a new purchase', async () => {
     render(AddTracksPurchaseDrawer, { open: true, inventoryId: 'main' });
-    const field = (id: string) =>
-      waitFor(() => {
-        const input = document.getElementById(id);
-        if (!input) throw new Error(`No field ${id}`);
-        return input;
-      });
-    await fireEvent.input(await field('purchase-quantity'), { target: { value: '3' } });
-    const price = await field('purchase-price');
-    await fireEvent.input(price, { target: { value: '12.50' } });
-    await fireEvent.blur(price);
+    await fireEvent.input(await screen.findByLabelText('Quantity *'), { target: { value: '3' } });
+    await enterPrice('12.50');
 
     await captured.onUpdate?.({ form: { valid: true }, cancel: () => {} });
 
@@ -102,6 +119,7 @@ describe('AddTracksPurchaseDrawer', () => {
   it('closes once the purchase is saved', async () => {
     const onClose = vi.fn();
     render(AddTracksPurchaseDrawer, { open: true, inventoryId: 'main', onClose });
+    await enterPrice('12.50');
 
     await captured.onUpdate?.({ form: { valid: true }, cancel: () => {} });
 
@@ -117,6 +135,7 @@ describe('AddTracksPurchaseDrawer', () => {
       })
     });
     render(AddTracksPurchaseDrawer, { open: true, inventoryId: 'main' });
+    await enterPrice('12.50');
 
     await captured.onUpdate?.({ form: { valid: true }, cancel: () => {} });
 
@@ -143,6 +162,7 @@ describe('AddTracksPurchaseDrawer', () => {
     });
     const onClose = vi.fn();
     render(AddTracksPurchaseDrawer, { open: true, inventoryId: 'main', onClose });
+    await enterPrice('12.50');
 
     const event = { form: { valid: true }, cancel: () => {} };
     await captured.onUpdate?.(event);
@@ -165,10 +185,10 @@ describe('AddTracksPurchaseDrawer', () => {
 
     await screen.findByText('Price is required');
     for (const [id, message] of [
-      ['track-product-select', 'Select a product'],
-      ['purchase-quantity', 'Quantity is wrong'],
-      ['purchase-price', 'Price is required'],
-      ['purchase-date', 'Date is wrong']
+      ['track-purchase-product', 'Select a product'],
+      ['track-purchase-quantity', 'Quantity is wrong'],
+      ['track-purchase-price', 'Price is required'],
+      ['track-purchase-date', 'Date is wrong']
     ]) {
       const field = document.getElementById(id);
       expect(field).toBeInvalid();

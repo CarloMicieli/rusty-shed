@@ -70,8 +70,8 @@ describe('Accessories', () => {
       '//button[normalize-space()="Add purchase"]',
       'Add track purchase'
     );
-    await pick('track-product-select', 'E2E straight');
-    await fill({ '#purchase-quantity': '4', '#purchase-price': '3.00' });
+    await pick('track-purchase-product', 'E2E straight');
+    await fill({ '#track-purchase-quantity': '4', '#track-purchase-price': '3.00' });
     await press(buttonIn(drawer, 'Add purchase'));
     await drawer.waitForExist({ reverse: true });
 
@@ -79,6 +79,29 @@ describe('Accessories', () => {
     // Those of the purchase come on top of the first one
     await expect($(quantity)).toHaveText('5');
     await changeQuantity(quantity, 'Edit quantities', 6);
+  });
+
+  it('edits the price of one piece, with a seller added from the form', async () => {
+    const drawer = await openDialog(
+      '//main//button[starts-with(@aria-label, "Edit purchase: E2E straight")]',
+      'Edit track purchase'
+    );
+    await expect($('#track-purchase-price')).toHaveValue('3.00');
+    const seller = await openDialog(
+      '//*[@role="dialog"]//button[@aria-label="Add seller"]',
+      'Add seller'
+    );
+    await $('#quick-add-name').setValue('E2E Tracks');
+    await press(buttonIn(seller, 'Save'));
+    await seller.waitForExist({ reverse: true });
+    await expect($('#track-purchase-seller')).toHaveElementProperty(
+      'textContent',
+      expect.stringContaining('E2E Tracks')
+    );
+    await fill({ '#track-purchase-price': '2.50' });
+    await press(buttonIn(drawer, 'Save'));
+    await drawer.waitForExist({ reverse: true });
+    await expect($('main')).toHaveText(expect.stringContaining('10.00'));
   });
 
   // The web view of some systems cannot show an AVIF by itself

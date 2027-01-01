@@ -57,6 +57,7 @@
   let createOpen = $state(false);
   let renameOpen = $state(false);
   let purchaseOpen = $state(false);
+  let purchasedProductId = $state('');
   let editedPurchase = $state.raw<TrackPurchaseView | null>(null);
   let toEdit = $state.raw<TrackInventoryItemView | null>(null);
   let editedProduct = $state.raw<{
@@ -76,9 +77,10 @@
     };
   }
 
-  /** Opens the drawer on a purchase, or empty to add one */
-  function openPurchase(purchase: TrackPurchaseView | null = null) {
+  /** Opens the drawer on a purchase, or to add one that may already have its product */
+  function openPurchase(purchase: TrackPurchaseView | null = null, productId = '') {
     editedPurchase = purchase;
+    purchasedProductId = productId;
     purchaseOpen = true;
   }
 
@@ -296,6 +298,7 @@
   onClose={() => (tracks.shownTrackId = null)}
   onEditProduct={() => void openProduct()}
   onEditQuantities={() => (toEdit = tracks.shownItem ?? null)}
+  onAddPurchase={() => openPurchase(null, tracks.shownTrackId ?? '')}
   onEditPurchase={(id) => openPurchase(tracks.findPurchase(id))}
   onDeletePurchase={(id) => confirmDeletePurchase(tracks.findPurchase(id))}
 />
@@ -303,6 +306,7 @@
   bind:open={purchaseOpen}
   inventoryId={activeId}
   purchase={editedPurchase}
+  productId={purchasedProductId}
 />
 
 {#if editedProduct}

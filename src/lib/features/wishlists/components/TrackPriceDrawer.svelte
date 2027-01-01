@@ -109,6 +109,7 @@
 <DrawerShell
   {open}
   onClose={() => !isSaving && (open = false)}
+  size="md"
   hasChanges={isTainted($tainted)}
   labelledby="track-price-title"
   {error}

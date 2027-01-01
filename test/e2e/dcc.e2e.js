@@ -112,7 +112,7 @@ describe('DCC', () => {
     const purchase = dialog('Record purchase');
     await purchase.waitForExist();
     await fill({ '#decoder-purchase-price': '95.00' });
-    await press(buttonIn(purchase, 'Save'));
+    await press(buttonIn(purchase, 'Add purchase'));
     await purchase.waitForExist({ reverse: true });
 
     await expect($('#decoder-address')).toHaveValue('4712');
