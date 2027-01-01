@@ -6,19 +6,27 @@
   import { Button } from '#lib/components/index.ts';
   import ActionMenu from '#lib/components/ActionMenu.svelte';
   import ModelThumbnail from '#lib/components/ModelThumbnail.svelte';
+  import SortHeader from '#lib/components/SortHeader.svelte';
   import * as m from '#lib/paraglide/messages.js';
   import { groupTitle } from '../utils/digital-vehicles';
-  import type { DigitalGroup, DigitalVehicle } from '../utils/digital-vehicles';
+  import type {
+    DigitalGroup,
+    DigitalSort,
+    DigitalSortKey,
+    DigitalVehicle
+  } from '../utils/digital-vehicles';
 
   interface Props {
     groups: DigitalGroup[];
+    sort: DigitalSort;
+    onSort: (key: DigitalSortKey) => void;
     /** Vehicles whose address is also used by another one */
     duplicates: ReadonlySet<string>;
     onSetUp: (vehicle: DigitalVehicle) => void;
     onRemove: (vehicle: DigitalVehicle) => void;
   }
 
-  const { groups, duplicates, onSetUp, onRemove }: Props = $props();
+  const { groups, sort, onSort, duplicates, onSetUp, onRemove }: Props = $props();
 
   const headClass =
     'border-b border-border px-3 py-2 text-left text-xs font-medium text-muted-foreground';
@@ -27,20 +35,22 @@
     resolve(`collection/${vehicle.collectionItemId.split(':').pop() ?? ''}`);
 </script>
 
+{#snippet header(key: DigitalSortKey, label: string, className = '')}
+  <SortHeader {key} {label} {sort} {onSort} class={className} />
+{/snippet}
+
 <!-- Columns follow the space the table gets, not the window, as the sidebar varies -->
 <div class="@container w-full">
   <table class="w-full border-separate border-spacing-0 text-sm">
     <thead>
       <tr>
-        <th scope="col" class="{headClass} w-20">{m.depot_dcc_address()}</th>
+        {@render header('address', m.depot_dcc_address(), 'w-20')}
         <th scope="col" class="{headClass} hidden w-22 @lg:table-cell">
           {m.collection_table_photo()}
         </th>
-        <th scope="col" class={headClass}>{m.depot_vehicle()}</th>
-        <th scope="col" class="{headClass} hidden @3xl:table-cell">{m.depot_company()}</th>
-        <th scope="col" class="{headClass} hidden @2xl:table-cell">
-          {m.dcc_management_decoder_label()}
-        </th>
+        {@render header('title', m.depot_vehicle())}
+        {@render header('company', m.depot_company(), 'hidden @3xl:table-cell')}
+        {@render header('equipment', m.dcc_management_decoder_label(), 'hidden @2xl:table-cell')}
         <th scope="col" class="{headClass} w-16">
           <span class="sr-only">{m.maintenance_more_actions()}</span>
         </th>

@@ -3055,6 +3055,8 @@ export type DigitalRollingStockView_Deserialize = {
 	railway_company_name?: string | null,
 	/**  The scale of the rolling stock model, if available */
 	scale?: Scale | null,
+	/**  The epoch of the railway model, if available */
+	epoch?: Epoch | null,
 	/**  The power method of the rolling stock, if available */
 	power_method?: PowerMethod | null,
 	/**  The road number of the rolling stock, if available */
@@ -3092,6 +3094,8 @@ export type DigitalRollingStockView_Serialize = {
 	railway_company_name: string | null,
 	/**  The scale of the rolling stock model, if available */
 	scale: Scale | null,
+	/**  The epoch of the railway model, if available */
+	epoch: Epoch | null,
 	/**  The power method of the rolling stock, if available */
 	power_method: PowerMethod | null,
 	/**  The road number of the rolling stock, if available */
@@ -3991,6 +3995,10 @@ export type InstallableRollingStockView_Deserialize = {
 	road_number?: string | null,
 	/**  The series code of the rolling stock, if available */
 	series_code?: string | null,
+	/**  The scale of the railway model, if available */
+	scale?: Scale | null,
+	/**  The epoch of the railway model, if available */
+	epoch?: Epoch | null,
 	/**  True if this rolling stock already has a decoder and an address */
 	has_decoder: boolean,
 	/**  The DCC interface of the rolling stock, if available (e.g. NEM_652) */
@@ -4022,6 +4030,10 @@ export type InstallableRollingStockView_Serialize = {
 	road_number: string | null,
 	/**  The series code of the rolling stock, if available */
 	series_code: string | null,
+	/**  The scale of the railway model, if available */
+	scale: Scale | null,
+	/**  The epoch of the railway model, if available */
+	epoch: Epoch | null,
 	/**  True if this rolling stock already has a decoder and an address */
 	has_decoder: boolean,
 	/**  The DCC interface of the rolling stock, if available (e.g. NEM_652) */

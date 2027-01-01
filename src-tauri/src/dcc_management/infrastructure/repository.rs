@@ -193,6 +193,7 @@ impl DccManagementUowExt for SqliteUnitOfWork {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::catalog::domain::scale::Scale;
     use crate::collecting::domain::OwnedRollingStockId;
     use crate::core::infrastructure::unit_of_work::SqliteUnitOfWork;
     use crate::dcc_management::domain::DecoderId;
@@ -493,6 +494,33 @@ mod tests {
             })
             .expect("expected second seeded rolling stock");
         assert!(!second.has_decoder);
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_dcc_management.sql")
+    )]
+    async fn it_should_read_the_scale_and_the_epoch_of_the_models(pool: SqlitePool) {
+        sqlx::query("UPDATE railway_models SET scale = 'N', epoch = 'V'")
+            .execute(&pool)
+            .await
+            .expect("change the models");
+        let mut conn = pool.acquire().await.expect("should acquire connection");
+        let mut repo = SqliteDigitalRollingStockRepository::new(&mut conn);
+
+        let digital = repo
+            .find_all_digital_rolling_stocks(Language::English)
+            .await
+            .expect("query should succeed");
+        let installable = repo
+            .find_installable_rolling_stocks(Language::English)
+            .await
+            .expect("query should succeed");
+
+        assert_eq!(digital[0].scale, Some(Scale::N));
+        assert_eq!(digital[0].epoch, Some("V".into()));
+        assert_eq!(installable[0].scale, Some(Scale::N));
+        assert_eq!(installable[0].epoch, Some("V".into()));
     }
 
     #[sqlx::test(

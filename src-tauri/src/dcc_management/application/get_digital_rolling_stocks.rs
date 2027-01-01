@@ -67,6 +67,7 @@ mod tests {
             category: RollingStockCategory::Locomotive,
             railway_company_name: Some("Test Railway".to_string()),
             scale: Some(Scale::H0),
+            epoch: None,
             power_method: Some(PowerMethod::AC),
             road_number: Some("E.428.001".to_string()),
             series_code: Some("E.428".to_string()),

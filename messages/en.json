@@ -200,7 +200,6 @@
   "dcc_management_table_address": "DCC Address",
   "dcc_management_duplicate_address": "Duplicate address",
   "dcc_management_address_range_hint": "Must be 1–9999",
-  "dcc_management_clear_filter": "Clear filter",
   "dcc_management_validation_rolling_stock": "Please select a rolling stock",
   "dcc_management_validation_decoder": "Please select a decoder",
   "dcc_management_subtitle": "DCC addresses and decoders of your vehicles.",

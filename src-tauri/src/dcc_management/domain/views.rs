@@ -1,4 +1,6 @@
-use crate::catalog::domain::railway_model::{Control, DccInterface, PowerMethod, RailwayModelId};
+use crate::catalog::domain::railway_model::{
+    Control, DccInterface, Epoch, PowerMethod, RailwayModelId,
+};
 use crate::catalog::domain::scale::Scale;
 use crate::collecting::domain::{CollectionItemId, OwnedRollingStockId};
 use crate::core::domain::monetary_amount::MonetaryAmount;
@@ -31,6 +33,8 @@ pub struct DigitalRollingStockView {
     pub railway_company_name: Option<String>,
     /// The scale of the rolling stock model, if available
     pub scale: Option<Scale>,
+    /// The epoch of the railway model, if available
+    pub epoch: Option<Epoch>,
     /// The power method of the rolling stock, if available
     pub power_method: Option<PowerMethod>,
     /// The road number of the rolling stock, if available
@@ -132,6 +136,10 @@ pub struct InstallableRollingStockView {
     pub road_number: Option<String>,
     /// The series code of the rolling stock, if available
     pub series_code: Option<String>,
+    /// The scale of the railway model, if available
+    pub scale: Option<Scale>,
+    /// The epoch of the railway model, if available
+    pub epoch: Option<Epoch>,
     /// True if this rolling stock already has a decoder and an address
     pub has_decoder: bool,
     /// The DCC interface of the rolling stock, if available (e.g. NEM_652)

@@ -4,8 +4,9 @@
   import Microchip from '@lucide/svelte/icons/microchip';
   import ShoppingCart from '@lucide/svelte/icons/shopping-cart';
   import type { DecoderPurchaseView } from '#lib/bindings.ts';
-  import { Button, HeaderAction, Input, PageHeader, Skeleton } from '#lib/components/index.ts';
+  import { Button, HeaderAction, PageHeader, Skeleton } from '#lib/components/index.ts';
   import EmptyState from '#lib/components/EmptyState.svelte';
+  import FilterBar from '#lib/components/filters/FilterBar.svelte';
   import * as AlertDialog from '#lib/components/ui/alert-dialog/index.ts';
   import { Tabs, TabsContent, TabsList, TabsTrigger } from '#lib/components/ui/tabs/index.ts';
   import PurchaseHistory from '#lib/features/accessories/components/PurchaseHistory.svelte';
@@ -189,35 +190,36 @@
               onCta={() => (drawer = { vehicle: null })}
             />
           {:else}
-            <div class="flex flex-col gap-x-6 gap-y-4 md:flex-row md:items-center">
-              <Input
-                type="search"
-                class="h-11 w-full md:h-9 md:max-w-xl"
-                aria-label={m.dcc_management_filter_placeholder()}
-                placeholder={m.dcc_management_filter_placeholder()}
-                bind:value={roster.query}
-              />
-              {#if roster.summary}
-                <div class="space-y-1.5 md:ml-auto md:w-64">
-                  <p class="text-sm text-muted-foreground">
-                    {m.dcc_management_summary({
-                      digital: roster.summary.digital_count,
-                      total: roster.summary.total_non_dummy
-                    })}
-                  </p>
-                  <div class="h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden="true">
-                    <div
-                      class="h-full rounded-full bg-primary"
-                      style:width="{roster.summary.percentage}%"
-                    ></div>
-                  </div>
+            <FilterBar
+              bind:query={roster.query}
+              searchLabel={m.dcc_management_filter_placeholder()}
+              groups={roster.filters.groups}
+              hasActiveFilters={roster.hasActiveFilters}
+              resultCount={roster.resultCount}
+              onClear={() => roster.clearFilters()}
+            />
+            {#if roster.summary}
+              <div class="space-y-1.5 md:ml-auto md:w-64">
+                <p class="text-sm text-muted-foreground">
+                  {m.dcc_management_summary({
+                    digital: roster.summary.digital_count,
+                    total: roster.summary.total_non_dummy
+                  })}
+                </p>
+                <div class="h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+                  <div
+                    class="h-full rounded-full bg-primary"
+                    style:width="{roster.summary.percentage}%"
+                  ></div>
                 </div>
-              {/if}
-            </div>
+              </div>
+            {/if}
 
             {#if roster.groups.length > 0}
               <DigitalRosterTable
                 groups={roster.groups}
+                sort={roster.sort}
+                onSort={(key) => roster.toggleSort(key)}
                 {duplicates}
                 onSetUp={(vehicle) => (drawer = { vehicle })}
                 onRemove={(vehicle) => (toRemove = vehicle)}
@@ -227,8 +229,8 @@
                 class="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border bg-card p-8 text-center"
               >
                 <p class="text-lg font-semibold">{m.depot_no_results()}</p>
-                <Button variant="outline" onclick={() => (roster.query = '')}>
-                  {m.dcc_management_clear_filter()}
+                <Button variant="outline" onclick={() => roster.clearFilters()}>
+                  {m.collection_clear_filters()}
                 </Button>
               </div>
             {/if}

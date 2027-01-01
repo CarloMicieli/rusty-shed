@@ -210,6 +210,7 @@ pub async fn find_all_digital_rolling_stocks_view(
             t.description,
             rsd.railway_company_name,
             rm.scale,
+            rm.epoch,
             rm.power_method,
             ci.id AS collection_item_id,
             ci.railway_model_id
@@ -329,6 +330,8 @@ pub async fn find_installable_rolling_stocks(
             rs.road_number,
             rsd.series_code,
             rsd.railway_company_name,
+            rm.scale,
+            rm.epoch,
             CASE
                 WHEN {HAS_ADDRESS} THEN 1
                 ELSE 0
@@ -344,6 +347,7 @@ pub async fn find_installable_rolling_stocks(
                ON rsd.rolling_stock_id = ors.rolling_stock_id AND rsd.language_code = 'en'
         LEFT JOIN decoders d ON ors.installed_decoder_id = d.id
         JOIN collection_items ci ON ors.collection_item_id = ci.id
+        LEFT JOIN railway_models rm ON rm.id = ci.railway_model_id
         LEFT JOIN railway_model_translations t
                ON t.railway_model_id = ci.railway_model_id AND t.language_code = (
                     SELECT language_code FROM railway_model_translations

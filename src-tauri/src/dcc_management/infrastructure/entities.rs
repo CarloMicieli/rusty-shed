@@ -1,5 +1,5 @@
 use crate::catalog::domain::manufacturer::ManufacturerId;
-use crate::catalog::domain::railway_model::{DccInterface, RailwayModelId};
+use crate::catalog::domain::railway_model::{DccInterface, Epoch, RailwayModelId};
 use crate::collecting::domain::{CollectionItemId, OwnedRollingStockId};
 use crate::dcc_management::domain::DigitalRollingStockId;
 use crate::dcc_management::domain::{DecoderId, DecoderType, DigitalProtocol};
@@ -53,6 +53,7 @@ pub struct EnrichedRow {
     pub description: Option<String>,
     pub railway_company_name: Option<String>,
     pub scale: Option<String>,
+    pub epoch: Option<Epoch>,
     pub power_method: Option<String>,
     pub collection_item_id: CollectionItemId,
     pub railway_model_id: RailwayModelId,
@@ -66,6 +67,8 @@ pub struct InstallableRow {
     pub road_number: Option<String>,
     pub series_code: Option<String>,
     pub railway_company_name: Option<String>,
+    pub scale: Option<String>,
+    pub epoch: Option<Epoch>,
     pub has_decoder: i32,
     pub dcc_interface: Option<DccInterface>,
     pub control: Option<String>,
