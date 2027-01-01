@@ -16,13 +16,29 @@ installs the platform, build tools, and NDK versions required by the generated
 Tauri Android project. It skips the setup action's obsolete default `tools`
 package.
 
+## Development versions
+
+Between releases `main` carries the next version with a `-dev` suffix: after `0.8.0` is
+released it is `0.9.0-dev`. A build from `main` therefore never shows the number of a
+published release. The suffix is a [SemVer](https://semver.org) pre-release, so
+`0.8.0 < 0.9.0-dev < 0.9.0`.
+
+- The release commit removes the suffix, and the first commit after the release adds it back
+  with the next version.
+- The next version is a guess, normally the next minor. The release can use another one, for
+  example `0.8.1` when only fixes are on `main`.
+- Never tag a `-dev` version. The release workflow fails if the version in the project files
+  is not the one of the tag.
+- On Android the suffix is part of the version name, not of the version code: `0.9.0-dev` and
+  `0.9.0` both have the code `9000`.
+
 ## Version bump command
 
 Use the following command to keep the app version aligned across:
 `package.json`, `src-tauri/Cargo.toml`, and `src-tauri/tauri.conf.json`.
 
 ```bash
-pnpm release:version 0.4.0
+pnpm release:version 0.9.0
 ```
 
 ## Release checklist
@@ -40,7 +56,7 @@ pnpm release:version 0.4.0
    - `MINOR`: backwards-compatible features
    - `PATCH`: backwards-compatible bug fixes
 
-3. Update the release version across all project files:
+3. Replace the development version with the release version in all project files:
 
    ```bash
    pnpm release:version X.Y.Z
@@ -79,6 +95,17 @@ pnpm release:version 0.4.0
    git pull --ff-only
    git tag -a vX.Y.Z -m "Release version X.Y.Z"
    git push origin vX.Y.Z
+   ```
+
+8. Once the release is published, start the next development version, normally the next
+   minor:
+
+   ```bash
+   pnpm release:version A.B.0-dev
+   cargo check --manifest-path src-tauri/Cargo.toml
+   git add package.json src-tauri/Cargo.toml src-tauri/Cargo.lock src-tauri/tauri.conf.json
+   git commit -m "chore: start A.B.0-dev"
+   git push origin main
    ```
 
 ## Verify the release
