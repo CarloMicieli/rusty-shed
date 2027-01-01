@@ -38,6 +38,7 @@ impl TryFrom<DepotRollingStockRow> for DepotRollingStockView {
             livery: row.livery,
             railway_company_name: row.railway_company_name,
             epoch: Some(row.epoch),
+            scale: row.scale,
             dcc_address: row.dcc_address,
         })
     }

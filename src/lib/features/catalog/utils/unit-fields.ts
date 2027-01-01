@@ -199,6 +199,7 @@ export function unitFields(unit: RollingStock, context: UnitFieldsContext): Unit
             kind: 'pick',
             value: form.liveryId ?? '',
             options: liveryOptions(liveries, form.railwayCompanyId),
+            noResults: m.liveries_no_results(),
             onSelect: (id) =>
               orReject(editor.savePrototypeChanges(unit.id, { liveryId: id || null }))
           }

@@ -18,6 +18,7 @@ const SELECT_ROLLING_STOCKS: &str = r#"
         m.name AS manufacturer_name,
         rm.product_code,
         rm.epoch,
+        rm.scale,
         rsd.category,
         rsd.series_code,
         rsd.series_label AS series,
@@ -88,6 +89,7 @@ impl DepotReader for SqliteDepotReader<'_> {
 mod tests {
     use super::*;
     use crate::catalog::domain::railway_model::Control;
+    use crate::catalog::domain::scale::Scale;
     use crate::prototypes::domain::classification::RollingStockCategory;
     use pretty_assertions::assert_eq;
     use sqlx::SqlitePool;
@@ -143,6 +145,7 @@ mod tests {
         assert_eq!(rs.livery.as_deref(), Some("Grigio nebbia / Blu orientale"));
         assert_eq!(rs.railway_company_name.as_deref(), Some("FS"));
         assert_eq!(rs.epoch, Some("IV".into()));
+        assert_eq!(rs.scale, Scale::H0);
         assert_eq!(rs.dcc_address, None);
     }
 

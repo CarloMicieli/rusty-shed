@@ -52,7 +52,19 @@
   let addMenuOpen = $state(false);
   let moreMenuOpen = $state(false);
 
-  const moreActive = $derived(isMoreButtonActive([...SECONDARY_ITEMS, ...appItems], pathname));
+  // While the menu is open it is what the user looks at, whatever the page behind it
+  const moreActive = $derived(
+    moreMenuOpen || isMoreButtonActive([...SECONDARY_ITEMS, ...appItems], pathname)
+  );
+
+  function closeMoreMenu() {
+    moreMenuOpen = false;
+  }
+
+  function openAddMenu() {
+    closeMoreMenu();
+    addMenuOpen = true;
+  }
 
   function addWishlistItem() {
     if (!wishlistService.wishlists.length) void wishlistService.fetchWishlists();
@@ -70,11 +82,13 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -->
 
 {#snippet navLink(item: NavigationItem)}
-  {const active = $derived(isActive(item, pathname))}
+  {const current = $derived(isActive(item, pathname))}
+  {const active = $derived(current && !moreMenuOpen)}
   <a
     href={resolve(item.href as '/dashboard')}
     class={[slotClass, colorClass(active)]}
-    aria-current={active ? 'page' : undefined}
+    onclick={closeMoreMenu}
+    aria-current={current ? 'page' : undefined}
   >
     {#if active}
       {@render activeMark()}
@@ -93,10 +107,14 @@
   <span class="absolute top-0 left-1/2 h-0.5 w-8 -translate-x-1/2 rounded-b-full bg-primary"></span>
 {/snippet}
 
-<!-- Below the z-40 backdrops, so that drawers and dialogs cover the bar and keep their buttons reachable -->
+<!-- Below the z-40 backdrops, so that drawers and dialogs cover the bar and keep their buttons reachable.
+     Above the More menu, until its closing animation ends: the menu leaves the bar in sight. -->
 <div
   id="bottom-navigation"
-  class="fixed right-0 bottom-0 left-0 z-30 border-t border-border-subtle bg-card pb-[env(safe-area-inset-bottom)] lg:hidden"
+  class={[
+    'fixed right-0 bottom-0 left-0 border-t border-border-subtle bg-card pb-[env(safe-area-inset-bottom)] lg:hidden',
+    moreMenuOpen ? 'pointer-events-auto z-60' : 'z-30 transition-[z-index] delay-200 duration-0'
+  ]}
 >
   <nav aria-label={m.app_nav_main()} class="flex h-16 items-center">
     {#each leadingItems as item (item.id)}
@@ -108,7 +126,7 @@
       class={[slotClass, 'text-foreground']}
       aria-haspopup="dialog"
       aria-expanded={addMenuOpen}
-      onclick={() => (addMenuOpen = true)}
+      onclick={openAddMenu}
     >
       <span
         class="flex h-7 w-12 items-center justify-center rounded-full bg-primary text-foreground"
@@ -149,10 +167,5 @@
     onLogMaintenance={() => drawers.logMaintenance()}
   />
 
-  <MoreMenu
-    open={moreMenuOpen}
-    onClose={() => (moreMenuOpen = false)}
-    groups={MORE_MENU_GROUPS}
-    {appItems}
-  />
+  <MoreMenu open={moreMenuOpen} onClose={closeMoreMenu} groups={MORE_MENU_GROUPS} {appItems} />
 </div>

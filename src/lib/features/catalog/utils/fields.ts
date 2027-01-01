@@ -17,6 +17,8 @@ export type FieldEdit =
       /** How to show an option once chosen, when shorter than in the list */
       display?: (id: string) => string;
       note?: string;
+      /** For a long list: puts a search field above it, and says this when nothing matches */
+      noResults?: string;
       onSelect: (id: string) => Promise<void>;
     }
   /** Changed in a drawer */

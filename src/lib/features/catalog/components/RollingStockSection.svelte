@@ -149,6 +149,7 @@
                 kind: 'pick',
                 value: sharedForm.liveryId ?? '',
                 options: liveryOptions(prototypeLibrary.liveries, sharedForm.railwayCompanyId),
+                noResults: m.liveries_no_results(),
                 note: m.spec_applies_to_all({ count: units.length }),
                 onSelect: (id) =>
                   orReject(editor.savePrototypeChanges(unitIds, { liveryId: id || null }))

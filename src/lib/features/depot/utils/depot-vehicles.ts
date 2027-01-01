@@ -1,4 +1,4 @@
-import type { DepotRollingStockView } from '#lib/bindings.ts';
+import type { DepotRollingStockView, Scale } from '#lib/bindings.ts';
 import { controlLabel } from '#lib/utils/enum-options.ts';
 import { vehicleName } from '#lib/utils/vehicle-name.ts';
 
@@ -22,6 +22,9 @@ export interface DepotVehicle {
   description: string | null;
   company: string | null;
   livery: string | null;
+  /** The class of the real vehicle */
+  prototype: string | null;
+  scale: Scale;
   epoch: string | null;
   manufacturer: string;
   productCode: string;
@@ -65,6 +68,8 @@ export function toDepotVehicle(view: DepotRollingStockView): DepotVehicle {
     description: name ? view.description : null,
     company: view.railwayCompanyName ?? null,
     livery: view.livery ?? null,
+    prototype: view.seriesCode ?? null,
+    scale: view.scale,
     epoch: view.epoch ?? null,
     manufacturer: view.manufacturerName,
     productCode: view.productCode,

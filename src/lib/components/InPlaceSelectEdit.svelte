@@ -19,9 +19,9 @@
    * />
    * ```
    */
-  import { autoUpdate, computePosition, flip, offset, shift } from '@floating-ui/dom';
   import * as m from '#lib/paraglide/messages.js';
   import type { CreateOption, SelectOption } from '#lib/types/select-option.ts';
+  import { followAnchor } from '#lib/utils/anchored-panel.ts';
   import { hasOptionNamed, searchOptions } from '#lib/utils/search-options.ts';
   import SelectOptionLabel from './SelectOptionLabel.svelte';
 
@@ -93,23 +93,7 @@
   // Below the field, or above it when there is no room, also while the page scrolls
   $effect(() => {
     if (!isOpen || !triggerEl || !panelEl) return;
-    const [trigger, panel] = [triggerEl, panelEl];
-    let isCurrent = true;
-    const stop = autoUpdate(trigger, panel, async () => {
-      // Hidden in a wide window, where it has no height
-      const navigation = document.getElementById('bottom-navigation');
-      const padding = { top: 8, left: 8, right: 8, bottom: 8 + (navigation?.offsetHeight ?? 0) };
-      const { x, y } = await computePosition(trigger, panel, {
-        strategy: 'fixed',
-        placement: 'bottom-start',
-        middleware: [offset(4), flip({ padding }), shift({ padding })]
-      });
-      if (isCurrent) position = { x, y };
-    });
-    return () => {
-      isCurrent = false;
-      stop();
-    };
+    return followAnchor(triggerEl, panelEl, (next) => (position = next));
   });
 
   // The option reached with the keyboard stays in sight

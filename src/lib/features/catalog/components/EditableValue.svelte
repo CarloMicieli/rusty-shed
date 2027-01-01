@@ -51,6 +51,7 @@
       options={edit.options}
       display={displayChoice}
       note={edit.note}
+      noResults={edit.noResults}
       placeholder={addLabel}
       label={field.label}
       {describedby}
