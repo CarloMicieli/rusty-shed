@@ -87,8 +87,25 @@ describe('YearlySpendingChart', () => {
     expect(screen.queryByTitle(/^2025, Models/)).not.toBeInTheDocument();
   });
 
-  it('shows nothing when nothing was spent', () => {
-    render(YearlySpendingChart, { spending: [point(2024), point(2025)], currency: 'EUR' });
-    expect(screen.queryByRole('region')).not.toBeInTheDocument();
+  it('stays as an empty chart when nothing was spent', () => {
+    const { container } = render(YearlySpendingChart, {
+      spending: [point(2024), point(2025)],
+      currency: 'EUR'
+    });
+    const chart = within(screen.getByRole('region', { name: 'Spending by year' }));
+    expect(chart.getAllByText(/^20\d\d$/, { selector: 'span' }).map((y) => y.textContent)).toEqual([
+      '2024',
+      '2025'
+    ]);
+    expect(chart.getAllByRole('listitem')).toHaveLength(5);
+    expect(chart.getByText('€0')).toBeInTheDocument();
+    expect(chart.getByText('€1')).toBeInTheDocument();
+
+    const bars = [...container.querySelectorAll<HTMLElement>('[data-year]')];
+    expect(bars.map((bar) => [bar.style.height, bar.style.minHeight])).toEqual([
+      ['0%', ''],
+      ['0%', '']
+    ]);
+    expect(container.querySelector('[data-year] > *')).toBeNull();
   });
 });

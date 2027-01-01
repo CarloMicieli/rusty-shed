@@ -39,10 +39,10 @@ Shown by the root layout in place of the app until the welcome is completed.
       _Summary:_ The section, title, description and actions of a page. In small windows only the title and the actions are shown, in the **PageBar** (src/lib/components/PageBar.svelte) of the layout, with the icons of the **HeaderAction**s.
     - **SpendingChart**  
       _Location:_ src/lib/features/dashboard/components/SpendingChart.svelte  
-      _Summary:_ The spending of each month of this year, linking to Finance.
+      _Summary:_ The spending of each month of this year, linking to Finance. Also shown when nothing was spent.
     - **YearlySpendingChart**  
       _Location:_ src/lib/features/dashboard/components/YearlySpendingChart.svelte  
-      _Summary:_ The spending of the previous five years, split into models, accessories and decoders.
+      _Summary:_ The spending of the previous five years, split into models, accessories, decoders, spare parts and publications. Also shown when nothing was spent.
     - **ChartGrid**  
       _Location:_ src/lib/components/charts/ChartGrid.svelte  
       _Summary:_ Grid lines with optional labels, shared by the two charts. `chartScale` gives it round values.
