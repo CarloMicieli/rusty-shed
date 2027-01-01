@@ -13,6 +13,9 @@ set -Eeuo pipefail
 # Requirements: pnpm, cargo, cargo-edit (provides `cargo upgrade`)
 #   Install cargo-edit with: cargo install cargo-edit --locked
 #
+# TypeScript is held back: typescript-eslint, svelte-check and the
+# architecture tests do not support TypeScript 7 yet.
+#
 # Breaking changes are NOT fixed by this script: run the Workflow
 # Protocol checks afterwards (svelte-check, lint, Vitest, clippy,
 # cargo test) and fix whatever the new major versions broke.
@@ -75,7 +78,7 @@ if [[ "$DRY_RUN" == true ]]; then
     # pnpm outdated exits non-zero when anything is outdated; that is expected here.
     pnpm outdated || true
 else
-    pnpm update --latest
+    pnpm update --latest '!typescript'
 fi
 
 # ------------------------------------------------------------
@@ -87,7 +90,7 @@ section "Rust dependencies (cargo upgrade, incompatible and pinned versions)"
 if [[ "$DRY_RUN" == true ]]; then
     cargo upgrade --manifest-path "$MANIFEST_PATH" --incompatible allow --pinned allow --dry-run
 else
-    cargo upgrade --manifest-path "$MANIFEST_PATH" --incompatible allow --pinned allow
+    cargo upgrade --manifest-path "$MANIFEST_PATH" --incompatible allow --pinned allow --recursive false
     section "Rust lockfile (cargo update)"
     cargo update --manifest-path "$MANIFEST_PATH"
 fi
