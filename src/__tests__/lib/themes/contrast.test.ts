@@ -53,6 +53,13 @@ describe.each(['dark', 'light'])('contrast of the %s theme', (name) => {
     expect(contrast(destructive, over(destructive, surface, 0.1))).toBeGreaterThanOrEqual(AA);
   });
 
+  it.each(surfaces)('has readable texts and labels on %s', (surfaceName) => {
+    const surface = token(css, surfaceName);
+
+    expect(contrast(token(css, 'foreground'), surface)).toBeGreaterThanOrEqual(AA);
+    expect(contrast(token(css, 'muted-foreground'), surface)).toBeGreaterThanOrEqual(AA);
+  });
+
   it.each(['primary', 'destructive'])('has readable texts on %s buttons', (fillName) => {
     const text = token(css, `${fillName}-foreground`);
     const fill = token(css, fillName);

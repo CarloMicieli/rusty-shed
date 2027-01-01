@@ -22,13 +22,12 @@ const purchase: PurchaseFormState = {
   expectedDate: null
 };
 
-function setup(values: Partial<PurchaseFormState> = {}, dark = true) {
+function setup(values: Partial<PurchaseFormState> = {}) {
   return render(PurchaseSection, {
     purchase: { ...purchase, ...values },
     sellers: [],
     expanded: true,
-    onToggle: vi.fn(),
-    dark
+    onToggle: vi.fn()
   });
 }
 
@@ -41,12 +40,10 @@ describe('PurchaseSection in Italian', () => {
   });
 
   it.each([
-    ['STANDARD', true, 7],
-    ['STANDARD', false, 7],
-    ['PREORDER', true, 7],
-    ['PREORDER', false, 7]
-  ] as const)('marks the optional fields (%s, dark %s)', (purchaseType, dark, count) => {
-    const { container } = setup({ purchaseType }, dark);
+    ['STANDARD', 7],
+    ['PREORDER', 7]
+  ] as const)('marks the optional fields (%s)', (purchaseType, count) => {
+    const { container } = setup({ purchaseType });
     expect(container.textContent).not.toContain('(optional)');
     expect(container.textContent?.match(/\(facoltativo\)/g)).toHaveLength(count);
     expect(container.textContent).not.toContain('Select date');

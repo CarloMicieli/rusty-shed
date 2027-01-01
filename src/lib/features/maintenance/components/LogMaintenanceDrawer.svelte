@@ -263,11 +263,7 @@
               ? 'bg-green-500 shadow-[0_0_6px_2px_rgba(34,197,94,0.4)]'
               : 'bg-amber-500 shadow-[0_0_6px_2px_rgba(245,158,11,0.4)]'}"
           ></span>
-          <span
-            class="text-[11px] font-semibold tracking-widest uppercase {hasMaintenanceCard
-              ? 'text-green-400'
-              : 'text-amber-400'}"
-          >
+          <span class="text-[11px] font-semibold tracking-widest text-foreground uppercase">
             {hasMaintenanceCard
               ? m.log_maintenance_status_active_card()
               : m.log_maintenance_status_new_card_required()}

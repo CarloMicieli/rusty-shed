@@ -49,8 +49,7 @@ describe('PurchaseSection', () => {
         purchase: mockPurchase,
         sellers: [],
         expanded: false,
-        onToggle: vi.fn(),
-        dark: true
+        onToggle: vi.fn()
       }
     });
 
@@ -64,8 +63,7 @@ describe('PurchaseSection', () => {
         purchase: mockPurchase,
         sellers: [],
         expanded: true,
-        onToggle: vi.fn(),
-        dark: true
+        onToggle: vi.fn()
       }
     });
 
@@ -81,8 +79,7 @@ describe('PurchaseSection', () => {
         purchase: standardPurchase,
         sellers: [],
         expanded: true,
-        onToggle: vi.fn(),
-        dark: true
+        onToggle: vi.fn()
       }
     });
 
@@ -99,8 +96,7 @@ describe('PurchaseSection', () => {
         purchase: preorderPurchase,
         sellers: [],
         expanded: true,
-        onToggle: vi.fn(),
-        dark: true
+        onToggle: vi.fn()
       }
     });
 
@@ -108,14 +104,13 @@ describe('PurchaseSection', () => {
     expect(container.children.length).toBeGreaterThan(0);
   });
 
-  it('should render input fields with proper classes in dark mode', () => {
+  it('should render input fields with proper classes', () => {
     const { container } = render(PurchaseSection, {
       props: {
         purchase: mockPurchase,
         sellers: [],
         expanded: true,
-        onToggle: vi.fn(),
-        dark: true
+        onToggle: vi.fn()
       }
     });
 
@@ -126,14 +121,13 @@ describe('PurchaseSection', () => {
     });
   });
 
-  it('should render textarea with proper classes in dark mode', () => {
+  it('should render textarea with proper classes', () => {
     const { container } = render(PurchaseSection, {
       props: {
         purchase: mockPurchase,
         sellers: [],
         expanded: true,
-        onToggle: vi.fn(),
-        dark: true
+        onToggle: vi.fn()
       }
     });
 
@@ -152,8 +146,7 @@ describe('PurchaseSection', () => {
         purchase: mockPurchase,
         sellers: [],
         expanded: false,
-        onToggle,
-        dark: true
+        onToggle
       }
     });
 
@@ -173,8 +166,7 @@ describe('PurchaseSection', () => {
         purchase,
         sellers: [],
         expanded: true,
-        onToggle: vi.fn(),
-        dark: true
+        onToggle: vi.fn()
       }
     });
 
@@ -184,28 +176,12 @@ describe('PurchaseSection', () => {
         purchase: { ...purchase, purchaseType: 'PREORDER' as const },
         sellers: [],
         expanded: true,
-        onToggle: vi.fn(),
-        dark: true
+        onToggle: vi.fn()
       }
     });
 
     // Component should render without errors
     expect(document.body).toBeDefined();
-  });
-
-  it('should render with light mode styling when dark=false', () => {
-    const { container } = render(PurchaseSection, {
-      props: {
-        purchase: mockPurchase,
-        sellers: [],
-        expanded: true,
-        onToggle: vi.fn(),
-        dark: false
-      }
-    });
-
-    // Light mode should still render
-    expect(container.children.length).toBeGreaterThan(0);
   });
 
   it('should display seller dropdown when available', () => {
@@ -241,8 +217,7 @@ describe('PurchaseSection', () => {
         purchase: mockPurchase,
         sellers,
         expanded: true,
-        onToggle: vi.fn(),
-        dark: true
+        onToggle: vi.fn()
       }
     });
 
@@ -256,8 +231,7 @@ describe('PurchaseSection', () => {
         purchase: mockPurchase,
         sellers: [],
         expanded: true,
-        onToggle: vi.fn(),
-        dark: true
+        onToggle: vi.fn()
       }
     });
 
@@ -274,8 +248,7 @@ describe('PurchaseSection', () => {
         purchase: mockPurchase,
         sellers: [],
         expanded: true,
-        onToggle: vi.fn(),
-        dark: true
+        onToggle: vi.fn()
       }
     });
 
@@ -290,7 +263,7 @@ describe('PurchaseSection', () => {
       depositAmount: 40000,
       preorderTotalAmount: 15000
     };
-    const props = { sellers: [], expanded: true, onToggle: vi.fn(), dark: true };
+    const props = { sellers: [], expanded: true, onToggle: vi.fn() };
     const { rerender } = render(PurchaseSection, { props: { ...props, purchase: preorder } });
 
     const message = screen.getByRole('alert');

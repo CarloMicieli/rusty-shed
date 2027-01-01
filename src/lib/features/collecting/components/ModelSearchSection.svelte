@@ -98,10 +98,10 @@
 
 <!-- Rolling Stocks Section -->
 <CollapsiblePrimitive.Root bind:open={isRollingStockExpanded}>
-  <div class="overflow-hidden rounded-lg border border-layout-border bg-zinc-950/90">
+  <div class="overflow-hidden rounded-lg border border-border bg-card">
     <CollapsiblePrimitive.Trigger
       type="button"
-      class="flex w-full items-center justify-between px-4 py-3 text-left transition-all duration-300 hover:bg-zinc-900"
+      class="flex w-full items-center justify-between px-4 py-3 text-left transition-all duration-300 hover:bg-muted"
     >
       <div class="flex items-center gap-3">
         <TrainFront size={14} class="text-muted-foreground" />
@@ -119,7 +119,7 @@
     </CollapsiblePrimitive.Trigger>
 
     <CollapsiblePrimitive.Content
-      class="border-t border-layout-border bg-zinc-900/60 px-4 py-4 transition-all duration-300"
+      class="border-t border-border px-4 py-4 transition-all duration-300"
     >
       {#if form.rollingStocks.length > 0}
         <div class="mb-4 flex items-center justify-end">
@@ -142,13 +142,13 @@
 
       {#if form.rollingStocks.length === 0}
         <div
-          class="flex min-h-[160px] flex-col items-center justify-center rounded-lg border-2 border-dashed border-zinc-800 bg-zinc-950/30 px-6 py-6 text-center"
+          class="flex min-h-[160px] flex-col items-center justify-center rounded-lg border-2 border-dashed border-border bg-background px-6 py-6 text-center"
         >
-          <TrainFront size={44} class="mb-3 text-zinc-700 opacity-20" />
-          <p class="text-sm font-medium text-zinc-400">
+          <TrainFront size={44} class="mb-3 text-muted-foreground opacity-40" />
+          <p class="text-sm font-medium text-foreground">
             {m.add_model_empty_rolling_stocks_title()}
           </p>
-          <p class="mt-1 max-w-sm text-xs text-zinc-600">
+          <p class="mt-1 max-w-sm text-xs text-muted-foreground">
             {m.add_model_empty_rolling_stocks_subtitle()}
           </p>
 
@@ -180,7 +180,6 @@
 
 <!-- Purchase Section -->
 <PurchaseSection
-  dark={true}
   bind:purchase={() => form.purchase, (value) => (form.purchase = value)}
   {sellers}
   bind:expanded={showPurchaseSection}
