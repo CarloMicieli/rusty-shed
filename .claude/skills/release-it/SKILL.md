@@ -87,12 +87,16 @@ Show the new section so the user can edit it.
 
 ## Step 4: Run the local checks
 
+Set the memory cap first, as described under "Memory Limits" in `AGENTS.md`.
+
 ```bash
-env -u WAYLAND_DISPLAY GDK_BACKEND=x11 scripts/check.sh
+systemd-run --user --scope -q --slice=rustyshed.slice \
+  env -u WAYLAND_DISPLAY GDK_BACKEND=x11 CARGO_BUILD_JOBS=4 VITEST_MAX_WORKERS=4 scripts/check.sh
 ```
 
-Run it in the background: it takes longer than a foreground command may. The variables keep
-the end-to-end tests from hanging under `xvfb-run` on a Wayland desktop.
+Run it in the background: it takes longer than a foreground command may. Unsetting
+`WAYLAND_DISPLAY` and setting `GDK_BACKEND` keep the end-to-end tests from hanging under
+`xvfb-run` on a Wayland desktop.
 
 Do not go on if it fails. Never skip or disable a test to get past it. A fix is a separate
 change that reaches `main` first; then start again from step 1.
