@@ -240,7 +240,7 @@ pub struct BudgetDashboardSummary {
     pub total_available: Option<i64>,
     pub currency: Currency,
     pub monthly_spending: Vec<MonthlySpendingPoint>,
-    /// Spending of the five years before the current one, oldest first
+    /// Spending of the five years before the current one, newest first
     pub yearly_spending: Vec<YearlySpendingPoint>,
     pub monthly_goal: Option<i64>,
     pub quarterly_activity: Vec<QuarterlyActivityPoint>,

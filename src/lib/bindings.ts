@@ -1577,7 +1577,7 @@ export type BudgetDashboardSummary_Deserialize = {
 	totalAvailable?: number | null,
 	currency: Currency,
 	monthlySpending: MonthlySpendingPoint[],
-	/**  Spending of the five years before the current one, oldest first */
+	/**  Spending of the five years before the current one, newest first */
 	yearlySpending: YearlySpendingPoint[],
 	monthlyGoal?: number | null,
 	quarterlyActivity: QuarterlyActivityPoint[],
@@ -1590,7 +1590,7 @@ export type BudgetDashboardSummary_Serialize = {
 	totalAvailable: number | null,
 	currency: Currency,
 	monthlySpending: MonthlySpendingPoint[],
-	/**  Spending of the five years before the current one, oldest first */
+	/**  Spending of the five years before the current one, newest first */
 	yearlySpending: YearlySpendingPoint[],
 	monthlyGoal: number | null,
 	quarterlyActivity: QuarterlyActivityPoint[],

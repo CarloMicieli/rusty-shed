@@ -122,7 +122,7 @@ pub struct BudgetDashboardSummary {
     pub currency: Currency,
     /// Monthly spending for bar chart (12 data points)
     pub monthly_spending: Vec<MonthlySpendingPoint>,
-    /// Spending of the five years before the current one, oldest first
+    /// Spending of the five years before the current one, newest first
     pub yearly_spending: Vec<YearlySpendingPoint>,
     /// Monthly budget goal line amount (None if no budget configured)
     pub monthly_goal: Option<i64>,

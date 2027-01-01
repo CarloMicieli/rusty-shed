@@ -633,7 +633,7 @@ mod tests {
 
         assert!(summary.monthly_spending.iter().all(|p| p.amount == 0));
         assert_eq!(summary.yearly_spending.len(), 5);
-        let point = summary.yearly_spending.last().expect("five years");
+        let point = summary.yearly_spending.first().expect("five years");
         assert_eq!(
             (point.year, point.amount, point.accessories_amount),
             (last_year, 1_500, 1_500)

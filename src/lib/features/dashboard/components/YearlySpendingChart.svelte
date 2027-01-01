@@ -7,7 +7,7 @@
   import * as m from '#lib/paraglide/messages.js';
 
   interface Props {
-    /** The spending of each of the previous years, oldest first */
+    /** The spending of each of the previous years, newest first */
     spending: BudgetDashboardSummary['yearlySpending'];
     currency: string;
   }
