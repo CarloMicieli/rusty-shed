@@ -20,20 +20,33 @@ export function findFirstField(container: HTMLElement): HTMLElement | null {
 }
 
 /**
- * Focuses the first field, also when it appears later because the form loads its lists first.
- * It stops waiting as soon as the focus is moved by something else. Returns how to stop it.
+ * Focuses the first field, also when it appears or is enabled later because the form loads its
+ * lists first: until then the focus is on the next one. It stops as soon as the user does
+ * something, or the focus is moved by something else. Returns how to stop it.
  */
 export function focusFirstField(container: HTMLElement): () => void {
-  const start = document.activeElement;
+  let focused = document.activeElement;
   const observer = new MutationObserver(focus);
+  const listeners = new AbortController();
 
-  function focus() {
-    const field = document.activeElement === start ? findFirstField(container) : null;
-    if (!field && document.activeElement === start) return;
+  function stop() {
     observer.disconnect();
-    field?.focus();
+    listeners.abort();
   }
 
+  function focus() {
+    const { activeElement, body } = document;
+    // The body has the focus when the field that had it was removed or disabled
+    if (activeElement !== focused && activeElement !== body) return stop();
+    const field = findFirstField(container);
+    if (!field || field === activeElement) return;
+    field.focus();
+    focused = document.activeElement;
+  }
+
+  for (const event of ['keydown', 'pointerdown']) {
+    document.addEventListener(event, stop, { capture: true, signal: listeners.signal });
+  }
   observer.observe(container, {
     childList: true,
     subtree: true,
@@ -41,5 +54,5 @@ export function focusFirstField(container: HTMLElement): () => void {
     attributeFilter: ['disabled']
   });
   focus();
-  return () => observer.disconnect();
+  return stop;
 }
