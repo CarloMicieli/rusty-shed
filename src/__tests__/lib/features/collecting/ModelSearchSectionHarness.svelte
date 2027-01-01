@@ -31,6 +31,7 @@
 
 <Tooltip.Provider>
   <ModelSearchSection
+    onCreateManufacturer={() => Promise.resolve({ ok: false, message: '' })}
     bind:form
     {manufacturers}
     {sellers}

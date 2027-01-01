@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { CreateManufacturer } from '#lib/utils/favourite-options.ts';
   import type { ComponentProps } from 'svelte';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import Copy from '@lucide/svelte/icons/copy';
@@ -36,6 +37,7 @@
     onDuplicate: () => void;
     onRemove: () => void;
     onAddManufacturer: () => void;
+    onCreateManufacturer: CreateManufacturer;
     onAddProduct: () => void;
     onAddInventory: () => void;
     /** Fills in a railway model */
@@ -58,6 +60,7 @@
     onDuplicate,
     onRemove,
     onAddManufacturer,
+    onCreateManufacturer,
     onAddProduct,
     onAddInventory,
     onCatalogueFound,
@@ -189,6 +192,7 @@
             manufacturers={options.manufacturers}
             {disabled}
             {onAddManufacturer}
+            {onCreateManufacturer}
             {onCatalogueFound}
             {onStoredFound}
             {onStoredForgotten}

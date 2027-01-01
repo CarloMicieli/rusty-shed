@@ -185,7 +185,7 @@
     const result = await createSellerNamed(name);
     if (!result.ok) return result;
     void sellerChoice.load();
-    return { ok: true, value: result.seller.id };
+    return { ok: true, value: result.created.id };
   };
 
   async function handleReceivePreorder() {

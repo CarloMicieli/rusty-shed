@@ -9,6 +9,11 @@ type Choice<T extends { id: string; name: string }> = Pick<T, 'id' | 'name'> & {
 
 export type ManufacturerChoice = Choice<Manufacturer>;
 
+/** Saves a manufacturer that has only a name yet. A refusal says why. */
+export type CreateManufacturer = (
+  name: string
+) => Promise<{ ok: true; created: ManufacturerChoice } | { ok: false; message: string }>;
+
 interface Headings {
   favourites: string;
   others: string;

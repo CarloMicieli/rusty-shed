@@ -30,6 +30,7 @@
 
 <Tooltip.Provider>
   <ModelInfoSection
+    onCreateManufacturer={() => Promise.resolve({ ok: false, message: '' })}
     {manufacturerId}
     {productCode}
     {description}

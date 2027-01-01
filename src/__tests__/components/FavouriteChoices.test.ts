@@ -24,6 +24,7 @@ const manufacturer = (name: string, isFavourite: boolean): Manufacturer => ({
 describe('Favourites among the choices', () => {
   it('come first in the field for a manufacturer', async () => {
     render(ManufacturerSelect, {
+      onCreate: vi.fn(),
       manufacturerId: null,
       manufacturers: [manufacturer('ACME', false), manufacturer('Roco', true)]
     });
@@ -38,12 +39,16 @@ describe('Favourites among the choices', () => {
 
   it('leave the manufacturers easy to find by name', async () => {
     render(ManufacturerSelect, {
+      onCreate: vi.fn(),
       manufacturerId: null,
       manufacturers: [manufacturer('ACME', false), manufacturer('Märklin', false)]
     });
     await userEvent.click(screen.getByRole('button', { name: 'Manufacturer' }));
 
-    await userEvent.type(await screen.findByPlaceholderText('Search…'), 'marklin{Enter}');
+    await userEvent.type(
+      await screen.findByPlaceholderText('Search or type a new name…'),
+      'marklin{Enter}'
+    );
 
     expect(screen.getByRole('button', { name: 'Manufacturer' })).toHaveTextContent('Märklin');
   });

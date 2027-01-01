@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { CreateManufacturer } from '#lib/utils/favourite-options.ts';
   import type { CatalogueModelView_Serialize, Manufacturer, SellerView } from '#lib/bindings.ts';
   import type { AddModelFormState } from '#lib/features/collecting/types/AddModelFormTypes.ts';
   import * as m from '#lib/paraglide/messages.js';
@@ -50,6 +51,7 @@
     onRemoveRollingStock: (uid: string) => void;
     onTogglePurchaseSection: () => void;
     onQuickAddManufacturer?: () => void;
+    onCreateManufacturer: CreateManufacturer;
     onQuickAddSeller?: () => void;
     /** Applies a model of the catalogue to the form; false when the user keeps their own details */
     onCatalogueModelFound?: (model: CatalogueModelView_Serialize) => boolean;
@@ -71,6 +73,7 @@
     onRemoveRollingStock,
     onTogglePurchaseSection,
     onQuickAddManufacturer,
+    onCreateManufacturer,
     onQuickAddSeller,
     onCatalogueModelFound,
     onStoredModelFound,
@@ -93,6 +96,7 @@
   {manufacturers}
   {isLoading}
   {onQuickAddManufacturer}
+  {onCreateManufacturer}
   errors={validationErrors}
   {stored}
 >

@@ -4,6 +4,7 @@ import { catalogueModel, storedModel } from '../../../collection/catalogue-fixtu
 import { makeBook, owned } from '../publications/fixtures';
 
 const commands = vi.hoisted(() => ({
+  createManufacturer: vi.fn(),
   getManufacturers: vi.fn(),
   getSellers: vi.fn(),
   getDecoders: vi.fn(),
@@ -244,6 +245,25 @@ describe('PurchaseDrawer', () => {
       { productCode: '1', scale: 'N', rollingStocks: [{ rollingStockType: 'POWER_CAR' }] },
       { productCode: '2', scale: 'H0', rollingStocks: [{ rollingStockType: 'POWER_CAR' }] }
     ]);
+  });
+
+  it('adds a manufacturer that was typed, which the next item can have, too', async () => {
+    commands.createManufacturer.mockResolvedValue({
+      id: 'trn:manufacturer:small-maker',
+      name: 'Small maker'
+    });
+    await open();
+    await fireEvent.click(screen.getByLabelText('Manufacturer *'));
+    const search = await screen.findByPlaceholderText(/Search or/);
+    await fireEvent.input(search, { target: { value: 'Small maker' } });
+    await fireEvent.keyDown(search, { key: 'Enter' });
+    await waitFor(() =>
+      expect(screen.getByLabelText('Manufacturer *')).toHaveTextContent('Small maker')
+    );
+
+    await click('Add another item');
+    await pick('Manufacturer *', 'Small maker');
+    expect(commands.createManufacturer).toHaveBeenCalledOnce();
   });
 
   it('shows a stored model, and gives back what was entered for another code', async () => {

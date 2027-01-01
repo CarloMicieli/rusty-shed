@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { CreateManufacturer } from '#lib/utils/favourite-options.ts';
   import type { StoredModel } from '#lib/utils/catalogue-extras.ts';
   import type { Snippet } from 'svelte';
   import * as m from '#lib/paraglide/messages.js';
@@ -28,6 +29,7 @@
     /** Set when the model is stored already: what is known of it is only shown */
     stored?: StoredModel | null;
     onQuickAddManufacturer?: () => void;
+    onCreateManufacturer: CreateManufacturer;
     /** Shown right below the manufacturer and the product code */
     lookup?: Snippet;
   }
@@ -46,6 +48,7 @@
     disabled = false,
     stored = null,
     onQuickAddManufacturer,
+    onCreateManufacturer,
     lookup
   }: Props = $props();
 </script>
@@ -64,6 +67,7 @@
     {disabled}
     {stored}
     {onQuickAddManufacturer}
+    {onCreateManufacturer}
     {lookup}
     {errors}
   />
