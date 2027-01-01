@@ -5319,6 +5319,23 @@ export type PreOrderInfo_Serialize = {
 	expectedDate: string | null,
 };
 
+/**  The terms of a pre-order, in the currency of its price. */
+export type PreorderTermsArgs = PreorderTermsArgs_Serialize | PreorderTermsArgs_Deserialize;
+
+/**  The terms of a pre-order, in the currency of its price. */
+export type PreorderTermsArgs_Deserialize = {
+	/**  Amount paid already, in cents. Must be >= 0. */
+	depositAmount: number,
+	expectedDate?: string | null,
+};
+
+/**  The terms of a pre-order, in the currency of its price. */
+export type PreorderTermsArgs_Serialize = {
+	/**  Amount paid already, in cents. Must be >= 0. */
+	depositAmount: number,
+	expectedDate: string | null,
+};
+
 /**  The image to make a preview of */
 export type PreviewImageArgs =
 /**  A file of the user, or a stored image */
@@ -5834,7 +5851,7 @@ export type PurchaseWishlistArgs_Deserialize = {
 	wishlistId: string,
 	/**  The ID of the wishlist item being purchased. */
 	wishlistItemId: string,
-	/**  Purchase price amount in the smallest currency unit (e.g., cents). Must be >= 0. */
+	/**  Purchase price amount in the smallest currency unit (e.g., cents); 0 means not known. Must be >= 0. */
 	priceAmount: number,
 	/**  Purchase price currency code (e.g., "EUR", "USD", "GBP", "JPY"). Must be 3 characters. */
 	priceCurrency: string,
@@ -5848,6 +5865,8 @@ export type PurchaseWishlistArgs_Deserialize = {
 	modelCondition?: string | null,
 	/**  Box/packaging condition. Valid values: ORIGINAL_MINT | ORIGINAL_GOOD | ORIGINAL_WORN | REPLACEMENT_BOX | NO_BOX. */
 	boxCondition?: string | null,
+	/**  Notes for the collection. Those of the wishlist item are kept when missing. */
+	notes?: string | null,
 };
 
 /**  Arguments for purchasing a wishlist item and moving it to the collection. */
@@ -5856,7 +5875,7 @@ export type PurchaseWishlistArgs_Serialize = {
 	wishlistId: string,
 	/**  The ID of the wishlist item being purchased. */
 	wishlistItemId: string,
-	/**  Purchase price amount in the smallest currency unit (e.g., cents). Must be >= 0. */
+	/**  Purchase price amount in the smallest currency unit (e.g., cents); 0 means not known. Must be >= 0. */
 	priceAmount: number,
 	/**  Purchase price currency code (e.g., "EUR", "USD", "GBP", "JPY"). Must be 3 characters. */
 	priceCurrency: string,
@@ -5870,6 +5889,8 @@ export type PurchaseWishlistArgs_Serialize = {
 	modelCondition: string | null,
 	/**  Box/packaging condition. Valid values: ORIGINAL_MINT | ORIGINAL_GOOD | ORIGINAL_WORN | REPLACEMENT_BOX | NO_BOX. */
 	boxCondition: string | null,
+	/**  Notes for the collection. Those of the wishlist item are kept when missing. */
+	notes: string | null,
 };
 
 /**
@@ -6157,19 +6178,37 @@ export type RailwayModelPurchaseArgs = RailwayModelPurchaseArgs_Serialize | Rail
 /**  A railway model, added to the catalogue when it is not there yet. */
 export type RailwayModelPurchaseArgs_Deserialize = {
 	railwayModel: SimplifiedRailwayModelArgs_Deserialize,
-	/**  Price in cents; 0 means no price recorded. Must be >= 0. */
+	/**  Price in cents, the total one for a pre-order; 0 means no price recorded. Must be >= 0. */
 	priceAmount: number,
 	/**  ISO 4217 currency code (3 characters). */
 	priceCurrency: string,
+	/**  Valid values: NEW, PRE_OWNED. */
+	purchaseCondition?: string | null,
+	/**  Valid values: MINT, NEAR_MINT, EXCELLENT, etc. */
+	modelCondition?: string | null,
+	/**  Valid values: ORIGINAL_MINT, ORIGINAL_GOOD, etc. */
+	boxCondition?: string | null,
+	notes?: string | null,
+	/**  Set when the model has not arrived yet. */
+	preorder?: PreorderTermsArgs_Deserialize | null,
 };
 
 /**  A railway model, added to the catalogue when it is not there yet. */
 export type RailwayModelPurchaseArgs_Serialize = {
 	railwayModel: SimplifiedRailwayModelArgs_Serialize,
-	/**  Price in cents; 0 means no price recorded. Must be >= 0. */
+	/**  Price in cents, the total one for a pre-order; 0 means no price recorded. Must be >= 0. */
 	priceAmount: number,
 	/**  ISO 4217 currency code (3 characters). */
 	priceCurrency: string,
+	/**  Valid values: NEW, PRE_OWNED. */
+	purchaseCondition: string | null,
+	/**  Valid values: MINT, NEAR_MINT, EXCELLENT, etc. */
+	modelCondition: string | null,
+	/**  Valid values: ORIGINAL_MINT, ORIGINAL_GOOD, etc. */
+	boxCondition: string | null,
+	notes: string | null,
+	/**  Set when the model has not arrived yet. */
+	preorder: PreorderTermsArgs_Serialize | null,
 };
 
 /**

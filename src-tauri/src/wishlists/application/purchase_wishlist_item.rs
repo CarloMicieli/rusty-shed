@@ -35,6 +35,8 @@ pub struct PurchaseWishlistItemCommand {
     pub model_condition: Option<ModelCondition>,
     /// The box/packaging condition.
     pub box_condition: Option<BoxCondition>,
+    /// The notes for the collection, or `None` to keep those of the wishlist item.
+    pub notes: Option<String>,
 }
 
 /// Service that orchestrates purchasing a wishlist item into the collection
@@ -102,7 +104,10 @@ impl PurchaseWishlistItemService {
             purchase_condition: cmd.purchase_condition,
             model_condition: cmd.model_condition,
             box_condition: cmd.box_condition,
-            notes: item_notes,
+            notes: cmd
+                .notes
+                .or(item_notes)
+                .filter(|notes| !notes.trim().is_empty()),
         };
 
         // 4. Execute the collecting use-case to add the item to the collection
@@ -261,6 +266,7 @@ mod tests {
             purchase_condition: None,
             model_condition: None,
             box_condition: None,
+            notes: None,
         };
 
         let res = PurchaseWishlistItemService::execute(
@@ -305,6 +311,7 @@ mod tests {
             purchase_condition: None,
             model_condition: None,
             box_condition: None,
+            notes: None,
         };
 
         let res = PurchaseWishlistItemService::execute(
@@ -388,6 +395,7 @@ mod tests {
             purchase_condition: Some(PurchaseCondition::PreOwned),
             model_condition: Some(ModelCondition::NearMint),
             box_condition: None,
+            notes: None,
         };
 
         let res = PurchaseWishlistItemService::execute(
@@ -440,6 +448,7 @@ mod tests {
             purchase_condition: None,
             model_condition: None,
             box_condition: None,
+            notes: None,
         };
 
         let res = PurchaseWishlistItemService::execute(
@@ -518,6 +527,7 @@ mod tests {
             purchase_condition: None,
             model_condition: None,
             box_condition: None,
+            notes: None,
         };
 
         let res = PurchaseWishlistItemService::execute(

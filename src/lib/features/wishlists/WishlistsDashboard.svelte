@@ -303,6 +303,7 @@
     wishlistId={activeWishlistId}
     wishlistItemId={dialog.item.id}
     itemName={getModelName(dialog.item)}
+    initialNotes={dialog.item.notes}
     initialPriceAmount={dialog.item.desiredPrice ? Number(dialog.item.desiredPrice.amount) : null}
     onClose={closeDialog}
     onSuccess={() => {

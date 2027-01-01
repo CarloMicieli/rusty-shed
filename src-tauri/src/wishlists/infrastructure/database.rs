@@ -445,9 +445,11 @@ pub async fn mark_item_purchased(
         WHERE id = ?
     "#;
 
+    // Zero means that the price is not known
+    let price = Some(purchased_price).filter(|price| price.amount != 0);
     let res = sqlx::query(sql)
-        .bind(purchased_price.amount)
-        .bind(purchased_price.currency.to_code())
+        .bind(price.map(|price| price.amount))
+        .bind(price.map(|price| price.currency.to_code()))
         .bind(item_id.to_string())
         .execute(executor)
         .await?;

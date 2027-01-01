@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Category, CatalogueModelView_Serialize } from '#lib/bindings.ts';
+  import type { Category, CatalogueModelView_Serialize, Currency } from '#lib/bindings.ts';
   import {
     EpochPicker,
     FormInput,
@@ -7,6 +7,7 @@
     FormSelect,
     ManufacturerSelect
   } from '#lib/components/drawer/index.ts';
+  import PurchaseModelDetails from './PurchaseModelDetails.svelte';
   import type { SelectOption } from '#lib/types/select-option.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { ownScale, type PurchaseItemForm } from '#lib/schemas/purchase-form.ts';
@@ -24,6 +25,7 @@
     /** Starts the ids of the fields */
     id: string;
     symbol: string;
+    currency: Currency;
     errorFor: (field: keyof PurchaseItemForm) => string | undefined;
     manufacturers: ManufacturerChoice[];
     disabled: boolean;
@@ -40,6 +42,7 @@
     item = $bindable(),
     id,
     symbol,
+    currency,
     errorFor,
     manufacturers,
     disabled,
@@ -133,7 +136,7 @@
   />
   <FormPrice
     id={`${id}-price`}
-    label={m.purchase_item_price_label()}
+    label={item.isPreorder ? m.add_model_preorder_total() : m.purchase_item_price_label()}
     bind:value={item.price}
     {symbol}
     placeholder={m.placeholder_amount()}
@@ -148,5 +151,8 @@
       disabled={disabled || !!stored}
       required
     />
+  </div>
+  <div class="sm:col-span-2">
+    <PurchaseModelDetails bind:item {id} {currency} {disabled} depositError={errorFor('deposit')} />
   </div>
 </div>

@@ -3,12 +3,13 @@
   import * as m from '#lib/paraglide/messages.js';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import ReceiptText from '@lucide/svelte/icons/receipt-text';
-  import { Textarea } from '#lib/components/index.ts';
   import DatePickerInput from '#lib/components/DatePickerInput.svelte';
-  import { FormCurrency, FormPrice, FormSelect } from '#lib/components/drawer/index.ts';
+  import { FormCurrency, FormPrice } from '#lib/components/drawer/index.ts';
   import { regionalManager } from '#lib/state/regional.svelte.ts';
   import { todayIsoDate } from '#lib/utils/local-date.ts';
-  import { isDepositAboveTotal } from '../schemas/collection-form';
+  import ConditionFields from './ConditionFields.svelte';
+  import PreorderFields from './PreorderFields.svelte';
+  import PurchaseTypeToggle from './PurchaseTypeToggle.svelte';
   import type { SellerView } from '#lib/bindings.ts';
   import type { PurchaseFormState } from '#lib/features/collecting/types/AddModelFormTypes.ts';
   import { SellerSelect } from '#lib/features/quick-add/index.ts';
@@ -56,32 +57,16 @@
     return `${day} · ${price}`;
   });
 
-  // Purchase conditions
-  const purchaseConditionOptions = [
-    { value: 'NEW', label: m.collection_item_purchase_condition_new() },
-    { value: 'PRE_OWNED', label: m.collection_item_purchase_condition_pre_owned() }
-  ];
-
-  // Model conditions
-  const modelConditionOptions = [
-    { value: 'MINT', label: m.collection_item_condition_mint() },
-    { value: 'NEAR_MINT', label: m.collection_item_condition_near_mint() },
-    { value: 'EXCELLENT', label: m.collection_item_condition_excellent() },
-    { value: 'VERY_GOOD', label: m.collection_item_condition_very_good() },
-    { value: 'GOOD', label: m.collection_item_condition_good() },
-    { value: 'FAIR', label: m.collection_item_condition_fair() },
-    { value: 'POOR', label: m.collection_item_condition_poor() },
-    { value: 'FOR_PARTS', label: m.collection_item_condition_for_parts() }
-  ];
-
-  // Box conditions
-  const boxConditionOptions = [
-    { value: 'ORIGINAL_MINT', label: m.purchase_dialog_box_condition_original_mint() },
-    { value: 'ORIGINAL_GOOD', label: m.purchase_dialog_box_condition_original_good() },
-    { value: 'ORIGINAL_WORN', label: m.purchase_dialog_box_condition_original_worn() },
-    { value: 'REPLACEMENT_BOX', label: m.purchase_dialog_box_condition_replacement_box() },
-    { value: 'NO_BOX', label: m.purchase_dialog_box_condition_no_box() }
-  ];
+  function changeType(isPreorder: boolean) {
+    purchase.purchaseType = isPreorder ? 'PREORDER' : 'STANDARD';
+    // A hidden field must not stop the form
+    if (isPreorder) {
+      if (Number.isNaN(purchase.priceAmount)) purchase.priceAmount = null;
+      return;
+    }
+    if (Number.isNaN(purchase.depositAmount)) purchase.depositAmount = null;
+    if (Number.isNaN(purchase.preorderTotalAmount)) purchase.preorderTotalAmount = null;
+  }
 </script>
 
 <div class="purchase-section overflow-hidden rounded-lg border border-border bg-card">
@@ -118,43 +103,10 @@
           onQuickAdd={onQuickAddSeller}
         />
 
-        <!-- Purchase Type toggle -->
-        <div>
-          <p class={labelClass}>{m.add_model_purchase_type()}</p>
-          <div class="flex gap-1 rounded-lg border border-border/60 p-0.5">
-            <button
-              type="button"
-              aria-pressed={purchase.purchaseType === 'STANDARD'}
-              class="min-h-11 flex-1 rounded px-2 py-1 text-xs transition-colors sm:min-h-8 {purchase.purchaseType ===
-              'STANDARD'
-                ? 'bg-primary/15 font-medium text-foreground'
-                : 'text-muted-foreground hover:text-foreground'}"
-              onclick={() => {
-                purchase.purchaseType = 'STANDARD';
-                // A hidden field must not stop the form
-                if (Number.isNaN(purchase.depositAmount)) purchase.depositAmount = null;
-                if (Number.isNaN(purchase.preorderTotalAmount)) purchase.preorderTotalAmount = null;
-              }}
-            >
-              {m.add_model_purchase_type_standard()}
-            </button>
-            <button
-              type="button"
-              aria-pressed={purchase.purchaseType === 'PREORDER'}
-              class="min-h-11 flex-1 rounded px-2 py-1 text-xs transition-colors sm:min-h-8 {purchase.purchaseType ===
-              'PREORDER'
-                ? 'bg-primary/15 font-medium text-foreground'
-                : 'text-muted-foreground hover:text-foreground'}"
-              onclick={() => {
-                purchase.purchaseType = 'PREORDER';
-                // A hidden field must not stop the form
-                if (Number.isNaN(purchase.priceAmount)) purchase.priceAmount = null;
-              }}
-            >
-              {m.add_model_purchase_type_preorder()}
-            </button>
-          </div>
-        </div>
+        <PurchaseTypeToggle
+          isPreorder={purchase.purchaseType === 'PREORDER'}
+          onChange={changeType}
+        />
 
         <!-- Purchase Date (label changes for preorders) -->
         <div>
@@ -189,107 +141,30 @@
           />
         </div>
       {:else}
-        <!-- Preorder fields -->
-        <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <!-- Deposit Amount -->
-          <div>
+        <PreorderFields
+          bind:deposit={purchase.depositAmount}
+          total={purchase.preorderTotalAmount}
+          currency={purchase.priceCurrency}
+          bind:expectedDate={purchase.expectedDate}
+        >
+          {#snippet totalField()}
             <FormPrice
-              id="deposit-amount"
-              label={m.add_model_deposit_amount()}
-              bind:value={purchase.depositAmount}
-              symbol={regionalManager.getCurrencySymbol(
-                purchase.depositCurrency ?? purchase.priceCurrency
-              )}
+              id="preorder-total-amount"
+              label={m.add_model_preorder_total()}
+              bind:value={purchase.preorderTotalAmount}
+              symbol={regionalManager.getCurrencySymbol(purchase.priceCurrency)}
               placeholder={m.placeholder_amount()}
             />
-            {#if isDepositAboveTotal(purchase)}
-              <p id="deposit-amount-error" class="mt-1 text-xs text-destructive" role="alert">
-                {m.add_model_deposit_above_total()}
-              </p>
-            {/if}
-          </div>
-
-          <!-- Preorder Total Amount -->
-          <FormPrice
-            id="preorder-total-amount"
-            label={m.add_model_preorder_total()}
-            bind:value={purchase.preorderTotalAmount}
-            symbol={regionalManager.getCurrencySymbol(
-              purchase.preorderTotalCurrency ?? purchase.priceCurrency
-            )}
-            placeholder={m.placeholder_amount()}
-          />
-        </div>
-
-        <!-- Remaining balance derived display -->
-        {#if (purchase.preorderTotalAmount ?? 0) > 0 || (purchase.depositAmount ?? 0) > 0}
-          {const remaining = $derived(
-            (purchase.preorderTotalAmount || 0) - (purchase.depositAmount || 0)
-          )}
-          <p class="text-xs text-muted-foreground">
-            {m.add_model_remaining_balance()}:
-            <span class={remaining < 0 ? 'text-destructive' : 'text-foreground'}>
-              {regionalManager.formatCurrencyWith(
-                remaining,
-                purchase.preorderTotalCurrency ?? purchase.priceCurrency
-              )}
-            </span>
-          </p>
-        {/if}
-
-        <!-- Expected Delivery Date -->
-        <div>
-          <label for="expected-date" class={labelClass}>
-            {m.add_model_expected_date()}
-            {m.add_model_optional()}
-          </label>
-          <DatePickerInput id="expected-date" bind:value={purchase.expectedDate} />
-        </div>
+          {/snippet}
+        </PreorderFields>
       {/if}
 
-      <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
-        <!-- Purchase Condition -->
-        <FormSelect
-          id="purchase-condition"
-          label="{m.add_model_purchase_condition()} {m.add_model_optional()}"
-          options={purchaseConditionOptions}
-          bind:value={purchase.purchaseCondition}
-          placeholder={m.form_new_model_select_placeholder()}
-        />
-
-        <!-- Model Condition -->
-        <FormSelect
-          id="model-condition"
-          label="{m.add_model_model_condition()} {m.add_model_optional()}"
-          options={modelConditionOptions}
-          bind:value={purchase.modelCondition}
-          placeholder={m.form_new_model_select_placeholder()}
-        />
-
-        <!-- Box Condition -->
-        <FormSelect
-          id="box-condition"
-          label="{m.add_model_box_condition()} {m.add_model_optional()}"
-          options={boxConditionOptions}
-          bind:value={purchase.boxCondition}
-          placeholder={m.form_new_model_select_placeholder()}
-        />
-      </div>
-
-      <!-- Notes -->
-      <div>
-        <label for="notes" class={labelClass}>
-          {m.add_model_notes()}
-          {m.add_model_optional()}
-        </label>
-        <Textarea
-          id="notes"
-          bind:value={purchase.notes}
-          rows={3}
-          placeholder={m.add_model_notes_placeholder()}
-          class="w-full"
-        />
-      </div>
+      <ConditionFields
+        bind:purchaseCondition={purchase.purchaseCondition}
+        bind:modelCondition={purchase.modelCondition}
+        bind:boxCondition={purchase.boxCondition}
+        bind:notes={purchase.notes}
+      />
     </div>
   {/if}
 </div>

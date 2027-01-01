@@ -1,8 +1,11 @@
 import type {
+  BoxCondition,
   Category,
   Control,
   Currency,
+  ModelCondition,
   PowerMethod,
+  PurchaseCondition,
   RollingStockCategory,
   Scale
 } from '#lib/bindings.ts';
@@ -142,4 +145,35 @@ export function controlLabel(control: Control | null | undefined): string | null
     default:
       return null;
   }
+}
+
+// ── Conditions of a model in the collection ───────────────────────────────────
+export function purchaseConditionOptions(): { value: PurchaseCondition; label: string }[] {
+  return [
+    { value: 'NEW', label: m.collection_item_purchase_condition_new() },
+    { value: 'PRE_OWNED', label: m.collection_item_purchase_condition_pre_owned() }
+  ];
+}
+
+export function modelConditionOptions(): { value: ModelCondition; label: string }[] {
+  return [
+    { value: 'MINT', label: m.collection_item_condition_mint() },
+    { value: 'NEAR_MINT', label: m.collection_item_condition_near_mint() },
+    { value: 'EXCELLENT', label: m.collection_item_condition_excellent() },
+    { value: 'VERY_GOOD', label: m.collection_item_condition_very_good() },
+    { value: 'GOOD', label: m.collection_item_condition_good() },
+    { value: 'FAIR', label: m.collection_item_condition_fair() },
+    { value: 'POOR', label: m.collection_item_condition_poor() },
+    { value: 'FOR_PARTS', label: m.collection_item_condition_for_parts() }
+  ];
+}
+
+export function boxConditionOptions(): { value: BoxCondition; label: string }[] {
+  return [
+    { value: 'ORIGINAL_MINT', label: m.purchase_dialog_box_condition_original_mint() },
+    { value: 'ORIGINAL_GOOD', label: m.purchase_dialog_box_condition_original_good() },
+    { value: 'ORIGINAL_WORN', label: m.purchase_dialog_box_condition_original_worn() },
+    { value: 'REPLACEMENT_BOX', label: m.purchase_dialog_box_condition_replacement_box() },
+    { value: 'NO_BOX', label: m.purchase_dialog_box_condition_no_box() }
+  ];
 }

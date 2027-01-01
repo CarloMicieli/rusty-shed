@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { CreateManufacturer } from '#lib/utils/favourite-options.ts';
+  import type { Currency } from '#lib/bindings.ts';
   import type { ComponentProps } from 'svelte';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import Copy from '@lucide/svelte/icons/copy';
@@ -29,7 +30,7 @@
     /** Publications already in the purchase, which cannot be bought twice */
     takenPublications: string[];
     errors: PurchaseErrors;
-    currency: string;
+    currency: Currency;
     expanded: boolean;
     canRemove: boolean;
     disabled: boolean;
@@ -188,6 +189,7 @@
             bind:item
             {id}
             {symbol}
+            {currency}
             {errorFor}
             manufacturers={options.manufacturers}
             {disabled}

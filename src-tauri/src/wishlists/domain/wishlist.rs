@@ -286,7 +286,8 @@ impl Wishlist {
     fn apply_item_purchased(&mut self, item_id: &WishlistItemId, purchased_price: &MonetaryAmount) {
         if let Some(item) = self.items.iter_mut().find(|i| i.id == *item_id) {
             item.status = WishlistStatus::Purchased;
-            item.purchased_price = Some(purchased_price.clone());
+            // Zero means that the price is not known
+            item.purchased_price = Some(purchased_price.clone()).filter(|price| price.amount != 0);
         }
     }
 

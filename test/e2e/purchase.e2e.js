@@ -51,6 +51,9 @@ describe('Mixed purchase', () => {
     await select('purchase-item-1-category', 'Locomotives');
     await press(drawer.$('.//button[normalize-space()="IV"]'));
     await $('#purchase-item-1-price').setValue('100.00');
+    await press(drawer.$('.//button[starts-with(normalize-space(), "More details")]'));
+    await select('purchase-item-1-purchase-condition', 'Pre-owned');
+    await $('#purchase-item-1-notes').setValue('One buffer is missing');
 
     await press(buttonIn(drawer, 'Add another item'));
     await select('purchase-item-2-kind', 'Publication');
@@ -69,9 +72,13 @@ describe('Mixed purchase', () => {
 
   it('adds each product to its own page', async () => {
     const collection = await invoke('get_collection', { lang: 'en' });
-    expect(
-      collection.items.some(({ railwayModel }) => railwayModel.productCode === 'E2E-194')
-    ).toBe(true);
+    const model = collection.items.find(
+      ({ railwayModel }) => railwayModel.productCode === 'E2E-194'
+    );
+    expect(model).toMatchObject({
+      purchaseCondition: 'PRE_OWNED',
+      notes: 'One buffer is missing'
+    });
     const publications = await invoke('get_publications', { lang: 'en' });
     const book = publications.find(({ publication }) => publication.details.title === 'E2E Steam');
     expect(book.ownership.status).toBe('OWNED');

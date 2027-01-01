@@ -156,7 +156,7 @@ pub struct PurchaseWishlistArgs {
     /// The ID of the wishlist item being purchased.
     #[garde(length(min = 1), custom(validate_wishlist_item_id))]
     pub wishlist_item_id: String,
-    /// Purchase price amount in the smallest currency unit (e.g., cents). Must be >= 0.
+    /// Purchase price amount in the smallest currency unit (e.g., cents); 0 means not known. Must be >= 0.
     #[garde(range(min = 0))]
     pub price_amount: i64,
     /// Purchase price currency code (e.g., "EUR", "USD", "GBP", "JPY"). Must be 3 characters.
@@ -179,6 +179,9 @@ pub struct PurchaseWishlistArgs {
     /// Box/packaging condition. Valid values: ORIGINAL_MINT | ORIGINAL_GOOD | ORIGINAL_WORN | REPLACEMENT_BOX | NO_BOX.
     #[garde(custom(crate::collecting::domain::box_condition::validate_opt_box_condition))]
     pub box_condition: Option<String>,
+    /// Notes for the collection. Those of the wishlist item are kept when missing.
+    #[garde(length(max = 2000))]
+    pub notes: Option<String>,
 }
 
 impl TryFrom<CreateWishlistArgs> for CreateWishlistInput {
@@ -354,6 +357,7 @@ impl TryFrom<PurchaseWishlistArgs>
             purchase_condition,
             model_condition,
             box_condition,
+            notes: input.notes,
         })
     }
 }
@@ -710,6 +714,7 @@ mod garde_tests {
             purchase_condition: None,
             model_condition: None,
             box_condition: None,
+            notes: None,
         }
     }
 
@@ -904,6 +909,7 @@ mod tests {
             purchase_condition: Some("NEW".to_string()),
             model_condition: Some("MINT".to_string()),
             box_condition: Some("ORIGINAL_MINT".to_string()),
+            notes: None,
         }
     }
 

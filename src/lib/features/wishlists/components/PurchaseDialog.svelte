@@ -24,6 +24,8 @@
     wishlistItemId: string;
     itemName: string;
     initialPriceAmount?: number | null;
+    /** Those of the wishlist item, which go with the model */
+    initialNotes?: string | null;
     onClose: () => void;
     /** The model is now in the collection too, which has to be loaded again */
     onSuccess: () => void;
@@ -35,6 +37,7 @@
     wishlistItemId,
     itemName,
     initialPriceAmount = null,
+    initialNotes = null,
     onClose,
     onSuccess
   }: Props = $props();
@@ -48,9 +51,10 @@
   let priceCurrency = $state<Currency>(preferredCurrency());
   let purchaseDate = $state(todayIsoDate());
   let selectedSellerId = $state('');
-  let selectedPurchaseCondition = $state('');
-  let selectedModelCondition = $state('');
-  let selectedBoxCondition = $state('');
+  let selectedPurchaseCondition = $state<string | null>(null);
+  let selectedModelCondition = $state<string | null>(null);
+  let selectedBoxCondition = $state<string | null>(null);
+  let notes = $state(untrack(() => initialNotes ?? ''));
   const changes = trackChanges(() => ({
     priceAmount,
     priceCurrency,
@@ -58,7 +62,8 @@
     selectedSellerId,
     selectedPurchaseCondition,
     selectedModelCondition,
-    selectedBoxCondition
+    selectedBoxCondition,
+    notes
   }));
   let isSubmitting = $state(false);
   let isSubmitted = $state(false);
@@ -69,8 +74,8 @@
 
   // A text that can't be read is not a number: the field tells it by itself
   const priceError = $derived(
-    isSubmitted && (priceAmount === null || priceAmount < 0)
-      ? m.purchase_dialog_error_price_required()
+    isSubmitted && priceAmount !== null && priceAmount < 0
+      ? m.track_purchase_validation_price()
       : undefined
   );
   const dateError = $derived(
@@ -85,7 +90,7 @@
     error = null;
     isSubmitted = true;
 
-    if (priceAmount === null || Number.isNaN(priceAmount) || priceError || dateError) {
+    if (Number.isNaN(priceAmount) || priceError || dateError) {
       void focusFirstError(e.currentTarget);
       return;
     }
@@ -94,13 +99,15 @@
     const result = await wishlistState.purchaseItem({
       wishlistId,
       wishlistItemId,
-      priceAmount,
+      // Zero means that the price is not known
+      priceAmount: priceAmount ?? 0,
       priceCurrency,
       purchaseDate,
       sellerId: selectedSellerId || null,
-      purchaseCondition: selectedPurchaseCondition || null,
-      modelCondition: selectedModelCondition || null,
-      boxCondition: selectedBoxCondition || null
+      purchaseCondition: selectedPurchaseCondition,
+      modelCondition: selectedModelCondition,
+      boxCondition: selectedBoxCondition,
+      notes
     });
     isSubmitting = false;
 
@@ -139,6 +146,7 @@
         bind:selectedPurchaseCondition
         bind:selectedModelCondition
         bind:selectedBoxCondition
+        bind:notes
         sellers={sellers.items}
         sellersError={sellers.hasFailed ? m.wishlist_price_error_load_sellers() : undefined}
         {priceError}

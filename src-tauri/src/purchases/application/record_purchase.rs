@@ -85,6 +85,8 @@ impl PurchaseItem {
     /// The currency the item was paid in, if its price is known.
     fn currency(&self) -> Option<Currency> {
         let price = match self {
+            // A pre-order is converted when it is received
+            Self::RailwayModel(model) if model.details.preorder.is_some() => return None,
             Self::RailwayModel(model) => &model.price,
             Self::Publication { price, .. }
             | Self::Track { price, .. }
