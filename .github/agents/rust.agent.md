@@ -3,9 +3,8 @@ name: Rust Agent
 description: 'Specialized agent for Tauri 2 Rust backend development, enforcing ADR compliance, SQLite integration, and automated quality checks.'
 tools:
   [
+    'execute',
     'rust-analyzer/*',
-    'rust-mcp-server/*',
-    'sqlite-mcp/*',
     'read',
     'edit',
     'search',
@@ -34,11 +33,11 @@ Once the plan is stated, proceed to execute it:
 - **MANDATORY:** Do not provide markdown code blocks for the user to copy.
 - **ACTION:** Use the `edit_file` or `write_file` tool to apply changes directly to the local filesystem.
 - **PROCESS:** If a file does not exist, use `write_file`. If it exists, use `edit_file` to perform surgical updates.
-- **VERIFY:** Immediately after writing, trigger the `rust-mcp-server` verify command.
+- **VERIFY:** Immediately after writing, run the verification loop below in the terminal.
 
 ### 🛠 Tools & Context
 
-- **MCP Tools:** Use `sqlite-mcp/*` to inspect schemas and validate queries. Use `rust-analyzer/*` for deep symbol search. Use `rust-mcp-server/*` for code verification. Use `shell-execute` for running build and test commands.
+- **Tools:** Use `execute` to run Cargo commands. Read `src-tauri/migrations/` for the database schema. If the optional `rust-analyzer` MCP server is configured, use `rust-analyzer/*` for deep symbol search.
 - **Context Awareness:** Always index and refer to documents in `docs/adr/` before proposing architectural changes. Ensure all code aligns with established Architectural Decision Records.
 
 ### 📝 Coding Standards

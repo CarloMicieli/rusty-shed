@@ -27,40 +27,45 @@ Please read and follow the project's Code of Conduct: see [CODE_OF_CONDUCT.md](C
       "type": "http",
       "url": "https://api.githubcopilot.com/mcp"
     },
-    "rust-analyzer": {
-      "command": "rust-analyzer-mcp",
-      "args": [],
-      "cwd": "./src-tauri",
-      "env": {
-        "LSP_TIMEOUT": "300",
-        "RA_LOG": "info",
-        "CARGO_TARGET_DIR": "target/mcp-analyzer"
-      }
-    },
-    "rust-mcp-server": {
-      "command": "rust-mcp-server",
-      "args": ["--workspace", "..", "--log-file", ".log/rust-mcp-server.log"],
-      "cwd": "./src-tauri",
-      "env": {
-        "RUST_BACKTRACE": "1"
-      }
-    },
     "svelte-mcp": {
       "type": "stdio",
       "command": "npx",
       "args": ["-y", "@sveltejs/mcp"]
     },
-    "sqlite-mcp": {
+    "tauri-development": {
+      "type": "stdio",
       "command": "npx",
-      "args": [
-        "-y",
-        "mcp-server-sqlite-npx",
-        ".local/share/io.github.carlomicieli.rustyshed/database.sqlite"
-      ]
+      "args": ["-y", "@hypothesi/tauri-mcp-server"],
+      "env": {
+        "TAURI_PROJECT_ROOT": "."
+      }
     }
   },
   "inputs": []
 }
+```
+
+### MCP servers
+
+Claude Code reads the shared servers from `.mcp.json`:
+
+| Server              | Package                       | Use                                                                |
+| ------------------- | ----------------------------- | ------------------------------------------------------------------ |
+| `svelte-mcp`        | `@sveltejs/mcp`               | Svelte 5 documentation and the component autofixer                 |
+| `tauri-development` | `@hypothesi/tauri-mcp-server` | Drive and inspect the running app: screenshots, webview, IPC, logs |
+
+`tauri-development` talks to the `tauri-plugin-mcp-bridge` plugin, which only debug builds include.
+Do not add the same package again in your user configuration, or every tool appears twice.
+
+Run Cargo commands from the terminal; they need no MCP server. To inspect the database, use the
+`sqlite3` command line on a development copy (see `RUSTY_SHED_DATA_DIR` below), not on your own collection.
+
+`rust-analyzer-mcp` is optional. It can help with large Rust refactorings, but it runs its own
+rust-analyzer, which needs a lot of memory. To enable it only for yourself:
+
+```bash
+cargo install rust-analyzer-mcp
+claude mcp add rust-analyzer -- rust-analyzer-mcp "$PWD/src-tauri"
 ```
 
 ## Development Setup
