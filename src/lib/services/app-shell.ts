@@ -15,6 +15,16 @@ export function getAppInfo(): Promise<SafeResult<AppInfo>> {
   return safeCmd(() => commands.getAppInfo());
 }
 
+/** Whether the system lets the app use the network. Always true on desktop. */
+export function hasNetworkAccess(): Promise<SafeResult<boolean>> {
+  return safeCmd(() => commands.hasNetworkAccess());
+}
+
+/** Opens the settings of Android where the user can give the app access to the network */
+export function openNetworkSettings(): Promise<SafeResult<null>> {
+  return safeCmd(() => commands.openNetworkSettings());
+}
+
 /** Whether the database can be read. It changes nothing in it. */
 export function checkDatabase(): Promise<SafeResult<null>> {
   return safeCmd(() => commands.checkDatabase());

@@ -9,6 +9,10 @@ export const commands = {
 	getAppVersion: (options?: InvokeOptions) => __TAURI_INVOKE<string>("get_app_version", undefined, options),
 	/** What the app tells about itself: version, authors, description and licence. */
 	getAppInfo: (options?: InvokeOptions) => __TAURI_INVOKE<AppInfo>("get_app_info", undefined, options),
+	/** Tells whether the system lets the app use the network. Always true on desktop. */
+	hasNetworkAccess: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("has_network_access", undefined, options),
+	/** Opens the settings where the user can connect the device, or let the app use the network. */
+	openNetworkSettings: (options?: InvokeOptions) => __TAURI_INVOKE<null>("open_network_settings", undefined, options),
 	/** Return row counts and best-effort size estimates for application tables. */
 	getDbStats: (options?: InvokeOptions) => __TAURI_INVOKE<DatabaseTableStat_Serialize[]>("get_db_stats", undefined, options),
 	/** Return the latest persisted application log lines. */
