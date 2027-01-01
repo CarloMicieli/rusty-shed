@@ -15,6 +15,8 @@ import {
   type DepotSortKey,
   type DepotVehicle
 } from './utils/depot-vehicles';
+import { FacetFilters } from '#lib/state/facet-filters.svelte.ts';
+import { VEHICLE_FACETS } from '#lib/utils/vehicle-facets.ts';
 
 export class DepotState {
   #depot = $state.raw<DepotView | null>(null);
@@ -27,9 +29,15 @@ export class DepotState {
   query = $state('');
 
   #vehicles = $derived((this.#depot?.rollingStocks ?? []).map(toDepotVehicle));
-  #matching = $derived(this.#vehicles.filter((vehicle) => matchesQuery(vehicle, this.query)));
+  /** By prototype, scale, company and epoch */
+  readonly filters = new FacetFilters<DepotVehicle>(() => this.#vehicles, VEHICLE_FACETS);
+  #matching = $derived(
+    this.#vehicles.filter(
+      (vehicle) => matchesQuery(vehicle, this.query) && this.filters.matches(vehicle)
+    )
+  );
 
-  /** The kinds of vehicle in the depot, with how many of each match the search */
+  /** The kinds of vehicle in the depot, with how many of each match the search and the filters */
   readonly groupOptions = $derived(
     DEPOT_GROUPS.filter((id) => this.#vehicles.some((vehicle) => vehicle.group === id)).map(
       (id) => ({
@@ -59,6 +67,11 @@ export class DepotState {
   readonly resultCount = $derived(
     this.groups.reduce((count, group) => count + group.vehicles.length, 0)
   );
+
+  /** Whether there is something to clear, the search included */
+  get hasActiveFilters(): boolean {
+    return this.query !== '' || this.filters.isActive || this.#activeGroups.length > 0;
+  }
 
   /** Every vehicle, whatever the filters are */
   get vehicles(): DepotVehicle[] {
@@ -107,6 +120,7 @@ export class DepotState {
   clearFilters() {
     this.query = '';
     this.#selectedGroups = [];
+    this.filters.clear();
   }
 
   /** Sorts by the column, or reverses it when it already is the one in use */

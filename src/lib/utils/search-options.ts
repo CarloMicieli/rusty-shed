@@ -8,7 +8,10 @@ const fold = (text: string) =>
     .toLowerCase();
 
 /** The options with the text in their label or detail; all of them without a text */
-export function searchOptions(options: SelectOption[], text: string): SelectOption[] {
+export function searchOptions<T extends Pick<SelectOption, 'label' | 'detail'>>(
+  options: T[],
+  text: string
+): T[] {
   const wanted = fold(text.trim());
   if (wanted === '') return options;
   return options.filter(({ label, detail }) => fold(`${label} ${detail ?? ''}`).includes(wanted));

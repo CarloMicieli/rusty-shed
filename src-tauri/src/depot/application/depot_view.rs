@@ -1,4 +1,5 @@
 use crate::catalog::domain::railway_model::{Control, Epoch, ProductCode, RailwayModelId};
+use crate::catalog::domain::scale::Scale;
 use crate::collecting::domain::{CollectionItemId, OwnedRollingStockId};
 use crate::prototypes::domain::classification::RollingStockCategory;
 use serde::Serialize;
@@ -68,6 +69,9 @@ pub struct DepotRollingStockView {
 
     /// Epoch/era (e.g., "IV", "III/IV", "Vm") for display purposes.
     pub epoch: Option<Epoch>,
+
+    /// The scale of the railway model.
+    pub scale: Scale,
 
     /// The DCC address assigned to the digital rolling stock, if any.
     pub dcc_address: Option<u16>,

@@ -1,4 +1,5 @@
 use crate::catalog::domain::railway_model::{Category, Epoch, RailwayModelId};
+use crate::catalog::domain::scale::Scale;
 use crate::collecting::domain::{CollectionItemId, OwnedRollingStockId};
 
 /// A vehicle of the depot, joined with its model, prototype and livery.
@@ -15,6 +16,7 @@ pub struct DepotRollingStockRow {
     pub manufacturer_name: String,
     pub product_code: String,
     pub epoch: Epoch,
+    pub scale: Scale,
     pub category: Option<String>,
     pub series_code: Option<String>,
     pub series: Option<String>,

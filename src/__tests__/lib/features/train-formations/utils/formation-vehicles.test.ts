@@ -28,6 +28,8 @@ const vehicle = (title: string, group: DepotVehicle['group'] = 'locomotives'): D
   description: null,
   company: 'FS',
   livery: null,
+  prototype: null,
+  scale: 'H0',
   epoch: null,
   manufacturer: 'ACME',
   productCode: '60001',

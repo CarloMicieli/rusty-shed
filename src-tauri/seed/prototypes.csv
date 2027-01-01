@@ -388,6 +388,7 @@ trn:prototype:fs-ln56,trn:railway-company:fs,Ln 56,,RAILCAR,TRAILER_CAR,SECOND,1
 trn:prototype:fs-ln663,trn:railway-company:fs,Ln 663,,RAILCAR,TRAILER_CAR,SECOND,1,0,0,0,
 trn:prototype:fs-ln664,trn:railway-company:fs,Ln 664,,RAILCAR,TRAILER_CAR,SECOND,1,0,0,0,
 trn:prototype:fs-ln668,trn:railway-company:fs,Ln 668,,RAILCAR,TRAILER_CAR,,,,0,0,
+trn:prototype:fs-ln779,trn:railway-company:fs,Ln 779,,RAILCAR,TRAILER_CAR,,1,0,0,0,
 trn:prototype:fs-ln880,trn:railway-company:fs,Ln 880,,RAILCAR,TRAILER_CAR,FIRST_SECOND,1,0,0,0,
 trn:prototype:fs-ln882,trn:railway-company:fs,Ln 882,,RAILCAR,TRAILER_CAR,SECOND,,,0,0,
 trn:prototype:fs-ln990,trn:railway-company:fs,Ln 990,,RAILCAR,TRAILER_CAR,,,,0,0,

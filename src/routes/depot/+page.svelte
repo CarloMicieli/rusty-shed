@@ -5,10 +5,11 @@
   import { getGlobalDrawers } from '#lib/state/global-drawers.svelte.ts';
   import TrainFront from '@lucide/svelte/icons/train-front';
   import * as m from '#lib/paraglide/messages.js';
-  import { Button, Input, PageHeader, Skeleton } from '#lib/components/index.ts';
+  import { Button, PageHeader, Skeleton } from '#lib/components/index.ts';
   import EmptyState from '#lib/components/EmptyState.svelte';
   import { AddCollectionItemDrawer, getCollectionContext } from '#lib/features/collecting/index.ts';
   import FilterChip from '#lib/components/FilterChip.svelte';
+  import FilterBar from '#lib/components/filters/FilterBar.svelte';
   import { getDepotContext } from '#lib/features/depot/DepotState.svelte.ts';
   import DepotTable from '#lib/features/depot/components/DepotTable.svelte';
   import { groupTitle } from '#lib/features/depot/utils/group-title.ts';
@@ -82,12 +83,13 @@
         onCta={() => (showDrawer = true)}
       />
     {:else}
-      <Input
-        type="search"
-        class="h-11 w-full md:h-9 md:max-w-xl"
-        aria-label={m.depot_search_placeholder()}
-        placeholder={m.depot_search_placeholder()}
-        bind:value={depot.query}
+      <FilterBar
+        bind:query={depot.query}
+        searchLabel={m.depot_search_placeholder()}
+        groups={depot.filters.groups}
+        hasActiveFilters={depot.hasActiveFilters}
+        resultCount={depot.resultCount}
+        onClear={() => depot.clearFilters()}
       />
 
       <div class="flex flex-wrap items-center gap-x-4 gap-y-2">

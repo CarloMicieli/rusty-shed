@@ -20,6 +20,7 @@ export function makeVehicle(
     livery: 'Grey',
     railwayCompanyName: 'FS',
     epoch: 'IV',
+    scale: 'H0',
     dccAddress: null,
     ...overrides
   };
