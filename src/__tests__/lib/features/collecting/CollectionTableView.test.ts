@@ -67,6 +67,11 @@ describe('CollectionTableView', () => {
     expect(goto).toHaveBeenCalledExactlyOnceWith('/collection/1');
   });
 
+  it('keeps a description on one line', () => {
+    renderTable();
+    expect(screen.getByRole('link', { name: /Tartaruga/ })).toHaveClass('line-clamp-1');
+  });
+
   it('shows the category and the date a model was added', () => {
     renderTable();
 

@@ -181,7 +181,7 @@
           />
         </div>
         {#if displayDescription}
-          <h3 class="line-clamp-2 text-sm leading-tight font-medium text-foreground">
+          <h3 class="line-clamp-1 text-sm leading-tight font-medium text-foreground">
             {displayDescription}
           </h3>
         {/if}

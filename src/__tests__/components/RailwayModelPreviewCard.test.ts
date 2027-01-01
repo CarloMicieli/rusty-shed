@@ -44,6 +44,13 @@ vi.mock('@tauri-apps/plugin-fs', () => ({
 }));
 
 describe('RailwayModelPreviewCard', () => {
+  it('keeps the description on one line', () => {
+    render(RailwayModelPreviewCard, {
+      props: { model: { ...mockModel, description: 'A long description' } }
+    });
+    expect(screen.getByRole('heading', { name: 'A long description' })).toHaveClass('line-clamp-1');
+  });
+
   const mockModel = {
     id: 'test-001',
     manufacturer: 'Märklin',

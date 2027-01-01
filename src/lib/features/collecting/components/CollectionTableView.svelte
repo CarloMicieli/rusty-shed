@@ -66,7 +66,7 @@
           <th scope="row" class="{cellClass} text-left font-normal wrap-anywhere">
             <a
               href={itemHref(item)}
-              class="line-clamp-2 rounded-sm font-medium text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              class="line-clamp-1 rounded-sm font-medium text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {model.description}
             </a>
