@@ -5,25 +5,24 @@ import { logged } from '#lib/shared/services/index.ts';
 import { toggledSort } from '#lib/utils/sorting.ts';
 import { getDepot } from './services/DepotService';
 import {
-  DEPOT_GROUPS,
   groupVehicles,
   matchesQuery,
   sortVehicles,
   toDepotVehicle,
-  type DepotGroupId,
   type DepotSort,
   type DepotSortKey,
   type DepotVehicle
 } from './utils/depot-vehicles';
+import { CategoryFilter } from '#lib/state/category-filter.svelte.ts';
 import { FacetFilters } from '#lib/state/facet-filters.svelte.ts';
 import { VEHICLE_FACETS } from '#lib/utils/vehicle-facets.ts';
+import { VEHICLE_KINDS, vehicleKindLabel, type VehicleKind } from '#lib/utils/vehicle-kinds.ts';
 
 export class DepotState {
   #depot = $state.raw<DepotView | null>(null);
   #error = $state.raw<NormalizedError | null>(null);
   #isLoading = $state(false);
   #request = 0;
-  #selectedGroups = $state.raw<DepotGroupId[]>([]);
   #sort = $state.raw<DepotSort>({ key: 'title', descending: false });
 
   query = $state('');
@@ -37,28 +36,17 @@ export class DepotState {
     )
   );
 
-  /** The kinds of vehicle in the depot, with how many of each match the search and the filters */
-  readonly groupOptions = $derived(
-    DEPOT_GROUPS.filter((id) => this.#vehicles.some((vehicle) => vehicle.group === id)).map(
-      (id) => ({
-        id,
-        count: this.#matching.filter((vehicle) => vehicle.group === id).length,
-        selected: this.#selectedGroups.includes(id)
-      })
-    )
-  );
-
-  // A kind that is no longer in the depot can't be deselected, so it doesn't count
-  #activeGroups = $derived(
-    this.groupOptions.filter((option) => option.selected).map((option) => option.id)
+  /** By kind of vehicle */
+  readonly categories = new CategoryFilter<DepotVehicle, VehicleKind>(
+    () => this.#vehicles,
+    () => this.#matching,
+    { values: VEHICLE_KINDS, valueOf: (vehicle) => vehicle.group, label: vehicleKindLabel }
   );
 
   readonly groups = $derived(
     groupVehicles(
       sortVehicles(
-        this.#matching.filter(
-          (vehicle) => this.#activeGroups.length === 0 || this.#activeGroups.includes(vehicle.group)
-        ),
+        this.#matching.filter((vehicle) => this.categories.matches(vehicle)),
         this.#sort
       )
     )
@@ -70,7 +58,7 @@ export class DepotState {
 
   /** Whether there is something to clear, the search included */
   get hasActiveFilters(): boolean {
-    return this.query !== '' || this.filters.isActive || this.#activeGroups.length > 0;
+    return this.query !== '' || this.filters.isActive || this.categories.isActive;
   }
 
   /** Every vehicle, whatever the filters are */
@@ -111,15 +99,9 @@ export class DepotState {
     if (result.ok) this.#depot = result.data;
   }
 
-  toggleGroup(id: DepotGroupId) {
-    this.#selectedGroups = this.#selectedGroups.includes(id)
-      ? this.#selectedGroups.filter((selected) => selected !== id)
-      : [...this.#selectedGroups, id];
-  }
-
   clearFilters() {
     this.query = '';
-    this.#selectedGroups = [];
+    this.categories.clear();
     this.filters.clear();
   }
 

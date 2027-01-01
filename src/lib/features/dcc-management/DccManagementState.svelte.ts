@@ -7,9 +7,11 @@ import type {
 } from '#lib/bindings.ts';
 import type { NormalizedError, SafeResult } from '#lib/shared/domain/index.ts';
 import { logged } from '#lib/shared/services/index.ts';
+import { CategoryFilter } from '#lib/state/category-filter.svelte.ts';
 import { FacetFilters } from '#lib/state/facet-filters.svelte.ts';
 import { toggledSort } from '#lib/utils/sorting.ts';
 import { VEHICLE_FACETS } from '#lib/utils/vehicle-facets.ts';
+import { VEHICLE_KINDS, vehicleKindLabel, type VehicleKind } from '#lib/utils/vehicle-kinds.ts';
 import * as service from './services/DccService';
 import {
   groupVehicles,
@@ -51,16 +53,23 @@ export class DccManagementState {
   readonly candidates: DigitalVehicle[] = $derived(
     this.vehicles.filter((vehicle) => vehicle.address === null && vehicle.decoderId === null)
   );
-  /** By prototype, scale, company and epoch, of the vehicles on the roster */
-  readonly filters = new FacetFilters<DigitalVehicle>(
-    () => this.vehicles.filter((vehicle) => vehicle.group !== null),
-    VEHICLE_FACETS
+  #listed = $derived(this.vehicles.filter((vehicle) => vehicle.group !== null));
+  /** By prototype, scale, company and epoch */
+  readonly filters = new FacetFilters<DigitalVehicle>(() => this.#listed, VEHICLE_FACETS);
+  #matching = $derived(
+    this.#listed.filter(
+      (vehicle) => matchesQuery(vehicle, this.query) && this.filters.matches(vehicle)
+    )
+  );
+  /** By kind of vehicle */
+  readonly categories = new CategoryFilter<DigitalVehicle, VehicleKind>(
+    () => this.#listed,
+    () => this.#matching,
+    { values: VEHICLE_KINDS, valueOf: (vehicle) => vehicle.kind, label: vehicleKindLabel }
   );
   readonly groups: DigitalGroup[] = $derived(
     groupVehicles(
-      this.vehicles.filter(
-        (vehicle) => matchesQuery(vehicle, this.query) && this.filters.matches(vehicle)
-      ),
+      this.#matching.filter((vehicle) => this.categories.matches(vehicle)),
       this.#sort
     )
   );
@@ -84,12 +93,13 @@ export class DccManagementState {
 
   /** Whether there is something to clear, the search included */
   get hasActiveFilters(): boolean {
-    return this.query !== '' || this.filters.isActive;
+    return this.query !== '' || this.filters.isActive || this.categories.isActive;
   }
 
   clearFilters(): void {
     this.query = '';
     this.filters.clear();
+    this.categories.clear();
   }
 
   get summary(): DigitalSummary | null {

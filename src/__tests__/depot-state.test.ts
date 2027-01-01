@@ -56,9 +56,9 @@ describe('DepotState', () => {
 
     state.query = 'fs';
     expect(state.resultCount).toBe(1);
-    expect(state.groupOptions).toEqual([
-      { id: 'locomotives', count: 1, selected: false },
-      { id: 'freightCars', count: 0, selected: false }
+    expect(state.categories.group.options).toMatchObject([
+      { value: 'locomotives', count: 1, selected: false },
+      { value: 'freightCars', count: 0, selected: false }
     ]);
   });
 
@@ -69,11 +69,11 @@ describe('DepotState', () => {
       makeVehicle('3', { category: 'PASSENGER_CAR' })
     );
 
-    state.toggleGroup('freightCars');
-    state.toggleGroup('locomotives');
+    state.categories.toggle('freightCars');
+    state.categories.toggle('locomotives');
     expect(state.groups.map((group) => group.id)).toEqual(['locomotives', 'freightCars']);
 
-    state.toggleGroup('locomotives');
+    state.categories.toggle('locomotives');
     expect(state.groups.map((group) => group.id)).toEqual(['freightCars']);
 
     state.query = 'nothing';
@@ -85,7 +85,7 @@ describe('DepotState', () => {
 
   it('ignores a selected kind that left the depot', async () => {
     const state = await loadedState(makeVehicle('1'), makeVehicle('2', { category: 'RAILCAR' }));
-    state.toggleGroup('railcarsAndMultipleUnits');
+    state.categories.toggle('railcarsAndMultipleUnits');
 
     invoke.mockResolvedValue({ rollingStocks: [makeVehicle('1')] });
     await state.load();

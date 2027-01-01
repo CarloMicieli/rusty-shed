@@ -34,7 +34,12 @@ export function statusFilterLabel(status: StatusFilter): string {
   }
 }
 
-/** The filters every collection layout offers, leaving out groups with nothing to choose. */
+/** A selected value stays after its last model is gone, as it still filters the collection */
+function withSelected(available: string[], selected: ReadonlySet<string>): string[] {
+  return [...available, ...[...selected].filter((value) => !available.includes(value))];
+}
+
+/** The filters of the collection, leaving out groups with nothing to choose. */
 export function buildFilterGroups(props: FilterGroupsProps): FilterGroup[] {
   const { filters } = props;
 
@@ -63,7 +68,7 @@ export function buildFilterGroups(props: FilterGroupsProps): FilterGroup[] {
     {
       id: 'companies',
       title: m.controlpanel_section_companies(),
-      options: props.availableCompanies.map((c) => ({
+      options: withSelected(props.availableCompanies, filters.companies).map((c) => ({
         value: c,
         label: c,
         selected: filters.companies.has(c),
@@ -73,7 +78,7 @@ export function buildFilterGroups(props: FilterGroupsProps): FilterGroup[] {
     {
       id: 'categories',
       title: m.controlpanel_section_categories(),
-      options: props.availableCategories.map((c) => ({
+      options: withSelected(props.availableCategories, filters.categories).map((c) => ({
         value: c,
         label: categoryLabel(c as Category),
         count: props.categoryCounts ? (props.categoryCounts[c] ?? 0) : undefined,
@@ -84,9 +89,10 @@ export function buildFilterGroups(props: FilterGroupsProps): FilterGroup[] {
     {
       id: 'epochs',
       title: m.controlpanel_section_epochs(),
-      options: props.availableEpochs.map((e) => ({
+      options: withSelected(props.availableEpochs, filters.epochs).map((e) => ({
         value: e,
         label: e,
+        chip: `${m.depot_era()} ${e}`,
         selected: filters.epochs.has(e),
         onSelect: () => props.onToggleEpoch?.(e)
       }))

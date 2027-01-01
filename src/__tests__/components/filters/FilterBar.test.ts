@@ -70,6 +70,37 @@ describe('FilterBar', () => {
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
   });
 
+  it('has the badges before the categories, which have none themselves', async () => {
+    const fs = makeOption('FS', { selected: true });
+    const locomotives = makeOption('Locomotives', { selected: true, count: 3 });
+    const user = userEvent.setup();
+    render(FilterBar, {
+      props: {
+        query: '',
+        searchLabel: 'Search',
+        groups: [{ id: 'companies', title: 'Companies', options: [fs] }],
+        categories: { id: 'categories', title: 'Category', options: [locomotives] },
+        countLabel: 'Models: 3',
+        hasActiveFilters: true,
+        resultCount: 3,
+        onClear: vi.fn()
+      }
+    });
+
+    const badge = screen.getByRole('button', { name: /^Remove/ });
+    const chip = within(screen.getByRole('group', { name: 'Category' })).getByRole('button');
+    const inOrder = [screen.getByRole('searchbox'), badge, chip, screen.getByText('Models: 3')];
+    for (const [index, element] of inOrder.slice(1).entries()) {
+      expect(inOrder[index].compareDocumentPosition(element)).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING
+      );
+    }
+    expect(screen.getByRole('button', { name: 'Filters, 1 active' })).toBeInTheDocument();
+
+    await user.click(chip);
+    expect(locomotives.onSelect).toHaveBeenCalledOnce();
+  });
+
   it('has every filter in a sheet, for phones', async () => {
     const fs = makeOption('FS', { selected: true });
     const { user } = renderBar([{ id: 'companies', title: 'Companies', options: [fs] }]);

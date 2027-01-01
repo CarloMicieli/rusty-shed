@@ -184,6 +184,31 @@ describe('routes/dcc-management/+page.svelte', () => {
     expect(titles()).toEqual(['E.444 003']);
   });
 
+  it('filters by category, of the vehicles on the roster only', async () => {
+    answers.get_digital_rolling_stocks = [
+      makeDigital('001'),
+      makeDigital('002', { category: 'RAILCAR', dcc_address: 4 }),
+      makeDigital('003', { category: 'ELECTRIC_MULTIPLE_UNIT', dcc_address: 5 })
+    ];
+    answers.get_installable_rolling_stocks = [
+      makeInstallable('400', { category: 'FREIGHT_CAR', control: 'NO_DCC' })
+    ];
+    await renderPage();
+    const chips = within(screen.getByRole('group', { name: 'Category' }));
+    expect(chips.getAllByRole('button').map((chip) => chip.textContent?.trim())).toEqual([
+      expect.stringMatching(/^Locomotives\s+1$/),
+      expect.stringMatching(/^Railcars & Multiple Units\s+2$/)
+    ]);
+
+    await fireEvent.click(chips.getByRole('button', { name: /^Railcars/ }));
+    expect(screen.getAllByRole('link')).toHaveLength(2);
+    expect(screen.getByText('Vehicles: 2')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Remove/ })).not.toBeInTheDocument();
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Clear all' }));
+    expect(screen.getAllByRole('link')).toHaveLength(3);
+  });
+
   it('sorts by a column, and reverses it', async () => {
     answers.get_digital_rolling_stocks = [
       makeDigital('001', { dcc_address: 9 }),

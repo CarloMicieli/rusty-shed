@@ -10,6 +10,7 @@ import { getDccInterfaceOptions } from '#lib/utils/vehicle-options.ts';
 import * as m from '#lib/paraglide/messages.js';
 import { controlLabel } from '#lib/utils/enum-options.ts';
 import { sortedBy, type Sort } from '#lib/utils/sorting.ts';
+import { vehicleKind, type VehicleKind } from '#lib/utils/vehicle-kinds.ts';
 import { vehicleName } from '#lib/utils/vehicle-name.ts';
 
 /** Running vehicles first, then what is still to set up */
@@ -25,6 +26,7 @@ export interface DigitalVehicle {
   railwayModelId: string;
   /** Null when the vehicle has no DCC support that we know of; it can still get a decoder */
   group: DigitalGroupId | null;
+  kind: VehicleKind;
   title: string;
   /** Description of the model, when the title doesn't already show it */
   description: string | null;
@@ -148,6 +150,7 @@ function describe(view: DigitalRollingStockView | InstallableRollingStockView) {
     id: view.owned_rolling_stock_id,
     collectionItemId: view.collection_item_id,
     railwayModelId: view.railway_model_id,
+    kind: vehicleKind(view.category),
     title: name ?? view.description ?? view.railway_company_name ?? '—',
     description: name ? (view.description ?? null) : null,
     company: view.railway_company_name ?? null,

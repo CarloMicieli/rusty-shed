@@ -148,13 +148,15 @@ export class CollectionState {
     return [...seen].sort();
   });
 
-  /** Number of selected filter values, not counting the text search and the default status */
+  /**
+   * Number of selected filter values. The text search, the categories and the default status don't
+   * count: the first two are always in view, and the last one is not a choice of the user.
+   */
   get activeFilterCount(): number {
     const f = this.#filters;
     return (
       f.scales.size +
       f.companies.size +
-      f.categories.size +
       f.epochs.size +
       // No status selected is a change from the default too
       (this.#hasDefaultStatuses ? 0 : Math.max(this.#statuses.size, 1))

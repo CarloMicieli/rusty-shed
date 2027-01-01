@@ -1,23 +1,15 @@
 import type { DepotRollingStockView, Scale } from '#lib/bindings.ts';
 import { controlLabel } from '#lib/utils/enum-options.ts';
 import { sortedBy, type Sort } from '#lib/utils/sorting.ts';
+import { VEHICLE_KINDS, vehicleKind, type VehicleKind } from '#lib/utils/vehicle-kinds.ts';
 import { vehicleName } from '#lib/utils/vehicle-name.ts';
-
-export const DEPOT_GROUPS = [
-  'locomotives',
-  'railcarsAndMultipleUnits',
-  'passengerCars',
-  'freightCars'
-] as const;
-
-export type DepotGroupId = (typeof DEPOT_GROUPS)[number];
 
 /** A vehicle as the depot shows it */
 export interface DepotVehicle {
   id: string;
   collectionItemId: string;
   railwayModelId: string;
-  group: DepotGroupId;
+  group: VehicleKind;
   title: string;
   /** Description of the model, when the title doesn't already show it */
   description: string | null;
@@ -35,21 +27,13 @@ export interface DepotVehicle {
 }
 
 export interface DepotGroup {
-  id: DepotGroupId;
+  id: VehicleKind;
   vehicles: DepotVehicle[];
 }
 
 export type DepotSortKey = 'title' | 'company' | 'livery' | 'epoch' | 'productCode' | 'dccAddress';
 
 export type DepotSort = Sort<DepotSortKey>;
-
-const GROUP_BY_CATEGORY: Record<DepotRollingStockView['category'], DepotGroupId> = {
-  LOCOMOTIVE: 'locomotives',
-  ELECTRIC_MULTIPLE_UNIT: 'railcarsAndMultipleUnits',
-  RAILCAR: 'railcarsAndMultipleUnits',
-  PASSENGER_CAR: 'passengerCars',
-  FREIGHT_CAR: 'freightCars'
-};
 
 export function toDepotVehicle(view: DepotRollingStockView): DepotVehicle {
   const name = vehicleName(view.seriesCode, view.roadNumber);
@@ -58,7 +42,7 @@ export function toDepotVehicle(view: DepotRollingStockView): DepotVehicle {
     id: view.id,
     collectionItemId: view.collectionItemId,
     railwayModelId: view.railwayModelId,
-    group: GROUP_BY_CATEGORY[view.category],
+    group: vehicleKind(view.category),
     title: name ?? view.description,
     description: name ? view.description : null,
     company: view.railwayCompanyName ?? null,
@@ -101,7 +85,7 @@ export function sortVehicles(vehicles: DepotVehicle[], sort: DepotSort): DepotVe
 
 /** Splits the vehicles by kind, leaving out the kinds with none. */
 export function groupVehicles(vehicles: DepotVehicle[]): DepotGroup[] {
-  return DEPOT_GROUPS.map((id) => ({
+  return VEHICLE_KINDS.map((id) => ({
     id,
     vehicles: vehicles.filter((vehicle) => vehicle.group === id)
   })).filter((group) => group.vehicles.length > 0);
