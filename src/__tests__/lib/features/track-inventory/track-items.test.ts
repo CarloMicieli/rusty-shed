@@ -3,11 +3,13 @@ import {
   groupItems,
   matchesQuery,
   shortage,
+  trackGroupLabel,
   trackLength,
   trackTitle,
   trackTypeLabel
 } from '#lib/features/track-inventory/utils/track-items.ts';
 import { purchaseTotals } from '#lib/features/accessories/utils/purchases.ts';
+import type { TrackType } from '#lib/bindings.ts';
 import { makeTrackItem, makeTrackPurchase } from './fixtures';
 
 describe('track items', () => {
@@ -17,13 +19,27 @@ describe('track items', () => {
     expect(shortage(makeTrackItem('1', 5, 0))).toBe(0);
   });
 
-  it('puts the pieces to buy first and leaves out empty groups', () => {
-    const items = [makeTrackItem('1', 5, 0), makeTrackItem('2', 1, 2)];
-    expect(groupItems(items).map(({ id, items }) => [id, items.length])).toEqual([
-      ['missing', 1],
-      ['inStock', 1]
+  it('groups by type, with the pieces to buy first and without empty groups', () => {
+    const piece = (id: string, required: number, type: TrackType) => {
+      const item = makeTrackItem(id, 1, required);
+      return { ...item, track_product: { ...item.track_product, track_type: type } };
+    };
+    const items = [
+      piece('crossing', 0, 'CROSSING'),
+      piece('turnout', 0, 'TURNOUT'),
+      piece('straight', 1, 'STRAIGHT'),
+      piece('flex', 2, 'FLEX_TRACK'),
+      piece('turnout-missing', 3, 'TURNOUT')
+    ];
+    const groups = groupItems(items).map(({ id, items }) => [
+      trackGroupLabel(id),
+      items.map(({ track_product }) => track_product.product_code)
     ]);
-    expect(groupItems([items[0]]).map((group) => group.id)).toEqual(['inStock']);
+    expect(groups).toEqual([
+      ['Straight track', ['flex', 'straight']],
+      ['Turnouts', ['turnout-missing', 'turnout']],
+      ['Crossings', ['crossing']]
+    ]);
   });
 
   it('names a piece without a description after its code', () => {

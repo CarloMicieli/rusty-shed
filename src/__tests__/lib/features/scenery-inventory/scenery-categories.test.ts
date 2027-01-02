@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import {
+  groupSceneryItems,
   SCENERY_FACETS,
   sceneryCategoryOptions
 } from '#lib/features/scenery-inventory/utils/scenery-categories.ts';
@@ -88,6 +89,25 @@ describe('scenery categories', () => {
       options.map(({ label }) => label)
     );
     expect(labels).toEqual([groups, categories]);
+  });
+
+  it.each<[Locale, string[]]>([
+    ['en', ['Flora', 'Road vehicles', 'No category']],
+    ['it', ['Vegetazione', 'Veicoli stradali', 'Nessuna categoria']],
+    ['de', ['Straßenfahrzeuge', 'Vegetation', 'Keine Kategorie']]
+  ])('splits the products by group, with no category last (%s)', (locale, labels) => {
+    overwriteGetLocale(() => locale);
+    const groups = groupSceneryItems([
+      makeItem('1', 1),
+      makeItem('2', 1, { category: 'BUSES' }),
+      makeItem('3', 1, { category: 'TREES' }),
+      makeItem('4', 1, { category: 'CARS' })
+    ]);
+    expect(groups.map(({ label }) => label)).toEqual(labels);
+    const codes = groups
+      .find(({ id }) => id === 'ROAD_VEHICLES')
+      ?.items.map(({ product }) => product.productCode);
+    expect(codes).toEqual(['2', '4']);
   });
 
   it.each([

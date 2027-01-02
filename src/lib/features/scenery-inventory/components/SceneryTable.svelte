@@ -10,18 +10,18 @@
   import { ProductMaker } from '#lib/features/accessories/index.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { loadSceneryImage } from '#lib/state/images.ts';
-  import { sceneryCategoryLabel } from '../utils/scenery-categories';
+  import { sceneryCategoryLabel, type SceneryGroup } from '../utils/scenery-categories';
   import { sceneryScaleLabel, sceneryTitle } from '../utils/scenery-items';
 
   interface Props {
-    items: SceneryInventoryItemView[];
+    groups: SceneryGroup[];
     onShow: (item: SceneryInventoryItemView) => void;
     onEditProduct: (item: SceneryInventoryItemView) => void;
     onEditQuantity: (item: SceneryInventoryItemView) => void;
     onRemove: (item: SceneryInventoryItemView) => void;
   }
 
-  const { items, onShow, onEditProduct, onEditQuantity, onRemove }: Props = $props();
+  const { groups, onShow, onEditProduct, onEditQuantity, onRemove }: Props = $props();
 
   const headClass =
     'border-b border-border px-3 py-2 text-left text-xs font-medium text-muted-foreground';
@@ -58,72 +58,88 @@
         </th>
       </tr>
     </thead>
-    <tbody>
-      {#each items as item (item.product.id)}
-        {const product = $derived(item.product)}
-        {const title = $derived(sceneryTitle(product))}
-        {const category = $derived(product.category && sceneryCategoryLabel(product.category))}
-        <tr class="hover:bg-muted/50">
-          <!-- Takes the space that is left, and cuts what does not fit instead of widening the table -->
+    {#each groups as group (group.id)}
+      <tbody>
+        <tr>
           <th
-            scope="row"
-            class="{cellClass} w-full max-w-0 text-left font-normal wrap-anywhere @2xl:w-auto @2xl:max-w-none"
+            scope="rowgroup"
+            colspan="5"
+            class="border-b border-border px-3 pt-6 pb-2 text-left text-xl font-semibold"
           >
-            <div class="flex items-center gap-3">
-              <ModelThumbnail
-                modelId={product.id}
-                load={loadSceneryImage}
-                icon={Trees}
-                class="w-11 shrink-0 @md:w-16"
-              />
-              <div class="min-w-0 flex-1">
-                <button type="button" class="{linkClass} text-left" onclick={() => onShow(item)}>
-                  <span class="line-clamp-2 text-base font-medium text-foreground">{title}</span>
-                </button>
-                <ProductMaker
-                  manufacturerId={product.manufacturerId}
-                  manufacturerName={product.manufacturerName}
-                  productCode={product.productCode}
+            {group.label}
+            <span class="text-base font-normal text-muted-foreground tabular-nums">
+              {group.items.length}
+            </span>
+          </th>
+        </tr>
+        {#each group.items as item (item.product.id)}
+          {const product = $derived(item.product)}
+          {const title = $derived(sceneryTitle(product))}
+          {const category = $derived(product.category && sceneryCategoryLabel(product.category))}
+          <tr class="hover:bg-muted/50">
+            <!-- Takes the space that is left, and cuts what does not fit instead of widening the table -->
+            <th
+              scope="row"
+              class="{cellClass} w-full max-w-0 text-left font-normal wrap-anywhere @2xl:w-auto @2xl:max-w-none"
+            >
+              <div class="flex items-center gap-3">
+                <ModelThumbnail
+                  modelId={product.id}
+                  load={loadSceneryImage}
+                  icon={Trees}
+                  class="w-11 shrink-0 @md:w-16"
                 />
-                <div class="flex items-center justify-between gap-2 @2xl:hidden">
-                  <span class="line-clamp-1 text-muted-foreground">
-                    {[category, sceneryScaleLabel(product.scale, true)].filter(Boolean).join(' · ')}
-                  </span>
-                  <!-- The margins keep the line low around a button that is big enough to touch -->
-                  <span class="-my-3 shrink-0">{@render quantity(item, title)}</span>
+                <div class="min-w-0 flex-1">
+                  <button type="button" class="{linkClass} text-left" onclick={() => onShow(item)}>
+                    <span class="line-clamp-2 text-base font-medium text-foreground">{title}</span>
+                  </button>
+                  <ProductMaker
+                    manufacturerId={product.manufacturerId}
+                    manufacturerName={product.manufacturerName}
+                    productCode={product.productCode}
+                  />
+                  <div class="flex items-center justify-between gap-2 @2xl:hidden">
+                    <span class="line-clamp-1 text-muted-foreground">
+                      {[category, sceneryScaleLabel(product.scale, true)]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </span>
+                    <!-- The margins keep the line low around a button that is big enough to touch -->
+                    <span class="-my-3 shrink-0">{@render quantity(item, title)}</span>
+                  </div>
                 </div>
               </div>
-            </div>
-          </th>
-          <td class="{cellClass} hidden @2xl:table-cell">{category ?? '—'}</td>
-          <td class="{cellClass} hidden @2xl:table-cell">{sceneryScaleLabel(product.scale)}</td>
-          <td class="{cellClass} hidden @2xl:table-cell">{@render quantity(item, title)}</td>
-          <td class="{cellClass} pl-0 text-right @2xl:pl-3">
-            <ActionMenu
-              label={`${m.track_inventory_actions()}: ${title}`}
-              actions={[
-                { label: m.scenery_show_details(), icon: Info, onSelect: () => onShow(item) },
-                {
-                  label: m.scenery_product_edit(),
-                  icon: Pencil,
-                  onSelect: () => onEditProduct(item)
-                },
-                {
-                  label: m.scenery_quantity_edit(),
-                  icon: Package,
-                  onSelect: () => onEditQuantity(item)
-                },
-                {
-                  label: m.track_remove_item(),
-                  icon: Trash2,
-                  destructive: true,
-                  onSelect: () => onRemove(item)
-                }
-              ]}
-            />
-          </td>
-        </tr>
-      {/each}
-    </tbody>
+            </th>
+            <td class="{cellClass} hidden @2xl:table-cell">{category ?? '—'}</td>
+            <td class="{cellClass} hidden @2xl:table-cell">{sceneryScaleLabel(product.scale)}</td>
+            <td class="{cellClass} hidden @2xl:table-cell">{@render quantity(item, title)}</td>
+            <td class="{cellClass} pl-0 text-right @2xl:pl-3">
+              <ActionMenu
+                label={`${m.track_inventory_actions()}: ${title}`}
+                actions={[
+                  { label: m.scenery_show_details(), icon: Info, onSelect: () => onShow(item) },
+                  {
+                    label: m.scenery_product_edit(),
+                    icon: Pencil,
+                    onSelect: () => onEditProduct(item)
+                  },
+                  {
+                    label: m.scenery_quantity_edit(),
+                    icon: Package,
+                    onSelect: () => onEditQuantity(item)
+                  },
+                  {
+                    label: m.track_remove_item(),
+                    icon: Trash2,
+                    destructive: true,
+                    onSelect: () => onRemove(item)
+                  }
+                ]}
+              />
+            </td>
+          </tr>
+        {/each}
+      </tbody>
+    {/each}
   </table>
 </div>

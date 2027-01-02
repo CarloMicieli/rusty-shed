@@ -86,6 +86,10 @@ function narrowTable() {
   document.head.append(style);
 }
 
+/** The headers of the products, or those of their groups */
+const rowHeaders = (scope: 'row' | 'rowgroup' = 'row') =>
+  screen.queryAllByRole('rowheader').filter((header) => header.getAttribute('scope') === scope);
+
 async function renderPage() {
   render(SceneryPage);
   await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument());
@@ -162,9 +166,8 @@ describe('routes/accessories/scenery/+page.svelte', () => {
   it('lists the products of the first inventory with their scale and stock', async () => {
     await renderPage();
     expect(commands.getSceneryKitInventory).toHaveBeenCalledExactlyOnceWith('main', 'en');
-    const rows = screen.getAllByRole('row').slice(1);
-    expect(rows).toHaveLength(2);
-    expect(rows[1]).toHaveTextContent('Neutral (no scale)');
+    expect(rowHeaders()).toHaveLength(2);
+    expect(rowHeaders()[1]).toHaveTextContent('Neutral (no scale)');
     expect(screen.getByRole('button', { name: 'Change stock: Station 110, 5' })).toBeVisible();
   });
 
@@ -196,11 +199,11 @@ describe('routes/accessories/scenery/+page.svelte', () => {
       expect(commands.searchSceneryKitProducts).toHaveBeenCalledWith('sta', 'en')
     );
     await fireEvent.input(box, { target: { value: 'paint' } });
-    await waitFor(() => expect(screen.getAllByRole('rowheader')).toHaveLength(1));
+    await waitFor(() => expect(rowHeaders()).toHaveLength(1));
 
     finishFirst([KIT]);
     await Promise.resolve();
-    expect(screen.getByRole('rowheader')).toHaveTextContent('Station paint');
+    expect(rowHeaders()[0]).toHaveTextContent('Station paint');
   });
 
   it('clears a search that finds nothing', async () => {
@@ -227,8 +230,8 @@ describe('routes/accessories/scenery/+page.svelte', () => {
       'trn:scenery:faller:oak',
       'trn:scenery:faller:bus'
     ]);
-    const codes = () =>
-      screen.queryAllByRole('rowheader').map((row) => row.querySelector('.font-mono')?.textContent);
+    const codes = () => rowHeaders().map((row) => row.querySelector('.font-mono')?.textContent);
+    const groups = () => rowHeaders('rowgroup').map((group) => group.textContent.trim());
     const choose = async (menu: string, option: string) => {
       const trigger = screen.getByRole('button', { name: new RegExp(`^${menu}`) });
       await fireEvent.click(trigger);
@@ -237,10 +240,12 @@ describe('routes/accessories/scenery/+page.svelte', () => {
       await waitFor(() => expect(screen.queryByRole('checkbox')).not.toBeInTheDocument());
     };
     await renderPage();
-    expect(screen.getAllByRole('row')[1]).toHaveTextContent('Trees');
+    expect(groups()).toEqual(['Flora 2', 'Road vehicles 1', 'No category 1']);
+    expect(rowHeaders()[0]).toHaveTextContent('Trees');
 
     await choose('Group', 'Flora');
     expect(codes()).toEqual(['oak', 'fern']);
+    expect(groups()).toEqual(['Flora 2']);
     await fireEvent.input(screen.getByRole('searchbox'), { target: { value: 'o' } });
     await waitFor(() => expect(codes()).toEqual(['oak']));
     await fireEvent.click(screen.getByRole('button', { name: 'Clear all' }));
@@ -279,7 +284,7 @@ describe('routes/accessories/scenery/+page.svelte', () => {
       await waitFor(() => expect(toaster.error).toHaveBeenCalledTimes(index + 1));
     }
     expect(toaster.error).toHaveBeenCalledWith({ title: 'The search failed' });
-    expect(screen.getAllByRole('rowheader')).toHaveLength(2);
+    expect(rowHeaders()).toHaveLength(2);
   });
 
   it('keeps the purchase open with the reason when it could not be saved', async () => {

@@ -12,7 +12,7 @@ import * as m from '#lib/paraglide/messages.js';
 import type { NormalizedError, SafeResult } from '#lib/shared/domain/index.ts';
 import { FacetFilters } from '#lib/state/facet-filters.svelte.ts';
 import * as service from './services/SceneryInventoryService';
-import { SCENERY_FACETS } from './utils/scenery-categories';
+import { groupSceneryItems, SCENERY_FACETS } from './utils/scenery-categories';
 
 const SEARCH_DELAY = 200;
 
@@ -41,6 +41,7 @@ export class SceneryInventoryState extends InventoryState<
       (item) => (this.#found?.includes(item.product.id) ?? true) && this.filters.matches(item)
     )
   );
+  readonly groups = $derived(groupSceneryItems(this.items));
   readonly shownItem: SceneryInventoryItemView | undefined = $derived(
     this.inventory?.items.find((item) => item.product.id === this.shownProductId)
   );
