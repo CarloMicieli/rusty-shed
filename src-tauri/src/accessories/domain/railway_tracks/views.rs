@@ -4,6 +4,7 @@ use crate::accessories::domain::railway_tracks::{
 use crate::catalog::domain::manufacturer::ManufacturerId;
 use crate::catalog::domain::railway_model::PowerMethod;
 use crate::catalog::domain::scale::Scale;
+use crate::core::domain::Language;
 use crate::core::domain::length::Length;
 use crate::core::domain::monetary_amount::MonetaryAmount;
 use crate::sellers::domain::seller_id::SellerId;
@@ -66,6 +67,10 @@ pub struct TrackProductView {
     pub product_code: String,
     /// Human-readable description.
     pub description: String,
+    /// Longer text, in the requested language, in English or in any other, in this order.
+    pub details: Option<String>,
+    /// The language that the details are in, when there are any.
+    pub details_language: Option<Language>,
     /// Geometric type of the track piece.
     pub track_type: TrackType,
     /// Rail profile code.

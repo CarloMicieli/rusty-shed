@@ -7,6 +7,33 @@ use crate::accessories::infrastructure::railway_tracks::entities::{
 use crate::catalog::domain::railway_model::PowerMethod;
 use crate::core::domain::Language;
 
+/// SQL columns of the texts of a track product `tp`, in the language of the given parameter.
+///
+/// Each text that is missing there is the one in English, or else in any other language.
+macro_rules! product_texts {
+    (@text $lang:literal, $field:literal, $column:literal) => {
+        concat!(
+            "(SELECT t.",
+            $column,
+            " FROM track_product_translations t WHERE t.track_id = tp.track_id AND COALESCE(t.",
+            $field,
+            ", '') <> '' ORDER BY t.language_code = ",
+            $lang,
+            " DESC, t.language_code = 'en' DESC, t.language_code LIMIT 1)"
+        )
+    };
+    ($lang:literal) => {
+        concat!(
+            product_texts!(@text $lang, "description", "description"),
+            " AS description, ",
+            product_texts!(@text $lang, "details", "details"),
+            " AS details, ",
+            product_texts!(@text $lang, "details", "language_code"),
+            " AS details_language"
+        )
+    };
+}
+
 /// Fetches the inventory header row for the given `id`.
 ///
 /// Returns `Ok(None)` when no matching row exists.
@@ -391,30 +418,16 @@ pub async fn find_inventory_item_views(
     inventory_id: &TrackInventoryId,
     lang: Language,
 ) -> Result<Vec<TrackInventoryItemViewRow>, sqlx::Error> {
-    let sql = r#"
+    let sql = concat!(
+        r#"
         SELECT
             tii.track_id,
             tii.quantity,
             tii.required,
             tp.product_code,
-            COALESCE(
-                (SELECT description
-                 FROM track_product_translations
-                 WHERE track_id = tp.track_id
-                   AND language_code = ?2
-                 LIMIT 1),
-                (SELECT description
-                 FROM track_product_translations
-                 WHERE track_id = tp.track_id
-                   AND language_code = 'en'
-                 LIMIT 1),
-                (SELECT description
-                 FROM track_product_translations
-                 WHERE track_id = tp.track_id
-                 ORDER BY language_code
-                 LIMIT 1),
-                ''
-            ) AS description,
+"#,
+        product_texts!("?2"),
+        r#",
             tp.track_type,
             tp.track_code,
             tp.with_roadbed,
@@ -429,7 +442,8 @@ pub async fn find_inventory_item_views(
         INNER JOIN manufacturers m ON tp.manufacturer_id = m.id
         WHERE tii.inventory_id = ?1
         ORDER BY tp.product_code
-    "#;
+    "#
+    );
     sqlx::query_as(sql)
         .bind(inventory_id)
         .bind(lang.to_string())
@@ -446,7 +460,8 @@ pub async fn find_inventory_purchase_views(
     inventory_id: &TrackInventoryId,
     lang: Language,
 ) -> Result<Vec<TrackPurchaseViewRow>, sqlx::Error> {
-    let sql = r#"
+    let sql = concat!(
+        r#"
         SELECT
             tp_hist.id,
             tp_hist.track_id,
@@ -457,24 +472,9 @@ pub async fn find_inventory_purchase_views(
             tp_hist.seller_id,
             s.name as seller_name,
             tp.product_code,
-            COALESCE(
-                (SELECT description
-                 FROM track_product_translations
-                 WHERE track_id = tp.track_id
-                   AND language_code = ?2
-                 LIMIT 1),
-                (SELECT description
-                 FROM track_product_translations
-                 WHERE track_id = tp.track_id
-                   AND language_code = 'en'
-                 LIMIT 1),
-                (SELECT description
-                 FROM track_product_translations
-                 WHERE track_id = tp.track_id
-                 ORDER BY language_code
-                 LIMIT 1),
-                ''
-            ) AS description,
+"#,
+        product_texts!("?2"),
+        r#",
             tp.track_type,
             tp.track_code,
             tp.with_roadbed,
@@ -490,7 +490,8 @@ pub async fn find_inventory_purchase_views(
         LEFT JOIN sellers s ON tp_hist.seller_id = s.id
         WHERE tp_hist.inventory_id = ?1
         ORDER BY tp_hist.purchase_date DESC
-    "#;
+    "#
+    );
     sqlx::query_as(sql)
         .bind(inventory_id)
         .bind(lang.to_string())
@@ -542,28 +543,14 @@ pub async fn find_all_product_views(
     executor: &mut sqlx::SqliteConnection,
     lang: Language,
 ) -> Result<Vec<TrackProductViewRow>, sqlx::Error> {
-    let sql = r#"
+    let sql = concat!(
+        r#"
         SELECT
             tp.track_id,
             tp.product_code,
-            COALESCE(
-                (SELECT description
-                 FROM track_product_translations
-                 WHERE track_id = tp.track_id
-                   AND language_code = ?1
-                 LIMIT 1),
-                (SELECT description
-                 FROM track_product_translations
-                 WHERE track_id = tp.track_id
-                   AND language_code = 'en'
-                 LIMIT 1),
-                (SELECT description
-                 FROM track_product_translations
-                 WHERE track_id = tp.track_id
-                 ORDER BY language_code
-                 LIMIT 1),
-                ''
-            ) AS description,
+"#,
+        product_texts!("?1"),
+        r#",
             tp.track_type,
             tp.track_code,
             tp.with_roadbed,
@@ -576,7 +563,8 @@ pub async fn find_all_product_views(
         FROM track_products tp
         INNER JOIN manufacturers m ON tp.manufacturer_id = m.id
         ORDER BY m.name, tp.product_code
-    "#;
+    "#
+    );
     sqlx::query_as(sql)
         .bind(lang.to_string())
         .fetch_all(executor)
@@ -731,5 +719,40 @@ pub async fn upsert_track_product_description(
     .bind(description)
     .execute(executor)
     .await?;
+    Ok(())
+}
+
+/// Sets the details of a track product in one language, or removes them, keeping its description.
+pub async fn set_track_product_details(
+    executor: &mut sqlx::SqliteConnection,
+    track_id: &TrackId,
+    language_code: &str,
+    details: Option<&str>,
+) -> Result<(), sqlx::Error> {
+    let sql = match details {
+        Some(_) => {
+            r#"
+            INSERT INTO track_product_translations (track_id, language_code, details)
+            VALUES (?1, ?2, ?3)
+            ON CONFLICT(track_id, language_code)
+            DO UPDATE SET
+                details = excluded.details,
+                updated_at = CURRENT_TIMESTAMP
+        "#
+        }
+        None => {
+            r#"
+            UPDATE track_product_translations
+            SET details = ?3, updated_at = CURRENT_TIMESTAMP
+            WHERE track_id = ?1 AND language_code = ?2
+        "#
+        }
+    };
+    sqlx::query(sql)
+        .bind(track_id)
+        .bind(language_code)
+        .bind(details)
+        .execute(executor)
+        .await?;
     Ok(())
 }

@@ -537,6 +537,8 @@
   "track_product_field_scale": "Maßstab",
   "track_product_field_power_method": "Stromsystem",
   "track_product_not_specified": "Nicht angegeben",
+  "track_product_field_details": "Details",
+  "track_product_details_fallback": "In dieser Sprache gibt es noch keinen Text. Angezeigt wird der in einer anderen ({language}).",
   "track_product_submit": "Produkt erstellen",
   "track_product_validation_description": "Beschreibung ist erforderlich",
   "track_product_validation_manufacturer": "Bitte wählen Sie einen Hersteller",

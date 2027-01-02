@@ -126,6 +126,10 @@ pub struct TrackInventoryItemViewRow {
     pub product_code: String,
     /// Optional human-readable description.
     pub description: Option<String>,
+    /// Optional longer text.
+    pub details: Option<String>,
+    /// The code of the language that the details are in.
+    pub details_language: Option<String>,
     /// Optional track type string.
     pub track_type: Option<String>,
     /// Optional rail profile code.
@@ -169,6 +173,10 @@ pub struct TrackPurchaseViewRow {
     pub product_code: String,
     /// Optional human-readable description.
     pub description: Option<String>,
+    /// Optional longer text.
+    pub details: Option<String>,
+    /// The code of the language that the details are in.
+    pub details_language: Option<String>,
     /// Optional track type string.
     pub track_type: Option<String>,
     /// Optional rail profile code.
@@ -198,6 +206,10 @@ pub struct TrackProductViewRow {
     pub product_code: String,
     /// Optional human-readable description.
     pub description: Option<String>,
+    /// Optional longer text.
+    pub details: Option<String>,
+    /// The code of the language that the details are in.
+    pub details_language: Option<String>,
     /// Optional track type string.
     pub track_type: Option<String>,
     /// Optional rail profile code.
@@ -232,6 +244,10 @@ pub struct TrackProductFields {
     pub product_code: String,
     /// Optional human-readable description.
     pub description: Option<String>,
+    /// Optional longer text.
+    pub details: Option<String>,
+    /// The code of the language that the details are in.
+    pub details_language: Option<String>,
     /// Optional track type string (parsed to [`TrackType`]).
     pub track_type: Option<String>,
     /// Optional rail profile code (parsed to [`TrackCode`]).

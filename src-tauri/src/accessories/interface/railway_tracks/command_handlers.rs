@@ -1155,6 +1155,7 @@ mod tests {
                 .expect("valid manufacturer id"),
             product_code: product_code.to_string(),
             description: description.map(str::to_string),
+            details: None,
             track_type: crate::accessories::domain::railway_tracks::TrackType::Curve,
             track_code: crate::accessories::domain::railway_tracks::TrackCode::Code100,
             with_roadbed: true,
@@ -1227,6 +1228,94 @@ mod tests {
             .await
             .expect("the update should succeed");
         assert_eq!(rows(&pool, TEXTS).await, ["en|Curve|Mine", "it|Curva"]);
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../../fixtures/test_tracks_inventory.sql")
+    )]
+    async fn it_should_change_the_details_in_one_language(pool: SqlitePool) {
+        use_product(&pool).await;
+        let state = app_state(pool.clone());
+        let set = async |lang: Language, details: Option<&str>| {
+            let mut args = update_args("60100", None);
+            args.lang = lang;
+            args.details = details.map(str::to_string);
+            update_railway_track_product_inner(&state, args)
+                .await
+                .expect("the update should succeed");
+        };
+        let shown = async |lang: Language| {
+            let products = get_railway_track_products_inner(&state, lang)
+                .await
+                .expect("products");
+            let product = products
+                .into_iter()
+                .find(|product| product.track_id.as_ref() == PRODUCT)
+                .expect("the product should be listed");
+            (
+                product.description,
+                product.details.unwrap_or_default(),
+                product.details_language,
+            )
+        };
+        let text = |details: &str, lang: Option<Language>| {
+            ("Straight track".to_string(), details.to_string(), lang)
+        };
+
+        set(Language::German, Some(" Zeile 1\nZeile 2 ")).await;
+        assert_eq!(
+            rows(&pool, TEXTS).await,
+            ["de|Zeile 1\nZeile 2", "en|Straight track|Mine"]
+        );
+        assert_eq!(
+            shown(Language::German).await,
+            text("Zeile 1\nZeile 2", Some(Language::German))
+        );
+        assert_eq!(
+            shown(Language::Italian).await,
+            text("Mine", Some(Language::English))
+        );
+
+        // Nothing is not the same as an empty text
+        set(Language::English, None).await;
+        set(Language::Italian, Some("")).await;
+        set(Language::English, Some("  ")).await;
+        assert_eq!(
+            rows(&pool, TEXTS).await,
+            ["de|Zeile 1\nZeile 2", "en|Straight track"]
+        );
+        assert_eq!(
+            shown(Language::Italian).await,
+            text("Zeile 1\nZeile 2", Some(Language::German))
+        );
+
+        set(Language::German, Some("")).await;
+        assert_eq!(shown(Language::Italian).await, text("", None));
+    }
+
+    /// A language with details only doesn't hide the description in another one.
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../../fixtures/test_tracks_inventory.sql")
+    )]
+    async fn it_should_describe_a_product_without_an_english_text(pool: SqlitePool) {
+        sqlx::raw_sql(
+            "UPDATE track_product_translations SET language_code = 'it', description = 'Binario';
+             INSERT INTO track_product_translations (track_id, language_code, details)
+             VALUES ('trn:track:acme:60100', 'de', 'Nur Details');",
+        )
+        .execute(&pool)
+        .await
+        .expect("texts");
+        let state = app_state(pool.clone());
+
+        let products = get_railway_track_products_inner(&state, Language::German)
+            .await
+            .expect("products");
+
+        assert_eq!(products[0].description, "Binario");
+        assert_eq!(products[0].details.as_deref(), Some("Nur Details"));
     }
 
     #[sqlx::test(

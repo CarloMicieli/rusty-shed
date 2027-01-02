@@ -537,6 +537,8 @@
   "track_product_field_scale": "Échelle",
   "track_product_field_power_method": "Alimentation",
   "track_product_not_specified": "Non précisé",
+  "track_product_field_details": "Détails",
+  "track_product_details_fallback": "Il n'y a pas encore de texte dans cette langue : celui d'une autre est affiché ({language}).",
   "track_product_submit": "Créer le produit",
   "track_product_validation_description": "La description est obligatoire",
   "track_product_validation_manufacturer": "Veuillez sélectionner un fabricant",

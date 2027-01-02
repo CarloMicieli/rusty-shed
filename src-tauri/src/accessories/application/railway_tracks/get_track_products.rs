@@ -54,6 +54,8 @@ mod tests {
             manufacturer_name: "ACME".to_string(),
             product_code: "R1".to_string(),
             description: "Straight track".to_string(),
+            details: None,
+            details_language: None,
             track_type: TrackType::Straight,
             track_code: TrackCode::Code100,
             with_roadbed: false,

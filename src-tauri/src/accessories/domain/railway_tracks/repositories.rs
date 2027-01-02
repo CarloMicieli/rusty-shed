@@ -45,6 +45,15 @@ pub trait TrackProductRepository: Send + Sync {
         description: &str,
     ) -> Result<(), DomainError>;
 
+    /// Set or remove the details in one language, leaving its description and the other languages
+    /// alone.
+    async fn update_details(
+        &mut self,
+        track_id: &TrackId,
+        lang: Language,
+        details: Option<String>,
+    ) -> Result<(), DomainError>;
+
     /// Return all track products as display views (joined with manufacturer name).
     async fn find_all_views(
         &mut self,

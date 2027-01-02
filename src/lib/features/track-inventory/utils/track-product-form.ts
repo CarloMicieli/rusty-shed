@@ -16,6 +16,8 @@ export interface TrackProductForm {
   manufacturerId: string;
   productCode: string;
   description: string;
+  /** Only in the language of the form, as another one may be shown elsewhere */
+  details: string;
   trackType: TrackType;
   trackCode: TrackCode;
   withRoadbed: boolean;
@@ -34,6 +36,7 @@ export function emptyTrackProduct(): TrackProductForm {
     manufacturerId: '',
     productCode: '',
     description: '',
+    details: '',
     trackType: 'STRAIGHT',
     trackCode: 'CODE_83',
     withRoadbed: false,
@@ -44,11 +47,16 @@ export function emptyTrackProduct(): TrackProductForm {
   };
 }
 
-export function trackProductForm(product: TrackProductView): TrackProductForm {
+/** The details in a language, without those that are shown in place of a missing text */
+const detailsIn = (product: TrackProductView, lang: Language): string =>
+  product.details_language === lang ? (product.details ?? '') : '';
+
+export function trackProductForm(product: TrackProductView, lang: Language): TrackProductForm {
   return {
     manufacturerId: product.manufacturer_id,
     productCode: product.product_code,
     description: product.description,
+    details: detailsIn(product, lang),
     trackType: product.track_type,
     trackCode: product.track_code,
     withRoadbed: product.with_roadbed,
@@ -90,12 +98,18 @@ function commonArgs(form: TrackProductForm) {
 }
 
 export function toTrackProductArgs(form: TrackProductForm, lang: Language): CreateTrackProductArgs {
-  return { ...commonArgs(form), lang, description: form.description.trim(), details: null };
+  return {
+    ...commonArgs(form),
+    lang,
+    description: form.description.trim(),
+    details: form.details.trim() || null
+  };
 }
 
 /**
  * The description is left out when it is still the one shown: it may be in another language, and
- * must not be saved as the text of this one.
+ * must not be saved as the text of this one. The details are left out when they didn't change, and
+ * are empty to remove them.
  */
 export function toUpdateTrackProductArgs(
   form: TrackProductForm,
@@ -103,10 +117,12 @@ export function toUpdateTrackProductArgs(
   lang: Language
 ): UpdateTrackProductArgs {
   const description = form.description.trim();
+  const details = form.details.trim();
   return {
     ...commonArgs(form),
     trackId: product.track_id,
     lang,
-    description: description === product.description.trim() ? null : description
+    description: description === product.description.trim() ? null : description,
+    details: details === detailsIn(product, lang).trim() ? null : details
   };
 }

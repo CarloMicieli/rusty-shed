@@ -21,6 +21,7 @@ mod roundtrip {
     use crate::backup::infrastructure::{
         ArchiveExtractor, InfrastructurePackageManipulation, SqliteImportRepository,
     };
+    use crate::core::infrastructure::db::Database;
     use crate::core::infrastructure::unit_of_work::SqliteUnitOfWork;
     use crate::media::infrastructure::ImageFolder;
     use pretty_assertions::assert_eq;
@@ -1756,6 +1757,60 @@ mod roundtrip {
             stored,
             ["empty|TT|DC", "half|N|DC", "full|N|AC", "old|N|AC"]
         );
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_complete_the_details_of_a_seeded_track(pool: sqlx::SqlitePool) {
+        Database::run_initial_seed(&pool).await.expect("seed");
+        let (id, maker, code): (String, String, String) = sqlx::query_as(
+            "SELECT track_id, manufacturer_id, product_code FROM track_products LIMIT 1",
+        )
+        .fetch_one(&pool)
+        .await
+        .expect("a seeded track");
+        const TEXTS: &str = "SELECT concat_ws('|', language_code, details) \
+             FROM track_product_translations WHERE track_id = ?1 ORDER BY language_code";
+        let data = |details: serde_json::Value| -> DataContainerDto {
+            serde_json::from_value(serde_json::json!({
+                "manufacturers": [{ "id": maker, "name": "Maker" }],
+                "trackProducts": [{
+                    "trackId": id, "manufacturerId": maker, "productCode": code,
+                    "withRoadbed": false, "description": { "en": "Other", "fr": "Autre" },
+                    "details": details
+                }]
+            }))
+            .expect("valid data")
+        };
+        let description = async || -> String {
+            sqlx::query_scalar(
+                "SELECT description FROM track_product_translations \
+                 WHERE track_id = ?1 AND language_code = 'en'",
+            )
+            .bind(&id)
+            .fetch_one(&pool)
+            .await
+            .expect("a description")
+        };
+        let seeded = description().await;
+
+        import_as_previewed(
+            &pool,
+            data(serde_json::json!({ "en": "First", "it": "Prima" })),
+        )
+        .await;
+        import_as_previewed(
+            &pool,
+            data(serde_json::json!({ "en": "Second", "de": "Zweite" })),
+        )
+        .await;
+
+        let texts: Vec<String> = sqlx::query_scalar(TEXTS)
+            .bind(&id)
+            .fetch_all(&pool)
+            .await
+            .expect("texts");
+        assert_eq!(texts, ["de|Zweite", "en|First", "it|Prima"]);
+        assert_eq!(description().await, seeded);
     }
 
     /// Archives written before quantities had a maximum must still be accepted.

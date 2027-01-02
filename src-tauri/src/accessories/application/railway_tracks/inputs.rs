@@ -130,6 +130,8 @@ pub struct UpdateTrackProductInput {
     pub product_code: String,
     /// The new description in `lang`, or nothing to leave it as it is
     pub description: Option<String>,
+    /// The new details in `lang`, empty to remove them, or nothing to leave them as they are
+    pub details: Option<String>,
     /// Geometric type of the track piece
     pub track_type: TrackType,
     /// Rail profile code describing the rail height

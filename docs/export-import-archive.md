@@ -208,7 +208,7 @@ A wishlist that is already present keeps its data, and gains the items that are 
 
 The images of a railway model are imported only when it has none here, whether the model is new or already present. They get new names in this installation.
 
-A track product that is already present gains the `scale` and the `powerMethod` that it doesn't have here. A value is never replaced.
+A track product that is already present gains the `scale` and the `powerMethod` that it doesn't have here, and the `details` in each language that has none. A value or a text is never replaced.
 
 The image of a track or scenery product that is already present is imported only when that product has no image yet; an existing image is never replaced. Images are stored under the id the product has in this installation.
 
