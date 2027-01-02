@@ -9,6 +9,3 @@ allowBuilds:
   geckodriver: false
   'lightningcss': true
   'rolldown': true
-
-minimumReleaseAgeExclude:
-  - '@tauri-apps/plugin-http@2.8.0'

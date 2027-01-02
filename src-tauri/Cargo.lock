@@ -5321,7 +5321,6 @@ dependencies = [
  "flate2",
  "garde",
  "image",
- "infer",
  "isocountry",
  "itertools 0.16.0",
  "jsonschema",
