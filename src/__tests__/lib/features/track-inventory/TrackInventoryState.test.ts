@@ -66,6 +66,34 @@ describe('TrackInventoryState', () => {
     expect(state.shownTrackId).toBeNull();
   });
 
+  it('shows only the missing pieces, together with the search', async () => {
+    const items = [item, makeTrackItem('1', 2, 5), makeTrackItem('2', 0, 1)];
+    service.getTrackInventory.mockImplementation(async (id: string) =>
+      ok({ id, items, purchases: [] })
+    );
+    const codes = () =>
+      state.groups.flatMap((group) => group.items.map((found) => found.track_product.product_code));
+    await state.load();
+    expect(codes()).toEqual(['1', '2', '42410']);
+    expect(state.filter.options[0]).toMatchObject({ count: 2, selected: false });
+
+    state.filter.options[0].onSelect();
+    expect(codes()).toEqual(['1', '2']);
+    state.query = 'Straight 1';
+    expect(codes()).toEqual(['1']);
+    expect(state.filter.options[0]).toMatchObject({ count: 1, selected: true });
+
+    state.query = 'Straight 42410';
+    expect(state.groups).toEqual([]);
+    state.clearFilters();
+    expect(state.hasActiveFilters).toBe(false);
+    expect(codes()).toHaveLength(3);
+
+    state.missingOnly = true;
+    await state.select('yard');
+    expect(state.missingOnly).toBe(false);
+  });
+
   it('still knows a product that has only purchases left', async () => {
     await state.load();
     state.shownTrackId = 'trn:track:sold-out';

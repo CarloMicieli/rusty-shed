@@ -14,8 +14,9 @@ import { InventoryState } from '#lib/features/accessories/index.ts';
 import * as m from '#lib/paraglide/messages.js';
 import type { SafeResult } from '#lib/shared/domain/index.ts';
 import { logged } from '#lib/shared/services/index.ts';
+import type { FilterGroup } from '#lib/utils/filter-groups.ts';
 import * as service from './services/TrackInventoryService';
-import { groupItems, matchesQuery } from './utils/track-items';
+import { groupItems, matchesQuery, shortage } from './utils/track-items';
 
 /** The track inventories and the one on screen, for their page */
 export class TrackInventoryState extends InventoryState<
@@ -23,12 +24,33 @@ export class TrackInventoryState extends InventoryState<
   TrackInventoryView
 > {
   query = $state('');
+  /** Shows only the pieces that are still to buy */
+  missingOnly = $state(false);
   /** The track whose details are open, if any */
   shownTrackId = $state<string | null>(null);
 
-  readonly groups = $derived(
-    groupItems((this.inventory?.items ?? []).filter((item) => matchesQuery(item, this.query)))
+  /** What the search finds, before the filter */
+  readonly #found = $derived(
+    (this.inventory?.items ?? []).filter((item) => matchesQuery(item, this.query))
   );
+  readonly #missing = $derived(this.#found.filter((item) => shortage(item) > 0));
+  /** What the search and the filter leave */
+  readonly items = $derived(this.missingOnly ? this.#missing : this.#found);
+  readonly groups = $derived(groupItems(this.items));
+  /** The filter for the pieces that are still to buy */
+  readonly filter: FilterGroup = $derived({
+    id: 'missing',
+    title: m.collection_filters_title(),
+    options: [
+      {
+        value: 'missing',
+        label: m.track_filter_missing(),
+        count: this.#missing.length,
+        selected: this.missingOnly,
+        onSelect: () => (this.missingOnly = !this.missingOnly)
+      }
+    ]
+  });
   readonly shownItem: TrackInventoryItemView | undefined = $derived(
     this.inventory?.items.find((item) => item.track_id === this.shownTrackId)
   );
@@ -41,6 +63,16 @@ export class TrackInventoryState extends InventoryState<
   readonly shownProduct: TrackProductView | null = $derived(
     this.shownItem?.track_product ?? this.shownPurchases[0]?.track_product ?? null
   );
+
+  /** Whether the search or the filter is in use */
+  get hasActiveFilters(): boolean {
+    return this.query.trim() !== '' || this.missingOnly;
+  }
+
+  clearFilters(): void {
+    this.query = '';
+    this.missingOnly = false;
+  }
 
   findPurchase(id: string): TrackPurchaseView | null {
     return this.inventory?.purchases.find((purchase) => purchase.id === id) ?? null;
@@ -126,7 +158,7 @@ export class TrackInventoryState extends InventoryState<
 
   protected override resetView(): void {
     this.shownTrackId = null;
-    this.query = '';
+    this.clearFilters();
   }
 }
 

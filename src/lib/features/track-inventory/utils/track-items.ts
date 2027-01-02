@@ -9,10 +9,15 @@ import { regionalManager } from '#lib/state/regional.svelte.ts';
 import * as m from '#lib/paraglide/messages.js';
 import type { SelectOption } from '#lib/types/select-option.ts';
 
-/** What is still to buy comes first */
-export const TRACK_GROUPS = ['missing', 'inStock'] as const;
+/** The groups of the inventory, in the order to show them, with the types in each */
+const TRACK_GROUPS = {
+  straight: ['STRAIGHT', 'FLEX_TRACK'],
+  curve: ['CURVE'],
+  turnout: ['TURNOUT'],
+  crossing: ['CROSSING']
+} as const satisfies Record<string, readonly TrackType[]>;
 
-export type TrackGroupId = (typeof TRACK_GROUPS)[number];
+export type TrackGroupId = keyof typeof TRACK_GROUPS;
 
 export interface TrackGroup {
   id: TrackGroupId;
@@ -39,6 +44,16 @@ export function trackTypeLabel(type: TrackType): string {
     default:
       return type;
   }
+}
+
+export function trackGroupLabel(group: TrackGroupId): string {
+  const labels: Record<TrackGroupId, () => string> = {
+    straight: m.track_group_straight,
+    curve: m.track_group_curve,
+    turnout: m.track_group_turnout,
+    crossing: m.track_group_crossing
+  };
+  return labels[group]();
 }
 
 export function trackCodeLabel(code: TrackCode): string {
@@ -99,11 +114,18 @@ export function matchesQuery({ track_product: product }: TrackInventoryItemView,
   ].some((value) => value.toLowerCase().includes(q));
 }
 
-/** Splits the pieces by whether some are still to buy, leaving out empty groups. */
+/** Splits the pieces by type, each group with those still to buy first, and without empty groups */
 export function groupItems(items: TrackInventoryItemView[]): TrackGroup[] {
-  const isMissing = (item: TrackInventoryItemView) => shortage(item) > 0;
-  return [
-    { id: 'missing' as const, items: items.filter(isMissing) },
-    { id: 'inStock' as const, items: items.filter((item) => !isMissing(item)) }
-  ].filter((group) => group.items.length > 0);
+  return Object.entries(TRACK_GROUPS)
+    .map(([id, types]: [string, readonly TrackType[]]) => {
+      const group = items.filter(({ track_product }) => types.includes(track_product.track_type));
+      return {
+        id: id as TrackGroupId,
+        items: [
+          ...group.filter((item) => shortage(item) > 0),
+          ...group.filter((item) => shortage(item) === 0)
+        ]
+      };
+    })
+    .filter((group) => group.items.length > 0);
 }

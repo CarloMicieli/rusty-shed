@@ -3,7 +3,8 @@
   import PackagePlus from '@lucide/svelte/icons/package-plus';
   import Plus from '@lucide/svelte/icons/plus';
   import TrainTrack from '@lucide/svelte/icons/train-track';
-  import { Button, EmptyState, HeaderAction, Input, Skeleton } from '#lib/components/index.ts';
+  import { Button, EmptyState, HeaderAction, Skeleton } from '#lib/components/index.ts';
+  import FilterBar from '#lib/components/filters/FilterBar.svelte';
   import * as AlertDialog from '#lib/components/ui/alert-dialog/index.ts';
   import {
     AccessoriesHeader,
@@ -236,13 +237,17 @@
           onCta={() => (addOpen = true)}
         />
       {:else}
-        <Input
-          type="search"
-          class="h-11 w-full md:h-9 md:max-w-xl"
-          aria-label={m.track_search()}
-          placeholder={m.track_search()}
-          bind:value={tracks.query}
-        />
+        <div class="space-y-3">
+          <FilterBar
+            bind:query={tracks.query}
+            searchLabel={m.track_search()}
+            groups={[]}
+            categories={tracks.filter}
+            hasActiveFilters={tracks.hasActiveFilters}
+            resultCount={tracks.items.length}
+            onClear={() => tracks.clearFilters()}
+          />
+        </div>
         {#if tracks.groups.length > 0}
           <TrackTable
             groups={tracks.groups}
@@ -255,7 +260,7 @@
             class="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border bg-card p-8 text-center"
           >
             <p class="text-lg font-semibold">{m.depot_no_results()}</p>
-            <Button variant="outline" onclick={() => (tracks.query = '')}>
+            <Button variant="outline" onclick={() => tracks.clearFilters()}>
               {m.collection_clear_filters()}
             </Button>
           </div>

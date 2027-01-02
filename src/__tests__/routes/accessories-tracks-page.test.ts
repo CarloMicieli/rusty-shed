@@ -132,9 +132,8 @@ describe('routes/accessories/tracks/+page.svelte', () => {
     await renderPage();
     expect(commands.getRailwayTrackInventory).toHaveBeenCalledExactlyOnceWith('main', 'en');
     expect(screen.getAllByRole('rowheader').map((cell) => cell.textContent)).toEqual([
-      expect.stringContaining('Still to buy'),
+      expect.stringMatching(/^\s*Straight track\s+2\s*$/),
       expect.stringContaining('42425'),
-      expect.stringContaining('Enough in stock'),
       expect.stringContaining('42410')
     ]);
     expect(

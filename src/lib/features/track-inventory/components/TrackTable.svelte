@@ -9,7 +9,7 @@
   import { ProductMaker } from '#lib/features/accessories/index.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { loadTrackImage } from '#lib/state/images.ts';
-  import { shortage, trackTitle, trackTypeLabel } from '../utils/track-items';
+  import { shortage, trackGroupLabel, trackTitle, trackTypeLabel } from '../utils/track-items';
   import type { TrackGroup } from '../utils/track-items';
 
   interface Props {
@@ -72,7 +72,7 @@
             colspan="4"
             class="border-b border-border px-3 pt-6 pb-2 text-left text-xl font-semibold"
           >
-            {group.id === 'missing' ? m.track_group_missing() : m.track_group_in_stock()}
+            {trackGroupLabel(group.id)}
             <span class="text-base font-normal text-muted-foreground tabular-nums">
               {group.items.length}
             </span>

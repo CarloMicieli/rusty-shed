@@ -109,6 +109,26 @@ function groupOf(category: SceneryCategory): SceneryCategoryGroup | null {
   return found?.group ?? null;
 }
 
+export interface SceneryGroup {
+  /** Null for the products without a category */
+  id: SceneryCategoryGroup | null;
+  label: string;
+  items: SceneryInventoryItemView[];
+}
+
+/** Splits the products by group, in alphabetical order and without empty groups */
+export function groupSceneryItems(items: SceneryInventoryItemView[]): SceneryGroup[] {
+  const idOf = ({ product }: SceneryInventoryItemView) =>
+    product.category ? groupOf(product.category) : null;
+  return [...sceneryGroups(), null]
+    .map((id) => ({
+      id,
+      label: id ? sceneryGroupLabel(id) : m.scenery_category_none(),
+      items: items.filter((item) => idOf(item) === id)
+    }))
+    .filter((group) => group.items.length > 0);
+}
+
 /** What the scenery can be filtered by, next to the text */
 export const SCENERY_FACETS: readonly Facet<SceneryInventoryItemView>[] = [
   {

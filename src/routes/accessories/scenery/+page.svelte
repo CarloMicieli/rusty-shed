@@ -242,7 +242,7 @@
         </div>
         {#if scenery.items.length > 0}
           <SceneryTable
-            items={scenery.items}
+            groups={scenery.groups}
             onShow={(item) => (scenery.shownProductId = item.product.id)}
             onEditProduct={(item) => editProduct(item.product.id)}
             onEditQuantity={(item) => (toCount = item)}
