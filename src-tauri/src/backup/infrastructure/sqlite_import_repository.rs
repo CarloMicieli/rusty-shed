@@ -7,7 +7,8 @@ use crate::backup::application::ports::{
 use crate::backup::domain::{
     BackupError, BudgetYearRecord, CollectionItemRecord, DataContainerDto, ImageFailure,
     ImportIssueReason, ImportRecordType, LocalizedTextRecord, MaintenanceCardRecord, MoneyRecord,
-    PurchaseRecord, RailwayModelRecord, RecordCounts, SpareProductRecord, WishlistItemRecord,
+    PurchaseRecord, RailwayModelRecord, RecordCounts, SpareProductRecord, TrackProductRecord,
+    WishlistItemRecord,
 };
 use crate::backup::infrastructure::ArchiveExtractor;
 use crate::backup::infrastructure::DuplicateChecker;
@@ -1183,19 +1184,20 @@ impl SqliteImportRepository {
     ) -> Result<u32, BackupError> {
         let mut added = 0u32;
 
-        for product in data
-            .track_products
-            .iter()
-            .filter(|p| new_ids.track_product_ids.contains(&p.track_id))
-        {
+        for product in &data.track_products {
+            if !new_ids.track_product_ids.contains(&product.track_id) {
+                Self::complete_track_product(tx, product).await?;
+                continue;
+            }
             let product_db_id = Uuid::new_v4().to_string();
             let label = log.product(&product.manufacturer_id, &product.product_code);
             let result = sqlx::query(
                 "INSERT INTO track_products \
                  (id, track_id, manufacturer_id, product_code, \
                   track_type, track_code, with_roadbed, length_mm, radius_mm, \
+                  scale, power_method, \
                   created_at, updated_at, version) \
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0)",
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0)",
             )
             .bind(&product_db_id)
             .bind(&product.track_id)
@@ -1206,6 +1208,8 @@ impl SqliteImportRepository {
             .bind(product.with_roadbed as i64)
             .bind(track_measure(product.length))
             .bind(track_measure(product.radius))
+            .bind(&product.scale)
+            .bind(&product.power_method)
             .execute(&mut **tx)
             .await;
             if !log.saved(ImportRecordType::TrackProducts, &label, result)? {
@@ -1235,6 +1239,26 @@ impl SqliteImportRepository {
         }
 
         Ok(added)
+    }
+
+    /// Fills in what is missing in a track product that is already present, without replacing
+    /// anything.
+    async fn complete_track_product(
+        tx: &mut Transaction<'_, Sqlite>,
+        product: &TrackProductRecord,
+    ) -> Result<(), BackupError> {
+        sqlx::query(
+            "UPDATE track_products \
+             SET scale = COALESCE(scale, ?2), power_method = COALESCE(power_method, ?3) \
+             WHERE track_id = ?1",
+        )
+        .bind(&product.track_id)
+        .bind(&product.scale)
+        .bind(&product.power_method)
+        .execute(&mut **tx)
+        .await
+        .map_err(|e| BackupError::DatabaseError(e.to_string()))?;
+        Ok(())
     }
 
     async fn persist_track_inventories(
@@ -3525,6 +3549,8 @@ mod tests {
                 with_roadbed: false,
                 length: Some(230.0),
                 radius: None,
+                scale: None,
+                power_method: None,
                 image: None,
             });
 
@@ -3779,6 +3805,8 @@ mod tests {
                 with_roadbed: true,
                 length: Some(231.0),
                 radius: None,
+                scale: None,
+                power_method: None,
                 image: None,
             });
 

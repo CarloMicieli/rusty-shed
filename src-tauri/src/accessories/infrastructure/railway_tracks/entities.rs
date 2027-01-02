@@ -2,6 +2,7 @@ use crate::accessories::domain::railway_tracks::{
     TrackCode, TrackId, TrackInventoryId, TrackPurchaseId,
 };
 use crate::catalog::domain::manufacturer::ManufacturerId;
+use crate::catalog::domain::railway_model::PowerMethod;
 use crate::sellers::domain::seller_id::SellerId;
 use chrono::{DateTime, NaiveDate, Utc};
 use sqlx::FromRow;
@@ -24,6 +25,10 @@ pub struct TrackProductRow {
     pub length_mm: Option<f64>,
     /// Optional radius in millimetres.
     pub radius_mm: Option<f64>,
+    /// Optional code of the scale, such as `H0`.
+    pub scale: Option<String>,
+    /// Optional power method.
+    pub power_method: Option<PowerMethod>,
     /// Optional domain `TrackCode` (parsed/validated at the domain layer).
     pub track_code: Option<TrackCode>,
     /// Optional track type (e.g. "STRAIGHT", "CURVE").
@@ -131,6 +136,10 @@ pub struct TrackInventoryItemViewRow {
     pub length_mm: Option<f64>,
     /// Optional radius in millimetres.
     pub radius_mm: Option<f64>,
+    /// Optional code of the scale, such as `H0`.
+    pub scale: Option<String>,
+    /// Optional power method.
+    pub power_method: Option<PowerMethod>,
     /// Manufacturer identifier.
     pub manufacturer_id: ManufacturerId,
     /// Manufacturer name (denormalised from `manufacturers` table).
@@ -170,6 +179,10 @@ pub struct TrackPurchaseViewRow {
     pub length_mm: Option<f64>,
     /// Optional radius in millimetres.
     pub radius_mm: Option<f64>,
+    /// Optional code of the scale, such as `H0`.
+    pub scale: Option<String>,
+    /// Optional power method.
+    pub power_method: Option<PowerMethod>,
     /// Manufacturer identifier.
     pub manufacturer_id: ManufacturerId,
     /// Manufacturer name (denormalised from `manufacturers` table).
@@ -195,6 +208,10 @@ pub struct TrackProductViewRow {
     pub length_mm: Option<f64>,
     /// Optional radius in millimetres.
     pub radius_mm: Option<f64>,
+    /// Optional code of the scale, such as `H0`.
+    pub scale: Option<String>,
+    /// Optional power method.
+    pub power_method: Option<PowerMethod>,
     /// Manufacturer identifier.
     pub manufacturer_id: ManufacturerId,
     /// Manufacturer name (denormalised from `manufacturers` table).
@@ -225,4 +242,8 @@ pub struct TrackProductFields {
     pub length_mm: Option<f64>,
     /// Optional radius in millimetres.
     pub radius_mm: Option<f64>,
+    /// Optional code of the scale, such as `H0`.
+    pub scale: Option<String>,
+    /// Optional power method.
+    pub power_method: Option<PowerMethod>,
 }

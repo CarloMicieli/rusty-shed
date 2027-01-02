@@ -399,6 +399,8 @@ mod tests {
     use super::*;
     use crate::accessories::interface::railway_tracks::query_handlers::get_railway_track_products_inner;
     use crate::catalog::domain::manufacturer::ManufacturerId;
+    use crate::catalog::domain::railway_model::PowerMethod;
+    use crate::catalog::domain::scale::Scale;
     use crate::core::domain::Language;
     use crate::core::domain::currency::Currency;
     use crate::core::domain::length::Length;
@@ -564,6 +566,8 @@ mod tests {
                 with_roadbed: false,
                 length: None,
                 radius: None,
+                scale: None,
+                power_method: None,
             };
 
             let track_id = create_railway_track_product_inner(&state, args)
@@ -590,7 +594,7 @@ mod tests {
         migrations = "./migrations",
         fixtures("../../../../fixtures/test_tracks_inventory.sql")
     )]
-    async fn it_should_keep_the_decimals_of_the_measures(pool: SqlitePool) {
+    async fn it_should_keep_every_value_of_a_new_track(pool: SqlitePool) {
         let state = app_state(pool.clone());
         let args = |length: &str, radius: &str| CreateTrackProductArgs {
             lang: Language::English,
@@ -604,6 +608,8 @@ mod tests {
             with_roadbed: false,
             length: Some(Length::Millimeters(length.parse().expect("a decimal"))),
             radius: Some(Length::Millimeters(radius.parse().expect("a decimal"))),
+            scale: Some(Scale::Scale1),
+            power_method: Some(PowerMethod::TrixExpress),
         };
 
         for (length, radius) in [("0", "360"), ("12.5", "-5")] {
@@ -631,6 +637,8 @@ mod tests {
         let text = |length: Option<Length>| length.map(|length| length.to_string());
         assert_eq!(text(product.length).as_deref(), Some("111.06 mm"));
         assert_eq!(text(product.radius).as_deref(), Some("437.5 mm"));
+        assert_eq!(product.scale, Some(Scale::Scale1));
+        assert_eq!(product.power_method, Some(PowerMethod::TrixExpress));
     }
 
     #[sqlx::test(
@@ -1152,6 +1160,8 @@ mod tests {
             with_roadbed: true,
             length: Some(Length::Millimeters(dec!(111.06))),
             radius: Some(Length::Millimeters(dec!(437.5))),
+            scale: Some(Scale::TT),
+            power_method: Some(PowerMethod::DC),
         }
     }
 
@@ -1177,7 +1187,7 @@ mod tests {
         sqlx::query_scalar(sql).fetch_all(pool).await.expect("rows")
     }
 
-    const PRODUCTS: &str = "SELECT concat_ws('|', track_id, product_code, with_roadbed, length_mm, radius_mm, track_code, track_type) \
+    const PRODUCTS: &str = "SELECT concat_ws('|', track_id, product_code, with_roadbed, length_mm, radius_mm, track_code, track_type, scale, power_method) \
          FROM track_products ORDER BY track_id";
     const TEXTS: &str = "SELECT concat_ws('|', language_code, description, details) \
          FROM track_product_translations ORDER BY 1";
@@ -1200,7 +1210,7 @@ mod tests {
         assert_eq!(
             rows(&pool, PRODUCTS).await,
             [
-                "trn:track:acme:60100|60101|1|111.06|437.5|CODE_100|CURVE",
+                "trn:track:acme:60100|60101|1|111.06|437.5|CODE_100|CURVE|TT|DC",
                 "trn:track:acme:60200|60200|0",
             ]
         );

@@ -1050,6 +1050,16 @@
           "type": "number",
           "description": "Radius in mm (for curved track), greater than zero. The import leaves out the zero and negative numbers that older versions exported"
         },
+        "scale": {
+          "type": "string",
+          "enum": ["H0", "H0m", "H0e", "N", "TT", "Z", "G", "1", "0", "00"],
+          "description": "Model scale token, when known"
+        },
+        "powerMethod": {
+          "type": "string",
+          "enum": ["AC", "DC", "TRIX_EXPRESS"],
+          "description": "Electrical power system of the track, when known"
+        },
         "image": {
           "type": "string",
           "minLength": 1,

@@ -119,6 +119,8 @@
       bind:withRoadbed={form.values.withRoadbed}
       bind:length={form.values.length}
       bind:radius={form.values.radius}
+      bind:scale={form.values.scale}
+      bind:powerMethod={form.values.powerMethod}
       errors={form.errors}
       {submitting}
       {manufacturers}

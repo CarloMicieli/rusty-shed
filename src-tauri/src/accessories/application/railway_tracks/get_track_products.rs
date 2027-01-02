@@ -59,6 +59,8 @@ mod tests {
             with_roadbed: false,
             length: None,
             radius: None,
+            scale: None,
+            power_method: None,
         }
     }
 

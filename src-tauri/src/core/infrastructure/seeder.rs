@@ -475,7 +475,7 @@ async fn seed_track_products(pool: &SqlitePool, content: &str) -> anyhow::Result
     let insert_cmd = r#"
         INSERT INTO track_products (
             id, track_id, manufacturer_id, product_code, with_roadbed,
-            length_mm, radius_mm, track_code, track_type,
+            length_mm, radius_mm, track_code, track_type, scale, power_method,
             created_at, updated_at, version
         )
     "#;
@@ -515,6 +515,8 @@ async fn seed_track_products(pool: &SqlitePool, content: &str) -> anyhow::Result
                 .push_bind(radius_mm)
                 .push_bind(track_code)
                 .push_bind(track_type)
+                .push_bind(optional(record, 9).map(str::to_string))
+                .push_bind(optional(record, 10).map(str::to_string))
                 .push_bind(&now)
                 .push_bind(&now)
                 .push_bind(0i32);
@@ -528,7 +530,7 @@ async fn seed_track_products(pool: &SqlitePool, content: &str) -> anyhow::Result
         for record in chunk {
             let track_id = record.get(0).unwrap_or_default().to_string();
             let description = record
-                .get(9)
+                .get(11)
                 .filter(|s| !s.is_empty())
                 .map(|s| s.to_string());
 
@@ -1235,7 +1237,7 @@ mod tests {
             .with(SeedFile::Sellers, &["trn:seller:new,New,SHOP,,,,,,,,"])
             .with(
                 SeedFile::TrackProducts,
-                &["trn:track:new:1,1,new,1,0,100,,83,straight,New"],
+                &["trn:track:new:1,1,new,1,0,100,,83,straight,N,DC,New"],
             );
         start_with(&pool, newer).await;
 
@@ -1294,7 +1296,7 @@ mod tests {
             )
             .with(
                 SeedFile::TrackProducts,
-                &["trn:track:third:9,9,third,9,0,100,,83,straight,Straight"],
+                &["trn:track:third:9,9,third,9,0,100,,83,straight,,,Straight"],
             );
         start_with(&pool, newer).await;
 

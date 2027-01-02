@@ -1713,6 +1713,51 @@ mod roundtrip {
         assert_eq!(stored, (None, Some(360.5)));
     }
 
+    /// A product that is already present only gets the values it doesn't have.
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_complete_the_tracks_that_are_already_there(pool: sqlx::SqlitePool) {
+        sqlx::raw_sql(
+            "INSERT INTO manufacturers (id, name, status) VALUES ('maker', 'Maker', 'ACTIVE');
+             INSERT INTO track_products (id, track_id, manufacturer_id, product_code, scale, power_method)
+             VALUES ('1', 'empty', 'maker', '1', NULL, NULL),
+                    ('2', 'half', 'maker', '2', 'N', NULL),
+                    ('3', 'full', 'maker', '3', 'N', 'AC'),
+                    ('4', 'old', 'maker', '4', 'N', 'AC');",
+        )
+        .execute(&pool)
+        .await
+        .expect("seed the tracks");
+        let track = |id: &str, code: &str| {
+            serde_json::json!({
+                "trackId": id, "manufacturerId": "maker", "productCode": code,
+                "withRoadbed": false, "scale": "TT", "powerMethod": "DC"
+            })
+        };
+        let data: DataContainerDto = serde_json::from_value(serde_json::json!({
+            "manufacturers": [{ "id": "maker", "name": "Maker" }],
+            "trackProducts": [
+                track("empty", "1"), track("half", "2"), track("full", "3"),
+                // From an archive without the two fields
+                { "trackId": "old", "manufacturerId": "maker", "productCode": "4", "withRoadbed": false }
+            ]
+        }))
+        .expect("valid data");
+
+        let result = import_as_previewed(&pool, data).await;
+
+        assert_eq!(result.issues, []);
+        let stored: Vec<String> = sqlx::query_scalar(
+            "SELECT concat_ws('|', track_id, scale, power_method) FROM track_products ORDER BY id",
+        )
+        .fetch_all(&pool)
+        .await
+        .expect("tracks");
+        assert_eq!(
+            stored,
+            ["empty|TT|DC", "half|N|DC", "full|N|AC", "old|N|AC"]
+        );
+    }
+
     /// Archives written before quantities had a maximum must still be accepted.
     #[sqlx::test(migrations = "./migrations")]
     async fn it_should_import_quantities_above_the_limit(pool: sqlx::SqlitePool) {
@@ -2375,9 +2420,9 @@ mod roundtrip {
         seed_pool(&pool).await;
         for sql in [
             "INSERT INTO track_products \
-             (id, track_id, manufacturer_id, product_code, track_type, track_code, with_roadbed, length_mm, radius_mm) \
+             (id, track_id, manufacturer_id, product_code, track_type, track_code, with_roadbed, length_mm, radius_mm, scale, power_method) \
              VALUES ('tp-1', 'trn:track:test-manufacturer:24172', 'trn:manufacturer:test-manufacturer', \
-                     '24172', 'STRAIGHT', 'CODE_83', 1, 171.7, 437)",
+                     '24172', 'STRAIGHT', 'CODE_83', 1, 171.7, 437, '1', 'TRIX_EXPRESS')",
             "INSERT INTO track_product_translations (track_id, language_code, description, details) VALUES \
              ('trn:track:test-manufacturer:24172', 'en', 'Straight', 'With roadbed'), \
              ('trn:track:test-manufacturer:24172', 'it', 'Binario', NULL), \
@@ -2421,6 +2466,7 @@ mod roundtrip {
             "SELECT track_id || language_code || COALESCE(description, '-') || COALESCE(details, '-') \
              FROM track_product_translations ORDER BY 1",
             "SELECT track_id || track_type || COALESCE(length_mm, '-') || '/' || COALESCE(radius_mm, '-') \
+                    || COALESCE(scale, '-') || COALESCE(power_method, '-') \
              FROM track_products ORDER BY 1",
             "SELECT railway_model_id || language_code || COALESCE(description, '-') \
              FROM railway_model_translations ORDER BY 1",

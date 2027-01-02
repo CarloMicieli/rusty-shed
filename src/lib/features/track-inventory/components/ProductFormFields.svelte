@@ -4,10 +4,11 @@
   import { trackCodeLabel, trackTypeLabel } from '../utils/track-items';
   import * as m from '#lib/paraglide/messages.js';
   import X from '@lucide/svelte/icons/x';
-  import type { TrackType, TrackCode } from '#lib/bindings.ts';
+  import type { PowerMethod, Scale, TrackType, TrackCode } from '#lib/bindings.ts';
   import { FormInput, FormSelect, ManufacturerSelect } from '#lib/components/drawer/index.ts';
   import type { TrackProductErrors } from '../utils/track-product-form';
   import { localeState } from '#lib/state/locale.svelte.ts';
+  import { powerMethodOptions, scaleOptions } from '#lib/utils/enum-options.ts';
 
   interface Props {
     /** What is wrong with each field, shown next to it */
@@ -20,6 +21,9 @@
     withRoadbed?: boolean;
     length?: number | null;
     radius?: number | null;
+    /** Empty when it is not known, like the power method */
+    scale?: Scale | '';
+    powerMethod?: PowerMethod | '';
     submitting?: boolean;
     manufacturers?: ManufacturerChoice[];
   }
@@ -37,6 +41,8 @@
     withRoadbed = $bindable(false),
     length = $bindable<number | null>(null),
     radius = $bindable<number | null>(null),
+    scale = $bindable<Scale | ''>(''),
+    powerMethod = $bindable<PowerMethod | ''>(''),
     submitting = false,
     manufacturers = []
   }: Props = $props();
@@ -56,6 +62,8 @@
     }
     return trackCodes.map((code) => ({ value: code, label: trackCodeLabel(code) }));
   });
+
+  const notSpecified = $derived({ value: '', label: m.track_product_not_specified() });
 
   const getTrackTypeValue = () => trackType;
   const getTrackCodeValue = () => trackCode;
@@ -125,6 +133,30 @@
       bind:value={getTrackCodeValue, setTrackCodeValue}
       disabled={submitting}
       required
+    />
+
+    <!-- Scale -->
+    <FormSelect
+      id="track-scale-select"
+      label={m.track_product_field_scale()}
+      options={scaleOptions()}
+      emptyOption={notSpecified}
+      placeholder={notSpecified.label}
+      bind:value={scale}
+      disabled={submitting}
+      isSearchable
+    />
+
+    <!-- Power Method -->
+    <FormSelect
+      id="track-power-method-select"
+      label={m.track_product_field_power_method()}
+      options={powerMethodOptions()}
+      emptyOption={notSpecified}
+      placeholder={notSpecified.label}
+      bind:value={powerMethod}
+      disabled={submitting}
+      isSearchable
     />
   </div>
 

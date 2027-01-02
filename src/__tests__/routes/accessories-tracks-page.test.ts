@@ -613,7 +613,9 @@ describe('routes/accessories/tracks/+page.svelte', () => {
         trackCode: 'CODE_83',
         withRoadbed: false,
         length: { Millimeters: '111.06' },
-        radius: null
+        radius: null,
+        scale: null,
+        powerMethod: null
       });
       expect(within(details).getByText('Length').nextElementSibling).toHaveTextContent('111.06');
     });

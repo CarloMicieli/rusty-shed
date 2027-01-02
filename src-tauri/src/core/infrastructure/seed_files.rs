@@ -77,7 +77,7 @@ impl SeedFile {
             ],
             Self::TrackProducts => &[
                 "id", "track_id", "manufacturer_id", "product_code", "with_roadbed", "length_mm",
-                "radius_mm", "track_code", "track_type", "description",
+                "radius_mm", "track_code", "track_type", "scale", "power_method", "description",
             ],
             Self::Sellers => &[
                 "id", "name", "type", "email", "phone", "website_url", "street_address", "city",
@@ -214,9 +214,9 @@ impl SeedFiles {
             .with(
                 SeedFile::TrackProducts,
                 &[
-                    "trn:track:first:1,1,first,1,1,171.5,,83,straight,Straight",
-                    "trn:track:first:2,2,first,2,0,,360,100,curved,Curve",
-                    "trn:track:third:1,1,third,1,0,230,,,,Piece",
+                    "trn:track:first:1,1,first,1,1,171.5,,83,straight,TT,DC,Straight",
+                    "trn:track:first:2,2,first,2,0,,360,100,curved,H0,AC,Curve",
+                    "trn:track:third:1,1,third,1,0,230,,,,,,Piece",
                 ],
             )
             .with(

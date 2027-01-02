@@ -2,6 +2,8 @@ use crate::accessories::domain::railway_tracks::{
     TrackCode, TrackId, TrackInventoryId, TrackPurchaseId, TrackType,
 };
 use crate::catalog::domain::manufacturer::ManufacturerId;
+use crate::catalog::domain::railway_model::PowerMethod;
+use crate::catalog::domain::scale::Scale;
 use crate::core::domain::length::Length;
 use crate::core::domain::monetary_amount::MonetaryAmount;
 use crate::sellers::domain::seller_id::SellerId;
@@ -74,6 +76,10 @@ pub struct TrackProductView {
     pub length: Option<Length>,
     /// Radius for curved track elements.
     pub radius: Option<Length>,
+    /// The modelling scale, when known.
+    pub scale: Option<Scale>,
+    /// The power method of the track, when known.
+    pub power_method: Option<PowerMethod>,
 }
 
 /// Purchase history view.

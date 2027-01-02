@@ -52,6 +52,8 @@ impl CreateTrackProductUseCase {
             radius: input.radius,
             track_type: input.track_type,
             track_code: input.track_code,
+            scale: input.scale,
+            power_method: input.power_method,
             metadata: Metadata::default(),
         };
 
@@ -95,6 +97,8 @@ mod tests {
             with_roadbed: false,
             length: None,
             radius: None,
+            scale: None,
+            power_method: None,
         }
     }
 
@@ -106,6 +110,8 @@ mod tests {
             with_roadbed: false,
             length: None,
             radius: None,
+            scale: None,
+            power_method: None,
             track_type: TrackType::Straight,
             track_code: TrackCode::Code100,
             metadata: Metadata::default(),

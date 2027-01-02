@@ -500,6 +500,11 @@ pub struct TrackProductRecord {
     pub length: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub radius: Option<f64>,
+    /// The code of a scale, such as `H0`
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scale: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub power_method: Option<String>,
     /// The name of a file in `images/`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub image: Option<String>,

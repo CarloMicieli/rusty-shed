@@ -1,6 +1,8 @@
 import type {
   CreateTrackProductArgs,
   Language,
+  PowerMethod,
+  Scale,
   TrackCode,
   TrackProductView,
   TrackType,
@@ -20,6 +22,9 @@ export interface TrackProductForm {
   /** In millimetres, like the radius */
   length: number | null;
   radius: number | null;
+  /** Empty when it is not known, like the power method */
+  scale: Scale | '';
+  powerMethod: PowerMethod | '';
 }
 
 export type TrackProductErrors = Partial<Record<keyof TrackProductForm, string>>;
@@ -33,7 +38,9 @@ export function emptyTrackProduct(): TrackProductForm {
     trackCode: 'CODE_83',
     withRoadbed: false,
     length: null,
-    radius: null
+    radius: null,
+    scale: '',
+    powerMethod: ''
   };
 }
 
@@ -46,7 +53,9 @@ export function trackProductForm(product: TrackProductView): TrackProductForm {
     trackCode: product.track_code,
     withRoadbed: product.with_roadbed,
     length: toMillimeters(product.length),
-    radius: toMillimeters(product.radius)
+    radius: toMillimeters(product.radius),
+    scale: product.scale ?? '',
+    powerMethod: product.power_method ?? ''
   };
 }
 
@@ -74,7 +83,9 @@ function commonArgs(form: TrackProductForm) {
     trackCode: form.trackCode,
     withRoadbed: form.withRoadbed,
     length: measure(form.length),
-    radius: measure(form.radius)
+    radius: measure(form.radius),
+    scale: form.scale || null,
+    powerMethod: form.powerMethod || null
   };
 }
 

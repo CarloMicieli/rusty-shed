@@ -46,6 +46,8 @@ impl From<TrackProductFields> for TrackProductView {
             with_roadbed: f.with_roadbed == 1,
             length: f.length_mm.and_then(mm_to_length),
             radius: f.radius_mm.and_then(mm_to_length),
+            scale: f.scale.and_then(|code| code.parse().ok()),
+            power_method: f.power_method,
         }
     }
 }
@@ -64,6 +66,8 @@ impl TryFrom<TrackProductRow> for TrackProduct {
             with_roadbed: row.with_roadbed == 1,
             length: row.length_mm.and_then(mm_to_length),
             radius: row.radius_mm.and_then(mm_to_length),
+            scale: row.scale.and_then(|code| code.parse().ok()),
+            power_method: row.power_method,
             track_code: row.track_code.unwrap_or(TrackCode::Code83),
             track_type: row
                 .track_type
@@ -87,6 +91,8 @@ impl From<TrackProductViewRow> for TrackProductView {
             with_roadbed: row.with_roadbed,
             length_mm: row.length_mm,
             radius_mm: row.radius_mm,
+            scale: row.scale,
+            power_method: row.power_method,
         })
     }
 }
@@ -124,6 +130,8 @@ impl From<TrackPurchaseViewRow> for TrackPurchaseView {
             with_roadbed: row.with_roadbed,
             length_mm: row.length_mm,
             radius_mm: row.radius_mm,
+            scale: row.scale,
+            power_method: row.power_method,
         });
         TrackPurchaseView {
             id: row.id,
@@ -162,6 +170,8 @@ impl From<TrackInventoryItemViewRow> for TrackInventoryItemView {
             with_roadbed: row.with_roadbed,
             length_mm: row.length_mm,
             radius_mm: row.radius_mm,
+            scale: row.scale,
+            power_method: row.power_method,
         });
         TrackInventoryItemView {
             track_id: row.track_id,
@@ -341,6 +351,8 @@ mod tests {
             with_roadbed: 0,
             length_mm: None,
             radius_mm: None,
+            scale: None,
+            power_method: None,
         };
         let view = TrackProductView::from(fields);
         assert_eq!(view.description, "");
