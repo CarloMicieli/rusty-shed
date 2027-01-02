@@ -30,16 +30,6 @@ pub enum RailwayStatus {
     Merged,
 }
 
-/// Garde validator for `RailwayStatus`.
-#[allow(dead_code)]
-pub fn validate_railway_status(value: &str, _ctx: &()) -> garde::Result {
-    if RailwayStatus::try_from(value).is_ok() {
-        Ok(())
-    } else {
-        Err(garde::Error::new("error_invalid_railway_status"))
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -66,25 +56,5 @@ mod tests {
     #[case(RailwayStatus::Merged, "MERGED")]
     fn it_should_display_railway_status(#[case] input: RailwayStatus, #[case] expected: &str) {
         assert_eq!(expected, input.to_string());
-    }
-
-    mod validator_tests {
-        use super::*;
-        use rstest::rstest;
-
-        #[rstest]
-        #[case("ACTIVE")]
-        #[case("INACTIVE")]
-        #[case("MERGED")]
-        fn it_should_accept_every_valid_railway_status(#[case] s: &str) {
-            assert!(validate_railway_status(s, &()).is_ok());
-            assert!(validate_railway_status(&s.to_lowercase(), &()).is_ok());
-        }
-
-        #[test]
-        fn it_should_reject_an_invalid_railway_status() {
-            let err = validate_railway_status("XYZ", &()).unwrap_err();
-            assert!(err.to_string().contains("error_invalid_railway_status"));
-        }
     }
 }

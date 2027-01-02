@@ -17,10 +17,6 @@ impl FakeUow {
         }
     }
 
-    pub fn with_repo(repo: MockMaintenanceRepository) -> Self {
-        Self::new(repo)
-    }
-
     pub fn with_spare_parts(mut self, repo: MockSparePartsRepository) -> Self {
         self.spare_parts = Some(repo);
         self

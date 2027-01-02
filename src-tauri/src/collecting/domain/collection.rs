@@ -6,8 +6,6 @@ use crate::collecting::domain::{
     PurchaseInfo, PurchasedInfo,
 };
 use crate::collecting::domain::{CollectionItem, NewCollectionItem};
-#[allow(unused)]
-use crate::core::domain::Language;
 use crate::core::domain::{EventEnvelope, MonetaryAmount, metadata::Metadata};
 
 type CollectionDomainEvent = EventEnvelope<CollectionEvent>;
@@ -275,6 +273,7 @@ mod tests {
         BoxCondition, ModelCondition, PurchaseCondition, PurchaseInfoId,
     };
     use crate::core::domain::Currency;
+    use crate::core::domain::Language;
     use crate::core::domain::LocalizedField;
     use crate::core::domain::identifiers::Identifier;
     use crate::sellers::domain::seller_id::SellerId;

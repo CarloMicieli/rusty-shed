@@ -8,7 +8,7 @@ use crate::accessories::interface::scenery_kits::command_handlers::{
     add_scenery_kit_purchase_inner, update_scenery_kit_purchase_inner,
 };
 use crate::collecting::interface::command_handlers::{
-    add_collection_item_inner, add_railway_model_to_collection_inner, update_collection_item_inner,
+    add_railway_model_to_collection_inner, update_collection_item_inner,
 };
 use crate::dcc_management::interface::command_handlers::{
     add_decoder_purchase_inner, update_decoder_purchase_inner,
@@ -364,12 +364,7 @@ recording_test!(
             .await
             .expect("a model");
         // Three of eleven, with the one above
-        let item = json!({
-            "railwayModelId": model_id(&pool).await, "priceAmount": 100, "priceCurrency": "EUR",
-            "sellerId": SHOP, "addedDate": "2025-06-01", "purchaseDate": "2025-06-01",
-            "purchaseCondition": null, "modelCondition": null, "boxCondition": null, "notes": null,
-        });
-        add_collection_item_inner(&state, args(item))
+        add_railway_model_to_collection_inner(&state, args(model(Some(SHOP))))
             .await
             .expect("an item");
     }

@@ -22,9 +22,6 @@ pub mod train_formations;
 pub mod viewport;
 pub mod wishlists;
 
-#[cfg(test)]
-pub mod test_utils;
-
 use crate::accessories::domain::scenery_kits::SceneryCategories;
 use crate::accessories::interface::railway_tracks::command_handlers as railway_tracks_command_handlers;
 use crate::accessories::interface::railway_tracks::query_handlers as railway_tracks_query_handlers;
@@ -224,7 +221,6 @@ fn create_specta_builder() -> Builder<tauri::Wry> {
             railway_companies_command_handlers::update_railway_company,
             railway_companies_command_handlers::delete_railway_company,
             catalogue_command_handlers::lookup_catalogue_model,
-            catalog_command_handlers::create_railway_model,
             catalog_command_handlers::update_railway_model_text,
             catalog_command_handlers::update_rolling_stock_identification,
             catalog_command_handlers::update_railway_model_classification,
@@ -240,7 +236,6 @@ fn create_specta_builder() -> Builder<tauri::Wry> {
             catalog_command_handlers::delete_rolling_stock,
             catalog_command_handlers::get_coupler_types,
             catalog_command_handlers::set_rolling_stock_coupler,
-            collecting_command_handlers::add_collection_item,
             collecting_command_handlers::add_railway_model_to_collection,
             collecting_command_handlers::update_collection_item,
             collecting_command_handlers::remove_collection_item,
@@ -258,7 +253,6 @@ fn create_specta_builder() -> Builder<tauri::Wry> {
             wishlist_command_handlers::rename_wishlist,
             wishlist_command_handlers::delete_wishlist,
             wishlist_command_handlers::set_default_wishlist,
-            wishlist_command_handlers::add_to_wishlist,
             wishlist_command_handlers::remove_from_wishlist,
             wishlist_command_handlers::move_item_to_list,
             wishlist_command_handlers::purchase_wishlist_item,
@@ -269,7 +263,6 @@ fn create_specta_builder() -> Builder<tauri::Wry> {
             maintenance_command_handlers::get_maintenance_card,
             maintenance_command_handlers::get_maintenance_cards,
             maintenance_command_handlers::get_collection_item_maintenance,
-            maintenance_command_handlers::add_maintenance_event,
             maintenance_command_handlers::add_maintenance_card,
             maintenance_command_handlers::delete_maintenance_event,
             maintenance_command_handlers::log_maintenance,

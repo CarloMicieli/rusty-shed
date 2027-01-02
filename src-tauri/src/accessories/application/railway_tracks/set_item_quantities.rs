@@ -1,7 +1,5 @@
 use crate::accessories::application::railway_tracks::SetTrackItemQuantitiesInput;
-use crate::accessories::domain::railway_tracks::{
-    TrackId, TrackInventoryId, TracksInventoryUowExt,
-};
+use crate::accessories::domain::railway_tracks::TracksInventoryUowExt;
 use crate::core::domain::domain_error::DomainError;
 
 /// Use case to set how many pieces of a track an inventory has and needs.
@@ -45,6 +43,7 @@ impl SetTrackItemQuantitiesUseCase {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::accessories::domain::railway_tracks::TrackInventoryId;
     use crate::accessories::domain::railway_tracks::{
         MockTrackInventoryRepository, TrackId, TrackInventory,
     };

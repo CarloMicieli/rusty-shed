@@ -1,4 +1,3 @@
-mod add_railway_model;
 mod add_rolling_stock_to_model;
 mod create_manufacturer;
 mod create_railway_company;
@@ -35,7 +34,6 @@ mod update_rolling_stock_specifications;
 #[cfg(test)]
 mod testing;
 
-pub use add_railway_model::{AddRailwayModel, CreateRailwayModelInput};
 pub use add_rolling_stock_to_model::{AddRollingStockToModel, AddRollingStockToModelInput};
 pub use create_manufacturer::{CreateManufacturer, CreateManufacturerInput};
 pub use create_railway_company::CreateRailwayCompany;

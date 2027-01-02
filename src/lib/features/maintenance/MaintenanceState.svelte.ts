@@ -2,12 +2,7 @@ import { setContext, getContext } from 'svelte';
 import { getErrorMessage, type SafeResult } from '#lib/shared/domain/index.ts';
 import { logged } from '#lib/shared/services/index.ts';
 import * as service from './services/MaintenanceService';
-import type {
-  MaintenanceCardView,
-  MaintenanceCardId,
-  OwnedRollingStockId,
-  AddMaintenanceArgs
-} from '#lib/bindings.ts';
+import type { MaintenanceCardView, MaintenanceCardId, OwnedRollingStockId } from '#lib/bindings.ts';
 
 // ─────────────────────────────────────────────────────────────
 // CONTEXT KEY (for Dependency Injection)
@@ -77,11 +72,6 @@ export default class MaintenanceState {
     ownedRollingStockId: OwnedRollingStockId
   ): Promise<SafeResult<MaintenanceCardId>> {
     return this.#thenLoad(service.createCard(ownedRollingStockId));
-  }
-
-  /** Adds a service to a card, which updates its due date */
-  addMaintenanceEvent(args: AddMaintenanceArgs): Promise<SafeResult<null>> {
-    return this.#thenLoad(service.addEvent(args));
   }
 
   async #thenLoad<T>(change: Promise<SafeResult<T>>): Promise<SafeResult<T>> {

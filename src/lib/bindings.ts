@@ -65,8 +65,6 @@ export const commands = {
 	deleteRailwayCompany: (id: RailwayCompanyId, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_railway_company", { id }, options),
 	/** Retrieves a model from the online catalogue set by the user, without saving it. */
 	lookupCatalogueModel: (args: LookupCatalogueModelArgs, options?: InvokeOptions) => __TAURI_INVOKE<CatalogueModelView_Serialize>("lookup_catalogue_model", { args }, options),
-	/** Tauri command to create a new railway model. */
-	createRailwayModel: (args: CreateRailwayModelArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<RailwayModelId>("create_railway_model", { args }, options),
 	/** Tauri command to update a text field of a railway model. */
 	updateRailwayModelText: (args: UpdateRailwayModelTextArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_railway_model_text", { args }, options),
 	/** Tauri command to update the identification fields of a rolling stock unit. */
@@ -114,23 +112,6 @@ export const commands = {
 	 * - `Err(CommandError::DatabaseError)` on persistence failure.
 	 */
 	setRollingStockCoupler: (args: SetRollingStockCouplerArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_rolling_stock_coupler", { args }, options),
-	/**
-	 * Tauri command to add a new item to the collection.
-	 *
-	 * This handler constructs the repository and command handler, executes the command
-	 * asynchronously and returns the newly created `CollectionItemId` on success. On failure, it
-	 * converts the error into a `CommandError` preserving the error
-	 * message for logging/debugging.
-	 *
-	 * Parameters:
-	 * * `state`: Tauri-managed application state which provides a database pool.
-	 * * `args`: Input parameters for adding the collection item.
-	 *
-	 * Returns:
-	 * - `Ok(CollectionItemId)` when addition succeeds.
-	 * - `Err(CommandError)` when the use-case returns an error.
-	 */
-	addCollectionItem: (args: AddCollectionItemArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<CollectionItemId>("add_collection_item", { args }, options),
 	/** Simplified flow: create the railway model, or fill in what the stored one is missing, and add it to the default collection. */
 	addRailwayModelToCollection: (args: AddRailwayModelToCollectionArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<AddRailwayModelResult>("add_railway_model_to_collection", { args }, options),
 	/** Tauri command to update mutable fields of an existing collection item. */
@@ -210,8 +191,6 @@ export const commands = {
 	deleteWishlist: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_wishlist", { id }, options),
 	/** Tauri command to set a wishlist as the default wishlist. */
 	setDefaultWishlist: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_default_wishlist", { id }, options),
-	/** Tauri command to add an item to a wishlist. */
-	addToWishlist: (input: AddToWishlistArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<WishlistItem_Serialize>("add_to_wishlist", { input }, options),
 	/** Tauri command to remove an item from a wishlist. */
 	removeFromWishlist: (itemId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("remove_from_wishlist", { itemId }, options),
 	/** Tauri command to move an item from one wishlist to another. */
@@ -266,17 +245,6 @@ export const commands = {
 	 * One `MaintenanceCardView` for each vehicle of the item that has a maintenance card.
 	 */
 	getCollectionItemMaintenance: (collectionItemId: CollectionItemId, options?: InvokeOptions) => __TAURI_INVOKE<MaintenanceCardView_Serialize[]>("get_collection_item_maintenance", { collectionItemId }, options),
-	/**
-	 * Command handler to add a maintenance event and update the card.
-	 *
-	 * # Arguments
-	 * - `state`: The application state.
-	 * - `input`: The arguments required to add a maintenance event.
-	 *
-	 * # Returns
-	 * nothing on success.
-	 */
-	addMaintenanceEvent: (input: AddMaintenanceArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("add_maintenance_event", { input }, options),
 	/**
 	 * Command handler to create a new maintenance card for the given owned rolling stock.
 	 *
@@ -860,63 +828,6 @@ export const DEFAULT_CATALOGUE_BASE_URL = "https://carlomicieli.github.io/railwa
 export const SCENERY_CATEGORIES = [{"categories":["CARS","TRUCKS","BUSES"],"group":"ROAD_VEHICLES"},{"categories":["BALLAST"],"group":"BALLAST_AND_TRACKBED"},{"categories":["BRIDGES_AND_ACCESSORIES","WALLS","WALLS_AND_FENCES"],"group":"BRIDGES_AND_INFRASTRUCTURE"},{"categories":["FINISHED_TERRAIN","STREETS_AND_PLACES"],"group":"TERRAIN_AND_GROUNDWORK"},{"categories":["PLANTS","TREES"],"group":"FLORA"},{"categories":["RAILWAY_BUILDINGS","STATIONS"],"group":"RAILWAY_STRUCTURES"},{"categories":["CASTLE","FARM","HOUSES","TRADE_AND_INDUSTRY"],"group":"BUILDINGS_AND_ARCHITECTURE"},{"categories":["DOORS","ROOFS"],"group":"BUILDING_COMPONENTS"},{"categories":["CAMPING","FUNFAIR_AND_ZOO"],"group":"LEISURE_AND_ATTRACTIONS"},{"categories":["FIRE_BRIGADE","POLICE_ACCESSORIES"],"group":"CIVIC_AND_EMERGENCY_SERVICES"},{"categories":["DECORATION","DECORATION_SCENES","GOODS"],"group":"PROPS_CARGO_AND_VIGNETTES"}] as const;
 
 /* Types */
-/**  Arguments structure for adding an item to the collection. */
-export type AddCollectionItemArgs = AddCollectionItemArgs_Serialize | AddCollectionItemArgs_Deserialize;
-
-/**  Arguments structure for adding an item to the collection. */
-export type AddCollectionItemArgs_Deserialize = {
-	/**  The railway model ID of the item to add. */
-	railwayModelId: string,
-	/**
-	 *  The category and rolling stock are determined from the referenced railway model.
-	 *  The price amount in the smallest currency unit (e.g., cents); 0 means no price recorded. Must be >= 0.
-	 */
-	priceAmount: number,
-	/**  The currency code for the price (e.g., "USD"). Must be 3 characters (ISO 4217). */
-	priceCurrency: string,
-	/**  The seller ID (optional). */
-	sellerId?: string | null,
-	/**  The date the item was added to the collection (YYYY-MM-DD). */
-	addedDate: string,
-	/**  The date the item was purchased (YYYY-MM-DD). */
-	purchaseDate: string,
-	/**  The purchase condition (optional). Valid values: NEW, PRE_OWNED. */
-	purchaseCondition?: string | null,
-	/**  The model condition (optional). Valid values: MINT, NEAR_MINT, EXCELLENT, etc. */
-	modelCondition?: string | null,
-	/**  The box condition (optional). Valid values: ORIGINAL_MINT, ORIGINAL_GOOD, etc. */
-	boxCondition?: string | null,
-	/**  Additional notes about the item (optional). */
-	notes?: string | null,
-};
-
-/**  Arguments structure for adding an item to the collection. */
-export type AddCollectionItemArgs_Serialize = {
-	/**  The railway model ID of the item to add. */
-	railwayModelId: string,
-	/**
-	 *  The category and rolling stock are determined from the referenced railway model.
-	 *  The price amount in the smallest currency unit (e.g., cents); 0 means no price recorded. Must be >= 0.
-	 */
-	priceAmount: number,
-	/**  The currency code for the price (e.g., "USD"). Must be 3 characters (ISO 4217). */
-	priceCurrency: string,
-	/**  The seller ID (optional). */
-	sellerId: string | null,
-	/**  The date the item was added to the collection (YYYY-MM-DD). */
-	addedDate: string,
-	/**  The date the item was purchased (YYYY-MM-DD). */
-	purchaseDate: string,
-	/**  The purchase condition (optional). Valid values: NEW, PRE_OWNED. */
-	purchaseCondition: string | null,
-	/**  The model condition (optional). Valid values: MINT, NEAR_MINT, EXCELLENT, etc. */
-	modelCondition: string | null,
-	/**  The box condition (optional). Valid values: ORIGINAL_MINT, ORIGINAL_GOOD, etc. */
-	boxCondition: string | null,
-	/**  Additional notes about the item (optional). */
-	notes: string | null,
-};
-
 /**  Arguments for adding an extra budget to a specific month. */
 export type AddExtraBudgetArgs = AddExtraBudgetArgs_Serialize | AddExtraBudgetArgs_Deserialize;
 
@@ -973,37 +884,6 @@ export type AddFormationElementArgs_Serialize = {
 	count: number | null,
 	/**  How many vehicles stay in front of the new ones; at the end of the train when missing. */
 	position: number | null,
-};
-
-/**  Arguments for adding a maintenance record. */
-export type AddMaintenanceArgs = AddMaintenanceArgs_Serialize | AddMaintenanceArgs_Deserialize;
-
-/**  Arguments for adding a maintenance record. */
-export type AddMaintenanceArgs_Deserialize = {
-	/**  The ID of the maintenance card. */
-	maintenanceCardId: string,
-	/**  The date the maintenance was performed (YYYY-MM-DD). */
-	datePerformed: string,
-	/**  The type of maintenance performed (optional). */
-	maintenanceType?: string | null,
-	/**  Additional notes about the maintenance (optional). */
-	notes?: string | null,
-	/**  Optional scheduled date for the next maintenance event. */
-	nextMaintenanceDate?: string | null,
-};
-
-/**  Arguments for adding a maintenance record. */
-export type AddMaintenanceArgs_Serialize = {
-	/**  The ID of the maintenance card. */
-	maintenanceCardId: string,
-	/**  The date the maintenance was performed (YYYY-MM-DD). */
-	datePerformed: string,
-	/**  The type of maintenance performed (optional). */
-	maintenanceType: string | null,
-	/**  Additional notes about the maintenance (optional). */
-	notes: string | null,
-	/**  Optional scheduled date for the next maintenance event. */
-	nextMaintenanceDate: string | null,
 };
 
 export type AddRailwayModelImageArgs = {
@@ -1237,49 +1117,6 @@ export type AddSceneryItemArgs_Serialize = {
 	sceneryId: SceneryId,
 	/**  Added to the units already there. */
 	quantity: number,
-};
-
-/**  Arguments structure for adding an item to a wishlist. */
-export type AddToWishlistArgs = AddToWishlistArgs_Serialize | AddToWishlistArgs_Deserialize;
-
-/**  Arguments structure for adding an item to a wishlist. */
-export type AddToWishlistArgs_Deserialize = {
-	/**  The ID of the wishlist to which the item will be added. */
-	wishlistId: string,
-	/**  The railway model ID of the item to add. */
-	railwayModelId: string,
-	/**  The priority of the wishlist item (optional). */
-	priority?: WishlistPriority | null,
-	/**  The status of the wishlist item (optional). */
-	status?: WishlistStatus | null,
-	/**  The desired price amount in the smallest currency unit (e.g., cents). Must be >= 0. */
-	desiredPriceAmount?: number | null,
-	/**  The desired price currency code (e.g., "USD"). Must be 3 characters (ISO 4217). */
-	desiredPriceCurrency?: string | null,
-	/**  Additional notes about the wishlist item (optional). */
-	notes?: string | null,
-	/**  The date the item was added to the wishlist (optional). */
-	addedDate?: string | null,
-};
-
-/**  Arguments structure for adding an item to a wishlist. */
-export type AddToWishlistArgs_Serialize = {
-	/**  The ID of the wishlist to which the item will be added. */
-	wishlistId: string,
-	/**  The railway model ID of the item to add. */
-	railwayModelId: string,
-	/**  The priority of the wishlist item (optional). */
-	priority: WishlistPriority | null,
-	/**  The status of the wishlist item (optional). */
-	status: WishlistStatus | null,
-	/**  The desired price amount in the smallest currency unit (e.g., cents). Must be >= 0. */
-	desiredPriceAmount: number | null,
-	/**  The desired price currency code (e.g., "USD"). Must be 3 characters (ISO 4217). */
-	desiredPriceCurrency: string | null,
-	/**  Additional notes about the wishlist item (optional). */
-	notes: string | null,
-	/**  The date the item was added to the wishlist (optional). */
-	addedDate: string | null,
 };
 
 /**  Command argument to add pieces of a track to the stock, without a purchase */
@@ -2516,61 +2353,6 @@ export type CreatePublicationArgs_Serialize = {
 	ownership: Ownership_Serialize | null,
 	/**  What was paid for an owned one, if it is known. */
 	purchase: PublicationPurchase_Serialize | null,
-};
-
-/**  Arguments for creating a new railway model (transport from IPC to application). */
-export type CreateRailwayModelArgs = CreateRailwayModelArgs_Serialize | CreateRailwayModelArgs_Deserialize;
-
-/**  Arguments for creating a new railway model (transport from IPC to application). */
-export type CreateRailwayModelArgs_Deserialize = {
-	/**  ID of the manufacturer (non-empty TRN string). */
-	manufacturerId: string,
-	/**  Product code of the railway model (1–20 characters). */
-	productCode: string,
-	/**  Description of the railway model, in at least one language (at most 500 characters each). */
-	description: LocalizedText_Deserialize,
-	/**  Additional details about the railway model. */
-	details?: LocalizedText_Deserialize,
-	/**  Power method of the railway model (AC / DC / TRIX_EXPRESS). */
-	powerMethod: string,
-	/**  Scale of the railway model (H0 / N / Z / etc.). */
-	scale: string,
-	/**  Epoch of the railway model (I / II / IIa / III/IV / Vm / etc.). */
-	epoch: string,
-	/**  Category of the railway model (LOCOMOTIVES / FREIGHT_CARS / etc.). */
-	category: string,
-	/**  Optional delivery date of the railway model. */
-	deliveryDate?: string | null,
-	/**  Optional availability status (ANNOUNCED / AVAILABLE / CANCELLED / DISCONTINUED). */
-	availabilityStatus?: string | null,
-	/**  Rolling stock items associated with the railway model (at least one required). */
-	rollingStocks: RollingStockInput_Deserialize[],
-};
-
-/**  Arguments for creating a new railway model (transport from IPC to application). */
-export type CreateRailwayModelArgs_Serialize = {
-	/**  ID of the manufacturer (non-empty TRN string). */
-	manufacturerId: string,
-	/**  Product code of the railway model (1–20 characters). */
-	productCode: string,
-	/**  Description of the railway model, in at least one language (at most 500 characters each). */
-	description: LocalizedText_Serialize,
-	/**  Additional details about the railway model. */
-	details: LocalizedText_Serialize,
-	/**  Power method of the railway model (AC / DC / TRIX_EXPRESS). */
-	powerMethod: string,
-	/**  Scale of the railway model (H0 / N / Z / etc.). */
-	scale: string,
-	/**  Epoch of the railway model (I / II / IIa / III/IV / Vm / etc.). */
-	epoch: string,
-	/**  Category of the railway model (LOCOMOTIVES / FREIGHT_CARS / etc.). */
-	category: string,
-	/**  Optional delivery date of the railway model. */
-	deliveryDate: string | null,
-	/**  Optional availability status (ANNOUNCED / AVAILABLE / CANCELLED / DISCONTINUED). */
-	availabilityStatus: string | null,
-	/**  Rolling stock items associated with the railway model (at least one required). */
-	rollingStocks: RollingStockInput_Serialize[],
 };
 
 export type CreateSellerPayload = CreateSellerPayload_Serialize | CreateSellerPayload_Deserialize;

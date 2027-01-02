@@ -2,11 +2,7 @@ import { setContext, getContext } from 'svelte';
 import { getErrorMessage, type SafeResult } from '#lib/shared/domain/index.ts';
 import { logged } from '#lib/shared/services/index.ts';
 import * as service from './services/MaintenanceService';
-import type {
-  MaintenanceCardView,
-  AddMaintenanceArgs,
-  MaintenanceCardEventView
-} from '#lib/bindings.ts';
+import type { MaintenanceCardView } from '#lib/bindings.ts';
 
 const STATE_KEY = Symbol('maintenance-detail-state');
 
@@ -53,39 +49,6 @@ export default class MaintenanceDetailState {
     const cardId = this.#card.id;
     const result = await service.deleteEvent(eventId);
     if (result.ok) await this.loadCard(cardId);
-    return result;
-  }
-
-  async addEvent(args: AddMaintenanceArgs): Promise<SafeResult<null>> {
-    if (!this.#card) return { ok: true, data: null };
-
-    // Optimistically prepend the new event before awaiting the backend
-    const optimisticId = crypto.randomUUID();
-    const optimisticEvent: MaintenanceCardEventView = {
-      id: optimisticId,
-      datePerformed: args.datePerformed,
-      maintenanceType: null,
-      notes: args.notes
-    };
-    this.#card = {
-      ...this.#card,
-      events: [optimisticEvent, ...this.#card.events]
-    };
-
-    const result = await service.addEvent(args);
-    if (!result.ok) {
-      // Rollback optimistic update
-      if (this.#card) {
-        this.#card = {
-          ...this.#card,
-          events: this.#card.events.filter((e) => e.id !== optimisticId)
-        };
-      }
-      return result;
-    }
-
-    // Reload card to get the server-updated state (next_maintenance_date etc.)
-    await this.loadCard(this.#card?.id ?? args.maintenanceCardId);
     return result;
   }
 }

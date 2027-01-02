@@ -2,22 +2,16 @@ use crate::collecting::domain::{CollectionItemId, OwnedRollingStockId};
 use crate::core::infrastructure::error::CommandError;
 use crate::core::infrastructure::runtime_id_provider::RuntimeIdProvider;
 use crate::maintenance::application::AddMaintenanceCard;
-use crate::maintenance::application::AddMaintenanceEvent;
 use crate::maintenance::application::DeleteMaintenanceEvent;
 use crate::maintenance::application::LogMaintenance;
 use crate::maintenance::application::add_maintenance_card::AddMaintenanceCardInput;
-use crate::maintenance::application::add_maintenance_event::AddMaintenanceEventInput;
 use crate::maintenance::domain::MaintenanceCardId;
 use crate::maintenance::domain::MaintenanceEventId;
-use crate::maintenance::domain::MaintenanceType;
 use crate::maintenance::domain::MaintenanceUowExt;
+use crate::maintenance::interface::MaintenanceCardView;
 use crate::maintenance::interface::spare_parts_args::LogMaintenanceArgs;
-use crate::maintenance::interface::{
-    AddMaintenanceArgs, AddMaintenanceEventArgs, MaintenanceCardView,
-};
 use crate::state::AppState;
 use garde::Validate;
-use std::convert::TryInto;
 
 pub async fn get_maintenance_card_inner(
     state: &AppState,
@@ -231,99 +225,4 @@ pub async fn log_maintenance(
     input: LogMaintenanceArgs,
 ) -> Result<MaintenanceCardId, CommandError> {
     log_maintenance_inner(&state, input).await
-}
-
-pub async fn add_maintenance_event_inner(
-    state: &AppState,
-    input: AddMaintenanceArgs,
-) -> Result<(), CommandError> {
-    let mut unit_of_work = state.unit_of_work().await?;
-
-    // Inputs already validated/deserialized by Tauri; create an Args instance
-    // and convert it into the application input type.
-    let date = input.date_performed;
-
-    let maintenance_type = match input.maintenance_type {
-        Some(s) => s.parse::<MaintenanceType>().ok(),
-        None => None,
-    };
-
-    let args = AddMaintenanceEventArgs {
-        maintenance_card_id: input.maintenance_card_id.clone(),
-        date_performed: date,
-        maintenance_type,
-        notes: input.notes,
-        next_maintenance_date: input.next_maintenance_date,
-    };
-
-    args.validate().map_err(CommandError::from)?;
-
-    let app_input: AddMaintenanceEventInput = args.try_into()?;
-
-    let id_provider = RuntimeIdProvider::new();
-
-    AddMaintenanceEvent::execute(&mut unit_of_work, id_provider, app_input)
-        .await
-        .map_err(CommandError::from)?;
-    unit_of_work.commit().await?;
-    Ok(())
-}
-
-/// Command handler to add a maintenance event and update the card.
-///
-/// # Arguments
-/// - `state`: The application state.
-/// - `input`: The arguments required to add a maintenance event.
-///
-/// # Returns
-/// nothing on success.
-#[tauri::command]
-#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-pub async fn add_maintenance_event(
-    state: tauri::State<'_, AppState>,
-    input: AddMaintenanceArgs,
-) -> Result<(), CommandError> {
-    add_maintenance_event_inner(&state, input).await
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use chrono::NaiveDate;
-    use sqlx::SqlitePool;
-    use uuid::Uuid;
-
-    fn app_state(pool: SqlitePool) -> AppState {
-        AppState::for_test(pool)
-    }
-
-    #[sqlx::test]
-    async fn it_should_return_a_validation_error_for_an_invalid_card_id(pool: SqlitePool) {
-        let state = app_state(pool);
-        let args = AddMaintenanceArgs {
-            maintenance_card_id: "not-a-maintenance-card-id".to_string(),
-            date_performed: NaiveDate::from_ymd_opt(2025, 1, 1).expect("valid date"),
-            maintenance_type: Some("LUBRICATION".to_string()),
-            notes: None,
-            next_maintenance_date: None,
-        };
-
-        let result = add_maintenance_event_inner(&state, args).await;
-        assert!(matches!(result, Err(CommandError::ValidationError { .. })));
-    }
-
-    #[sqlx::test]
-    async fn it_should_not_fail_validation_for_an_invalid_event_type(pool: SqlitePool) {
-        let state = app_state(pool);
-        let args = AddMaintenanceArgs {
-            maintenance_card_id: MaintenanceCardId::from_uuid(&Uuid::new_v4()).to_string(),
-            date_performed: NaiveDate::from_ymd_opt(2025, 1, 1).expect("valid date"),
-            maintenance_type: Some("NOT_A_MAINTENANCE_TYPE".to_string()),
-            notes: None,
-            next_maintenance_date: None,
-        };
-
-        let result = add_maintenance_event_inner(&state, args).await;
-        assert!(!matches!(result, Err(CommandError::ValidationError { .. })));
-    }
 }

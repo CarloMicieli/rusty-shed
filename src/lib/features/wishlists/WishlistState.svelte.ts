@@ -223,23 +223,6 @@ export class WishlistState {
     return result;
   }
 
-  addItem(wishlistId: string, modelId: string): Promise<SafeResult<WishlistItem>> {
-    return this.#change(
-      () =>
-        service.addItem({
-          wishlistId,
-          railwayModelId: modelId,
-          priority: null,
-          status: null,
-          desiredPriceAmount: null,
-          desiredPriceCurrency: null,
-          notes: null,
-          addedDate: null
-        }),
-      wishlistId
-    );
-  }
-
   /** Adds a model to the catalogue, unless it is already there, and to a wishlist */
   addRailwayModelToWishlist(
     args: AddRailwayModelToWishListArgs

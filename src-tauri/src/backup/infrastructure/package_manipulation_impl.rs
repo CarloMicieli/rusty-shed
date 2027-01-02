@@ -34,32 +34,6 @@ impl PackageManipulationPort for InfrastructurePackageManipulation {
         })
     }
 
-    async fn collect_media_files(
-        &self,
-        package_path: &Path,
-        media_entries: &[String],
-    ) -> Result<Vec<(String, Vec<u8>)>, BackupError> {
-        // This would be implemented by calling infrastructure functions
-        // For now, return empty - the actual implementation depends on
-        // the media collector infrastructure
-        let _ = (package_path, media_entries);
-        Ok(Vec::new())
-    }
-
-    async fn create_archive(
-        &self,
-        output_dir: &Path,
-        manifest: &serde_json::Value,
-        media_files: Vec<(String, Vec<u8>)>,
-        filename: &str,
-    ) -> Result<String, BackupError> {
-        // This would be implemented by calling infrastructure functions
-        // For now, return a placeholder - the actual implementation depends on
-        // the archive writer infrastructure
-        let _ = (output_dir, manifest, media_files, filename);
-        Ok("archive.zip".to_string())
-    }
-
     async fn list_archive_files(&self, archive_path: &Path) -> Result<Vec<String>, BackupError> {
         ArchiveExtractor::list_files_async(archive_path.to_path_buf())
             .await

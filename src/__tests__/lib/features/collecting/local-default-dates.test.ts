@@ -10,7 +10,6 @@ const { commands, invoke } = vi.hoisted(() => ({
     getSettings: vi.fn().mockResolvedValue({ currency: 'EUR' }),
     purchaseWishlistItem: vi.fn().mockResolvedValue(null),
     sellCollectionItem: vi.fn().mockResolvedValue(null),
-    addToWishlist: vi.fn(),
     getWishlists: vi.fn().mockResolvedValue([])
   }
 }));
@@ -29,7 +28,6 @@ import {
   createCollectionState,
   getCollectionContext
 } from '#lib/features/collecting/CollectionState.svelte.ts';
-import { createWishlistState } from '#lib/features/wishlists/WishlistState.svelte.ts';
 import type { CollectionItemView } from '#lib/bindings.ts';
 import * as m from '#lib/paraglide/messages.js';
 afterEach(() => {
@@ -101,15 +99,4 @@ it('receives a preorder on the local date', async () => {
   render(CollectionItemDetails, { item, seller: null });
   await fireEvent.click(screen.getByRole('button', { name: m.collection_item_receive_action() }));
   expect(receive).toHaveBeenCalledWith({ itemId: 'i', receivedDate: '2026-06-16' });
-});
-it('leaves the date of a new wishlist item to the backend', async () => {
-  freeze();
-  commands.addToWishlist.mockReturnValue(new Promise(() => {}));
-  const wishlists = createWishlistState();
-  wishlists.itemsByWishlist['w'] = [];
-  void wishlists.addItem('w', 'model');
-  await waitFor(() => expect(commands.addToWishlist).toHaveBeenCalledOnce());
-  expect(commands.addToWishlist.mock.calls[0][0].addedDate).toBeNull();
-  // Nothing dated by the page is on screen in the meantime
-  expect(wishlists.itemsByWishlist['w']).toEqual([]);
 });

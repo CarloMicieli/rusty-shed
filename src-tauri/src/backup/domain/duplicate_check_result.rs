@@ -20,11 +20,6 @@ impl DuplicateCheckResult {
     pub fn new_count(&self) -> usize {
         self.new_ids.len()
     }
-
-    /// Total count (duplicates + new)
-    pub fn total_count(&self) -> usize {
-        self.duplicate_ids.len() + self.new_ids.len()
-    }
 }
 
 #[cfg(test)]
@@ -40,7 +35,6 @@ mod tests {
         };
         assert_eq!(result.duplicate_count(), 2);
         assert_eq!(result.new_count(), 1);
-        assert_eq!(result.total_count(), 3);
     }
 
     #[test]
@@ -48,6 +42,5 @@ mod tests {
         let result = DuplicateCheckResult::default();
         assert_eq!(result.duplicate_count(), 0);
         assert_eq!(result.new_count(), 0);
-        assert_eq!(result.total_count(), 0);
     }
 }

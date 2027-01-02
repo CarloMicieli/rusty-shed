@@ -2,8 +2,8 @@ use crate::catalog::domain::manufacturer::ManufacturerId;
 use crate::collecting::domain::OwnedRollingStockId;
 use crate::core::domain::monetary_amount::MonetaryAmount;
 use crate::core::domain::validation::{MAX_COUNT, validate_not_future_date};
-use crate::maintenance::application::add_maintenance_event::ServiceInput;
 use crate::maintenance::application::log_maintenance::{LogMaintenanceInput, UsedSparePartInput};
+use crate::maintenance::application::record_service::ServiceInput;
 use crate::maintenance::domain::{
     MaintenanceType, SparePartType, SpareProductDetails, SpareProductId, SparePurchaseDetails,
     SparePurchaseId,

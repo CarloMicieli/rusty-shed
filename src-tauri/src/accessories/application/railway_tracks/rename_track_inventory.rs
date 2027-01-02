@@ -1,7 +1,5 @@
 use crate::accessories::application::railway_tracks::RenameTrackInventoryInput;
-use crate::accessories::domain::railway_tracks::{
-    TrackInventoryEvent, TrackInventoryId, TracksInventoryUowExt,
-};
+use crate::accessories::domain::railway_tracks::TracksInventoryUowExt;
 use crate::core::domain::domain_error::DomainError;
 
 /// Use case to rename an existing `TrackInventory` aggregate.
@@ -45,6 +43,7 @@ impl RenameTrackInventoryUseCase {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::accessories::domain::railway_tracks::TrackInventoryId;
     use crate::accessories::domain::railway_tracks::{
         MockTrackInventoryRepository, TrackInventory,
     };

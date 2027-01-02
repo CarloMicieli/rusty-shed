@@ -1,6 +1,6 @@
 use crate::accessories::application::railway_tracks::AddTrackPurchaseInput;
 use crate::accessories::domain::railway_tracks::{
-    TrackInventoryEvent, TrackInventoryId, TrackPurchase, TrackPurchaseId, TracksInventoryUowExt,
+    TrackPurchase, TrackPurchaseId, TracksInventoryUowExt,
 };
 use crate::core::domain::IdProvider;
 use crate::core::domain::domain_error::DomainError;
@@ -62,6 +62,7 @@ impl AddTrackPurchaseUseCase {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::accessories::domain::railway_tracks::TrackInventoryId;
     use crate::accessories::domain::railway_tracks::{
         MockTrackInventoryRepository, TrackId, TrackInventory,
     };

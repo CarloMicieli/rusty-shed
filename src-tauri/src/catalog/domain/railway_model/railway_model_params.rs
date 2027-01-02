@@ -13,7 +13,7 @@ use crate::core::domain::LocalizedText;
 /// ### Business Rules
 ///
 /// ### Lifecycle
-/// This struct is typically mapped from an [`create_railway_model`](crate::catalog::interface::command_handlers::create_railway_model)
+/// This struct is typically mapped from a [`SimplifiedRailwayModelArgs`](crate::catalog::interface::SimplifiedRailwayModelArgs)
 /// after the raw input strings have been validated and converted into
 /// Domain Value Objects.
 #[derive(Debug, Clone)]

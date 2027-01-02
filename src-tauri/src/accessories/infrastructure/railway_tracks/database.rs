@@ -121,7 +121,7 @@ pub async fn find_track_inventory_items(
     inventory_id: &TrackInventoryId,
 ) -> Result<Vec<TrackInventoryItemRow>, sqlx::Error> {
     let sql = r#"
-        SELECT track_id, quantity, required
+        SELECT track_id, quantity
         FROM track_inventory_items
         WHERE inventory_id = ?1
     "#;

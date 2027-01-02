@@ -6,8 +6,6 @@ use crate::collecting::domain::CollectionUowExt;
 use crate::collecting::domain::ModelCondition;
 use crate::collecting::domain::PurchaseCondition;
 use crate::collecting::domain::{CollectionItemId, PurchaseInfoId};
-#[allow(unused)]
-use crate::core::domain::Language;
 use crate::core::domain::{IdProvider, MonetaryAmount, domain_error::DomainError};
 use crate::sellers::domain::seller_id::SellerId;
 use crate::wishlists::domain::repository::WishlistUowExt;
@@ -141,6 +139,7 @@ mod tests {
     use crate::collecting::domain::CollectionId;
     use crate::collecting::domain::{Collection, CollectionSummary, MockCollectionRepository};
     use crate::core::domain::Currency;
+    use crate::core::domain::Language;
     use crate::core::domain::LocalizedField;
     use crate::core::domain::test_utils::DefaultMockIdProvider;
     use crate::wishlists::application::testing::FakeCombinedUow;

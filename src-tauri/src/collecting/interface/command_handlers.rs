@@ -19,8 +19,7 @@ use crate::collecting::interface::command_args::{
     AddRailwayModelToCollectionArgs, ReceivePreorderArgs, SellCollectionItemArgs,
 };
 use crate::collecting::interface::{
-    AddCollectionItemArgs, CollectionItemUpdateArgs, RemoveCollectionItemArgs, SaleArgs,
-    UpdateCollectionItemArgs,
+    CollectionItemUpdateArgs, RemoveCollectionItemArgs, SaleArgs, UpdateCollectionItemArgs,
 };
 use crate::core::domain::domain_error::DomainError;
 use crate::core::domain::{Currency, Language, MonetaryAmount};
@@ -384,69 +383,6 @@ pub async fn update_collection_item(
     args: UpdateCollectionItemArgs,
 ) -> Result<(), CommandError> {
     update_collection_item_inner(&state, args).await
-}
-
-pub async fn add_collection_item_inner(
-    state: &AppState,
-    args: AddCollectionItemArgs,
-) -> Result<CollectionItemId, CommandError> {
-    info!("Adding collection item: {:?}", args);
-
-    args.validate().map_err(CommandError::from)?;
-
-    let domain_cmd = match DomainAddCollectionItemInput::try_from(args) {
-        Ok(v) => v,
-        Err(e) => return Err(CommandError::from(e)),
-    };
-    let quote = state
-        .pricing()
-        .quote(
-            (domain_cmd.price.amount > 0).then_some(domain_cmd.price.currency),
-            domain_cmd.purchase_date,
-        )
-        .await?;
-    let seller_id = domain_cmd.seller_id.clone();
-    let mut unit_of_work = state.unit_of_work().await?;
-
-    let id_provider = RuntimeIdProvider::new();
-    let purchase_info_provider = RuntimeIdProvider::new();
-
-    let item_id = AddCollectionItem::execute(
-        &mut unit_of_work,
-        id_provider,
-        purchase_info_provider,
-        domain_cmd,
-    )
-    .await?;
-    value_item(&mut unit_of_work, &item_id, &quote).await?;
-    FavouriteFrequentSeller::execute(&mut unit_of_work, seller_id.as_ref()).await?;
-
-    unit_of_work.commit().await?;
-
-    Ok(item_id)
-}
-
-/// Tauri command to add a new item to the collection.
-///
-/// This handler constructs the repository and command handler, executes the command
-/// asynchronously and returns the newly created `CollectionItemId` on success. On failure, it
-/// converts the error into a `CommandError` preserving the error
-/// message for logging/debugging.
-///
-/// Parameters:
-/// * `state`: Tauri-managed application state which provides a database pool.
-/// * `args`: Input parameters for adding the collection item.
-///
-/// Returns:
-/// - `Ok(CollectionItemId)` when addition succeeds.
-/// - `Err(CommandError)` when the use-case returns an error.
-#[tauri::command]
-#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-pub async fn add_collection_item(
-    state: tauri::State<'_, AppState>,
-    args: AddCollectionItemArgs,
-) -> Result<CollectionItemId, CommandError> {
-    add_collection_item_inner(&state, args).await
 }
 
 pub async fn add_railway_model_to_collection_inner(
@@ -1182,24 +1118,17 @@ mod tests {
         );
     }
 
-    // ── add_collection_item_inner ────────────────────────────────────────
+    // ── add_railway_model_to_collection_inner ───────────────────────────────
 
     #[sqlx::test(migrations = "./migrations")]
     async fn it_should_return_a_validation_error_for_a_bad_currency(pool: SqlitePool) {
         let state = app_state(pool);
-        let args = AddCollectionItemArgs {
-            railway_model_id: "trn:railway-model:acme:60100".to_string(),
+        let args = AddRailwayModelToCollectionArgs {
             price_amount: 1000,
-            price_currency: "TOOSHORT".to_string(), // Must be exactly 3 chars — "TOO SHORT"
-            seller_id: None,
-            added_date: NaiveDate::from_ymd_opt(2025, 1, 1).unwrap(),
-            purchase_date: NaiveDate::from_ymd_opt(2025, 1, 1).unwrap(),
-            purchase_condition: None,
-            model_condition: None,
-            box_condition: None,
-            notes: None,
+            price_currency: "TOOSHORT".to_string(),
+            ..catalogue_model_args("60100")
         };
-        let result = add_collection_item_inner(&state, args).await;
+        let result = add_railway_model_to_collection_inner(&state, args).await;
         assert!(
             matches!(result, Err(CommandError::ValidationError { .. })),
             "Expected ValidationError, got: {:?}",
@@ -1210,19 +1139,12 @@ mod tests {
     #[sqlx::test(migrations = "./migrations")]
     async fn it_should_return_a_validation_error_for_a_negative_price(pool: SqlitePool) {
         let state = app_state(pool);
-        let args = AddCollectionItemArgs {
-            railway_model_id: "trn:railway-model:acme:60100".to_string(),
+        let args = AddRailwayModelToCollectionArgs {
             price_amount: -1,
             price_currency: "EUR".to_string(),
-            seller_id: None,
-            added_date: NaiveDate::from_ymd_opt(2025, 1, 1).unwrap(),
-            purchase_date: NaiveDate::from_ymd_opt(2025, 1, 1).unwrap(),
-            purchase_condition: None,
-            model_condition: None,
-            box_condition: None,
-            notes: None,
+            ..catalogue_model_args("60100")
         };
-        let result = add_collection_item_inner(&state, args).await;
+        let result = add_railway_model_to_collection_inner(&state, args).await;
         assert!(
             matches!(result, Err(CommandError::ValidationError { .. })),
             "Expected ValidationError, got: {:?}",

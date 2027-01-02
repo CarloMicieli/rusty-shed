@@ -383,16 +383,6 @@ pub async fn cancel_import_session(
     cancel_import_session_inner(&state, args).await
 }
 
-/// Check if an import session is currently in progress.
-///
-/// Returns `true` if any session is in the `Importing` state,
-/// `false` otherwise.
-pub async fn is_import_in_progress(store: &crate::backup::application::ImportSessionStore) -> bool {
-    store
-        .any(|session| session.state == ImportState::Importing)
-        .await
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -406,6 +396,12 @@ mod tests {
     use std::task::Poll;
     use tempfile::NamedTempFile;
     use zip::write::SimpleFileOptions;
+
+    async fn is_import_in_progress(store: &crate::backup::application::ImportSessionStore) -> bool {
+        store
+            .any(|session| session.state == ImportState::Importing)
+            .await
+    }
 
     fn app_state(pool: SqlitePool) -> AppState {
         AppState::for_test(pool)

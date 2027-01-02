@@ -100,57 +100,6 @@ describe('MaintenanceDetailState', () => {
     ]);
   });
 
-  describe('addEvent', () => {
-    it('optimistically prepends event before backend resolves', async () => {
-      const card = makeCard('trn:maintenance-card:test-card');
-      invoke.mockResolvedValueOnce(card);
-
-      const state = new MaintenanceDetailState();
-      await state.loadCard('trn:maintenance-card:test-card');
-      expect(state.card!.events).toHaveLength(0);
-
-      // Mock add_maintenance_event to be pending (never resolves immediately)
-      let resolveAddEvent!: (v: unknown) => void;
-      const pendingAdd = new Promise<unknown>((r) => {
-        resolveAddEvent = r as (v: unknown) => void;
-      });
-      invoke.mockImplementationOnce(() => pendingAdd);
-
-      const eventArgs = {
-        id: 'new-event-id',
-        maintenanceCardId: 'trn:maintenance-card:test-card',
-        datePerformed: '2026-03-05',
-        maintenanceType: null,
-        notes: null,
-        nextMaintenanceDate: null
-      };
-
-      // Start addEvent but do NOT await — optimistic update should happen synchronously
-      const addPromise = state.addEvent(eventArgs);
-
-      // Optimistic update: event should already be prepended
-      expect(state.card!.events).toHaveLength(1);
-      expect(state.card!.events[0].id).toBeTruthy();
-
-      // Resolve the backend call to clean up
-      resolveAddEvent(null);
-      await addPromise;
-    });
-
-    it('does nothing when card is null', async () => {
-      const state = new MaintenanceDetailState();
-      // No card loaded — addEvent should be a no-op
-      await state.addEvent({
-        maintenanceCardId: 'mc-1',
-        datePerformed: '2026-03-05',
-        maintenanceType: null,
-        notes: null,
-        nextMaintenanceDate: null
-      });
-      expect(invoke).not.toHaveBeenCalled();
-    });
-  });
-
   describe('when a change to the events fails', () => {
     const event = (id: string) => ({
       id,
@@ -170,20 +119,6 @@ describe('MaintenanceDetailState', () => {
     }
 
     const eventIds = (state: MaintenanceDetailState) => state.card?.events.map(({ id }) => id);
-
-    it('takes back an event that was not added', async () => {
-      const state = await openCard();
-      invoke.mockRejectedValueOnce(failure);
-      const result = await state.addEvent({
-        maintenanceCardId: 'card-1',
-        datePerformed: '2026-03-05',
-        maintenanceType: null,
-        notes: null,
-        nextMaintenanceDate: null
-      });
-      expect(result).toMatchObject(refused);
-      expect(eventIds(state)).toEqual(['e1', 'e2']);
-    });
 
     it('keeps an event that was not deleted, in its place', async () => {
       const state = await openCard();

@@ -79,14 +79,6 @@ where
     }
 }
 
-/// Returns the current tracing span identifier, or `"unindexed"` when unavailable.
-pub fn current_trace_id() -> String {
-    Span::current()
-        .id()
-        .map(|id| format!("{:x}", id.into_u64()))
-        .unwrap_or_else(|| "unindexed".to_string())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -104,10 +96,5 @@ mod tests {
             "unauthorized"
         );
         assert_eq!(CommandError::database("x").trace_kind(), "infrastructure");
-    }
-
-    #[test]
-    fn it_should_leave_the_trace_id_unindexed_without_a_span() {
-        assert_eq!(current_trace_id(), "unindexed");
     }
 }

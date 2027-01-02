@@ -138,42 +138,6 @@ describe('MaintenanceState', () => {
     });
   });
 
-  describe('addMaintenanceEvent', () => {
-    it('adds event and refreshes dashboard', async () => {
-      const dashboardCards = [makeCard('mc-1')];
-
-      invoke
-        .mockResolvedValueOnce(null) // add_maintenance_event
-        .mockResolvedValueOnce(dashboardCards); // get_maintenance_cards
-
-      const state = new MaintenanceState();
-      await state.addMaintenanceEvent({
-        maintenanceCardId: 'mc-1',
-        datePerformed: '2026-01-15',
-        maintenanceType: null,
-        notes: null,
-        nextMaintenanceDate: null
-      });
-
-      expect(state.cards).toHaveLength(1);
-    });
-
-    it('returns the error when the event fails', async () => {
-      invoke.mockRejectedValueOnce(new Error('Card not found'));
-
-      const state = new MaintenanceState();
-      const result = await state.addMaintenanceEvent({
-        maintenanceCardId: 'bad-id',
-        datePerformed: '2026-01-15',
-        maintenanceType: null,
-        notes: null,
-        nextMaintenanceDate: null
-      });
-      expect(result).toMatchObject({ ok: false, error: { message: 'Card not found' } });
-      expect(invoke).toHaveBeenCalledOnce();
-    });
-  });
-
   describe('retry', () => {
     it('calls loadCards again', async () => {
       invoke.mockResolvedValue([]);
