@@ -68,10 +68,7 @@ pnpm release:version 0.9.0
    cargo check --manifest-path src-tauri/Cargo.toml
    ```
 
-4. Update `CHANGELOG.md` with the release date and user-visible changes.
-   Keep entries concise and organized by Added, Changed, Fixed, and Removed.
-
-5. Run the complete local CI script from the repository root:
+4. Run the complete local CI script from the repository root:
 
    ```bash
    scripts/check.sh
@@ -79,16 +76,16 @@ pnpm release:version 0.9.0
 
    Do not create or push the release tag if this script fails.
 
-6. Commit the release preparation with a Conventional Commit message:
+5. Commit the release preparation with a Conventional Commit message:
 
    ```bash
-   git add package.json pnpm-lock.yaml src-tauri/Cargo.toml src-tauri/Cargo.lock src-tauri/tauri.conf.json CHANGELOG.md
+   git add package.json pnpm-lock.yaml src-tauri/Cargo.toml src-tauri/Cargo.lock src-tauri/tauri.conf.json
    git diff --cached
    git commit -m "chore: prepare vX.Y.Z release"
    git push origin main
    ```
 
-7. Confirm the release commit passes GitHub Actions CI. Only then create and push
+6. Confirm the release commit passes GitHub Actions CI. Only then create and push
    the release tag:
 
    ```bash
@@ -97,7 +94,7 @@ pnpm release:version 0.9.0
    git push origin vX.Y.Z
    ```
 
-8. Once the release is published, start the next development version, normally the next
+7. Once the release is published, start the next development version, normally the next
    minor:
 
    ```bash
@@ -124,8 +121,8 @@ Then open the GitHub Releases page and verify:
 - the release notes list the changes since the previous tag
 
 The workflow writes the notes with `scripts/release-notes.sh`, from the `feat`, `fix`, `perf`
-and breaking commits since the previous tag. To see them before a release, run the script
-with an existing tag:
+and breaking commits since the previous tag. These notes are the only changelog of the
+project. To see them before a release, run the script with an existing tag:
 
 ```bash
 scripts/release-notes.sh vX.Y.Z
