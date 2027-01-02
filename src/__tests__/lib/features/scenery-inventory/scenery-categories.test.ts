@@ -1,14 +1,18 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import {
   SCENERY_FACETS,
   sceneryCategoryOptions
 } from '#lib/features/scenery-inventory/utils/scenery-categories.ts';
+import { baseLocale, overwriteGetLocale, type Locale } from '#lib/paraglide/runtime.js';
+import { FacetFilters } from '#lib/state/facet-filters.svelte.ts';
 import { makeItem } from './fixtures';
 
 describe('scenery categories', () => {
+  afterEach(() => overwriteGetLocale(() => baseLocale));
+
   it('offers every category once, with those of a group next to each other', () => {
     const options = sceneryCategoryOptions();
-    expect(options[2]).toEqual({ value: 'BUSES', label: 'Buses', group: 'Road vehicles' });
+    expect(options).toContainEqual({ value: 'BUSES', label: 'Buses', group: 'Road vehicles' });
     expect(new Set(options.map(({ value }) => value)).size).toBe(options.length);
 
     const headings = options
@@ -20,9 +24,70 @@ describe('scenery categories', () => {
   it('offers paints and glues in a group of their own', () => {
     const group = 'Paints & glues';
     expect(sceneryCategoryOptions().filter((option) => option.group === group)).toEqual([
-      { value: 'PAINTS', label: 'Paints', group },
-      { value: 'GLUES', label: 'Glues', group }
+      { value: 'GLUES', label: 'Glues', group },
+      { value: 'PAINTS', label: 'Paints', group }
     ]);
+  });
+
+  it.each<[Locale, string[], string[]]>([
+    [
+      'en',
+      ['Ballast & trackbed', 'Bridges & infrastructure', 'Building components'],
+      ['Castle', 'Farm', 'Houses', 'Trade & industry']
+    ],
+    [
+      'it',
+      ['Accessori, carichi e scenette', 'Colori e colle', 'Componenti per edifici'],
+      ['Case', 'Castello', 'Commercio e industria', 'Fattoria']
+    ],
+    // Accented letters sort next to the plain ones, not after Z
+    [
+      'fr',
+      [
+        'Accessoires, chargements et saynètes',
+        'Ballast et plateforme',
+        'Bâtiments et architecture'
+      ],
+      ['Château', 'Commerce et industrie', 'Ferme', 'Maisons']
+    ]
+  ])('sorts the groups and their categories in the form (%s)', (locale, groups, buildings) => {
+    overwriteGetLocale(() => locale);
+    const options = sceneryCategoryOptions();
+    expect([...new Set(options.map(({ group }) => group))].slice(0, 3)).toEqual(groups);
+    const { group } = options.find(({ value }) => value === 'CASTLE')!;
+    expect(options.filter((option) => option.group === group).map(({ label }) => label)).toEqual(
+      buildings
+    );
+  });
+
+  it.each<[Locale, string[], string[]]>([
+    [
+      'en',
+      ['Bridges & infrastructure', 'Flora', 'Road vehicles'],
+      ['Buses', 'Trees', 'Walls', 'No category']
+    ],
+    [
+      'it',
+      ['Ponti e infrastrutture', 'Vegetazione', 'Veicoli stradali'],
+      ['Alberi', 'Autobus', 'Muri', 'Nessuna categoria']
+    ],
+    [
+      'de',
+      ['Brücken & Infrastruktur', 'Straßenfahrzeuge', 'Vegetation'],
+      ['Bäume', 'Busse', 'Mauern', 'Keine Kategorie']
+    ]
+  ])('sorts the filters, with no category last (%s)', (locale, groups, categories) => {
+    overwriteGetLocale(() => locale);
+    const items = [
+      makeItem('1', 1),
+      makeItem('2', 1, { category: 'WALLS' }),
+      makeItem('3', 1, { category: 'BUSES' }),
+      makeItem('4', 1, { category: 'TREES' })
+    ];
+    const labels = new FacetFilters(() => items, SCENERY_FACETS).groups.map(({ options }) =>
+      options.map(({ label }) => label)
+    );
+    expect(labels).toEqual([groups, categories]);
   });
 
   it.each([
