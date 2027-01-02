@@ -32,7 +32,13 @@ vi.mock('#lib/state/regional.svelte.ts', () => ({
 }));
 
 vi.mock('#lib/paraglide/messages.js', () => ({
+  wishlist_field_priority: () => 'Priority',
+  wishlist_priority_high: () => 'High',
+  wishlist_priority_normal: () => 'Normal',
+  wishlist_priority_low: () => 'Low',
   wishlist_item_card_high_priority: () => 'High priority',
+  wishlist_item_card_normal_priority: () => 'Normal priority',
+  wishlist_item_card_low_priority: () => 'Low priority',
   wishlist_item_card_move: () => 'Move',
   wishlist_item_card_purchase: () => 'Purchase',
   wishlist_item_status_on_order: () => 'On order',
@@ -124,6 +130,41 @@ describe('WishlistItemCard', () => {
     await waitFor(() => expect(onMove).toHaveBeenCalledWith('trn:wishlist-item:test-1'));
     expect(onRemove).not.toHaveBeenCalled();
     expect(mockGoto).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['HIGH', 'High priority'],
+    ['NORMAL', 'Normal priority'],
+    ['LOW', 'Low priority']
+  ] as const)('shows the %s priority of a model still to buy', (priority, label) => {
+    render(WishlistItemCard, { props: { item: makeItem({ priority }), wishlistId: 'wl-1' } });
+    expect(screen.getByText(label)).toBeInTheDocument();
+  });
+
+  it('shows the priority in the menu, and changes it', async () => {
+    const user = userEvent.setup();
+    const onPriorityChange = vi.fn();
+    render(WishlistItemCard, {
+      props: { item: makeItem(), wishlistId: 'wl-1', onPriorityChange }
+    });
+
+    await user.click(screen.getByRole('button', { name: 'More actions' }));
+    expect(await screen.findByRole('menuitemradio', { name: 'Normal' })).toBeChecked();
+    await user.click(screen.getByRole('menuitemradio', { name: 'High' }));
+
+    expect(onPriorityChange).toHaveBeenCalledExactlyOnceWith('trn:wishlist-item:test-1', 'HIGH');
+  });
+
+  it('leaves the priority out for a bought model', () => {
+    render(WishlistItemCard, {
+      props: {
+        item: makeItem({ status: 'PURCHASED' }),
+        wishlistId: 'wl-1',
+        onPriorityChange: vi.fn()
+      }
+    });
+    expect(screen.queryByText('Normal priority')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'More actions' })).not.toBeInTheDocument();
   });
 
   it('links to the model and names it', async () => {

@@ -1,4 +1,9 @@
-import type { MonetaryAmount, WishlistItem, WishlistPriority } from '#lib/bindings.ts';
+import type {
+  MonetaryAmount,
+  WishlistItem,
+  WishlistItemView,
+  WishlistPriority
+} from '#lib/bindings.ts';
 import { regionalManager } from '#lib/state/regional.svelte.ts';
 
 const PRIORITY_ORDER: Record<WishlistPriority, number> = { HIGH: 0, NORMAL: 1, LOW: 2 };
@@ -8,15 +13,24 @@ export function isOpenItem(item: WishlistItem): boolean {
   return item.status === 'WANTED' || item.status === 'ON_ORDER';
 }
 
-/** Splits a list into what is still to buy and the rest, each with the highest priority first. */
-export function groupWishlistItems<T extends WishlistItem>(
-  items: T[]
-): {
-  open: T[];
-  closed: T[];
+const compareText = (a: string, b: string) =>
+  a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+
+/** The highest priority first, then by manufacturer and product code */
+function compareItems(a: WishlistItemView, b: WishlistItemView): number {
+  return (
+    PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority] ||
+    compareText(a.railwayModel.manufacturer, b.railwayModel.manufacturer) ||
+    compareText(a.railwayModel.productCode, b.railwayModel.productCode)
+  );
+}
+
+/** Splits a list into what is still to buy and the rest, each sorted by `compareItems`. */
+export function groupWishlistItems(items: WishlistItemView[]): {
+  open: WishlistItemView[];
+  closed: WishlistItemView[];
 } {
-  // The sort is stable, so models with the same priority keep the order of the list
-  const sorted = [...items].sort((a, b) => PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority]);
+  const sorted = [...items].sort(compareItems);
   return {
     open: sorted.filter(isOpenItem),
     closed: sorted.filter((item) => !isOpenItem(item))

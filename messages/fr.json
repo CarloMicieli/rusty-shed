@@ -487,6 +487,8 @@
   "wishlist_item_card_move": "Déplacer",
   "wishlist_item_card_purchase": "Acheter",
   "wishlist_item_card_high_priority": "Haute priorité",
+  "wishlist_item_card_normal_priority": "Priorité normale",
+  "wishlist_item_card_low_priority": "Basse priorité",
   "wishlist_table_row_move_title": "Déplacer vers une autre liste",
   "wishlist_table_row_remove_title": "Retirer de la liste",
   "track_product_field_description_placeholder": "p. ex. Rail droit 111,06 mm",

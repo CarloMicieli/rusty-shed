@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { WishlistItem } from '#lib/bindings.ts';
+import type { WishlistItemView } from '#lib/bindings.ts';
 import {
   formatItemPrice,
   groupWishlistItems,
@@ -18,15 +18,17 @@ function makeItem(
   priority: string,
   status: string,
   price: { amount: number; currency: string } | null = null,
-  tracked: { amount: number; currency: string }[] = []
-): WishlistItem {
+  tracked: { amount: number; currency: string }[] = [],
+  [manufacturer, productCode] = ['Roco', '1']
+): WishlistItemView {
   return {
     id,
     priority,
     status,
+    railwayModel: { manufacturer, productCode },
     desiredPrice: price,
     trackedPrices: tracked.map((entry) => ({ price: entry }))
-  } as unknown as WishlistItem;
+  } as unknown as WishlistItemView;
 }
 
 describe('groupWishlistItems', () => {
@@ -38,6 +40,18 @@ describe('groupWishlistItems', () => {
       makeItem('normal-2', 'NORMAL', 'WANTED')
     ]);
     expect(open.map((item) => item.id)).toEqual(['high', 'normal-1', 'normal-2', 'low']);
+  });
+
+  it('sorts a priority by manufacturer, and then by product code', () => {
+    const model = (id: string, manufacturer: string, productCode: string) =>
+      makeItem(id, 'NORMAL', 'WANTED', null, [], [manufacturer, productCode]);
+    const { open } = groupWishlistItems([
+      model('roco-10', 'Roco', '73010'),
+      model('roco-9', 'Roco', '9001'),
+      model('acme', 'ACME', '99999'),
+      { ...model('high', 'Trix', '1'), priority: 'HIGH' }
+    ]);
+    expect(open.map((item) => item.id)).toEqual(['high', 'acme', 'roco-9', 'roco-10']);
   });
 
   it('separates bought and ignored models', () => {

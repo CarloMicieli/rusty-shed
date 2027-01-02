@@ -39,6 +39,7 @@ vi.mock('#lib/paraglide/messages.js', () => ({
   wishlist_item_status_purchased: () => 'Purchased',
   wishlist_item_status_ignored: () => 'Ignored',
   wishlists_items_empty: () => 'No items yet',
+  wishlist_field_priority: () => 'Priority',
   wishlist_priority_high: () => 'High',
   wishlist_priority_normal: () => 'Normal',
   wishlist_priority_low: () => 'Low',

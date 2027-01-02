@@ -487,6 +487,8 @@
   "wishlist_item_card_move": "Verschieben",
   "wishlist_item_card_purchase": "Kaufen",
   "wishlist_item_card_high_priority": "Hohe Priorität",
+  "wishlist_item_card_normal_priority": "Normale Priorität",
+  "wishlist_item_card_low_priority": "Niedrige Priorität",
   "wishlist_table_row_move_title": "In andere Liste verschieben",
   "wishlist_table_row_remove_title": "Aus Liste entfernen",
   "track_product_field_description_placeholder": "z. B. Gerades Gleis 111,06 mm",
