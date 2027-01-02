@@ -29,13 +29,13 @@ const dummy = makePrototype({
 function renderDrawer() {
   const onClose = vi.fn();
   const onCreated = vi.fn();
-  render(RollingStockCreateDrawer, {
+  const { rerender } = render(RollingStockCreateDrawer, {
     open: true,
     railwayModelId: 'model-1',
     onClose,
     onCreated
   });
-  return { onClose, onCreated, user: userEvent.setup() };
+  return { onClose, onCreated, rerender, user: userEvent.setup() };
 }
 
 const save = () => screen.getByRole('button', { name: 'Save' });
@@ -105,6 +105,51 @@ describe('RollingStockCreateDrawer', () => {
       }
     });
     expect(commands.setRollingStockCoupler).not.toHaveBeenCalled();
+  });
+
+  it('stays open for another vehicle, which only needs its road number', async () => {
+    const { onClose, onCreated, user } = renderDrawer();
+    const another = screen.getByRole('button', { name: 'Save and add another' });
+    // A refused form does not change what Save does
+    await user.click(another);
+    expect(commands.addRollingStockToModel).not.toHaveBeenCalled();
+
+    await choosePrototype(user, /E\.656/);
+    const roadNumber = screen.getByLabelText(/Road Number/i);
+    await user.type(roadNumber, '001');
+    await user.click(another);
+    await waitFor(() => expect(roadNumber).toHaveValue(''));
+    await waitFor(() => expect(roadNumber).toHaveFocus());
+    expect(onCreated).toHaveBeenCalledOnce();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByLabelText(/^Prototype/)).toHaveTextContent('E.656');
+
+    await user.type(roadNumber, '002');
+    await user.click(save());
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    expect(
+      commands.addRollingStockToModel.mock.calls.map(([args]) => args.rollingStock)
+    ).toMatchObject([
+      { prototype: { id: e656.id }, roadNumber: '001' },
+      { prototype: { id: e656.id }, roadNumber: '002' }
+    ]);
+  });
+
+  it('asks nothing when it closes after the last vehicle of a set', async () => {
+    const { onClose, rerender, user } = renderDrawer();
+    await choosePrototype(user, /E\.656/);
+    await user.click(screen.getByRole('button', { name: 'Save and add another' }));
+    await waitFor(() => expect(commands.addRollingStockToModel).toHaveBeenCalledOnce());
+    await waitFor(() => expect(save()).toBeEnabled());
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(onClose).toHaveBeenCalledOnce();
+
+    // The next time it starts from an empty form, without changes to lose
+    await rerender({ open: false });
+    await rerender({ open: true });
+    expect(screen.getByLabelText(/^Prototype/)).not.toHaveTextContent('E.656');
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(onClose).toHaveBeenCalledTimes(2);
   });
 
   it('takes from the prototype whether the vehicle is a dummy', async () => {

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Copy from '@lucide/svelte/icons/copy';
   import X from '@lucide/svelte/icons/x';
   import type { PrototypeView, RollingStockCategory } from '#lib/bindings.ts';
   import { Button } from '#lib/components/index.ts';
@@ -29,11 +30,13 @@
     canRemove: boolean;
     /** Callback to remove this entry */
     onRemove: () => void;
+    /** Adds another vehicle that starts from this one */
+    onDuplicate?: () => void;
     /** Validation errors for this entry */
     errors?: { prototypeId?: string; category?: string; type?: string };
   }
 
-  let { entry = $bindable(), canRemove, onRemove, errors }: Props = $props();
+  let { entry = $bindable(), canRemove, onRemove, onDuplicate, errors }: Props = $props();
 
   const prototype = $derived(prototypeLibrary.findPrototype(entry.prototypeId));
   const companyId = $derived(
@@ -174,12 +177,24 @@
     </section>
   {/if}
 
-  <div class="flex justify-end">
+  <div class="flex flex-wrap justify-end gap-2">
+    {#if onDuplicate}
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        class="min-h-11 sm:min-h-8"
+        onclick={onDuplicate}
+      >
+        <Copy size={16} aria-hidden="true" />
+        <span>{m.add_model_duplicate_rolling_stock()}</span>
+      </Button>
+    {/if}
     <Button
       type="button"
       variant="ghost"
       size="sm"
-      class="text-destructive hover:bg-destructive/10"
+      class="min-h-11 text-destructive hover:bg-destructive/10 sm:min-h-8"
       disabled={!canRemove}
       onclick={onRemove}
     >

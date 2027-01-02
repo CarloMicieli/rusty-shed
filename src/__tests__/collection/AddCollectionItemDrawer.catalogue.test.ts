@@ -148,6 +148,27 @@ describe('AddCollectionItemDrawer catalogue lookup', () => {
     });
   });
 
+  it('duplicates a vehicle, and asks for its road number', async () => {
+    const { user, onSuccess } = await openWithModelCode();
+    await user.click(lookupButton());
+    const roadNumber = await screen.findByLabelText(m.add_model_road_number());
+    await user.type(roadNumber, '001');
+    await user.click(screen.getByRole('button', { name: m.add_model_duplicate_rolling_stock() }));
+
+    const roadNumbers = screen.getAllByLabelText(m.add_model_road_number());
+    expect(roadNumbers).toHaveLength(2);
+    expect(roadNumbers[1]).toHaveValue('');
+    await waitFor(() => expect(roadNumbers[1]).toHaveFocus());
+    await user.type(roadNumbers[1], '002');
+    await user.click(screen.getByRole('button', { name: m.add_model_submit() }));
+
+    await waitFor(() => expect(onSuccess).toHaveBeenCalled());
+    const [first, second] =
+      collectionState.addRailwayModel.mock.calls[0][0].railwayModel.rollingStocks;
+    expect(first.roadNumber).toBe('001');
+    expect(second).toEqual({ ...first, roadNumber: '002' });
+  });
+
   it('links what is already in the library', async () => {
     const prototype = makePrototype({
       id: 'trn:prototype:fs-ale601',

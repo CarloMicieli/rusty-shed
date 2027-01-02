@@ -49,6 +49,7 @@
     /** Callbacks */
     onAddRollingStock: () => void;
     onRemoveRollingStock: (uid: string) => void;
+    onDuplicateRollingStock?: (uid: string) => void;
     onTogglePurchaseSection: () => void;
     onQuickAddManufacturer?: () => void;
     onCreateManufacturer: CreateManufacturer;
@@ -71,6 +72,7 @@
     isLoading = false,
     onAddRollingStock,
     onRemoveRollingStock,
+    onDuplicateRollingStock,
     onTogglePurchaseSection,
     onQuickAddManufacturer,
     onCreateManufacturer,
@@ -202,6 +204,7 @@
                 bind:entry={form.rollingStocks[index]}
                 canRemove={true}
                 onRemove={() => onRemoveRollingStock(entry.uid)}
+                onDuplicate={onDuplicateRollingStock && (() => onDuplicateRollingStock(entry.uid))}
                 errors={validationErrors.rollingStockErrors?.[index]}
               />
             {/each}
