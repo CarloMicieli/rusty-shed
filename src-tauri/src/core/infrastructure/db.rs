@@ -60,6 +60,16 @@ impl Database {
         Ok(())
     }
 
+    /// Whether the tables were ever created, by this version or an older one.
+    pub async fn has_tables(pool: &SqlitePool) -> Result<bool, SqliteDbError> {
+        let has_tables = sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE name = '_sqlx_migrations')",
+        )
+        .fetch_one(pool)
+        .await?;
+        Ok(has_tables)
+    }
+
     fn connect_options(db_path: &Path) -> Result<SqliteConnectOptions, SqliteDbError> {
         let db_url = format!("sqlite:{}", db_path.display());
         debug!("Opening SQLite DB at {}", db_url);

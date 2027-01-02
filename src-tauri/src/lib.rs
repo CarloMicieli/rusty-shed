@@ -27,6 +27,8 @@ use crate::accessories::interface::railway_tracks::command_handlers as railway_t
 use crate::accessories::interface::railway_tracks::query_handlers as railway_tracks_query_handlers;
 use crate::accessories::interface::scenery_kits::command_handlers as scenery_kits_command_handlers;
 use crate::accessories::interface::scenery_kits::query_handlers as scenery_kits_query_handlers;
+use crate::backup::application::ports::ImportRepository;
+use crate::backup::infrastructure::SqliteImportRepository;
 use crate::backup::interface::export_handlers as export_command_handlers;
 use crate::backup::interface::import_handlers as import_command_handlers;
 use crate::budget::interface::command_handlers as budget_command_handlers;
@@ -132,6 +134,32 @@ async fn check_database(state: tauri::State<'_, AppState>) -> Result<(), Command
     check_database_inner(&state).await.record_trace_err()
 }
 
+/// Whether the database has any record besides those that come with the app.
+///
+/// The tables of a new installation are not created: they take a while, and it has no records.
+pub async fn has_user_records_inner(state: &AppState) -> Result<bool, CommandError> {
+    if !Database::has_tables(&state.db_pool())
+        .await
+        .map_err(|e| CommandError::database(e.to_string()))?
+    {
+        return Ok(false);
+    }
+    // They may be those of an older version
+    init_database_inner(state).await?;
+    let records = SqliteImportRepository::new(state.db_pool())
+        .count_user_records()
+        .await
+        .map_err(|e| CommandError::database(e.to_string()))?;
+    Ok(records.total() > 0)
+}
+
+/// Tells whether the user already has data, so that the welcome is not shown over it.
+#[tauri::command]
+#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
+async fn has_user_records(state: tauri::State<'_, AppState>) -> Result<bool, CommandError> {
+    has_user_records_inner(&state).await.record_trace_err()
+}
+
 /// Returns where the file of the database is, for a user who has to restore it.
 #[tauri::command]
 #[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
@@ -196,6 +224,7 @@ fn create_specta_builder() -> Builder<tauri::Wry> {
             debug_command_handlers::get_recent_logs,
             init_database,
             check_database,
+            has_user_records,
             get_database_path,
             show_main_window,
             manufacturers_command_handlers::get_manufacturers,

@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => {
       showMainWindow: step('window'),
       getAppVersion: step('version'),
       checkDatabase: step('check'),
+      hasUserRecords: vi.fn(),
       getDatabasePath: vi.fn(),
       initDatabase: step('database')
     },
@@ -52,6 +53,7 @@ describe('AppStartup', () => {
     calls.length = 0;
     phaseWhileLoading = undefined;
     settingsState.settings.has_completed_onboarding = true;
+    commands.hasUserRecords.mockResolvedValue(false);
     mocks.bridge.mayLackTauriBridge.mockReturnValue(false);
     startup = new AppStartup(async () => {
       calls.push('data');
@@ -66,6 +68,7 @@ describe('AppStartup', () => {
     await startup.start();
 
     expect(calls).toEqual([...FIRST_STEPS, 'database', 'data']);
+    expect(commands.hasUserRecords).not.toHaveBeenCalled();
     expect(phaseWhileLoading).toBe('ready');
     expect(startup.phase).toBe('ready');
     expect(mocks.appState.setVersion).toHaveBeenCalledWith('1.2.3');
@@ -85,6 +88,27 @@ describe('AppStartup', () => {
 
     expect(calls).toEqual(['welcome completed', 'language', 'version', 'database', 'data']);
     expect(startup.phase).toBe('ready');
+  });
+
+  it('skips the welcome when there is data, and does not ask again', async () => {
+    settingsState.settings.has_completed_onboarding = false;
+    commands.hasUserRecords.mockResolvedValue(true);
+
+    await startup.start();
+
+    expect(calls).toEqual([...FIRST_STEPS, 'welcome completed', 'version', 'database', 'data']);
+    expect(startup.phase).toBe('ready');
+  });
+
+  it('does not offer the welcome when it is not known whether there is data', async () => {
+    settingsState.settings.has_completed_onboarding = false;
+    commands.getDatabasePath.mockResolvedValue('/data/database.sqlite');
+    commands.hasUserRecords.mockRejectedValueOnce(failure);
+
+    await startup.start();
+
+    expect(startup.phase).toBe('failed');
+    expect(startup.databaseFailure).toEqual({ path: '/data/database.sqlite', reason: 'locked' });
   });
 
   it.each([

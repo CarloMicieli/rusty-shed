@@ -20,6 +20,8 @@ export const commands = {
 	initDatabase: (options?: InvokeOptions) => __TAURI_INVOKE<null>("init_database", undefined, options),
 	/** Tells whether the database can be read, before anything is written to it. */
 	checkDatabase: (options?: InvokeOptions) => __TAURI_INVOKE<null>("check_database", undefined, options),
+	/** Tells whether the user already has data, so that the welcome is not shown over it. */
+	hasUserRecords: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("has_user_records", undefined, options),
 	/** Returns where the file of the database is, for a user who has to restore it. */
 	getDatabasePath: (options?: InvokeOptions) => __TAURI_INVOKE<string>("get_database_path", undefined, options),
 	showMainWindow: (options?: InvokeOptions) => __TAURI_INVOKE<null>("show_main_window", undefined, options),

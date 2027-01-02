@@ -2,6 +2,7 @@ import {
   checkDatabase,
   getAppVersion,
   getDatabasePath,
+  hasUserRecords,
   initDatabase,
   showMainWindow
 } from '#lib/services/app-shell.ts';
@@ -23,7 +24,8 @@ export interface DatabaseFailure {
 }
 
 /**
- * Starts the app. A new installation stops at the welcome, and goes on when it is finished.
+ * Starts the app. A new installation stops at the welcome, and goes on when it is finished. One
+ * that has data skips it: the app may have closed right after an import, or lost its settings.
  * Pages query the database as soon as they mount, so they wait for `ready`.
  */
 export class AppStartup {
@@ -66,8 +68,14 @@ export class AppStartup {
       // Also before the welcome, which would be in vain
       await this.#require(await checkDatabase());
 
-      if (settingsState.settings.has_completed_onboarding) await this.#open();
-      else this.#phase = 'welcome';
+      if (!settingsState.settings.has_completed_onboarding) {
+        if (!(await this.#require(await hasUserRecords()))) {
+          this.#phase = 'welcome';
+          return;
+        }
+        await settingsState.markOnboardingCompleted();
+      }
+      await this.#open();
     });
   }
 
@@ -90,8 +98,8 @@ export class AppStartup {
     await this.#loadData();
   }
 
-  async #require(database: SafeResult<unknown>): Promise<void> {
-    if (database.ok) return;
+  async #require<T>(database: SafeResult<T>): Promise<T> {
+    if (database.ok) return database.data;
     const { kind, message } = database.error;
     if (kind === 'database') {
       const path = await getDatabasePath();
