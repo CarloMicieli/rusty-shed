@@ -14,6 +14,8 @@ export function makeTrackItem(
       manufacturer_name: 'Roco',
       product_code: id,
       description,
+      details: null,
+      details_language: null,
       track_type: 'STRAIGHT',
       track_code: 'CODE_83',
       with_roadbed: false,

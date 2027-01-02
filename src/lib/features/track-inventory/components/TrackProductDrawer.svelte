@@ -22,6 +22,7 @@
     type TrackProductErrors,
     type TrackProductForm
   } from '../utils/track-product-form';
+  import type { ReferenceText } from '#lib/utils/localized-text.ts';
   import { localeState } from '#lib/state/locale.svelte.ts';
 
   interface TrackProductEdit {
@@ -45,10 +46,19 @@
   const submitting = $derived(isUpdating || newProduct.isSaving);
 
   const form = createDrawerForm<TrackProductForm, TrackProductErrors>({
-    initial: () => (edit ? trackProductForm(edit.product) : emptyTrackProduct()),
+    initial: () =>
+      edit ? trackProductForm(edit.product, localeState.activeLocale) : emptyTrackProduct(),
     validate: trackProductErrors
   });
   let error = $state<string | null>(null);
+
+  /** The details that are shown while there are none in this language */
+  const shownDetails = $derived.by<ReferenceText | undefined>(() => {
+    const { details, details_language: lang } = edit?.product ?? {};
+    return details && lang && lang !== localeState.activeLocale
+      ? { lang, text: details }
+      : undefined;
+  });
 
   function handleClose() {
     if (submitting) return;
@@ -114,6 +124,8 @@
       bind:manufacturerId={form.values.manufacturerId}
       bind:productCode={form.values.productCode}
       bind:description={form.values.description}
+      bind:details={form.values.details}
+      detailsFallback={shownDetails}
       bind:trackType={form.values.trackType}
       bind:trackCode={form.values.trackCode}
       bind:withRoadbed={form.values.withRoadbed}

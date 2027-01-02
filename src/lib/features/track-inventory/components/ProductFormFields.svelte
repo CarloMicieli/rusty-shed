@@ -7,6 +7,8 @@
   import type { PowerMethod, Scale, TrackType, TrackCode } from '#lib/bindings.ts';
   import { FormInput, FormSelect, ManufacturerSelect } from '#lib/components/drawer/index.ts';
   import type { TrackProductErrors } from '../utils/track-product-form';
+  import { Textarea } from '#lib/components/ui/textarea/index.ts';
+  import { languageName, type ReferenceText } from '#lib/utils/localized-text.ts';
   import { localeState } from '#lib/state/locale.svelte.ts';
   import { powerMethodOptions, scaleOptions } from '#lib/utils/enum-options.ts';
 
@@ -16,6 +18,9 @@
     manufacturerId?: string;
     productCode?: string;
     description?: string;
+    details?: string;
+    /** The details in another language, shown in place of those that are missing */
+    detailsFallback?: ReferenceText;
     trackType?: TrackType;
     trackCode?: TrackCode;
     withRoadbed?: boolean;
@@ -36,6 +41,8 @@
     manufacturerId = $bindable(''),
     productCode = $bindable(''),
     description = $bindable(''),
+    details = $bindable(''),
+    detailsFallback,
     trackType = $bindable('STRAIGHT' as TrackType),
     trackCode = $bindable('CODE_83' as TrackCode),
     withRoadbed = $bindable(false),
@@ -113,6 +120,26 @@
     disabled={submitting}
     required
   />
+
+  <!-- Details -->
+  <div class="space-y-1">
+    <label for="track-details-input" class="text-[10px] font-bold text-muted-foreground uppercase">
+      {m.track_product_field_details()}
+    </label>
+    <Textarea
+      id="track-details-input"
+      class="min-h-28 rounded-sm bg-background"
+      bind:value={details}
+      placeholder={detailsFallback?.text}
+      aria-describedby={detailsFallback ? 'track-details-hint' : undefined}
+      disabled={submitting}
+    />
+    {#if detailsFallback}
+      <p id="track-details-hint" class="text-xs text-muted-foreground">
+        {m.track_product_details_fallback({ language: languageName(detailsFallback.lang) })}
+      </p>
+    {/if}
+  </div>
 
   <div class="grid grid-cols-1 gap-6 sm:grid-cols-2">
     <!-- Track Type -->

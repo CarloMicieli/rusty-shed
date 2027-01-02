@@ -477,6 +477,23 @@ impl<'conn> TrackProductRepository for SqliteTrackProductRepository<'conn> {
         .await
         .map_err(DomainError::from)
     }
+
+    /// Sets or removes the details in one language.
+    async fn update_details(
+        &mut self,
+        track_id: &TrackId,
+        lang: Language,
+        details: Option<String>,
+    ) -> Result<(), DomainError> {
+        database::set_track_product_details(
+            &mut *self.executor,
+            track_id,
+            &lang.to_string(),
+            details.as_deref(),
+        )
+        .await
+        .map_err(DomainError::from)
+    }
 }
 
 impl TracksInventoryUowExt for SqliteUnitOfWork {

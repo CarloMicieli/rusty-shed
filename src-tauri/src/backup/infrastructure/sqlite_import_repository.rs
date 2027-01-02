@@ -1258,6 +1258,26 @@ impl SqliteImportRepository {
         .execute(&mut **tx)
         .await
         .map_err(|e| BackupError::DatabaseError(e.to_string()))?;
+
+        for language in LocalizedTextRecord::LANGUAGES {
+            let details = product.details.as_ref().and_then(|d| d.get(language));
+            let Some(details) = details else {
+                continue;
+            };
+            sqlx::query(
+                "INSERT INTO track_product_translations (track_id, language_code, details) \
+                 VALUES (?1, ?2, ?3) \
+                 ON CONFLICT (track_id, language_code) \
+                 DO UPDATE SET details = excluded.details, updated_at = CURRENT_TIMESTAMP \
+                 WHERE COALESCE(details, '') = ''",
+            )
+            .bind(&product.track_id)
+            .bind(language.to_string())
+            .bind(details)
+            .execute(&mut **tx)
+            .await
+            .map_err(|e| BackupError::DatabaseError(e.to_string()))?;
+        }
         Ok(())
     }
 

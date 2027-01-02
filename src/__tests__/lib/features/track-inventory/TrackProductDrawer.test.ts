@@ -70,6 +70,26 @@ describe('TrackProductDrawer', () => {
     );
   });
 
+  it('shows the details in another language without editing them', async () => {
+    const onUpdate = vi.fn().mockResolvedValue({ ok: true, data: null });
+    const german = { ...product, details: 'Mit Bettung', details_language: 'de' as const };
+    render(TrackProductDrawer, {
+      open: true,
+      manufacturers: [],
+      edit: { product: german, onUpdate }
+    });
+    const details = screen.getByLabelText('Details');
+    expect(details).toHaveValue('');
+    expect(details).toHaveAttribute('placeholder', 'Mit Bettung');
+    expect(details).toHaveAccessibleDescription(/German/);
+
+    await user.type(details, 'With roadbed');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({ lang: 'en', details: 'With roadbed' })
+    );
+  });
+
   it('shows why a product was not saved', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const onSaved = vi.fn();

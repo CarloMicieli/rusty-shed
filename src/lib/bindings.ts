@@ -7968,6 +7968,10 @@ export type TrackProductView_Deserialize = {
 	product_code: string,
 	/**  Human-readable description. */
 	description: string,
+	/**  Longer text, in the requested language, in English or in any other, in this order. */
+	details?: string | null,
+	/**  The language that the details are in, when there are any. */
+	details_language?: Language | null,
 	/**  Geometric type of the track piece. */
 	track_type: TrackType,
 	/**  Rail profile code. */
@@ -7996,6 +8000,10 @@ export type TrackProductView_Serialize = {
 	product_code: string,
 	/**  Human-readable description. */
 	description: string,
+	/**  Longer text, in the requested language, in English or in any other, in this order. */
+	details: string | null,
+	/**  The language that the details are in, when there are any. */
+	details_language: Language | null,
 	/**  Geometric type of the track piece. */
 	track_type: TrackType,
 	/**  Rail profile code. */
@@ -8712,6 +8720,8 @@ export type UpdateTrackProductArgs_Deserialize = {
 	productCode: string,
 	/**  The new description in `lang`, or nothing to leave it as it is */
 	description?: string | null,
+	/**  The new details in `lang`, empty to remove them, or nothing to leave them as they are */
+	details?: string | null,
 	/**  Geometric type of the track piece */
 	trackType: TrackType,
 	/**  Rail profile code describing the rail height */
@@ -8740,6 +8750,8 @@ export type UpdateTrackProductArgs_Serialize = {
 	productCode: string,
 	/**  The new description in `lang`, or nothing to leave it as it is */
 	description: string | null,
+	/**  The new details in `lang`, empty to remove them, or nothing to leave them as they are */
+	details: string | null,
 	/**  Geometric type of the track piece */
 	trackType: TrackType,
 	/**  Rail profile code describing the rail height */

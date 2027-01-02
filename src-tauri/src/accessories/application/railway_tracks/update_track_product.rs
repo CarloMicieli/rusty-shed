@@ -7,7 +7,7 @@ use crate::core::domain::domain_error::DomainError;
 pub struct UpdateTrackProductUseCase;
 
 impl UpdateTrackProductUseCase {
-    /// Changes the product and, when there is a new one, its description in one language.
+    /// Changes the product and, when there are new ones, its texts in one language.
     ///
     /// The product keeps its `TrackId`, as inventories and purchases refer to it. A new code is
     /// refused when the manufacturer already uses it. The present one is not checked: merging
@@ -54,6 +54,11 @@ impl UpdateTrackProductUseCase {
             repo.update_description(&product.track_id, input.lang, &description)
                 .await?;
         }
+        if let Some(details) = input.details {
+            let details = Some(details.trim().to_string()).filter(|text| !text.is_empty());
+            repo.update_details(&product.track_id, input.lang, details)
+                .await?;
+        }
         Ok(())
     }
 }
@@ -97,6 +102,7 @@ mod tests {
             manufacturer_id: ManufacturerId::new_from_parts(&["acme"]),
             product_code: product_code.to_string(),
             description: None,
+            details: None,
             track_type: TrackType::Straight,
             track_code: TrackCode::Code100,
             with_roadbed: false,

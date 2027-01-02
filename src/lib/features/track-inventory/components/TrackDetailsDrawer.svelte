@@ -79,6 +79,9 @@
           </div>
         {/each}
       </dl>
+      {#if product.details}
+        <p class="max-w-prose wrap-anywhere whitespace-pre-line">{product.details}</p>
+      {/if}
       <PurchaseHistory {purchases} onEdit={onEditPurchase} onDelete={onDeletePurchase} />
       <Button variant="outline" class="h-11 md:h-9" onclick={onAddPurchase}>
         <Plus size={16} aria-hidden="true" />

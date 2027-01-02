@@ -552,6 +552,8 @@
   "track_product_field_scale": "Scale",
   "track_product_field_power_method": "Power method",
   "track_product_not_specified": "Not specified",
+  "track_product_field_details": "Details",
+  "track_product_details_fallback": "There is no text in this language yet, so the one in another language is shown ({language}).",
   "track_product_submit": "Create product",
   "track_product_validation_description": "Description is required",
   "track_product_validation_manufacturer": "Please select a manufacturer",

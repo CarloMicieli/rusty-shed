@@ -1,5 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 
 const commands = vi.hoisted(() => ({
   getRailwayTrackInventories: vi.fn(),
@@ -609,6 +609,7 @@ describe('routes/accessories/tracks/+page.svelte', () => {
         manufacturerId: 'roco',
         productCode: '42425',
         description: null,
+        details: null,
         trackType: 'STRAIGHT',
         trackCode: 'CODE_83',
         withRoadbed: false,
@@ -618,6 +619,20 @@ describe('routes/accessories/tracks/+page.svelte', () => {
         powerMethod: null
       });
       expect(within(details).getByText('Length').nextElementSibling).toHaveTextContent('111.06');
+    });
+
+    it('shows the details, and nothing without any', async () => {
+      const { details } = await openForm();
+      expect(within(details).queryByText(/Line 1/)).not.toBeInTheDocument();
+      cleanup();
+
+      commands.getRailwayTrackInventory.mockResolvedValue(
+        inventoryWith({ details: 'Line 1\nLine 2', details_language: 'en' })
+      );
+      const shown = (await openForm()).details;
+      const text = within(shown).getByText(/Line 1/);
+      expect(text.textContent).toBe('Line 1\nLine 2');
+      expect(text).toHaveClass('whitespace-pre-line');
     });
 
     it('names a wrong field next to it', async () => {
