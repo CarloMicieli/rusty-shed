@@ -237,7 +237,7 @@ describe('routes/publications/+page.svelte', () => {
           language: 'en',
           pages: null,
           coverPrice: null,
-          description: { lang: 'en', value: '' },
+          descriptions: { en: null, it: null, de: null, fr: null },
           details: {
             type: 'BOOK',
             title: 'Diesel',
@@ -282,10 +282,11 @@ describe('routes/publications/+page.svelte', () => {
     );
   });
 
-  it('edits the cover price, and the description without copying the one of another language', async () => {
+  it('edits the cover price, and the description in every language', async () => {
     const steam = makeBook('Steam', null, {
       coverPrice: { amount: 2500, currency: 'GBP' },
-      description: { lang: 'it', value: 'Vaporiere' }
+      description: { lang: 'it', value: 'Vaporiere' },
+      descriptions: { it: 'Vaporiere', de: 'Dampfloks', fr: 'Vapeur' }
     });
     commands.getPublications.mockResolvedValue([steam]);
     await renderPage();
@@ -298,8 +299,14 @@ describe('routes/publications/+page.svelte', () => {
     await fireEvent.click(details.getByRole('button', { name: 'Edit publication' }));
     const form = within(await screen.findByRole('dialog', { name: 'Edit publication' }));
     await waitFor(() => expect(form.getByLabelText('Cover price')).toHaveValue('25.00'));
-    expect(form.getByLabelText('Description')).toHaveValue('');
-    expect(form.getByText('Vaporiere')).toBeInTheDocument();
+    const descriptions = form.getAllByLabelText(/^Description:/);
+    // The language in use comes first
+    expect(descriptions.map((field) => (field as HTMLTextAreaElement).value)).toEqual([
+      '',
+      'Vaporiere',
+      'Dampfloks',
+      'Vapeur'
+    ]);
     await type(form.getByLabelText('Cover price'), '0');
     await fireEvent.blur(form.getByLabelText('Cover price'));
     await fireEvent.click(form.getByRole('button', { name: 'Save' }));
@@ -307,14 +314,16 @@ describe('routes/publications/+page.svelte', () => {
 
     await type(form.getByLabelText('Cover price'), '30');
     await fireEvent.blur(form.getByLabelText('Cover price'));
-    await type(form.getByLabelText('Description'), ' Engines ');
+    await type(form.getByLabelText('Description: English'), ' Engines ');
+    await type(form.getByLabelText('Description: Italian'), 'Locomotive');
+    await type(form.getByLabelText('Description: German'), '');
     await fireEvent.click(form.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
       expect(commands.updatePublication).toHaveBeenCalledExactlyOnceWith(
         STEAM,
         expect.objectContaining({
           coverPrice: { amount: 3000, currency: 'GBP' },
-          description: { lang: 'en', value: 'Engines' }
+          descriptions: { en: 'Engines', it: 'Locomotive', de: null, fr: 'Vapeur' }
         })
       )
     );
@@ -520,7 +529,7 @@ describe('routes/publications/+page.svelte', () => {
           language: 'it',
           pages: null,
           coverPrice: null,
-          description: { lang: 'en', value: '' },
+          descriptions: { en: null, it: null, de: null, fr: null },
           details: {
             type: 'MAGAZINE',
             seriesName: 'iTreni',

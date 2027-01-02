@@ -167,6 +167,7 @@ impl PublicationEntry {
     pub fn into_view(self, language: Language) -> PublicationView {
         PublicationView {
             description: LocalizedField::resolve(&self.description, language),
+            descriptions: self.description,
             publication: self.publication,
             ownership: self.ownership,
             purchase: self.purchase,
@@ -181,6 +182,8 @@ pub struct PublicationView {
     pub publication: Publication,
     /// What it is about, in the language of the user or else in another one.
     pub description: Option<LocalizedField>,
+    /// The description in every language, to edit it.
+    pub descriptions: LocalizedText,
     /// `None` when it is neither owned nor wanted.
     pub ownership: Option<Ownership>,
     /// Only for owned publications, when what was paid is known.

@@ -1,5 +1,7 @@
+import { localizedText } from '#lib/utils/localized-text.ts';
 import type {
   LocalizedField,
+  LocalizedText,
   MonetaryAmount,
   Ownership,
   PublicationPeriod,
@@ -22,6 +24,7 @@ export function makeBook(
     publicationYear?: number;
     coverPrice?: MonetaryAmount;
     description?: LocalizedField;
+    descriptions?: LocalizedText;
   } = {}
 ): PublicationView {
   return {
@@ -41,6 +44,7 @@ export function makeBook(
       }
     },
     description: overrides.description ?? null,
+    descriptions: localizedText(overrides.descriptions),
     ownership,
     purchase: null
   };
@@ -68,6 +72,7 @@ export function makeIssue(
       }
     },
     description: null,
+    descriptions: localizedText(),
     ownership,
     purchase: null
   };

@@ -1,4 +1,4 @@
-use crate::core::domain::{LocalizedField, MonetaryAmount};
+use crate::core::domain::{LocalizedText, MonetaryAmount};
 use crate::publications::domain::PublicationPeriod;
 
 /// The metadata of a publication as given by the user, not checked yet.
@@ -7,8 +7,8 @@ pub struct PublicationInput {
     pub language: String,
     pub pages: Option<u32>,
     pub cover_price: Option<MonetaryAmount>,
-    /// The description in one language, blank to remove it. Those in other languages are kept.
-    pub description: LocalizedField,
+    /// The description in every language; a blank or missing text removes that language.
+    pub descriptions: LocalizedText,
     pub details: PublicationDetailsInput,
 }
 

@@ -105,15 +105,25 @@ describe('publication form', () => {
     expect(toPublicationArgs({ ...form, coverPrice: null }).coverPrice).toBeNull();
   });
 
-  it('describes a publication in the language in use only', () => {
-    const described = (lang: 'en' | 'it') =>
-      publicationForm(makeBook('Steam', null, { description: { lang, value: 'Engines' } }));
-    expect(toPublicationArgs(described('en')).description).toEqual({
-      lang: 'en',
-      value: 'Engines'
+  it('keeps the description in every language, and drops the blank ones', () => {
+    const form = publicationForm(
+      makeBook('Steam', null, { descriptions: { en: 'Engines', it: 'Vaporiere' } })
+    );
+    expect(form.descriptions).toEqual({ en: 'Engines', it: 'Vaporiere', de: '', fr: '' });
+    expect(toPublicationArgs(form).descriptions).toEqual({
+      en: 'Engines',
+      it: 'Vaporiere',
+      de: null,
+      fr: null
     });
-    // The one in another language is no draft for this one
-    expect(toPublicationArgs(described('it')).description).toEqual({ lang: 'en', value: '' });
+
+    const descriptions = { en: ' ', it: null, de: ' Dampfloks ', fr: 'Vapeur' };
+    expect(toPublicationArgs({ ...form, descriptions }).descriptions).toEqual({
+      en: null,
+      it: null,
+      de: 'Dampfloks',
+      fr: 'Vapeur'
+    });
   });
 
   it('keeps the date only of what is owned', () => {

@@ -5337,8 +5337,8 @@ export type PublicationArgs_Deserialize = {
 	pages?: number | null,
 	/**  The list price printed on it, which is no spending. */
 	coverPrice?: MonetaryAmount | null,
-	/**  The description in one language, blank to remove it. Those in other languages are kept. */
-	description: LocalizedField,
+	/**  The description in every language; a blank or missing text removes that language. */
+	descriptions: LocalizedText_Deserialize,
 	details: PublicationDetailsArgs_Deserialize,
 };
 
@@ -5349,8 +5349,8 @@ export type PublicationArgs_Serialize = {
 	pages: number | null,
 	/**  The list price printed on it, which is no spending. */
 	coverPrice: MonetaryAmount | null,
-	/**  The description in one language, blank to remove it. Those in other languages are kept. */
-	description: LocalizedField,
+	/**  The description in every language; a blank or missing text removes that language. */
+	descriptions: LocalizedText_Serialize,
 	details: PublicationDetailsArgs_Serialize,
 };
 
@@ -5459,6 +5459,8 @@ export type PublicationView_Deserialize = {
 	publication: Publication_Deserialize,
 	/**  What it is about, in the language of the user or else in another one. */
 	description?: LocalizedField | null,
+	/**  The description in every language, to edit it. */
+	descriptions: LocalizedText_Deserialize,
 	/**  `None` when it is neither owned nor wanted. */
 	ownership?: Ownership_Deserialize | null,
 	/**  Only for owned publications, when what was paid is known. */
@@ -5470,6 +5472,8 @@ export type PublicationView_Serialize = {
 	publication: Publication_Serialize,
 	/**  What it is about, in the language of the user or else in another one. */
 	description: LocalizedField | null,
+	/**  The description in every language, to edit it. */
+	descriptions: LocalizedText_Serialize,
 	/**  `None` when it is neither owned nor wanted. */
 	ownership: Ownership_Serialize | null,
 	/**  Only for owned publications, when what was paid is known. */
