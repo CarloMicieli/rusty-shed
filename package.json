@@ -82,7 +82,6 @@
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.3.0",
     "eslint-plugin-svelte": "^3.25.0",
-    "formsnap": "^2.1.0",
     "globals": "^17.15.1",
     "happy-dom": "^21.0.4",
     "playwright": "^1.66.1",
