@@ -17,6 +17,8 @@ describe('scenery items', () => {
     expect(sceneryScaleOptions()[0]).toEqual({ value: 'NEUTRAL', label: 'Neutral (no scale)' });
     expect(sceneryScaleOptions().length).toBeGreaterThan(1);
     expect(sceneryScaleLabel('H0')).toContain('H0');
+    expect(sceneryScaleLabel('H0', true)).toBe('H0');
+    expect(sceneryScaleLabel('NEUTRAL', true)).toBe('Neutral (no scale)');
   });
 
   it('shows the known dimensions only', () => {

@@ -4,6 +4,7 @@ import ManufacturerLogo from '#lib/components/ManufacturerLogo.svelte';
 import LogoSprite from '#lib/components/LogoSprite.svelte';
 import RailwayModelCardHeader from '#lib/features/catalog/components/RailwayModelCardHeader.svelte';
 import RailwayModelPreviewCard from '#lib/features/catalog/components/RailwayModelPreviewCard.svelte';
+import ProductMaker from '#lib/features/accessories/components/ProductMaker.svelte';
 import type { RailwayModelCardData } from '#lib/features/catalog/index.ts';
 import { manufacturerLogos } from '#lib/state/manufacturer-logos.svelte.ts';
 import type { RailwayModel } from '#lib/types/railway-model.ts';
@@ -106,4 +107,20 @@ describe('where a model is shown', () => {
       expect(container.textContent.split('ACME')).toHaveLength(hasLogo ? 1 : 2);
     }
   );
+});
+
+describe('ProductMaker', () => {
+  it('shows the logo in place of the name, which is still read out', () => {
+    render(ProductMaker, { manufacturerId: ACME, manufacturerName: 'ACME', productCode: '60124' });
+    expect(screen.getByRole('img', { name: 'ACME' })).toBe(logo());
+    expect(screen.queryByText('ACME')).not.toBeInTheDocument();
+    expect(screen.getByText('60124')).toBeInTheDocument();
+  });
+
+  it('keeps the name of a manufacturer without a logo', () => {
+    const manufacturerId = 'trn:manufacturer:other';
+    render(ProductMaker, { manufacturerId, manufacturerName: 'Other', productCode: '1' });
+    expect(logo()).not.toBeInTheDocument();
+    expect(screen.getByText('Other')).toBeInTheDocument();
+  });
 });
