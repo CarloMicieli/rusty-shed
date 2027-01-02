@@ -1,4 +1,4 @@
-use super::file_storage_port_impl::{copy_source, write_error};
+use super::file_storage_port_impl::write_error;
 use crate::media::application::{ImageCodecPort, ImageSource};
 use crate::media::domain::{ImageValidator, StorageError, ValidationError};
 use image::codecs::avif::AvifEncoder;
@@ -89,8 +89,8 @@ impl ImageCodecPort for ImageCodecPortImpl {
 
 #[cfg(not(target_os = "android"))]
 mod preview {
-    use super::{ImageSource, StorageError, ValidationError, copy_source, write_error};
-    use crate::media::infrastructure::file_storage_port_impl::directory_error;
+    use super::{ImageSource, StorageError, ValidationError, write_error};
+    use crate::media::infrastructure::file_storage_port_impl::{copy_source, directory_error};
     use image::codecs::png::{CompressionType, FilterType, PngEncoder};
     use image::{DynamicImage, ImageDecoder, ImageEncoder, ImageError, ImageFormat, ImageReader};
     use mp4parse::{ImageMirror, ImageRotation, ParseStrictness};

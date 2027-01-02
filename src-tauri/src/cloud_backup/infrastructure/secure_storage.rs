@@ -160,6 +160,7 @@ impl SecureStorage for KeyringStorage {
 
 /// Stronghold-based storage for Android
 #[cfg(target_os = "android")]
+#[derive(Default)]
 pub struct StrongholdStorage {
     // TODO: Implement using tauri-plugin-stronghold
     // This will be implemented when Android build is needed
