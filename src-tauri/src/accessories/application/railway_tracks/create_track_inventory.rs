@@ -1,11 +1,8 @@
 use crate::accessories::application::railway_tracks::NewTrackInventoryInput;
 use crate::accessories::domain::railway_tracks::TracksInventoryUowExt;
-use crate::accessories::domain::railway_tracks::{
-    TrackInventory, TrackInventoryEvent, TrackInventoryId,
-};
+use crate::accessories::domain::railway_tracks::{TrackInventory, TrackInventoryId};
+use crate::core::domain::IdProvider;
 use crate::core::domain::domain_error::DomainError;
-use crate::core::domain::{IdProvider, metadata::Metadata};
-use std::collections::HashMap;
 
 /// Use case to create a new `TrackInventory` aggregate.
 pub struct CreateTrackInventoryUseCase;

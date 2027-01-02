@@ -39,10 +39,6 @@ pub struct TrackInventoryItemRow {
     pub track_id: TrackId,
     /// Quantity available for the given track.
     pub quantity: i64,
-    /// Required quantity for planning (target stock level).
-    /// This field is only used for read-side queries (views), not for aggregate reconstruction.
-    #[allow(dead_code)]
-    pub required: i64,
 }
 
 /// Row representation for track purchases.

@@ -715,7 +715,6 @@ mod tests {
 
         assert_eq!(result.duplicate_count(), 2);
         assert_eq!(result.new_count(), 3);
-        assert_eq!(result.total_count(), 5);
     }
 
     #[test]
@@ -724,7 +723,8 @@ mod tests {
 
         assert_eq!(result.duplicate_count(), 0);
         assert_eq!(result.new_count(), 0);
-        assert_eq!(result.total_count(), 0);
+        assert_eq!(result.duplicate_count(), 0);
+        assert_eq!(result.new_count(), 0);
     }
 
     #[tokio::test]
@@ -741,7 +741,8 @@ mod tests {
             .check_formation_categories(&[])
             .await
             .expect("check");
-        assert_eq!(result.total_count(), 0);
+        assert_eq!(result.duplicate_count(), 0);
+        assert_eq!(result.new_count(), 0);
     }
 
     #[tokio::test]
@@ -834,7 +835,6 @@ mod tests {
         let checker = DuplicateChecker::new(pool);
         let result = checker.check_track_products(&[]).await.expect("check");
 
-        assert_eq!(result.total_count(), 0);
         assert_eq!(result.duplicate_count(), 0);
         assert_eq!(result.new_count(), 0);
     }
@@ -913,7 +913,6 @@ mod tests {
         let checker = DuplicateChecker::new(pool);
         let result = checker.check_track_inventories(&[]).await.expect("check");
 
-        assert_eq!(result.total_count(), 0);
         assert_eq!(result.duplicate_count(), 0);
         assert_eq!(result.new_count(), 0);
     }
@@ -1032,7 +1031,8 @@ mod tests {
         .expect("create table");
         let checker = DuplicateChecker::new(pool);
         let result = checker.check_decoders(&[]).await.expect("check");
-        assert_eq!(result.total_count(), 0);
+        assert_eq!(result.duplicate_count(), 0);
+        assert_eq!(result.new_count(), 0);
     }
 
     #[tokio::test]
@@ -1103,7 +1103,8 @@ mod tests {
         .expect("create table");
         let checker = DuplicateChecker::new(pool);
         let result = checker.check_digital_roster(&[]).await.expect("check");
-        assert_eq!(result.total_count(), 0);
+        assert_eq!(result.duplicate_count(), 0);
+        assert_eq!(result.new_count(), 0);
     }
 
     #[tokio::test]

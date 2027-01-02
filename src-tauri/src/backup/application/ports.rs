@@ -110,26 +110,6 @@ pub trait PackageManipulationPort: Send + Sync {
     /// Returns detailed error messages if validation fails.
     async fn validate_manifest(&self, manifest: &Value) -> Result<(), BackupError>;
 
-    /// Collect media files from an archive for import.
-    ///
-    /// Returns paths to all image files in the archive.
-    async fn collect_media_files(
-        &self,
-        package_path: &Path,
-        media_entries: &[String],
-    ) -> Result<Vec<(String, Vec<u8>)>, BackupError>;
-
-    /// Create an export archive with the given manifest and media files.
-    ///
-    /// Returns the path to the created archive.
-    async fn create_archive(
-        &self,
-        output_dir: &Path,
-        manifest: &serde_json::Value,
-        media_files: Vec<(String, Vec<u8>)>,
-        filename: &str,
-    ) -> Result<String, BackupError>;
-
     /// List all files in an archive.
     ///
     /// Returns a vec of file paths within the archive.

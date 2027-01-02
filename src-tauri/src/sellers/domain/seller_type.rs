@@ -42,16 +42,6 @@ pub enum SellerType {
     Distributor,
 }
 
-/// Garde validator for `SellerType`.
-#[allow(dead_code)]
-pub fn validate_seller_type(value: &str, _ctx: &()) -> garde::Result {
-    if value.parse::<SellerType>().is_ok() {
-        Ok(())
-    } else {
-        Err(garde::Error::new("error_invalid_seller_type"))
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -83,25 +73,5 @@ mod tests {
     fn it_should_display_outputs_variant_name() {
         // Display uses the serialized form (SCREAMING_SNAKE_CASE) as configured by `strum`.
         assert_eq!(format!("{}", SellerType::Marketplace), "MARKETPLACE");
-    }
-}
-
-#[cfg(test)]
-mod validator_tests {
-    use super::*;
-    use rstest::rstest;
-
-    #[rstest]
-    #[case("PRIVATE")]
-    #[case("SHOP")]
-    fn it_should_accept_every_valid_seller_type(#[case] s: &str) {
-        assert!(validate_seller_type(s, &()).is_ok());
-        assert!(validate_seller_type(&s.to_lowercase(), &()).is_ok());
-    }
-
-    #[test]
-    fn it_should_reject_an_invalid_seller_type() {
-        let err = validate_seller_type("NONE", &()).unwrap_err();
-        assert!(err.to_string().contains("error_invalid_seller_type"));
     }
 }

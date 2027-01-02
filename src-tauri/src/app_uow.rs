@@ -356,14 +356,6 @@ pub mod testing {
             self
         }
 
-        pub fn with_export_factory<F>(mut self, factory: F) -> Self
-        where
-            F: FnMut() -> Box<dyn ExportRepository> + Send + 'static,
-        {
-            self.export = Some(Box::new(factory));
-            self
-        }
-
         // Additional repository builder helpers follow the same pattern...
     }
 

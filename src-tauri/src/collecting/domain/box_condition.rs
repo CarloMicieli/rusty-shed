@@ -37,18 +37,7 @@ pub enum BoxCondition {
     NoBox,
 }
 
-/// Garde validator for `BoxCondition`.
-#[allow(dead_code)]
-pub fn validate_box_condition(value: &str, _ctx: &()) -> garde::Result {
-    if value.parse::<BoxCondition>().is_ok() {
-        Ok(())
-    } else {
-        Err(garde::Error::new("error_invalid_box_condition"))
-    }
-}
-
 /// Garde validator for `Option<String>` that must parse as `BoxCondition` when present.
-#[allow(dead_code)]
 pub fn validate_opt_box_condition(value: &Option<String>, _ctx: &()) -> garde::Result {
     match value {
         Some(s) => {
@@ -59,26 +48,5 @@ pub fn validate_opt_box_condition(value: &Option<String>, _ctx: &()) -> garde::R
             }
         }
         None => Ok(()),
-    }
-}
-
-#[cfg(test)]
-mod validator_tests {
-    use super::*;
-    use rstest::rstest;
-
-    #[rstest]
-    #[case("ORIGINAL_MINT")]
-    #[case("ORIGINAL_GOOD")]
-    #[case("NO_BOX")]
-    fn it_should_accept_every_valid_box_condition(#[case] s: &str) {
-        assert!(validate_box_condition(s, &()).is_ok());
-        assert!(validate_box_condition(&s.to_lowercase(), &()).is_ok());
-    }
-
-    #[test]
-    fn it_should_reject_an_invalid_box_condition() {
-        let err = validate_box_condition("INVALID", &()).unwrap_err();
-        assert!(err.to_string().contains("error_invalid_box_condition"));
     }
 }

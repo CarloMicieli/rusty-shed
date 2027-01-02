@@ -12,7 +12,6 @@ use crate::collecting::domain::{
 use crate::collecting::infrastructure::database;
 use crate::collecting::infrastructure::entities::{OwnedRollingStockRow, PurchaseInfoRow};
 use crate::collecting::infrastructure::mappers::CollectionMapper;
-#[allow(unused)]
 use crate::core::domain::Language;
 use crate::core::domain::domain_error::RefusalReason;
 use crate::core::domain::{MonetaryAmount, domain_error::DomainError};
@@ -1458,12 +1457,13 @@ mod tests {
             .id
             .to_string();
 
-        let ors = database::get_owned_rolling_stock(&mut conn2, owned_id, Language::Italian)
-            .await
-            .expect("query owned rolling stock");
-        assert!(ors.is_some());
-        let ors_row = ors.unwrap();
-        assert_eq!(ors_row.rolling_stock_id.unwrap(), rolling_stock_id);
+        let stored_rolling_stock: RollingStockId =
+            sqlx::query_scalar("SELECT rolling_stock_id FROM owned_rolling_stocks WHERE id = ?")
+                .bind(owned_id)
+                .fetch_one(&mut *conn2)
+                .await
+                .expect("query owned rolling stock");
+        assert_eq!(stored_rolling_stock, rolling_stock_id);
 
         let items = database::get_collection_items_including_removed(
             &mut conn2,

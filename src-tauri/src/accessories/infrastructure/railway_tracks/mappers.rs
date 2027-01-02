@@ -355,7 +355,6 @@ mod tests {
         let item = TrackInventoryItemRow {
             track_id: TrackId::try_from("trn:track:acme:60100").unwrap(),
             quantity: 5,
-            required: 0,
         };
         let inv = assemble_track_inventory(header, vec![item], vec![]).unwrap();
         let qty = inv

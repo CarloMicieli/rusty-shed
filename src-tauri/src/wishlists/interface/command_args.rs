@@ -7,9 +7,9 @@ use crate::core::domain::{Currency, MonetaryAmount};
 use crate::sellers::domain::seller_id::{SellerId, validate_seller_trn};
 use crate::wishlists::application::TrackedPriceView;
 use crate::wishlists::application::inputs::{
-    AddToWishlistInput, CreateWishlistInput, DeleteWishlistInput, MoveWishlistItemInput,
-    RemoveWishlistItemInput, RemoveWishlistPriceInput, RenameWishlistInput,
-    SetDefaultWishlistInput, TrackWishlistPriceInput, UpdateWishlistItemInput,
+    CreateWishlistInput, DeleteWishlistInput, MoveWishlistItemInput, RemoveWishlistItemInput,
+    RemoveWishlistPriceInput, RenameWishlistInput, SetDefaultWishlistInput,
+    TrackWishlistPriceInput, UpdateWishlistItemInput,
 };
 use crate::wishlists::domain::tracked_price_id::{TrackedPriceId, validate_tracked_price_id};
 use crate::wishlists::domain::wishlist_id::{WishlistId, validate_wishlist_id};
@@ -68,38 +68,6 @@ impl From<crate::wishlists::domain::wishlist_item::WishlistItem> for WishlistIte
             tracked_prices: value.tracked_prices.into_iter().map(Into::into).collect(),
         }
     }
-}
-
-/// Arguments structure for adding an item to a wishlist.
-#[derive(Debug, Clone, Deserialize, specta::Type, Validate)]
-#[garde(allow_unvalidated)]
-#[serde(rename_all = "camelCase")]
-pub struct AddToWishlistArgs {
-    /// The ID of the wishlist to which the item will be added.
-    #[garde(length(min = 1), custom(validate_wishlist_id))]
-    pub wishlist_id: String,
-    /// The railway model ID of the item to add.
-    #[garde(
-        length(min = 1),
-        custom(crate::catalog::domain::railway_model::validate_railway_model_id)
-    )]
-    pub railway_model_id: String,
-    /// The priority of the wishlist item (optional).
-    pub priority: Option<WishlistPriority>,
-    /// The status of the wishlist item (optional).
-    pub status: Option<WishlistStatus>,
-    /// The desired price amount in the smallest currency unit (e.g., cents). Must be >= 0.
-    #[garde(range(min = 0))]
-    pub desired_price_amount: Option<i64>,
-    /// The desired price currency code (e.g., "USD"). Must be 3 characters (ISO 4217).
-    #[garde(length(min = 3, max = 3), ascii, custom(validate_opt_currency_code))]
-    pub desired_price_currency: Option<String>,
-    /// Additional notes about the wishlist item (optional).
-    #[garde(length(max = 2000))]
-    pub notes: Option<String>,
-    /// The date the item was added to the wishlist (optional).
-    #[garde(custom(validate_opt_not_future_date))]
-    pub added_date: Option<NaiveDate>,
 }
 
 /// Arguments structure for moving an item between wishlists.
@@ -226,38 +194,6 @@ impl TryFrom<String> for SetDefaultWishlistInput {
         let wid = WishlistId::try_from(id.as_str())
             .map_err(|e| DomainError::validation(e.to_string()))?;
         Ok(SetDefaultWishlistInput { id: wid })
-    }
-}
-
-impl TryFrom<AddToWishlistArgs> for AddToWishlistInput {
-    type Error = DomainError;
-
-    fn try_from(input: AddToWishlistArgs) -> Result<Self, Self::Error> {
-        let wishlist_id = WishlistId::try_from(input.wishlist_id.as_str())
-            .map_err(|e| DomainError::validation(e.to_string()))?;
-        let railway_model_id = RailwayModelId::try_from(input.railway_model_id.as_str())
-            .map_err(|e| DomainError::validation(e.to_string()))?;
-
-        let desired_price = match (input.desired_price_amount, input.desired_price_currency) {
-            (Some(amount), Some(code)) => {
-                let currency = Currency::from_code(&code)
-                    .map_err(|e| DomainError::validation(e.to_string()))?;
-                Some(MonetaryAmount::new(amount, currency))
-            }
-            _ => None,
-        };
-
-        Ok(AddToWishlistInput {
-            wishlist_id,
-            railway_model_id,
-            priority: input.priority.unwrap_or_default(),
-            status: input.status.unwrap_or_default(),
-            desired_price,
-            notes: input.notes,
-            added_date: input
-                .added_date
-                .unwrap_or(chrono::Local::now().date_naive()),
-        })
     }
 }
 
@@ -640,34 +576,31 @@ mod garde_tests {
         );
     }
 
-    // ── AddToWishlistArgs ────────────────────────────────────────────────────
+    // ── AddRailwayModelToWishListArgs ───────────────────────────────────────
+
+    fn valid_wanted_model() -> AddRailwayModelToWishListArgs {
+        serde_json::from_value(serde_json::json!({
+            "wishlistId": "trn:wishlist:550e8400-e29b-41d4-a716-446655440000",
+            "railwayModel": {
+                "manufacturerId": "trn:manufacturer:acme", "productCode": "60100",
+                "description": { "en": "Steam locomotive" }, "category": "LOCOMOTIVES",
+                "scale": "H0", "epoch": "IV", "powerMethod": "DC", "rollingStocks": [],
+            },
+            "desiredPriceAmount": 500, "desiredPriceCurrency": "EUR",
+        }))
+        .expect("the other fields are optional")
+    }
 
     #[test]
     fn it_should_accept_a_valid_item() {
-        let args = AddToWishlistArgs {
-            wishlist_id: "trn:wishlist:550e8400-e29b-41d4-a716-446655440000".to_string(),
-            railway_model_id: "trn:railway-model:acme:60100".to_string(),
-            priority: None,
-            status: None,
-            desired_price_amount: Some(500),
-            desired_price_currency: Some("EUR".to_string()),
-            notes: None,
-            added_date: None,
-        };
-        assert!(args.validate().is_ok());
+        assert!(valid_wanted_model().validate().is_ok());
     }
 
     #[test]
     fn it_should_reject_a_negative_price() {
-        let args = AddToWishlistArgs {
-            wishlist_id: "wl-1".to_string(),
-            railway_model_id: "trn:railway-model:acme:60100".to_string(),
-            priority: None,
-            status: None,
+        let args = AddRailwayModelToWishListArgs {
             desired_price_amount: Some(-1),
-            desired_price_currency: Some("EUR".to_string()),
-            notes: None,
-            added_date: None,
+            ..valid_wanted_model()
         };
         let report = args.validate().unwrap_err();
         let errors: Vec<_> = report.into_inner();
@@ -681,15 +614,9 @@ mod garde_tests {
 
     #[test]
     fn it_should_reject_a_bad_currency() {
-        let args = AddToWishlistArgs {
-            wishlist_id: "wl-1".to_string(),
-            railway_model_id: "trn:railway-model:acme:60100".to_string(),
-            priority: None,
-            status: None,
-            desired_price_amount: None,
+        let args = AddRailwayModelToWishListArgs {
             desired_price_currency: Some("EU".to_string()),
-            notes: None,
-            added_date: None,
+            ..valid_wanted_model()
         };
         let report = args.validate().unwrap_err();
         let errors: Vec<_> = report.into_inner();

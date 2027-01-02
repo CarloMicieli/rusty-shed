@@ -39,16 +39,6 @@ impl WishlistStatus {
     }
 }
 
-/// Garde validator for `WishlistStatus`.
-#[allow(dead_code)]
-pub fn validate_wishlist_status(value: &str, _ctx: &()) -> garde::Result {
-    if value.parse::<WishlistStatus>().is_ok() {
-        Ok(())
-    } else {
-        Err(garde::Error::new("error_invalid_wishlist_status"))
-    }
-}
-
 // Tests for WishlistStatus
 #[cfg(test)]
 mod tests {
@@ -101,25 +91,5 @@ mod tests {
     #[case("ONORDER")]
     fn it_should_fail_to_parse_an_invalid_value(#[case] input: &str) {
         assert!(WishlistStatus::from_str(input).is_err());
-    }
-}
-
-#[cfg(test)]
-mod validator_tests {
-    use super::*;
-    use rstest::rstest;
-
-    #[rstest]
-    #[case("WANTED")]
-    #[case("ON_ORDER")]
-    fn it_should_accept_every_valid_wishlist_status(#[case] s: &str) {
-        assert!(validate_wishlist_status(s, &()).is_ok());
-        assert!(validate_wishlist_status(&s.to_lowercase(), &()).is_ok());
-    }
-
-    #[test]
-    fn it_should_reject_an_invalid_wishlist_status() {
-        let err = validate_wishlist_status("NOPE", &()).unwrap_err();
-        assert!(err.to_string().contains("error_invalid_wishlist_status"));
     }
 }

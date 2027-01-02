@@ -2,7 +2,6 @@ import {
   commands,
   type AddRailwayModelResult,
   type AddRailwayModelToWishListArgs,
-  type AddToWishlistArgs,
   type CreateWishlistArgs,
   type Manufacturer,
   type MoveWishlistItemArgs,
@@ -45,10 +44,6 @@ export function deleteWishlist(id: string): Promise<SafeResult<null>> {
 
 export function setDefaultWishlist(id: string): Promise<SafeResult<null>> {
   return safeCmd(() => commands.setDefaultWishlist(id));
-}
-
-export function addItem(args: AddToWishlistArgs): Promise<SafeResult<WishlistItem>> {
-  return safeCmd(() => commands.addToWishlist(args));
 }
 
 /** Adds a model to the catalogue, unless it is already there, and to a wishlist */

@@ -106,20 +106,6 @@ pub struct OwnedRollingStockRow {
     pub current_coupler_id: Option<String>,
 }
 
-/// Row mapping for the `decoders` table.
-///
-/// Used when LEFT JOINing decoder data into collection queries and mapping the
-/// flat result into domain types.
-#[derive(Debug, Clone, sqlx::FromRow)]
-pub struct DecoderRow {
-    pub id: DecoderId,
-    pub manufacturer_id: ManufacturerId,
-    pub product_code: Option<String>,
-    pub decoder_type: DecoderType,
-    pub protocol: DigitalProtocol,
-    pub decoder_interface: DccInterface,
-}
-
 /// Row mapping for the `purchase_infos` table.
 ///
 /// Represents purchase/sale and related financial fields for a collection item.

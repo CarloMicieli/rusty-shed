@@ -34,7 +34,6 @@ pub enum PowerMethod {
 }
 
 /// Garde validator for `PowerMethod` (case-insensitive parsing via `strum`).
-#[allow(dead_code)]
 pub fn validate_power_method(value: &str, _ctx: &()) -> garde::Result {
     if PowerMethod::try_from(value).is_ok() {
         Ok(())

@@ -8,8 +8,8 @@ use crate::catalog::domain::railway_model::validate_description;
 use crate::core::domain::LocalizedText;
 use crate::{
     catalog::application::{
-        AddRollingStockToModelInput, CreateRailwayModelInput, DeleteRollingStockInput,
-        PrototypeChange, RailwayModelTextField, SaveRailwayModelInput, SavedRailwayModel,
+        AddRollingStockToModelInput, DeleteRollingStockInput, PrototypeChange,
+        RailwayModelTextField, SaveRailwayModelInput, SavedRailwayModel,
         SetRollingStockCouplerInput, UpdateRailwayModelClassificationInput,
         UpdateRailwayModelDeliveryDateInput, UpdateRailwayModelTextInput,
         UpdateRailwayModelTextsInput, UpdateRailwayModelTotalLengthInput,
@@ -30,63 +30,6 @@ use crate::{
     prototypes::domain::livery::LiveryId,
     prototypes::domain::prototype::PrototypeId,
 };
-
-/// Arguments for creating a new railway model (transport from IPC to application).
-#[derive(Debug, Clone, Deserialize, specta::Type, Validate)]
-#[garde(allow_unvalidated)]
-#[serde(rename_all = "camelCase")]
-pub struct CreateRailwayModelArgs {
-    /// ID of the manufacturer (non-empty TRN string).
-    #[garde(length(min = 1))]
-    pub manufacturer_id: String,
-    /// Product code of the railway model (1–20 characters).
-    #[garde(length(min = 1, max = 20))]
-    pub product_code: String,
-    /// Description of the railway model, in at least one language (at most 500 characters each).
-    #[garde(custom(validate_description))]
-    pub description: LocalizedText,
-    /// Additional details about the railway model.
-    #[serde(default)]
-    pub details: LocalizedText,
-    /// Power method of the railway model (AC / DC / TRIX_EXPRESS).
-    #[garde(custom(crate::catalog::domain::railway_model::power_method::validate_power_method))]
-    pub power_method: String,
-    /// Scale of the railway model (H0 / N / Z / etc.).
-    #[garde(custom(crate::catalog::domain::scale::scale::validate_scale))]
-    pub scale: String,
-    /// Epoch of the railway model (I / II / IIa / III/IV / Vm / etc.).
-    #[garde(length(min = 1, max = 10))]
-    pub epoch: String,
-    /// Category of the railway model (LOCOMOTIVES / FREIGHT_CARS / etc.).
-    #[garde(custom(crate::catalog::domain::railway_model::category::validate_category))]
-    pub category: String,
-    /// Optional delivery date of the railway model.
-    pub delivery_date: Option<String>,
-    /// Optional availability status (ANNOUNCED / AVAILABLE / CANCELLED / DISCONTINUED).
-    #[garde(custom(crate::catalog::domain::railway_model::availability_status::validate_opt_availability_status))]
-    pub availability_status: Option<String>,
-    /// Rolling stock items associated with the railway model (at least one required).
-    #[garde(length(min = 1))]
-    pub rolling_stocks: Vec<RollingStockInput>,
-}
-
-impl From<CreateRailwayModelArgs> for CreateRailwayModelInput {
-    fn from(args: CreateRailwayModelArgs) -> Self {
-        Self {
-            manufacturer_id: args.manufacturer_id,
-            product_code: args.product_code,
-            description: args.description,
-            details: args.details,
-            power_method: args.power_method,
-            scale: args.scale,
-            epoch: args.epoch,
-            category: args.category,
-            delivery_date: args.delivery_date,
-            availability_status: args.availability_status,
-            rolling_stocks: args.rolling_stocks,
-        }
-    }
-}
 
 /// Simplified arguments for creating a railway model and optionally a small set
 /// of rolling stocks. This is a lighter-weight payload used by the
@@ -742,41 +685,11 @@ mod garde_tests {
     use garde::Validate;
     use pretty_assertions::assert_eq;
 
-    fn one_locomotive() -> RollingStockInput {
-        serde_json::from_value(serde_json::json!({
-            "prototype": { "kind": "existing", "id": "trn:prototype:fs-e444" },
-        }))
-        .expect("the other fields are optional")
-    }
-
-    fn valid_create_railway_model() -> CreateRailwayModelArgs {
-        CreateRailwayModelArgs {
-            manufacturer_id: "trn:manufacturer:acme".to_string(),
-            product_code: "60100".to_string(),
-            description: LocalizedText::in_language(Language::English, "Steam locomotive"),
-            details: LocalizedText::default(),
-            power_method: "DC".to_string(),
-            scale: "H0".to_string(),
-            epoch: "IV".to_string(),
-            category: "LOCOMOTIVES".to_string(),
-            delivery_date: None,
-            availability_status: None,
-            rolling_stocks: vec![one_locomotive()],
-        }
-    }
-
-    // --- CreateRailwayModelArgs ---
-
-    #[test]
-    fn it_should_accept_valid_create_railway_model_args() {
-        assert!(valid_create_railway_model().validate().is_ok());
-    }
-
     #[test]
     fn it_should_fail_with_an_empty_manufacturer_id() {
-        let args = CreateRailwayModelArgs {
+        let args = SimplifiedRailwayModelArgs {
             manufacturer_id: "".to_string(),
-            ..valid_create_railway_model()
+            ..valid_simplified_model()
         };
         let report = args.validate().unwrap_err();
         let paths: Vec<_> = report
@@ -789,9 +702,9 @@ mod garde_tests {
 
     #[test]
     fn it_should_fail_with_a_too_long_product_code() {
-        let args = CreateRailwayModelArgs {
+        let args = SimplifiedRailwayModelArgs {
             product_code: "X".repeat(21),
-            ..valid_create_railway_model()
+            ..valid_simplified_model()
         };
         let report = args.validate().unwrap_err();
         let paths: Vec<_> = report
@@ -804,50 +717,18 @@ mod garde_tests {
 
     #[test]
     fn it_should_fail_with_an_empty_description() {
-        let args = CreateRailwayModelArgs {
+        let args = SimplifiedRailwayModelArgs {
             description: LocalizedText::default(),
-            ..valid_create_railway_model()
+            ..valid_simplified_model()
         };
         assert!(args.validate().is_err());
     }
 
     #[test]
-    fn it_should_fail_with_an_invalid_power_method() {
-        let args = CreateRailwayModelArgs {
-            power_method: "STEAM".to_string(),
-            ..valid_create_railway_model()
-        };
-        let report = args.validate().unwrap_err();
-        let errors: Vec<_> = report.into_inner();
-        assert!(
-            errors.iter().any(|(p, e)| p.to_string() == "power_method"
-                && e.to_string().contains("error_invalid_power_method")),
-            "{errors:?}"
-        );
-    }
-
-    #[test]
-    fn it_should_fail_with_an_invalid_scale() {
-        let args = CreateRailwayModelArgs {
-            scale: "HO".to_string(), // correct is "H0" (zero, not letter O)
-            ..valid_create_railway_model()
-        };
-        let report = args.validate().unwrap_err();
-        let errors: Vec<_> = report.into_inner();
-        assert!(
-            errors
-                .iter()
-                .any(|(p, e)| p.to_string() == "scale"
-                    && e.to_string().contains("error_invalid_scale")),
-            "{errors:?}"
-        );
-    }
-
-    #[test]
     fn it_should_fail_with_an_invalid_category() {
-        let args = CreateRailwayModelArgs {
+        let args = SimplifiedRailwayModelArgs {
             category: "TRAINS".to_string(),
-            ..valid_create_railway_model()
+            ..valid_simplified_model()
         };
         let report = args.validate().unwrap_err();
         let errors: Vec<_> = report.into_inner();
@@ -856,38 +737,6 @@ mod garde_tests {
                 && e.to_string().contains("error_invalid_category")),
             "{errors:?}"
         );
-    }
-
-    #[test]
-    fn it_should_fail_with_an_invalid_availability_status() {
-        let args = CreateRailwayModelArgs {
-            availability_status: Some("SOLD_OUT".to_string()),
-            ..valid_create_railway_model()
-        };
-        let report = args.validate().unwrap_err();
-        let errors: Vec<_> = report.into_inner();
-        assert!(
-            errors
-                .iter()
-                .any(|(p, e)| p.to_string() == "availability_status"
-                    && e.to_string().contains("error_invalid_availability_status")),
-            "{errors:?}"
-        );
-    }
-
-    #[test]
-    fn it_should_fail_with_no_rolling_stocks() {
-        let args = CreateRailwayModelArgs {
-            rolling_stocks: vec![],
-            ..valid_create_railway_model()
-        };
-        let report = args.validate().unwrap_err();
-        let paths: Vec<_> = report
-            .into_inner()
-            .into_iter()
-            .map(|(p, _)| p.to_string())
-            .collect();
-        assert!(paths.iter().any(|p| p == "rolling_stocks"), "{paths:?}");
     }
 
     // --- SimplifiedRailwayModelArgs ---

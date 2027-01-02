@@ -44,21 +44,18 @@ export async function addLocomotive({ productCode, description, ...vehicle }) {
   const [manufacturer] = await invoke('get_manufacturers');
   const prototypes = await invoke('get_prototypes', { lang: 'en' });
   const locomotive = prototypes.find(({ category }) => category === 'LOCOMOTIVE');
-  const railwayModelId = await invoke('create_railway_model', {
+  await invoke('add_railway_model_to_collection', {
     args: {
-      manufacturerId: manufacturer.id,
-      productCode,
-      description: { en: description },
-      powerMethod: 'DC',
-      scale: 'H0',
-      epoch: 'IV',
-      category: 'LOCOMOTIVES',
-      rollingStocks: [{ prototype: { kind: 'existing', id: locomotive.id }, ...vehicle }]
-    }
-  });
-  await invoke('add_collection_item', {
-    args: {
-      railwayModelId,
+      railwayModel: {
+        manufacturerId: manufacturer.id,
+        productCode,
+        description: { en: description },
+        powerMethod: 'DC',
+        scale: 'H0',
+        epoch: 'IV',
+        category: 'LOCOMOTIVES',
+        rollingStocks: [{ prototype: { kind: 'existing', id: locomotive.id }, ...vehicle }]
+      },
       priceAmount: 0,
       priceCurrency: 'EUR',
       addedDate: today(),
@@ -68,7 +65,7 @@ export async function addLocomotive({ productCode, description, ...vehicle }) {
   const collection = await invoke('get_collection', { lang: 'en' });
   // The other tests have models of their own
   const item = collection.items.find(
-    ({ railwayModel }) => railwayModel.railwayModelId === railwayModelId
+    ({ railwayModel }) => railwayModel.productCode === productCode
   );
   return { item, manufacturer: manufacturer.name };
 }

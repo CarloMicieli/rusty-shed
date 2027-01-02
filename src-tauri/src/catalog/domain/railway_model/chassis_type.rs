@@ -32,31 +32,6 @@ pub enum ChassisType {
     MetalDieCast,
 }
 
-/// Garde validator for `ChassisType`.
-#[allow(dead_code)]
-pub fn validate_chassis_type(value: &str, _ctx: &()) -> garde::Result {
-    if value.parse::<ChassisType>().is_ok() {
-        Ok(())
-    } else {
-        Err(garde::Error::new("error_invalid_chassis_type"))
-    }
-}
-
-/// Garde validator for `Option<String>` that must parse as `ChassisType` when present.
-#[allow(dead_code)]
-pub fn validate_opt_chassis_type(value: &Option<String>, _ctx: &()) -> garde::Result {
-    match value {
-        Some(s) => {
-            if s.parse::<ChassisType>().is_ok() {
-                Ok(())
-            } else {
-                Err(garde::Error::new("error_invalid_chassis_type"))
-            }
-        }
-        None => Ok(()),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -88,24 +63,5 @@ mod tests {
     #[case(ChassisType::MetalDieCast, "METAL_DIE_CAST")]
     fn it_should_display_a_chassis_type(#[case] input: ChassisType, #[case] expected: &str) {
         assert_eq!(expected, input.to_string());
-    }
-
-    mod validator_tests {
-        use super::*;
-        use rstest::rstest;
-
-        #[rstest]
-        #[case("PLASTIC")]
-        #[case("METAL_DIE_CAST")]
-        fn it_should_accept_every_valid_chassis_type(#[case] s: &str) {
-            assert!(validate_chassis_type(s, &()).is_ok());
-            assert!(validate_chassis_type(&s.to_lowercase(), &()).is_ok());
-        }
-
-        #[test]
-        fn it_should_reject_an_invalid_chassis_type() {
-            let err = validate_chassis_type("NOPE", &()).unwrap_err();
-            assert!(err.to_string().contains("error_invalid_chassis_type"));
-        }
     }
 }

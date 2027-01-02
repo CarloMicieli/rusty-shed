@@ -73,7 +73,7 @@ pub use rolling_stock_id::RollingStockId;
 pub use rolling_stock_input::{
     LiverySelection, PrototypeDescription, PrototypeSelection, RollingStockInput,
 };
-pub use technical_specifications::{TechnicalSpecifications, TechnicalSpecificationsBuilder};
+pub use technical_specifications::TechnicalSpecifications;
 
 #[cfg(test)]
 pub use coupler_repository::MockCouplerRepository;

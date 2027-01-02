@@ -1,4 +1,3 @@
-pub mod os_language;
 pub mod os_language_detector;
 pub mod store_repository;
 pub mod tauri_adapter;

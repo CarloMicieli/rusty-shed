@@ -107,16 +107,6 @@ impl ValidationContext {
         value.and_then(|s| self.collect(field, s.parse::<T>()))
     }
 
-    /// Convenience: try to parse a required string into T using FromStr.
-    /// Records an error on failure and returns None.
-    pub fn validate_parse<T>(&mut self, field: &str, value: String) -> Option<T>
-    where
-        T: FromStr,
-        <T as FromStr>::Err: ToString,
-    {
-        self.collect(field, value.parse::<T>())
-    }
-
     /// Convenience: try to convert a required string into T using TryFrom<&str>.
     /// Records an error on failure and returns None.
     pub fn validate_try_from<T>(&mut self, field: &str, value: String) -> Option<T>
@@ -140,22 +130,6 @@ impl ValidationContext {
         for<'a> <T as TryFrom<&'a str>>::Error: ToString,
     {
         value.and_then(|s| self.validate_try_from::<T>(field, s))
-    }
-
-    /// Convenience: parse a vector of strings into Vec<T> using TryFrom<&str>, collecting
-    /// successes and pushing per-item errors into the context.
-    pub fn validate_vec_try_from<T>(&mut self, field: &str, values: Vec<String>) -> Vec<T>
-    where
-        for<'a> T: TryFrom<&'a str>,
-        for<'a> <T as TryFrom<&'a str>>::Error: ToString,
-    {
-        let mut out = Vec::with_capacity(values.len());
-        for v in values.into_iter() {
-            if let Some(parsed) = self.validate_try_from::<T>(field, v) {
-                out.push(parsed);
-            }
-        }
-        out
     }
 }
 

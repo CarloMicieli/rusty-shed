@@ -16,5 +16,5 @@ pub mod unit_of_work;
 pub mod usage_queries;
 
 pub use domain_context::WithDomainContext;
-pub use tracing::{AsTraceKind, RecordTraceErrExt, current_trace_id};
+pub use tracing::{AsTraceKind, RecordTraceErrExt};
 pub use unit_of_work::SqliteUowFactory;

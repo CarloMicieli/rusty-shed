@@ -131,23 +131,6 @@ const SELECT_OWNED_ROLLING_STOCKS: &str = r#"
         ON rsd.rolling_stock_id = ors.rolling_stock_id AND rsd.language_code = ?1
     LEFT JOIN decoders AS d ON d.id = ors.installed_decoder_id"#;
 
-/// Fetch a single owned rolling stock row by id.
-///
-/// The function accepts the raw owned rolling stock id string and returns the
-/// matching `OwnedRollingStockRow` if present.
-pub async fn get_owned_rolling_stock(
-    executor: &mut sqlx::SqliteConnection,
-    owned_rolling_stock_id: String,
-    lang: Language,
-) -> Result<Option<OwnedRollingStockRow>, DomainError> {
-    let sql = format!("{SELECT_OWNED_ROLLING_STOCKS} WHERE ors.id = ?2");
-    Ok(sqlx::query_as(sqlx::AssertSqlSafe(sql))
-        .bind(lang.to_string())
-        .bind(owned_rolling_stock_id)
-        .fetch_optional(executor)
-        .await?)
-}
-
 /// Fetch all owned rolling stocks belonging to a collection, including sold items.
 pub async fn get_owned_rolling_stocks_including_removed(
     executor: &mut sqlx::SqliteConnection,

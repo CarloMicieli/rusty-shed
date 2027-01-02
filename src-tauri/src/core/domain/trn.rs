@@ -6,7 +6,6 @@ use std::fmt;
 use std::str::FromStr;
 use std::sync::LazyLock;
 use thiserror::Error;
-use uuid::Uuid;
 
 /// A Train Resource Name (TRN)
 ///
@@ -76,23 +75,9 @@ impl Trn {
         })
     }
 
-    /// Returns the namespace ID
-    pub fn nid(&self) -> &str {
-        self.nid.as_ref()
-    }
-
     /// Returns the namespace specific string
     pub fn nss(&self) -> &str {
         self.nss.as_ref()
-    }
-
-    /// Creates a new Train Resource Name (TRN) for an instance
-    pub fn instance(id: &Uuid) -> Self {
-        let id = id.to_string();
-        Trn {
-            nid: "instance".to_string(),
-            nss: id,
-        }
     }
 }
 
@@ -244,15 +229,6 @@ mod test {
         use rstest::rstest;
 
         #[test]
-        fn it_should_create_a_trn_for_instances() {
-            let id = Uuid::new_v4();
-
-            let trn = Trn::instance(&id);
-
-            assert_eq!(format!("trn:instance:{}", id), trn.to_string());
-        }
-
-        #[test]
         fn it_should_start_with_the_trn_prefix() {
             let result = Trn::from_str("invalid:first:second");
 
@@ -291,7 +267,7 @@ mod test {
             let v = Trn::from_str("trn:first:second-item");
             let trn = v.expect("invalid trn value");
 
-            assert_eq!(trn.nid(), "first");
+            assert_eq!(trn.nid, "first");
             assert_eq!(trn.nss(), "second-item");
 
             assert_eq!(trn.to_string(), "trn:first:second-item");

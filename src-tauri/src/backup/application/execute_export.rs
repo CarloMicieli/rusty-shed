@@ -1,4 +1,4 @@
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use crate::backup::domain::{ExportEntitySelection, ExportError, ExportResult, ExportUowExt};
 
@@ -62,40 +62,4 @@ where
         file_size,
         selection.get_entity_count(),
     ))
-}
-
-/// Get temporary file path for export
-pub fn get_temp_export_path() -> Result<PathBuf, ExportError> {
-    let temp_dir = std::env::temp_dir();
-    let filename = format!("rusty-shed-export-{}.zip", uuid::Uuid::new_v4());
-    Ok(temp_dir.join(filename))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use pretty_assertions::{assert_eq, assert_ne};
-
-    #[test]
-    fn it_should_end_the_temp_export_path_with_zip() {
-        let path = get_temp_export_path().expect("should succeed");
-        assert_eq!(path.extension().and_then(|e| e.to_str()), Some("zip"));
-    }
-
-    #[test]
-    fn it_should_generate_a_unique_temp_export_path_per_call() {
-        let path1 = get_temp_export_path().expect("should succeed");
-        let path2 = get_temp_export_path().expect("should succeed");
-        assert_ne!(path1, path2, "each call should produce a unique path");
-    }
-
-    #[test]
-    fn it_should_put_the_temp_export_path_in_the_temp_dir() {
-        let path = get_temp_export_path().expect("should succeed");
-        let temp_dir = std::env::temp_dir();
-        assert!(
-            path.starts_with(&temp_dir),
-            "path should be inside temp directory"
-        );
-    }
 }

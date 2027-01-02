@@ -216,42 +216,6 @@ pub mod serde {
             .map_err(|why| ::serde::de::Error::custom(why.to_string()))
     }
 
-    pub mod kilometers {
-        use super::*;
-
-        pub fn deserialize<'de, D>(deserializer: D) -> Result<Length, D::Error>
-        where
-            D: ::serde::de::Deserializer<'de>,
-        {
-            deserialize_length(MeasureUnit::Kilometers, deserializer)
-        }
-
-        pub fn serialize<S>(value: &Length, serializer: S) -> Result<S::Ok, S::Error>
-        where
-            S: ::serde::Serializer,
-        {
-            serialize_length(value, serializer)
-        }
-    }
-
-    pub mod kilometers_option {
-        use super::*;
-
-        pub fn deserialize<'de, D>(deserializer: D) -> Result<Option<Length>, D::Error>
-        where
-            D: ::serde::de::Deserializer<'de>,
-        {
-            deserialize_length_option(MeasureUnit::Kilometers, deserializer)
-        }
-
-        pub fn serialize<S>(value: &Option<Length>, serializer: S) -> Result<S::Ok, S::Error>
-        where
-            S: ::serde::Serializer,
-        {
-            serialize_length_option(value, serializer)
-        }
-    }
-
     pub mod inches {
         use super::*;
 
@@ -278,78 +242,6 @@ pub mod serde {
             D: ::serde::de::Deserializer<'de>,
         {
             deserialize_length_option(MeasureUnit::Inches, deserializer)
-        }
-
-        pub fn serialize<S>(value: &Option<Length>, serializer: S) -> Result<S::Ok, S::Error>
-        where
-            S: ::serde::Serializer,
-        {
-            serialize_length_option(value, serializer)
-        }
-    }
-
-    pub mod meters {
-        use super::*;
-
-        pub fn deserialize<'de, D>(deserializer: D) -> Result<Length, D::Error>
-        where
-            D: ::serde::de::Deserializer<'de>,
-        {
-            deserialize_length(MeasureUnit::Meters, deserializer)
-        }
-
-        pub fn serialize<S>(value: &Length, serializer: S) -> Result<S::Ok, S::Error>
-        where
-            S: ::serde::Serializer,
-        {
-            serialize_length(value, serializer)
-        }
-    }
-
-    pub mod meters_option {
-        use super::*;
-
-        pub fn deserialize<'de, D>(deserializer: D) -> Result<Option<Length>, D::Error>
-        where
-            D: ::serde::de::Deserializer<'de>,
-        {
-            deserialize_length_option(MeasureUnit::Meters, deserializer)
-        }
-
-        pub fn serialize<S>(value: &Option<Length>, serializer: S) -> Result<S::Ok, S::Error>
-        where
-            S: ::serde::Serializer,
-        {
-            serialize_length_option(value, serializer)
-        }
-    }
-
-    pub mod miles {
-        use super::*;
-
-        pub fn deserialize<'de, D>(deserializer: D) -> Result<Length, D::Error>
-        where
-            D: ::serde::de::Deserializer<'de>,
-        {
-            deserialize_length(MeasureUnit::Miles, deserializer)
-        }
-
-        pub fn serialize<S>(value: &Length, serializer: S) -> Result<S::Ok, S::Error>
-        where
-            S: ::serde::Serializer,
-        {
-            serialize_length(value, serializer)
-        }
-    }
-
-    pub mod miles_option {
-        use super::*;
-
-        pub fn deserialize<'de, D>(deserializer: D) -> Result<Option<Length>, D::Error>
-        where
-            D: ::serde::de::Deserializer<'de>,
-        {
-            deserialize_length_option(MeasureUnit::Miles, deserializer)
         }
 
         pub fn serialize<S>(value: &Option<Length>, serializer: S) -> Result<S::Ok, S::Error>
@@ -498,15 +390,12 @@ mod test {
 
             let json = serde_json::to_string(&value).expect("invalid JSON value");
 
-            assert_eq!(
-                r#"{"inches":1234.56,"kilometers":1234.56,"meters":1234.56,"miles":1234.56,"millimeters":1234.56}"#,
-                json
-            )
+            assert_eq!(r#"{"inches":1234.56,"millimeters":1234.56}"#, json)
         }
 
         #[test]
         fn it_should_deserialize_lengths() {
-            let json = r#"{"inches":1234.56,"kilometers":1234.56,"meters":1234.56,"miles":1234.56,"millimeters":1234.56}"#;
+            let json = r#"{"inches":1234.56,"millimeters":1234.56}"#;
 
             let value_from_json: TestStruct =
                 serde_json::from_str(json).expect("Invalid test struct");
@@ -516,7 +405,7 @@ mod test {
 
         #[test]
         fn it_should_fail_to_deserialize_invalid_lengths() {
-            let json = r#"{"inches":-1234.56,"kilometers":-1234.56,"meters":-1234.56,"miles":-1234.56,"millimeters":-1234.56}"#;
+            let json = r#"{"inches":-1234.56,"millimeters":-1234.56}"#;
 
             let result = serde_json::from_str::<TestStruct>(json);
 
@@ -533,15 +422,12 @@ mod test {
 
             let json = serde_json::to_string(&value).expect("invalid JSON value");
 
-            assert_eq!(
-                r#"{"inches":1234.56,"kilometers":1234.56,"meters":1234.56,"miles":1234.56,"millimeters":1234.56}"#,
-                json
-            )
+            assert_eq!(r#"{"inches":1234.56,"millimeters":1234.56}"#, json)
         }
 
         #[test]
         fn it_should_deserialize_optional_lengths() {
-            let json = r#"{"inches":1234.56,"kilometers":1234.56,"meters":1234.56,"miles":1234.56,"millimeters":1234.56}"#;
+            let json = r#"{"inches":1234.56,"millimeters":1234.56}"#;
 
             let value_from_json: TestStructOptional =
                 serde_json::from_str(json).expect("Invalid test struct");
@@ -551,7 +437,7 @@ mod test {
 
         #[test]
         fn it_should_deserialize_empty_values_as_optional_lengths() {
-            let json = r#"{"inches":null,"kilometers":null,"meters":null,"miles":null,"millimeters":null}"#;
+            let json = r#"{"inches":null,"millimeters":null}"#;
 
             let value_from_json: TestStructOptional =
                 serde_json::from_str(json).expect("Invalid test struct");
@@ -561,7 +447,7 @@ mod test {
 
         #[test]
         fn it_should_fail_to_deserialize_invalid_optional_lengths() {
-            let json = r#"{"inches":-1234.56,"kilometers":-1234.56,"meters":-1234.56,"miles":-1234.56,"millimeters":-1234.56}"#;
+            let json = r#"{"inches":-1234.56,"millimeters":-1234.56}"#;
 
             let result = serde_json::from_str::<TestStructOptional>(json);
 
@@ -576,12 +462,6 @@ mod test {
         struct TestStruct {
             #[serde(with = "crate::core::domain::length::serde::inches")]
             inches: Length,
-            #[serde(with = "crate::core::domain::length::serde::kilometers")]
-            kilometers: Length,
-            #[serde(with = "crate::core::domain::length::serde::meters")]
-            meters: Length,
-            #[serde(with = "crate::core::domain::length::serde::miles")]
-            miles: Length,
             #[serde(with = "crate::core::domain::length::serde::millimeters")]
             millimeters: Length,
         }
@@ -590,9 +470,6 @@ mod test {
             fn new() -> Self {
                 TestStruct {
                     inches: Length::Inches(dec!(1234.56)),
-                    kilometers: Length::Kilometers(dec!(1234.56)),
-                    meters: Length::Meters(dec!(1234.56)),
-                    miles: Length::Miles(dec!(1234.56)),
                     millimeters: Length::Millimeters(dec!(1234.56)),
                 }
             }
@@ -602,12 +479,6 @@ mod test {
         struct TestStructOptional {
             #[serde(with = "crate::core::domain::length::serde::inches_option")]
             inches: Option<Length>,
-            #[serde(with = "crate::core::domain::length::serde::kilometers_option")]
-            kilometers: Option<Length>,
-            #[serde(with = "crate::core::domain::length::serde::meters_option")]
-            meters: Option<Length>,
-            #[serde(with = "crate::core::domain::length::serde::miles_option")]
-            miles: Option<Length>,
             #[serde(with = "crate::core::domain::length::serde::millimeters_option")]
             millimeters: Option<Length>,
         }
@@ -616,9 +487,6 @@ mod test {
             fn new() -> Self {
                 TestStructOptional {
                     inches: Some(Length::Inches(dec!(1234.56))),
-                    kilometers: Some(Length::Kilometers(dec!(1234.56))),
-                    meters: Some(Length::Meters(dec!(1234.56))),
-                    miles: Some(Length::Miles(dec!(1234.56))),
                     millimeters: Some(Length::Millimeters(dec!(1234.56))),
                 }
             }
