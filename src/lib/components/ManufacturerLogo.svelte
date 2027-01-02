@@ -7,7 +7,7 @@
     manufacturerId: string | null | undefined;
     /** The name of the manufacturer, which the logo replaces */
     label: string | null | undefined;
-    /** Sets the height; the width follows the logo */
+    /** Sets the height of the space for the logo */
     class?: string;
     /** Shown for a manufacturer without a logo, such as its name */
     children?: Snippet;

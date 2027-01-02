@@ -9,7 +9,7 @@
     epoch: string | null | undefined;
     /** The name of the company, which the logo replaces */
     label: string | null | undefined;
-    /** Sets the height; the width follows the logo */
+    /** Sets the height of the space for the logo */
     class?: string;
     /** Shown for a company without a logo, such as its name */
     children?: Snippet;

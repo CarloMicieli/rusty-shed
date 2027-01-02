@@ -157,7 +157,7 @@
   <CardHeader class="p-3 pb-2">
     <div class="flex items-start justify-between gap-2">
       <div class="min-w-0 flex-1 space-y-1">
-        <div class="flex min-w-0 items-center gap-1 whitespace-nowrap">
+        <div class="flex min-w-0 items-center gap-1.5 whitespace-nowrap">
           <ManufacturerLogo
             manufacturerId={model.manufacturerId}
             label={displayManufacturer}
@@ -166,9 +166,11 @@
             <span class="truncate text-xs font-semibold text-foreground">
               {displayManufacturer}
             </span>
+            {#if model.productCode}
+              <span class="shrink-0 text-muted-foreground" aria-hidden="true">·</span>
+            {/if}
           </ManufacturerLogo>
           {#if model.productCode}
-            <span class="shrink-0 text-muted-foreground" aria-hidden="true">·</span>
             <span class="shrink-0 font-mono text-xs text-muted-foreground">
               {model.productCode}
             </span>
