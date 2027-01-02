@@ -396,7 +396,16 @@ fn create_specta_builder() -> Builder<tauri::Wry> {
         ])
 }
 
-#[cfg_attr(mobile, tauri::mobile_entry_point)]
+/// The entry point on mobile, which has no caller to hand an error to.
+#[cfg(mobile)]
+#[tauri::mobile_entry_point]
+fn run_mobile() {
+    if let Err(error) = run() {
+        tracing::error!(%error, "Rusty Shed failed to run");
+    }
+}
+
+/// Builds the application and runs it until it is closed.
 pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     let builder = create_specta_builder();
 

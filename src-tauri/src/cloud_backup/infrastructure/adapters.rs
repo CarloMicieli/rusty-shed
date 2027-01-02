@@ -12,8 +12,10 @@ use async_trait::async_trait;
 use serde_json::Value;
 use sqlx::SqlitePool;
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::sync::Arc;
+#[cfg(not(target_os = "android"))]
+use std::{sync::Mutex, time::Duration};
+#[cfg(not(target_os = "android"))]
 use tokio::sync::oneshot;
 
 type Result<T> = std::result::Result<T, CloudBackupError>;
