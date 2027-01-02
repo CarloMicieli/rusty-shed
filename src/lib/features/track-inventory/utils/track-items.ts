@@ -7,7 +7,10 @@ import type {
 } from '#lib/bindings.ts';
 import { regionalManager } from '#lib/state/regional.svelte.ts';
 import * as m from '#lib/paraglide/messages.js';
+import { getLocale } from '#lib/paraglide/runtime.js';
+import { MAX_COUNT } from '#lib/schemas/common.ts';
 import type { SelectOption } from '#lib/types/select-option.ts';
+import { InvalidInputError } from '#lib/utils/user-input.ts';
 
 /** The groups of the inventory, in the order to show them, with the types in each */
 const TRACK_GROUPS = {
@@ -97,6 +100,17 @@ export function trackLength(length: Length | null | undefined): string | null {
 
 export function trackTitle(product: TrackProductView): string {
   return product.description || `${product.manufacturer_name} ${product.product_code}`;
+}
+
+/** Reads how many pieces there are, refusing what is not a whole number in the range */
+export function parseCount(text: string, min: number): number {
+  const trimmed = text.trim();
+  const count = Number(trimmed);
+  if (!/^\d+$/.test(trimmed) || count < min || count > MAX_COUNT) {
+    const max = new Intl.NumberFormat(getLocale()).format(MAX_COUNT);
+    throw new InvalidInputError(m.track_validation_count({ min, max }));
+  }
+  return count;
 }
 
 /** How many pieces are still to buy */

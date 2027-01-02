@@ -2,7 +2,7 @@
   import type { Component } from 'svelte';
   import * as m from '#lib/paraglide/messages.js';
   import EditableValue from './EditableValue.svelte';
-  import type { Field } from '../utils/fields';
+  import type { Field } from '#lib/utils/fields.ts';
 
   interface Props {
     field: Field;
@@ -11,9 +11,10 @@
     symbol?: string;
     /** What the value means, for who does not know the term */
     explanation: string;
+    class?: string;
   }
 
-  const { field, icon: Icon, symbol, explanation }: Props = $props();
+  const { field, icon: Icon, symbol, explanation, class: className }: Props = $props();
 
   const tooltipId = $props.id();
   const TOOLTIP_WIDTH = 256;
@@ -39,7 +40,8 @@
     'relative inline-flex min-h-8 items-center gap-1.5 rounded-md border px-2.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring',
     field.value === null
       ? 'border-dashed border-border text-muted-foreground'
-      : 'border-border bg-background text-foreground'
+      : 'border-border bg-background text-foreground',
+    className
   ]}
   data-testid="spec-{field.id}"
   role="group"

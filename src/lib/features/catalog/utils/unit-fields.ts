@@ -14,7 +14,7 @@ import {
   getSubcategoryOptions,
   type LabelledOption
 } from '#lib/utils/vehicle-options.ts';
-import { orReject, type Field, type FieldEdit } from './fields';
+import { orReject, type Field, type FieldEdit } from '#lib/utils/fields.ts';
 import { isCarCategory, seriesLabel, type SharedFacts } from '#lib/utils/rolling-stock-summary.ts';
 import type { InstalledParts } from '../components/rolling-stock-unit-specs-form-state';
 

@@ -6,11 +6,14 @@
   import { DrawerFooter, DrawerHeader, DrawerShell } from '#lib/components/drawer/index.ts';
   import {
     ProductImage,
+    ProductMaker,
     PurchaseHistory,
     type PurchaseRow
   } from '#lib/features/accessories/index.ts';
   import * as m from '#lib/paraglide/messages.js';
-  import { trackCodeLabel, trackLength, trackTitle, trackTypeLabel } from '../utils/track-items';
+  import { trackTitle } from '../utils/track-items';
+  import TrackQuantities, { type SaveQuantities } from './TrackQuantities.svelte';
+  import TrackSpecTiles from './TrackSpecTiles.svelte';
 
   interface Props {
     /** The product to show; the drawer is closed without one */
@@ -21,7 +24,8 @@
     purchases: PurchaseRow[];
     onClose: () => void;
     onEditProduct: () => void;
-    onEditQuantities: () => void;
+    /** Saves the quantities of the item, of which only one may have changed */
+    onSaveQuantities: SaveQuantities;
     onAddPurchase: () => void;
     onEditPurchase: (id: string) => void;
     onDeletePurchase: (id: string) => void;
@@ -33,27 +37,11 @@
     purchases,
     onClose,
     onEditProduct,
-    onEditQuantities,
+    onSaveQuantities,
     onAddPurchase,
     onEditPurchase,
     onDeletePurchase
   }: Props = $props();
-
-  const facts = $derived(
-    product
-      ? [
-          [m.track_product_manufacturer(), product.manufacturer_name],
-          [m.track_product_code(), product.product_code],
-          [m.track_product_type(), trackTypeLabel(product.track_type)],
-          [m.track_product_track_code(), trackCodeLabel(product.track_code)],
-          [m.track_have(), String(item?.quantity ?? 0)],
-          [m.track_need(), String(item?.required ?? 0)],
-          [m.track_product_length(), trackLength(product.length)],
-          [m.track_product_radius(), trackLength(product.radius)],
-          [m.track_product_roadbed(), product.with_roadbed ? m.boolean_yes() : m.boolean_no()]
-        ].filter((fact): fact is [string, string] => Boolean(fact[1]))
-      : []
-  );
 </script>
 
 <DrawerShell open={product !== null} {onClose} labelledby="track-details-title">
@@ -71,14 +59,15 @@
       {#key product.track_id}
         <ProductImage image={{ kind: 'track', id: product.track_id }} title={trackTitle(product)} />
       {/key}
-      <dl class="grid gap-4 sm:grid-cols-2">
-        {#each facts as [label, value] (label)}
-          <div>
-            <dt class="text-sm text-muted-foreground">{label}</dt>
-            <dd class="wrap-anywhere">{value}</dd>
-          </div>
-        {/each}
-      </dl>
+      <ProductMaker
+        manufacturerId={product.manufacturer_id}
+        manufacturerName={product.manufacturer_name}
+        productCode={product.product_code}
+      />
+      <TrackSpecTiles {product} />
+      {#key product.track_id}
+        <TrackQuantities {item} onSave={onSaveQuantities} />
+      {/key}
       {#if product.details}
         <p class="max-w-prose wrap-anywhere whitespace-pre-line">{product.details}</p>
       {/if}
@@ -93,16 +82,9 @@
   {#snippet footer({ requestClose })}
     <DrawerFooter
       cancelLabel={m.common_close()}
-      submitLabel={m.track_edit_quantities()}
+      submitLabel={m.track_product_edit()}
       onCancel={requestClose}
-      onSubmit={onEditQuantities}
-      disabled={!item}
-    >
-      {#snippet leading()}
-        <Button type="button" variant="outline" onclick={onEditProduct}>
-          {m.track_product_edit()}
-        </Button>
-      {/snippet}
-    </DrawerFooter>
+      onSubmit={onEditProduct}
+    />
   {/snippet}
 </DrawerShell>

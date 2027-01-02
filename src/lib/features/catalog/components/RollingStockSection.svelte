@@ -19,8 +19,8 @@
   import { toaster } from '#lib/toaster.ts';
   import type { RailwayModel, RollingStock } from '#lib/types/railway-model.ts';
   import { getFlag } from '#lib/utils/flags.ts';
-  import EditableValue from './EditableValue.svelte';
-  import { orReject, type Field } from '../utils/fields';
+  import EditableValue from '#lib/components/spec/EditableValue.svelte';
+  import { orReject, type Field } from '#lib/utils/fields.ts';
   import { seriesLabel, sharedFacts } from '#lib/utils/rolling-stock-summary.ts';
   import RollingStockMultiUnit from './RollingStockMultiUnit.svelte';
   import RollingStockSingleUnit from './RollingStockSingleUnit.svelte';

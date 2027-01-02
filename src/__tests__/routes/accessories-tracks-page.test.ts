@@ -58,6 +58,7 @@ vi.mock('cropperjs', () => {
 
 import RailwayTracksPage from '../../routes/accessories/tracks/+page.svelte';
 import { makeTrackItem, makeTrackPurchase } from '../lib/features/track-inventory/fixtures';
+import TrackDetailsDrawer from '#lib/features/track-inventory/components/TrackDetailsDrawer.svelte';
 
 const listItem = (id: string, name: string) => ({
   id,
@@ -550,13 +551,97 @@ describe('routes/accessories/tracks/+page.svelte', () => {
     await renderPage();
     await chooseAction('More actions: Straight 42425', 'Show details');
     const details = within(await screen.findByRole('dialog', { name: 'Straight 42425' }));
-    expect(details.getByText('Need').nextElementSibling).toHaveTextContent('10');
+    expect(details.getByRole('button', { name: 'Need: 10' })).toBeInTheDocument();
     expect(details.getAllByRole('time').map((time) => time.getAttribute('datetime'))).toEqual([
       '2026-03-01'
     ]);
+    expect(details.queryByRole('button', { name: 'Edit quantities' })).not.toBeInTheDocument();
+  });
 
-    await fireEvent.click(details.getByRole('button', { name: 'Edit quantities' }));
-    expect(await screen.findByLabelText('Have')).toHaveValue(2);
+  describe('the quantities in the details', () => {
+    async function openDetails() {
+      await renderPage();
+      await chooseAction('More actions: Straight 42425', 'Show details');
+      return within(await screen.findByRole('dialog', { name: 'Straight 42425' }));
+    }
+
+    async function write(details: ReturnType<typeof within>, name: string, value: string) {
+      await fireEvent.click(details.getByRole('button', { name }));
+      const field = details.getByRole('textbox', { name: name.split(':')[0] });
+      await fireEvent.input(field, { target: { value } });
+      await fireEvent.keyDown(field, { key: 'Enter' });
+      return field;
+    }
+
+    it.each([
+      ['Have: 2', '9', { quantity: 9 }],
+      ['Need: 10', '0', { required: 0 }]
+    ])('saves "%s" alone', async (name, value, saved: { quantity?: number; required?: number }) => {
+      const details = await openDetails();
+      const changed = makeTrackItem('42425', saved.quantity ?? 2, saved.required ?? 10);
+      commands.getRailwayTrackInventory.mockResolvedValue({
+        id: 'main',
+        name: 'main',
+        description: null,
+        items: [changed],
+        purchases: []
+      });
+      await write(details, name, value);
+
+      const label = name.split(':')[0];
+      expect(
+        await details.findByRole('button', { name: `${label}: ${value}` })
+      ).toBeInTheDocument();
+      expect(commands.setRailwayTrackItemQuantities).toHaveBeenCalledExactlyOnceWith({
+        inventoryId: 'main',
+        trackId: 'trn:track:42425',
+        ...saved
+      });
+    });
+
+    it.each([
+      ['Have: 2', '0', 'from 1 to 1,000,000'],
+      ['Have: 2', '1000001', 'from 1 to 1,000,000'],
+      ['Need: 10', '-1', 'from 0 to 1,000,000'],
+      ['Need: 10', '1.5', 'from 0 to 1,000,000'],
+      ['Need: 10', '', 'from 0 to 1,000,000']
+    ])('refuses "%s" changed to "%s"', async (name, value, message) => {
+      const details = await openDetails();
+      const field = await write(details, name, value);
+      expect(await details.findByRole('alert')).toHaveTextContent(message);
+      await fireEvent.keyDown(field, { key: 'Escape' });
+      expect(details.getByRole('button', { name })).toBeInTheDocument();
+      expect(commands.setRailwayTrackItemQuantities).not.toHaveBeenCalled();
+    });
+
+    it('reports a failed save and keeps the saved value', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      commands.setRailwayTrackItemQuantities.mockRejectedValueOnce({
+        DatabaseError: { message: 'locked', error_id: 'e-1' }
+      });
+      const details = await openDetails();
+      const field = await write(details, 'Have: 2', '9');
+      expect(await details.findByRole('alert')).toBeInTheDocument();
+      expect(field).toHaveValue('9');
+      await fireEvent.keyDown(field, { key: 'Escape' });
+      expect(details.getByRole('button', { name: 'Have: 2' })).toBeInTheDocument();
+    });
+
+    it('are fixed for a track that is only known from its purchases', async () => {
+      const purchase = makeTrackPurchase('42425', '2026-03-01', 2500);
+      render(TrackDetailsDrawer, {
+        product: purchase.track_product,
+        purchases: [],
+        onClose: vi.fn(),
+        onEditProduct: vi.fn(),
+        onSaveQuantities: vi.fn(),
+        onAddPurchase: vi.fn(),
+        onEditPurchase: vi.fn(),
+        onDeletePurchase: vi.fn()
+      });
+      expect(screen.getByText('Have').nextElementSibling).toHaveTextContent('0');
+      expect(screen.queryByRole('button', { name: /^(Have|Need)/ })).not.toBeInTheDocument();
+    });
   });
 
   describe('editing a product', () => {
@@ -618,7 +703,7 @@ describe('routes/accessories/tracks/+page.svelte', () => {
         scale: null,
         powerMethod: null
       });
-      expect(within(details).getByText('Length').nextElementSibling).toHaveTextContent('111.06');
+      expect(within(details).getByRole('group', { name: 'Length' })).toHaveTextContent('111.06');
     });
 
     it('shows the details, and nothing without any', async () => {
