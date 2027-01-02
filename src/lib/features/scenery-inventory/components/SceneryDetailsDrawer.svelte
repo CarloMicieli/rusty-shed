@@ -6,6 +6,7 @@
   import { DrawerFooter, DrawerHeader, DrawerShell } from '#lib/components/drawer/index.ts';
   import {
     ProductImage,
+    ProductMaker,
     PurchaseHistory,
     type PurchaseRow
   } from '#lib/features/accessories/index.ts';
@@ -40,8 +41,6 @@
   const facts = $derived(
     product
       ? [
-          [m.scenery_manufacturer(), product.manufacturerName],
-          [m.scenery_product_code(), product.productCode],
           [m.scenery_category(), product.category && sceneryCategoryLabel(product.category)],
           [m.scenery_scale(), sceneryScaleLabel(product.scale)],
           [m.scenery_stock(), String(quantity)],
@@ -67,6 +66,11 @@
       {#key product.id}
         <ProductImage image={{ kind: 'accessory', id: product.id }} title={sceneryTitle(product)} />
       {/key}
+      <ProductMaker
+        manufacturerId={product.manufacturerId}
+        manufacturerName={product.manufacturerName}
+        productCode={product.productCode}
+      />
       <dl class="grid gap-4 sm:grid-cols-2">
         {#each facts as [label, value] (label)}
           <div>

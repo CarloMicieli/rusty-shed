@@ -28,14 +28,14 @@
     getDccInterfaceOptions,
     type LabelledOption
   } from '#lib/utils/vehicle-options.ts';
-  import { orReject, type Field, type FieldEdit } from '../utils/fields';
+  import { orReject, type Field, type FieldEdit } from '#lib/utils/fields.ts';
   import {
     largestMinimumRadius,
     modelLength,
     poweredUnits,
     sharedFacts
   } from '#lib/utils/rolling-stock-summary.ts';
-  import SpecTile from './SpecTile.svelte';
+  import SpecTile from '#lib/components/spec/SpecTile.svelte';
   import { labelOf, lengthInputHint, withEmptyLabel } from '../utils/unit-fields';
 
   interface Props {

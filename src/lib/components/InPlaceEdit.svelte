@@ -40,6 +40,10 @@
     hint?: string;
     /** As wide as its content, to sit in a line with others. */
     inline?: boolean;
+    /** The keyboard to offer on phones. */
+    inputmode?: 'text' | 'numeric';
+    /** Classes of the value and of its field, such as a larger target. */
+    class?: string;
     /** Leave without saving when nothing changed. */
     skipUnchanged?: boolean;
     /** Called when the user commits the new value (blur or Save click). */
@@ -61,6 +65,8 @@
     hint,
     inline = false,
     skipUnchanged = false,
+    inputmode,
+    class: className,
     onSave,
     onActivate,
     onDeactivate
@@ -160,7 +166,11 @@
         aria-describedby={hint ? hintId : undefined}
         aria-invalid={error ? true : undefined}
         {type}
-        class="w-full rounded border border-primary bg-card p-1 text-sm text-foreground ring-1 ring-primary/30 outline-none"
+        {inputmode}
+        class={[
+          'w-full rounded border border-primary bg-card p-1 text-sm text-foreground ring-1 ring-primary/30 outline-none',
+          className
+        ]}
         bind:value={editValue}
         onblur={handleBlur}
         onkeydown={handleKeydown}
@@ -188,7 +198,8 @@
     aria-describedby={describedby}
     class={[
       'group relative -mx-1 cursor-pointer rounded bg-transparent p-1 text-left outline-1 outline-transparent transition-colors duration-150 outline-dashed hover:bg-primary/15 hover:outline-primary/40 focus-visible:ring-2 focus-visible:ring-ring',
-      !inline && 'w-full'
+      !inline && 'w-full',
+      className
     ]}
     onclick={startEditing}
   >

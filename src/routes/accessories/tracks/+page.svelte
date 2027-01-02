@@ -97,6 +97,14 @@
     else toaster.error({ title: m.scenery_error_load_form() });
   }
 
+  async function saveQuantities(item: TrackInventoryItemView, quantity: number, required: number) {
+    // The details are of a track of this inventory
+    if (!activeId) throw new Error('No inventory is open');
+    const result = await tracks.setQuantities(activeId, item, quantity, required);
+    if (!result.ok) console.error('[Tracks] Failed to save the quantities:', result.error);
+    return result;
+  }
+
   function confirmDeletePurchase(purchase: TrackPurchaseView | null) {
     const id = activeId;
     if (!id || !purchase) return;
@@ -306,7 +314,7 @@
   purchases={tracks.shownPurchases.map(toRow)}
   onClose={() => (tracks.shownTrackId = null)}
   onEditProduct={() => void openProduct()}
-  onEditQuantities={() => (toEdit = tracks.shownItem ?? null)}
+  onSaveQuantities={saveQuantities}
   onAddPurchase={() => openPurchase(null, tracks.shownTrackId ?? '')}
   onEditPurchase={(id) => openPurchase(tracks.findPurchase(id))}
   onDeletePurchase={(id) => confirmDeletePurchase(tracks.findPurchase(id))}

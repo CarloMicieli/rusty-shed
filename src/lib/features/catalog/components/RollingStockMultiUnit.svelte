@@ -4,8 +4,8 @@
   import * as m from '#lib/paraglide/messages.js';
   import type { RollingStock } from '#lib/types/railway-model.ts';
   import { getFlag } from '#lib/utils/flags.ts';
-  import EditableValue from './EditableValue.svelte';
-  import type { Field } from '../utils/fields';
+  import EditableValue from '#lib/components/spec/EditableValue.svelte';
+  import type { Field } from '#lib/utils/fields.ts';
   import type { UnitFields } from '../utils/unit-fields';
   import UnitActionsMenu from './UnitActionsMenu.svelte';
 
