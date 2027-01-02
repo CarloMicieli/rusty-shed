@@ -34,7 +34,7 @@
     "seed:check": "cargo run --example check_seed --manifest-path src-tauri/Cargo.toml",
     "release:version": "node scripts/set-version.mjs"
   },
-  "license": "MIT",
+  "license": "Apache-2.0",
   "dependencies": {
     "@floating-ui/dom": "^1.8.1",
     "@tauri-apps/api": "^2.13.0",
