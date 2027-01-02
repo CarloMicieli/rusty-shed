@@ -1,10 +1,7 @@
-import { setContext, getContext } from 'svelte';
 import { getErrorMessage, type SafeResult } from '#lib/shared/domain/index.ts';
 import { logged } from '#lib/shared/services/index.ts';
 import * as service from './services/MaintenanceService';
 import type { MaintenanceCardView } from '#lib/bindings.ts';
-
-const STATE_KEY = Symbol('maintenance-detail-state');
 
 /** One maintenance card with its services, for its page */
 export default class MaintenanceDetailState {
@@ -51,18 +48,4 @@ export default class MaintenanceDetailState {
     if (result.ok) await this.loadCard(cardId);
     return result;
   }
-}
-
-export function setMaintenanceDetailState(state: MaintenanceDetailState): void {
-  setContext(STATE_KEY, state);
-}
-
-export function getMaintenanceDetailState(): MaintenanceDetailState {
-  const state = getContext<MaintenanceDetailState>(STATE_KEY);
-  if (!state) {
-    throw new Error(
-      'MaintenanceDetailState not found in context. Did you forget to call setMaintenanceDetailState?'
-    );
-  }
-  return state;
 }

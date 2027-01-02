@@ -16,13 +16,3 @@ export function generateErrorId(): string {
   const c = String.fromCharCode(65 + Math.floor(Math.random() * 26));
   return `ERR-${String(n)}-${c}`;
 }
-
-/**
- * Type guard to check if a value is a valid Error ID.
- *
- * @param value - The value to check
- * @returns `true` if the value matches the `ERR-NNNN-X` format
- */
-export function isErrorId(value: unknown): value is string {
-  return typeof value === 'string' && /^ERR-\d{4}-[A-Z]$/.test(value);
-}

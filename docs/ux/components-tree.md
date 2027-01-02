@@ -70,20 +70,6 @@ Shown by the root layout in place of the app until the welcome is completed.
 
 ---
 
-## Error (`src/routes/error/+page.svelte`)
-
-### Hierarchy
-
-- **Error Page**
-  - **Location:** src/routes/error/+page.svelte
-  - **Summary:** Displays a signal failure/error state.
-  - **Children:**
-    - **SignalFailureView**  
-      _Location:_ src/lib/components/signal-failure/SignalFailureView.svelte  
-      _Summary:_ Renders error details and troubleshooting info.
-
----
-
 ## Search (`src/routes/search/+page.svelte`)
 
 ### Hierarchy
@@ -366,21 +352,6 @@ Both pages log services through the **LogMaintenanceDrawer** of the root layout.
     - **AboutSection**  
       _Location:_ src/lib/features/settings/components/AboutSection.svelte  
       _Summary:_ Name, description, version, authors and licence of the app, read from `Cargo.toml` by the backend.
-
----
-
-## Settings Import (`src/routes/settings/import/+page.svelte`)
-
-### Hierarchy
-
-- **Settings Import Page**
-  - **Location:** src/routes/settings/import/+page.svelte
-  - **Summary:** Import data into the app.
-  - **Children:**
-    - **PageHeader**
-    - **ImportWizard**  
-      _Location:_ src/lib/features/backup/import/components/ImportWizard.svelte  
-      _Summary:_ The steps of an import, shared with the **ImportDrawer**: **ImportDropZone**, **ImportPreview**, **ImportReport**. With data in the app, the preview asks whether to merge or replace, and **ReplaceConfirmDialog** asks to type a keyword before replacing.
 
 ---
 

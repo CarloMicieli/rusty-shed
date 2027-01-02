@@ -6,7 +6,6 @@ import {
   hasServiceLevel,
   prototypeName
 } from '#lib/utils/prototypes.ts';
-import { isConflict } from '#lib/shared/services/index.ts';
 import { coach, e646, e656, makeLivery } from '../features/prototypes/fixtures';
 
 const all = [e646, coach, e656];
@@ -59,10 +58,5 @@ describe('prototypes', () => {
     expect(hasServiceLevel('RAILCAR')).toBe(true);
     expect(hasServiceLevel('FREIGHT_CAR')).toBe(false);
     expect(hasServiceLevel(null)).toBe(false);
-  });
-
-  it('recognises a name that is taken', () => {
-    expect(isConflict({ Conflict: { message: 'taken' } })).toBe(true);
-    expect(isConflict(new Error('boom'))).toBe(false);
   });
 });

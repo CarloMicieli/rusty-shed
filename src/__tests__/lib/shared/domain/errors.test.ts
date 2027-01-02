@@ -2,8 +2,6 @@ import { afterEach, describe, it, expect } from 'vitest';
 import { locales, overwriteGetLocale } from '#lib/paraglide/runtime.js';
 import {
   getErrorMessage,
-  isValidationError,
-  isNotFoundError,
   isRetryableError,
   type ErrorKind,
   type NormalizedError
@@ -70,68 +68,6 @@ describe('getErrorMessage', () => {
       expect(getErrorMessage(failure(kind, { message: 'Already sold' }))).toBe('Already sold');
     }
   );
-});
-
-describe('isValidationError', () => {
-  it('should return true for validation errors', () => {
-    const error: NormalizedError = {
-      kind: 'validation',
-      message: 'Validation failed',
-      retryable: false,
-      fields: { name: 'Required' }
-    };
-
-    expect(isValidationError(error)).toBe(true);
-  });
-
-  it('should return false for non-validation errors', () => {
-    const error: NormalizedError = {
-      kind: 'database',
-      message: 'Connection failed',
-      retryable: true
-    };
-
-    expect(isValidationError(error)).toBe(false);
-  });
-
-  it('should narrow type when true', () => {
-    const error: NormalizedError = {
-      kind: 'validation',
-      message: 'Validation failed',
-      retryable: false,
-      fields: { email: 'Invalid' }
-    };
-
-    if (isValidationError(error)) {
-      // Type should be narrowed to include fields
-      expect(error.fields.email).toBe('Invalid');
-    }
-  });
-});
-
-describe('isNotFoundError', () => {
-  it('should return true for not_found errors', () => {
-    const error: NormalizedError = {
-      kind: 'not_found',
-      message: 'Resource not found',
-      retryable: false
-    };
-
-    expect(isNotFoundError(error)).toBe(true);
-  });
-
-  it('should return false for other error kinds', () => {
-    const errors: NormalizedError[] = [
-      { kind: 'database', message: 'DB error', retryable: true },
-      { kind: 'validation', message: 'Validation error', retryable: false },
-      { kind: 'permission_denied', message: 'Permission error', retryable: false },
-      { kind: 'unknown', message: 'Unknown error', retryable: false }
-    ];
-
-    errors.forEach((error) => {
-      expect(isNotFoundError(error)).toBe(false);
-    });
-  });
 });
 
 describe('isRetryableError', () => {

@@ -11,12 +11,10 @@ function makeProps(hasActiveFilters = true) {
     groups: buildFilterGroups({
       filters: {
         query: '',
-        scale: null,
         scales: new SvelteSet(['H0']),
         companies: new SvelteSet<string>(),
         categories: new SvelteSet<string>(),
         epochs: new SvelteSet<string>(),
-        tags: new SvelteSet<string>(),
         statuses: new SvelteSet(['active' as const])
       },
       availableScales: [

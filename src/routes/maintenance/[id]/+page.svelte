@@ -10,9 +10,7 @@
   import DetailBackLink from '#lib/components/DetailBackLink.svelte';
   import ModelThumbnail from '#lib/components/ModelThumbnail.svelte';
   import { getCollectionContext } from '#lib/features/collecting/index.ts';
-  import MaintenanceDetailState, {
-    setMaintenanceDetailState
-  } from '#lib/features/maintenance/MaintenanceDetailState.svelte.ts';
+  import MaintenanceDetailState from '#lib/features/maintenance/MaintenanceDetailState.svelte.ts';
   import MaintenanceEventTimeline from '#lib/features/maintenance/components/MaintenanceEventTimeline.svelte';
   import {
     findVehicleItem,
@@ -25,7 +23,6 @@
   const collectionState = getCollectionContext();
 
   const maintenanceDetailState = new MaintenanceDetailState();
-  setMaintenanceDetailState(maintenanceDetailState);
 
   const drawers = getGlobalDrawers();
   const cardId = $derived(decodeURIComponent(page.params['id'] ?? ''));
