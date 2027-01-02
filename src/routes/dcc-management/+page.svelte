@@ -9,7 +9,7 @@
   import FilterBar from '#lib/components/filters/FilterBar.svelte';
   import * as AlertDialog from '#lib/components/ui/alert-dialog/index.ts';
   import { Tabs, TabsContent, TabsList, TabsTrigger } from '#lib/components/ui/tabs/index.ts';
-  import PurchaseHistory from '#lib/features/accessories/components/PurchaseHistory.svelte';
+  import PurchasesByYear from '#lib/features/accessories/components/PurchasesByYear.svelte';
   import type { PurchaseRow } from '#lib/features/accessories/utils/purchases.ts';
   import DecoderDrawer from '#lib/features/dcc-management/components/DecoderDrawer.svelte';
   import DecoderInventoryTable from '#lib/features/dcc-management/components/DecoderInventoryTable.svelte';
@@ -48,6 +48,7 @@
       title: purchaseTitle(purchase),
       quantity: purchase.quantity,
       date: purchase.purchaseDate,
+      sellerId: purchase.sellerId,
       sellerName: purchase.sellerName,
       price: purchase.total,
       unitPrice: purchase.unitPrice
@@ -255,7 +256,7 @@
             />
           {:else}
             <DecoderInventoryTable inventory={roster.inventory} />
-            <PurchaseHistory
+            <PurchasesByYear
               purchases={purchaseRows}
               onEdit={editPurchase}
               onDelete={(id) => (purchaseToDelete = findPurchase(id) ?? null)}

@@ -290,7 +290,7 @@ describe('routes/accessories/scenery/+page.svelte', () => {
   it('keeps the purchase open with the reason when it could not be saved', async () => {
     commands.updateSceneryKitPurchase.mockRejectedValue(new Error('locked'));
     await renderPage();
-    await fireEvent.click(screen.getByRole('button', { name: /^Edit purchase: Station paint/ }));
+    await chooseAction(/^More actions: Station paint,/, 'Edit purchase');
     const drawer = within(await screen.findByRole('dialog', { name: 'Edit scenery purchase' }));
     await drawer.findByLabelText(/Quantity/);
     await fireEvent.click(drawer.getByRole('button', { name: 'Save' }));
@@ -427,9 +427,7 @@ describe('routes/accessories/scenery/+page.svelte', () => {
 
   it('keeps the total of an edited purchase', async () => {
     await renderPage();
-    await fireEvent.click(
-      screen.getAllByRole('button', { name: /^Edit purchase: Station 110/ })[1]
-    );
+    await chooseAction(/^More actions: Station 110, .*Jan/, 'Edit purchase');
     const drawer = within(await screen.findByRole('dialog', { name: 'Edit scenery purchase' }));
     await drawer.findByLabelText(/Quantity/);
     await fireEvent.click(drawer.getByRole('button', { name: 'Save' }));
@@ -443,7 +441,7 @@ describe('routes/accessories/scenery/+page.svelte', () => {
 
   it('asks before it deletes a purchase', async () => {
     await renderPage();
-    await fireEvent.click(screen.getByRole('button', { name: /^Delete purchase: Station paint/ }));
+    await chooseAction(/^More actions: Station paint,/, 'Delete purchase');
     const dialog = await screen.findByRole('alertdialog');
     expect(commands.deleteSceneryKitPurchase).not.toHaveBeenCalled();
     await fireEvent.click(within(dialog).getByRole('button', { name: 'Delete purchase' }));

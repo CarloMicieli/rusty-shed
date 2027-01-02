@@ -49,6 +49,15 @@ async function renderPage() {
   await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument());
 }
 
+async function chooseAction(menu: RegExp, action: string) {
+  const trigger = screen.getByRole('button', { name: menu });
+  await fireEvent.pointerDown(trigger, { button: 0 });
+  await fireEvent.click(trigger);
+  const item = await screen.findByRole('menuitem', { name: action });
+  await fireEvent.pointerUp(item);
+  await fireEvent.click(item);
+}
+
 async function choose(field: string, option: RegExp) {
   await waitFor(() => expect(screen.getByLabelText(field)).toBeEnabled());
   await fireEvent.click(screen.getByLabelText(field));
@@ -600,7 +609,7 @@ describe('routes/dcc-management/+page.svelte', () => {
     it('adds a seller without leaving the purchase', async () => {
       answers.create_seller = { id: 'trn:seller:fair', name: 'Fair' };
       await openDecoders();
-      await fireEvent.click(screen.getByRole('button', { name: /^Edit purchase/ }));
+      await chooseAction(/^More actions: .*,/, 'Edit purchase');
       await waitFor(() => expect(screen.getByLabelText('Seller')).toBeEnabled());
       await fireEvent.click(screen.getByRole('button', { name: 'Add seller' }));
       const quickAdd = within(await screen.findByRole('dialog', { name: 'Add seller' }));
@@ -619,7 +628,7 @@ describe('routes/dcc-management/+page.svelte', () => {
     it('cannot save a purchase when the sellers were not loaded', async () => {
       await openDecoders();
       fail('get_sellers', 'Sellers unavailable');
-      await fireEvent.click(screen.getByRole('button', { name: /^Edit purchase/ }));
+      await chooseAction(/^More actions: .*,/, 'Edit purchase');
       expect(await screen.findByText('Could not load the form')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
 
@@ -632,7 +641,7 @@ describe('routes/dcc-management/+page.svelte', () => {
 
     it('corrects a purchase, but keeps the units that are installed', async () => {
       await openDecoders();
-      await fireEvent.click(screen.getByRole('button', { name: /^Edit purchase/ }));
+      await chooseAction(/^More actions: .*,/, 'Edit purchase');
       await waitFor(() => expect(screen.getByLabelText('Decoder *')).toBeEnabled());
       const quantity = screen.getByLabelText('Quantity *');
       await fireEvent.input(quantity, { target: { value: '0' } });
@@ -654,7 +663,7 @@ describe('routes/dcc-management/+page.svelte', () => {
 
     it('refuses to delete a purchase whose decoders are installed', async () => {
       await openDecoders();
-      await fireEvent.click(screen.getByRole('button', { name: /^Delete purchase/ }));
+      await chooseAction(/^More actions: .*,/, 'Delete purchase');
       const dialog = await screen.findByRole('alertdialog');
       await fireEvent.click(within(dialog).getByRole('button', { name: 'Delete purchase' }));
       expect(toaster.error).toHaveBeenCalledWith({
@@ -666,7 +675,7 @@ describe('routes/dcc-management/+page.svelte', () => {
     it('deletes a purchase that is not in use', async () => {
       answers.get_decoder_inventory = [makeStock('59020', 3)];
       await openDecoders();
-      await fireEvent.click(screen.getByRole('button', { name: /^Delete purchase/ }));
+      await chooseAction(/^More actions: .*,/, 'Delete purchase');
       const dialog = await screen.findByRole('alertdialog');
       await fireEvent.click(within(dialog).getByRole('button', { name: 'Delete purchase' }));
       await waitFor(() =>

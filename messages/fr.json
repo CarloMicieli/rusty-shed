@@ -963,6 +963,7 @@
   "module_label_signal_box": "Poste d'aiguillage",
   "maintenance_no_events": "Aucun entretien enregistré.",
   "track_purchase_total": "Total",
+  "track_purchase_total_year": "Total {year}",
   "toolbar_bold": "Gras",
   "toolbar_italic": "Italique",
   "toolbar_bullet_list": "Liste à puces",
