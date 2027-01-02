@@ -2,6 +2,8 @@ use crate::accessories::domain::railway_tracks::{
     TrackCode, TrackId, TrackInventoryId, TrackPurchaseId, TrackType,
 };
 use crate::catalog::domain::manufacturer::ManufacturerId;
+use crate::catalog::domain::railway_model::PowerMethod;
+use crate::catalog::domain::scale::Scale;
 use crate::core::domain::Language;
 use crate::core::domain::length::Length;
 use crate::core::domain::monetary_amount::MonetaryAmount;
@@ -109,6 +111,10 @@ pub struct CreateTrackProductInput {
     pub length: Option<Length>,
     /// Radius for curved track elements, when applicable.
     pub radius: Option<Length>,
+    /// The modelling scale, when known
+    pub scale: Option<Scale>,
+    /// The power method of the track, when known
+    pub power_method: Option<PowerMethod>,
 }
 
 /// Input used to change a track product.
@@ -134,4 +140,8 @@ pub struct UpdateTrackProductInput {
     pub length: Option<Length>,
     /// Radius for curved track elements, when applicable
     pub radius: Option<Length>,
+    /// The modelling scale, when known
+    pub scale: Option<Scale>,
+    /// The power method of the track, when known
+    pub power_method: Option<PowerMethod>,
 }

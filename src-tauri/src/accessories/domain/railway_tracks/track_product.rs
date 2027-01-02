@@ -2,6 +2,8 @@ use super::track_code::TrackCode;
 use super::track_id::TrackId;
 use super::track_type::TrackType;
 use crate::catalog::domain::manufacturer::ManufacturerId;
+use crate::catalog::domain::railway_model::PowerMethod;
+use crate::catalog::domain::scale::Scale;
 use crate::core::domain::domain_error::DomainError;
 use crate::core::domain::identifiers::Identifier;
 use crate::core::domain::length::Length;
@@ -42,6 +44,12 @@ pub struct TrackProduct {
 
     /// The rail profile code (e.g. Code70, Code83) describing the rail height.
     pub track_code: TrackCode,
+
+    /// The modelling scale, when known.
+    pub scale: Option<Scale>,
+
+    /// The power method of the track, when known.
+    pub power_method: Option<PowerMethod>,
 
     /// Additional auxiliary metadata associated with the track product
     /// (for example timestamps, owner id or audit information).

@@ -894,6 +894,8 @@ mod tests {
                 with_roadbed: false,
                 length: None,
                 radius: Some(360.0),
+                scale: None,
+                power_method: None,
                 image: None,
             },
             TrackProductRecord {
@@ -910,6 +912,8 @@ mod tests {
                 with_roadbed: false,
                 length: None,
                 radius: Some(420.0),
+                scale: None,
+                power_method: None,
                 image: None,
             },
         ];

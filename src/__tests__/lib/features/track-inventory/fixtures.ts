@@ -18,7 +18,9 @@ export function makeTrackItem(
       track_code: 'CODE_83',
       with_roadbed: false,
       length: null,
-      radius: null
+      radius: null,
+      scale: null,
+      power_method: null
     },
     quantity,
     required

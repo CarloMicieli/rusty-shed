@@ -143,6 +143,7 @@ The relevant entity groups are:
 - The optional `totalLengthMillimeters` of a railway model is the length of the whole set as its maker states it, greater than zero. It can differ from the sum of the lengths of its rolling stocks.
 - The `trackType` of a track product can be `CROSSING`. Versions of the application from before this type refuse an archive that has one.
 - The optional `length` and `radius` of a track product are millimeters greater than zero, with decimals if needed: `111.06`. Versions of the application from before decimals were kept refuse an archive with any. Zero and negative numbers, which those versions could export, are left out by the import.
+- The optional `scale` and `powerMethod` of a track product have the same values as those of a railway model. Archives made before they existed still import, but versions of the application from before them refuse an archive that has one.
 - Date-time values use ISO 8601 date-time strings.
 - Money values contain an integer `amount` and an ISO-style `currency` code:
 
@@ -206,6 +207,8 @@ The vehicles of a collection item that is already present under another id are m
 A wishlist that is already present keeps its data, and gains the items that are missing. An item is already present when one has the same id, in any list, or the same model in that list, counting the copies. It keeps its data and its list, and gains the tracked prices that are missing.
 
 The images of a railway model are imported only when it has none here, whether the model is new or already present. They get new names in this installation.
+
+A track product that is already present gains the `scale` and the `powerMethod` that it doesn't have here. A value is never replaced.
 
 The image of a track or scenery product that is already present is imported only when that product has no image yet; an existing image is never replaced. Images are stored under the id the product has in this installation.
 

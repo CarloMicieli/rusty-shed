@@ -169,6 +169,37 @@ mod tests {
         }
     }
 
+    /// The seed leaves alone the tracks that are already there.
+    #[sqlx::test(migrations = false)]
+    async fn it_should_complete_only_the_tracks_that_came_with_the_application(pool: SqlitePool) {
+        super::MIGRATOR.run_to(28, &pool).await.expect("migrations");
+        sqlx::raw_sql(
+            "INSERT INTO manufacturers (id, name) VALUES ('maker', 'Maker');
+             INSERT INTO track_products (id, track_id, manufacturer_id, product_code)
+             VALUES ('trn:track:tillig:1', 'trn:track:tillig:1', 'maker', '1'),
+                    ('trn:track:marklin:2', 'trn:track:marklin:2', 'maker', '2'),
+                    ('trn:track:roco:3', 'trn:track:roco:3', 'maker', '3'),
+                    ('trn:track:roco:mine', 'trn:track:roco:mine', 'maker', '4');
+             INSERT INTO seeded_entries (id)
+             VALUES ('trn:track:tillig:1'), ('trn:track:marklin:2'), ('trn:track:roco:3');",
+        )
+        .execute(&pool)
+        .await
+        .expect("tracks");
+
+        super::Database::run_migrations(&pool)
+            .await
+            .expect("migrations");
+
+        let tracks: Vec<String> = sqlx::query_scalar(
+            "SELECT concat_ws('|', product_code, scale, power_method) FROM track_products ORDER BY 1",
+        )
+        .fetch_all(&pool)
+        .await
+        .expect("tracks");
+        assert_eq!(tracks, ["1|TT|DC", "2|H0|AC", "3|H0|DC", "4"]);
+    }
+
     /// SQLite does not index foreign keys by itself.
     #[sqlx::test(migrations = "./migrations")]
     async fn it_should_have_an_index_for_every_foreign_key(pool: SqlitePool) {

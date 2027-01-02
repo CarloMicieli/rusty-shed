@@ -4,6 +4,7 @@ use crate::accessories::infrastructure::railway_tracks::entities::{
     TrackInventoryRow, TrackInventorySummaryRow, TrackProductRow, TrackProductViewRow,
     TrackPurchaseRow, TrackPurchaseViewRow,
 };
+use crate::catalog::domain::railway_model::PowerMethod;
 use crate::core::domain::Language;
 
 /// Fetches the inventory header row for the given `id`.
@@ -419,6 +420,8 @@ pub async fn find_inventory_item_views(
             tp.with_roadbed,
             tp.length_mm,
             tp.radius_mm,
+            tp.scale,
+            tp.power_method,
             tp.manufacturer_id,
             m.name as manufacturer_name
         FROM track_inventory_items tii
@@ -477,6 +480,8 @@ pub async fn find_inventory_purchase_views(
             tp.with_roadbed,
             tp.length_mm,
             tp.radius_mm,
+            tp.scale,
+            tp.power_method,
             tp.manufacturer_id,
             m.name as manufacturer_name
         FROM track_purchases tp_hist
@@ -502,7 +507,7 @@ pub async fn find_track_product_by_id(
 ) -> Result<Option<TrackProductRow>, sqlx::Error> {
     let sql = r#"
         SELECT track_id, product_code, manufacturer_id, with_roadbed,
-               length_mm, radius_mm, track_code, track_type
+               length_mm, radius_mm, track_code, track_type, scale, power_method
         FROM track_products
         WHERE track_id = ?1
         LIMIT 1
@@ -520,7 +525,7 @@ pub async fn find_track_product_by_code(
 ) -> Result<Option<TrackProductRow>, sqlx::Error> {
     let sql = r#"
         SELECT track_id, product_code, manufacturer_id, with_roadbed,
-               length_mm, radius_mm, track_code, track_type
+               length_mm, radius_mm, track_code, track_type, scale, power_method
         FROM track_products
         WHERE manufacturer_id = ?1 AND product_code = ?2
         LIMIT 1
@@ -564,6 +569,8 @@ pub async fn find_all_product_views(
             tp.with_roadbed,
             tp.length_mm,
             tp.radius_mm,
+            tp.scale,
+            tp.power_method,
             tp.manufacturer_id,
             m.name as manufacturer_name
         FROM track_products tp
@@ -591,13 +598,15 @@ pub async fn insert_track_product(
     radius_mm: Option<f64>,
     track_code: TrackCode,
     track_type: TrackType,
+    scale: Option<&str>,
+    power_method: Option<PowerMethod>,
 ) -> Result<(), sqlx::Error> {
     let sql = r#"
         INSERT INTO track_products (
             id, track_id, manufacturer_id, product_code, with_roadbed,
-            length_mm, radius_mm, track_code, track_type,
+            length_mm, radius_mm, track_code, track_type, scale, power_method,
             created_at, updated_at, version)
-        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0)
+        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0)
     "#;
     sqlx::query(sql)
         .bind(track_id)
@@ -609,6 +618,8 @@ pub async fn insert_track_product(
         .bind(radius_mm)
         .bind(track_code)
         .bind(track_type)
+        .bind(scale)
+        .bind(power_method)
         .execute(executor)
         .await?;
     Ok(())
@@ -663,6 +674,8 @@ pub async fn update_track_product(
     radius_mm: Option<f64>,
     track_code: TrackCode,
     track_type: TrackType,
+    scale: Option<&str>,
+    power_method: Option<PowerMethod>,
 ) -> Result<u64, sqlx::Error> {
     let result = sqlx::query(
         r#"
@@ -674,6 +687,8 @@ pub async fn update_track_product(
                 radius_mm = ?6,
                 track_code = ?7,
                 track_type = ?8,
+                scale = ?9,
+                power_method = ?10,
                 updated_at = CURRENT_TIMESTAMP,
                 version = version + 1
             WHERE track_id = ?1
@@ -687,6 +702,8 @@ pub async fn update_track_product(
     .bind(radius_mm)
     .bind(track_code)
     .bind(track_type)
+    .bind(scale)
+    .bind(power_method)
     .execute(executor)
     .await?;
     Ok(result.rows_affected())

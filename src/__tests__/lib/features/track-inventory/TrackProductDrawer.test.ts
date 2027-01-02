@@ -54,6 +54,22 @@ describe('TrackProductDrawer', () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
+  it('sets the scale and clears the power method', async () => {
+    const onUpdate = vi.fn().mockResolvedValue({ ok: true, data: null });
+    const edit = { product: { ...product, power_method: 'DC' as const }, onUpdate };
+    render(TrackProductDrawer, { open: true, manufacturers: [], edit });
+
+    await user.click(screen.getByLabelText('Scale'));
+    await user.click(await screen.findByRole('button', { name: 'TT (1:120)' }));
+    await user.click(screen.getByLabelText('Power method'));
+    await user.click(await screen.findByRole('button', { name: 'Not specified' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(onUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({ scale: 'TT', powerMethod: null })
+    );
+  });
+
   it('shows why a product was not saved', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const onSaved = vi.fn();

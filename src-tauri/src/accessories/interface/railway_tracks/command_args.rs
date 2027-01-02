@@ -7,6 +7,8 @@ use crate::accessories::domain::railway_tracks::{
     TrackCode, TrackId, TrackInventoryId, TrackPurchaseId, TrackType,
 };
 use crate::catalog::domain::manufacturer::ManufacturerId;
+use crate::catalog::domain::railway_model::PowerMethod;
+use crate::catalog::domain::scale::Scale;
 use crate::core::domain::Language;
 use crate::core::domain::length::Length;
 use crate::core::domain::monetary_amount::MonetaryAmount;
@@ -149,6 +151,10 @@ pub struct CreateTrackProductArgs {
     pub length: Option<Length>,
     /// Radius for curved track elements, when applicable
     pub radius: Option<Length>,
+    /// The modelling scale, when known
+    pub scale: Option<Scale>,
+    /// The power method of the track, when known
+    pub power_method: Option<PowerMethod>,
 }
 
 /// Command argument to change a track product
@@ -176,6 +182,10 @@ pub struct UpdateTrackProductArgs {
     pub length: Option<Length>,
     /// Radius for curved track elements, when applicable
     pub radius: Option<Length>,
+    /// The modelling scale, when known
+    pub scale: Option<Scale>,
+    /// The power method of the track, when known
+    pub power_method: Option<PowerMethod>,
 }
 
 impl TryFrom<NewTrackInventoryArgs> for NewTrackInventoryInput {
@@ -237,6 +247,8 @@ impl TryFrom<CreateTrackProductArgs> for CreateTrackProductInput {
             with_roadbed: value.with_roadbed,
             length: value.length,
             radius: value.radius,
+            scale: value.scale,
+            power_method: value.power_method,
         })
     }
 }
@@ -254,6 +266,8 @@ impl From<UpdateTrackProductArgs> for UpdateTrackProductInput {
             with_roadbed: value.with_roadbed,
             length: value.length,
             radius: value.radius,
+            scale: value.scale,
+            power_method: value.power_method,
         }
     }
 }

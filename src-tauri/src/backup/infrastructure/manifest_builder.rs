@@ -740,7 +740,8 @@ async fn export_track_inventory_if_needed(
 
     let tp_rows = sqlx::query(
         "SELECT track_id, manufacturer_id, product_code, \
-                track_type, track_code, with_roadbed, length_mm, radius_mm \
+                track_type, track_code, with_roadbed, length_mm, radius_mm, \
+                scale, power_method \
          FROM track_products ORDER BY track_id",
     )
     .fetch_all(pool)
@@ -774,6 +775,8 @@ async fn export_track_inventory_if_needed(
             "withRoadbed": row.try_get::<i64, _>("with_roadbed").ok().map(|v| v != 0),
             "length": track_measure(row.try_get("length_mm").map_err(|e| ExportError::DatabaseError(e.to_string()))?),
             "radius": track_measure(row.try_get("radius_mm").map_err(|e| ExportError::DatabaseError(e.to_string()))?),
+            "scale": row.try_get::<Option<String>, _>("scale").map_err(|e| ExportError::DatabaseError(e.to_string()))?,
+            "powerMethod": row.try_get::<Option<String>, _>("power_method").map_err(|e| ExportError::DatabaseError(e.to_string()))?,
             "image": probe_image(media_root, ImageFolder::Tracks, &track_id),
         })));
     }

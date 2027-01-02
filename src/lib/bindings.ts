@@ -2420,6 +2420,10 @@ export type CreateTrackProductArgs_Deserialize = {
 	length?: Length | null,
 	/**  Radius for curved track elements, when applicable */
 	radius?: Length | null,
+	/**  The modelling scale, when known */
+	scale?: Scale | null,
+	/**  The power method of the track, when known */
+	powerMethod?: PowerMethod | null,
 };
 
 /**  Command argument to create a new track product */
@@ -2444,6 +2448,10 @@ export type CreateTrackProductArgs_Serialize = {
 	length: Length | null,
 	/**  Radius for curved track elements, when applicable */
 	radius: Length | null,
+	/**  The modelling scale, when known */
+	scale: Scale | null,
+	/**  The power method of the track, when known */
+	powerMethod: PowerMethod | null,
 };
 
 /**  Arguments for `create_train_formation`. */
@@ -7970,6 +7978,10 @@ export type TrackProductView_Deserialize = {
 	length?: Length | null,
 	/**  Radius for curved track elements. */
 	radius?: Length | null,
+	/**  The modelling scale, when known. */
+	scale?: Scale | null,
+	/**  The power method of the track, when known. */
+	power_method?: PowerMethod | null,
 };
 
 /**  Track product view for display. */
@@ -7994,6 +8006,10 @@ export type TrackProductView_Serialize = {
 	length: Length | null,
 	/**  Radius for curved track elements. */
 	radius: Length | null,
+	/**  The modelling scale, when known. */
+	scale: Scale | null,
+	/**  The power method of the track, when known. */
+	power_method: PowerMethod | null,
 };
 
 /**  Strongly-typed identifier for a track purchase record. */
@@ -8706,6 +8722,10 @@ export type UpdateTrackProductArgs_Deserialize = {
 	length?: Length | null,
 	/**  Radius for curved track elements, when applicable */
 	radius?: Length | null,
+	/**  The modelling scale, when known */
+	scale?: Scale | null,
+	/**  The power method of the track, when known */
+	powerMethod?: PowerMethod | null,
 };
 
 /**  Command argument to change a track product */
@@ -8730,6 +8750,10 @@ export type UpdateTrackProductArgs_Serialize = {
 	length: Length | null,
 	/**  Radius for curved track elements, when applicable */
 	radius: Length | null,
+	/**  The modelling scale, when known */
+	scale: Scale | null,
+	/**  The power method of the track, when known */
+	powerMethod: PowerMethod | null,
 };
 
 /**  Command argument to change a purchase of an inventory */

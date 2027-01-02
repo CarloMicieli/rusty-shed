@@ -7,6 +7,7 @@ use crate::accessories::domain::railway_tracks::{
 };
 use crate::accessories::infrastructure::railway_tracks::{database, mappers};
 use crate::catalog::domain::manufacturer::ManufacturerId;
+use crate::catalog::domain::scale::Scale;
 use crate::core::domain::Language;
 use crate::core::domain::domain_error::DomainError;
 use crate::core::domain::length::Length;
@@ -400,6 +401,8 @@ impl<'conn> TrackProductRepository for SqliteTrackProductRepository<'conn> {
             radius_mm,
             track.track_code.clone(),
             track.track_type.clone(),
+            track.scale.as_ref().map(Scale::as_code),
+            track.power_method,
         )
         .await
         .map_err(DomainError::from)?;
@@ -443,6 +446,8 @@ impl<'conn> TrackProductRepository for SqliteTrackProductRepository<'conn> {
             radius_mm,
             track.track_code.clone(),
             track.track_type.clone(),
+            track.scale.as_ref().map(Scale::as_code),
+            track.power_method,
         )
         .await
         .map_err(DomainError::from)?;

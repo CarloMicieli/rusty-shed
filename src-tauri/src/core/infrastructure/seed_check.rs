@@ -11,8 +11,9 @@ use crate::catalog::domain::railway_company::{
     RailwayCompanyId, RailwayCompanyUowExt, RailwayStatus,
 };
 use crate::catalog::domain::railway_model::{
-    CouplerTypeId, CouplerUowExt, CouplingSocket, DccInterface,
+    CouplerTypeId, CouplerUowExt, CouplingSocket, DccInterface, PowerMethod,
 };
+use crate::catalog::domain::scale::Scale;
 use crate::core::domain::Language;
 use crate::core::domain::identifiers::Identifier;
 use crate::core::infrastructure::db::Database;
@@ -506,6 +507,8 @@ fn check_row(row: &mut RowCheck<'_>) {
             row.expect("track_type", "a type of track", |value| {
                 seeder::track_type(value).is_ok()
             });
+            row.known::<Scale>("scale", "a scale");
+            row.known::<PowerMethod>("power_method", "a power method");
         }
         SeedFile::Sellers => {
             row.required(&["id", "name", "type"]);
@@ -713,7 +716,7 @@ mod tests {
             )
             .with(
                 SeedFile::TrackProducts,
-                &["trn:track:first:3,3,first,3,yes,-1,,99,spiral,Spiral"],
+                &["trn:track:first:3,3,first,3,yes,-1,,99,spiral,H1,STEAM,Spiral"],
             )
             .with(
                 SeedFile::Prototypes,
@@ -741,6 +744,8 @@ mod tests {
                 "track_products.csv:5 [trn:track:first:3] length_mm: `-1` is not a number greater than zero",
                 "track_products.csv:5 [trn:track:first:3] track_code: `99` is not a known rail height",
                 "track_products.csv:5 [trn:track:first:3] track_type: `spiral` is not a type of track",
+                "track_products.csv:5 [trn:track:first:3] scale: `H1` is not a scale",
+                "track_products.csv:5 [trn:track:first:3] power_method: `STEAM` is not a power method",
                 "prototypes.csv:4 [trn:prototype:a] railway_company_id: `trn:railway-company:none` is not in railway_companies.csv",
                 "prototypes.csv:5 [trn:prototype:b] specification_type: `WAGON` is not a category",
                 "prototypes.csv:6 [trn:prototype:c] default_is_dummy: a value is needed",
