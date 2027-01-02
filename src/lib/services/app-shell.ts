@@ -30,6 +30,11 @@ export function checkDatabase(): Promise<SafeResult<null>> {
   return safeCmd(() => commands.checkDatabase());
 }
 
+/** Whether the user already has data. A new installation gets no tables from it. */
+export function hasUserRecords(): Promise<SafeResult<boolean>> {
+  return safeCmd(() => commands.hasUserRecords());
+}
+
 export function getDatabasePath(): Promise<SafeResult<string>> {
   return safeCmd(() => commands.getDatabasePath());
 }

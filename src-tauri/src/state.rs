@@ -323,7 +323,7 @@ impl AppState {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{check_database_inner, init_database_inner};
+    use crate::{check_database_inner, has_user_records_inner, init_database_inner};
     use pretty_assertions::assert_eq;
 
     /// A restore replaces the database file, so that no connection may be left on it.
@@ -358,6 +358,29 @@ mod tests {
         assert!(outcomes.1.is_ok(), "{:?}", outcomes.1);
         assert!(outcomes.2.is_ok(), "{:?}", outcomes.2);
         assert!(state.is_initialized());
+    }
+
+    #[tokio::test]
+    async fn it_should_tell_the_records_of_the_user_from_those_of_the_app() {
+        let folder = tempfile::tempdir().expect("folder");
+        let pool = Database::new_sqlite_pool(&folder.path().join("database.sqlite"))
+            .await
+            .expect("pool");
+        let state = AppState::for_test(pool.clone());
+
+        // A new installation, whose tables must wait for the end of the welcome
+        assert!(!has_user_records_inner(&state).await.expect("no tables"));
+        assert!(!Database::has_tables(&pool).await.expect("tables"));
+        assert!(!state.is_initialized());
+
+        init_database_inner(&state).await.expect("initialized");
+        assert!(!has_user_records_inner(&state).await.expect("seeded"));
+
+        sqlx::query("INSERT INTO sellers (id, name, type) VALUES ('mine', 'My shop', 'SHOP')")
+            .execute(&pool)
+            .await
+            .expect("seller");
+        assert!(has_user_records_inner(&state).await.expect("with data"));
     }
 
     /// A file with the header of a database, but nothing else that can be read.
