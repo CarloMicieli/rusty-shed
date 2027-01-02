@@ -15,6 +15,7 @@ const LABELS: Record<keyof RecordCounts, () => string> = {
   railwayCompanies: () => m.import_record_railway_companies(),
   sellers: () => m.settings_library_tab_sellers(),
   wishlists: () => m.app_wishlists(),
+  wishlistItems: () => m.import_record_wishlist_items(),
   maintenanceCards: () => m.import_record_maintenance_cards(),
   decoders: () => m.import_record_decoders(),
   decoderPurchases: () => m.import_record_decoder_purchases(),

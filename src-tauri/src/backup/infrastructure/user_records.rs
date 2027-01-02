@@ -43,6 +43,7 @@ pub(super) async fn count_user_records(pool: &SqlitePool) -> anyhow::Result<Reco
         formation_categories: count_added(added_by_the_user!("formation_categories")).await?,
         train_formations: count("SELECT COUNT(*) FROM train_formations").await?,
         wishlists: count("SELECT COUNT(*) FROM wishlists").await?,
+        wishlist_items: count("SELECT COUNT(*) FROM wishlist_items").await?,
         decoders: count_added(added_by_the_user!("decoders")).await?,
         decoder_purchases: count("SELECT COUNT(*) FROM decoder_purchases").await?,
         digital_rolling_stocks: count(

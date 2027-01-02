@@ -18,7 +18,6 @@ const PART_LABELS: Record<Exclude<ImportRecordType, keyof RecordCounts>, () => s
   usedSpareParts: () => m.import_record_used_spare_parts(),
   formationElements: () => m.import_record_formation_elements(),
   formationSources: () => m.import_record_formation_sources(),
-  wishlistItems: () => m.import_record_wishlist_items(),
   wishlistPrices: () => m.import_record_wishlist_prices()
 };
 

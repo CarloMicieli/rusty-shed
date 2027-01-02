@@ -6139,6 +6139,7 @@ export type RecordCounts = {
 	formationCategories: number,
 	trainFormations: number,
 	wishlists: number,
+	wishlistItems: number,
 	decoders: number,
 	decoderPurchases: number,
 	digitalRollingStocks: number,

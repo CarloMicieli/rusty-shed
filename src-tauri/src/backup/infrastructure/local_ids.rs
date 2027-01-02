@@ -5,10 +5,12 @@
 //! models are recognised by manufacturer, product code and content: a record already present
 //! may have another id here. Such a record is not inserted, so whatever refers to it must
 //! refer to the local one instead. The same goes for a model repeated within the archive, and for
-//! the collection items and their vehicles, which have their own module.
+//! the collection items with their vehicles and the wishlists with their items, which have their
+//! own modules.
 
 use crate::backup::domain::{DataContainerDto, ImportWarning, RailwayModelRecord};
 use crate::backup::infrastructure::local_vehicles::{LocalVehicles, use_local_vehicles};
+use crate::backup::infrastructure::local_wishlists::use_local_wishlists;
 use sqlx::SqliteConnection;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
@@ -358,6 +360,7 @@ pub async fn use_local_ids(
     for item in data.wishlists.iter_mut().flat_map(|w| &mut w.items) {
         rename(&mut item.railway_model_id, &models);
     }
+    use_local_wishlists(conn, &mut data.wishlists).await?;
     for owned in &mut data.owned_rolling_stocks {
         rename_optional(&mut owned.rolling_stock_id, &rolling_stocks);
         rename_optional(&mut owned.installed_decoder_id, &decoders);

@@ -195,13 +195,15 @@ The importer:
 6. Reports missing or invalid media as import warnings or failures, according to the operation.
 7. Imports media into the application media directory.
 
-Records that are already present are skipped. This includes the decoder and the address of a vehicle: one removed after the export is not put back. Manufacturers and railway companies are recognised by id or by name (ignoring case), formation categories by id or by exact name, railway models by id or by manufacturer, product code, category and rolling stocks, and collection items by id or by model and added date, counting the copies. A budget already present is kept. When a record already present has another id in this installation, the imported records that refer to it are linked to the local one.
+Records that are already present are skipped. This includes the decoder and the address of a vehicle: one removed after the export is not put back. Manufacturers and railway companies are recognised by id or by name (ignoring case), formation categories by id or by exact name, railway models by id or by manufacturer, product code, category and rolling stocks, collection items by id or by model and added date, counting the copies, and wishlists by id or by exact name. A budget already present is kept. When a record already present has another id in this installation, the imported records that refer to it are linked to the local one.
 
 The vehicles of a collection item that is already present under another id are matched with the local ones by rolling stock, each once, and the places in the formations, the DCC roster entries and the maintenance cards of the archive refer to those. Among copies of the same model added on the same day, one that was sold, removed or is yet to arrive is matched with one in the same state when possible. The local item and its vehicles don't change:
 
 - A vehicle without a counterpart is skipped and reported, and so are its roster entry and its maintenance card. Its place in a formation is imported empty, and reported.
 - A roster entry with another address or decoder than the local vehicle is skipped and reported.
 - A maintenance card is added when the local vehicle has none. Otherwise it is skipped and reported. A card without `ownedRollingStockId` goes to the vehicle of its item when there is only one.
+
+A wishlist that is already present keeps its data, and gains the items that are missing. An item is already present when one has the same id, in any list, or the same model in that list, counting the copies. It keeps its data and its list, and gains the tracked prices that are missing.
 
 The images of a railway model are imported only when it has none here, whether the model is new or already present. They get new names in this installation.
 

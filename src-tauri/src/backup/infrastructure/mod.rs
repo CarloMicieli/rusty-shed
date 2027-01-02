@@ -10,6 +10,7 @@ pub mod file_picker;
 mod import_issues;
 pub mod local_ids;
 mod local_vehicles;
+mod local_wishlists;
 pub mod manifest_builder;
 pub mod media_collector;
 pub mod normalizer;
