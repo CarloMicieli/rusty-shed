@@ -12,7 +12,7 @@ async function addProducts() {
         language: 'en',
         pages: null,
         coverPrice: null,
-        description: { lang: 'en', value: '' },
+        descriptions: {},
         details: {
           type: 'BOOK',
           title: 'E2E Steam',
