@@ -45,6 +45,8 @@ pub enum SceneryCategory {
     Decoration,
     DecorationScenes,
     Goods,
+    Paints,
+    Glues,
 }
 
 /// Brings together the categories that are alike.
@@ -62,6 +64,7 @@ pub enum SceneryCategoryGroup {
     LeisureAndAttractions,
     CivicAndEmergencyServices,
     PropsCargoAndVignettes,
+    PaintsAndGlues,
 }
 
 impl SceneryCategory {
@@ -94,6 +97,7 @@ impl SceneryCategory {
             Self::Decoration | Self::DecorationScenes | Self::Goods => {
                 SceneryCategoryGroup::PropsCargoAndVignettes
             }
+            Self::Paints | Self::Glues => SceneryCategoryGroup::PaintsAndGlues,
         }
     }
 }

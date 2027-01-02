@@ -19,7 +19,8 @@ const GROUPS: Record<SceneryCategoryGroup, () => string> = {
   BUILDING_COMPONENTS: m.scenery_group_building_components,
   LEISURE_AND_ATTRACTIONS: m.scenery_group_leisure_and_attractions,
   CIVIC_AND_EMERGENCY_SERVICES: m.scenery_group_civic_and_emergency_services,
-  PROPS_CARGO_AND_VIGNETTES: m.scenery_group_props_cargo_and_vignettes
+  PROPS_CARGO_AND_VIGNETTES: m.scenery_group_props_cargo_and_vignettes,
+  PAINTS_AND_GLUES: m.scenery_group_paints_and_glues
 };
 
 const CATEGORIES: Record<SceneryCategory, () => string> = {
@@ -48,7 +49,9 @@ const CATEGORIES: Record<SceneryCategory, () => string> = {
   POLICE_ACCESSORIES: m.scenery_category_police_accessories,
   DECORATION: m.scenery_category_decoration,
   DECORATION_SCENES: m.scenery_category_decoration_scenes,
-  GOODS: m.scenery_category_goods
+  GOODS: m.scenery_category_goods,
+  PAINTS: m.scenery_category_paints,
+  GLUES: m.scenery_category_glues
 };
 
 /** The option of the filter for the products without a category */

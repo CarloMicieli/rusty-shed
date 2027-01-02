@@ -2447,7 +2447,11 @@ mod roundtrip {
              ('trn:scenery:test-manufacturer:110100', 'trn:manufacturer:test-manufacturer', \
               '110100', 'STATIONS', 'H0', 200, 120, 95, '2024/Q2'), \
              ('trn:scenery:test-manufacturer:paint', 'trn:manufacturer:test-manufacturer', \
-              'PAINT', NULL, 'NEUTRAL', NULL, NULL, NULL, NULL)",
+              'PAINT', 'PAINTS', 'NEUTRAL', NULL, NULL, NULL, NULL), \
+             ('trn:scenery:test-manufacturer:glue', 'trn:manufacturer:test-manufacturer', \
+              'GLUE', 'GLUES', 'NEUTRAL', NULL, NULL, NULL, NULL), \
+             ('trn:scenery:test-manufacturer:other', 'trn:manufacturer:test-manufacturer', \
+              'OTHER', NULL, 'NEUTRAL', NULL, NULL, NULL, NULL)",
             "INSERT INTO scenery_product_translations (scenery_id, language_code, description, details) VALUES \
              ('trn:scenery:test-manufacturer:110100', 'en', 'Station', 'With lights'), \
              ('trn:scenery:test-manufacturer:110100', 'it', 'Stazione', NULL), \
@@ -2498,7 +2502,7 @@ mod roundtrip {
         let import_pool = fresh_import_pool().await;
         let result = run_import(&import_pool, &archive_path, media_dir.path()).await;
 
-        assert_eq!(result.added.scenery_products, 2);
+        assert_eq!(result.added.scenery_products, 4);
         assert_eq!(result.added.scenery_inventories, 1);
         for sql in [
             "SELECT id || manufacturer_id || product_code || COALESCE(category, '-') || scale \
@@ -2531,7 +2535,7 @@ mod roundtrip {
         // A second import finds everything in place
         let result = run_import(&import_pool, &archive_path, media_dir.path()).await;
         assert_eq!(result.added.scenery_products, 0);
-        assert_eq!(result.skipped.scenery_products, 2);
+        assert_eq!(result.skipped.scenery_products, 4);
         assert_eq!(result.skipped.scenery_inventories, 1);
 
         let _ = tokio::fs::remove_file(&archive_path).await;
@@ -2569,7 +2573,7 @@ mod roundtrip {
         }
         let result = run_import(&import_pool, &archive_path, media_dir.path()).await;
 
-        assert_eq!(result.added.scenery_products, 1);
+        assert_eq!(result.added.scenery_products, 3);
         assert_eq!(result.skipped.scenery_products, 1);
         for sql in [
             "SELECT DISTINCT scenery_id FROM scenery_inventory_items",
@@ -3175,7 +3179,7 @@ mod roundtrip {
         let target = tempfile::tempdir().expect("target tempdir");
         let result = run_import(&import_pool, &broken, target.path()).await;
 
-        assert_eq!(result.added.scenery_products, 2);
+        assert_eq!(result.added.scenery_products, 4);
         assert_eq!(result.images_imported, 0);
         assert_eq!(result.images_failed.len(), 2);
 
