@@ -2,7 +2,10 @@ use crate::accessories::application::InventoryChoice;
 use crate::accessories::domain::railway_tracks::{TrackId, TrackInventoryId};
 use crate::accessories::domain::scenery_kits::{SceneryId, SceneryInventoryId};
 use crate::catalog::interface::SimplifiedRailwayModelArgs;
-use crate::collecting::application::AcquisitionItemInput;
+use crate::collecting::application::{AcquisitionDetails, AcquisitionItemInput, PreorderTerms};
+use crate::collecting::domain::box_condition::validate_opt_box_condition;
+use crate::collecting::domain::model_condition::validate_opt_model_condition;
+use crate::collecting::domain::purchase_condition::validate_opt_purchase_condition;
 use crate::core::domain::currency::validate_currency_code;
 use crate::core::domain::validation::{MAX_COUNT, validate_not_future_date};
 use crate::core::domain::{Currency, MonetaryAmount};
@@ -15,6 +18,7 @@ use crate::sellers::domain::seller_id::{SellerId, validate_opt_seller_trn};
 use chrono::NaiveDate;
 use garde::Validate;
 use serde::Deserialize;
+use std::str::FromStr;
 
 /// Command argument with products of different kinds bought together.
 #[derive(Debug, Clone, Deserialize, specta::Type, Validate)]
@@ -47,12 +51,37 @@ pub enum PurchaseItemArgs {
 pub struct RailwayModelPurchaseArgs {
     #[garde(dive)]
     pub railway_model: SimplifiedRailwayModelArgs,
-    /// Price in cents; 0 means no price recorded. Must be >= 0.
+    /// Price in cents, the total one for a pre-order; 0 means no price recorded. Must be >= 0.
     #[garde(range(min = 0))]
     pub price_amount: i64,
     /// ISO 4217 currency code (3 characters).
     #[garde(length(min = 3, max = 3), ascii, custom(validate_currency_code))]
     pub price_currency: String,
+    /// Valid values: NEW, PRE_OWNED.
+    #[garde(custom(validate_opt_purchase_condition))]
+    pub purchase_condition: Option<String>,
+    /// Valid values: MINT, NEAR_MINT, EXCELLENT, etc.
+    #[garde(custom(validate_opt_model_condition))]
+    pub model_condition: Option<String>,
+    /// Valid values: ORIGINAL_MINT, ORIGINAL_GOOD, etc.
+    #[garde(custom(validate_opt_box_condition))]
+    pub box_condition: Option<String>,
+    #[garde(length(max = 2000))]
+    pub notes: Option<String>,
+    /// Set when the model has not arrived yet.
+    #[garde(dive)]
+    pub preorder: Option<PreorderTermsArgs>,
+}
+
+/// The terms of a pre-order, in the currency of its price.
+#[derive(Debug, Clone, Deserialize, specta::Type, Validate)]
+#[serde(rename_all = "camelCase")]
+pub struct PreorderTermsArgs {
+    /// Amount paid already, in cents. Must be >= 0.
+    #[garde(range(min = 0))]
+    pub deposit_amount: i64,
+    #[garde(skip)]
+    pub expected_date: Option<NaiveDate>,
 }
 
 #[derive(Debug, Clone, Deserialize, specta::Type, Validate)]
@@ -192,6 +221,26 @@ impl TryFrom<RailwayModelPurchaseArgs> for AcquisitionItemInput {
         Ok(Self {
             railway_model: item.railway_model.try_into()?,
             price: MonetaryAmount::new(item.price_amount, currency),
+            details: AcquisitionDetails {
+                purchase_condition: parse_optional("purchase_condition", item.purchase_condition)?,
+                model_condition: parse_optional("model_condition", item.model_condition)?,
+                box_condition: parse_optional("box_condition", item.box_condition)?,
+                notes: item.notes.filter(|notes| !notes.trim().is_empty()),
+                preorder: item.preorder.map(|terms| PreorderTerms {
+                    deposit: MonetaryAmount::new(terms.deposit_amount, currency),
+                    expected_date: terms.expected_date,
+                }),
+            },
         })
     }
+}
+
+fn parse_optional<T: FromStr>(
+    field: &str,
+    value: Option<String>,
+) -> Result<Option<T>, CommandError> {
+    value
+        .map(|value| value.parse())
+        .transpose()
+        .map_err(|_| CommandError::validation_field(field, "invalid"))
 }

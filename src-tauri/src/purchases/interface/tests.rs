@@ -23,7 +23,7 @@ use crate::search::interface::command_handlers::global_search_inner;
 use crate::settings::application::update_settings::UpdateSettingsInput;
 use crate::settings::interface::commands::update_settings_inner;
 use crate::state::AppState;
-use chrono::{Days, Local};
+use chrono::{Days, Local, NaiveDate};
 use garde::Validate;
 use pretty_assertions::assert_eq;
 use rstest::rstest;
@@ -62,6 +62,11 @@ fn model() -> RailwayModelPurchaseArgs {
         .expect("the model should be read"),
         price_amount: 5000,
         price_currency: "EUR".to_string(),
+        purchase_condition: None,
+        model_condition: None,
+        box_condition: None,
+        notes: None,
+        preorder: None,
     }
 }
 
@@ -355,6 +360,88 @@ async fn it_should_record_a_model_without_a_price(pool: SqlitePool) {
     migrations = "./migrations",
     fixtures("../../../fixtures/test_purchases.sql")
 )]
+async fn it_should_keep_the_details_of_each_model(pool: SqlitePool) {
+    let state = AppState::for_test(pool.clone());
+    let used = RailwayModelPurchaseArgs {
+        purchase_condition: Some("PRE_OWNED".to_string()),
+        model_condition: Some("VERY_GOOD".to_string()),
+        box_condition: Some("NO_BOX".to_string()),
+        notes: Some("One buffer is missing".to_string()),
+        ..model()
+    };
+
+    record_purchase_inner(
+        &state,
+        purchase(vec![
+            PurchaseItemArgs::RailwayModel(Box::new(used)),
+            PurchaseItemArgs::RailwayModel(Box::new(model())),
+        ]),
+    )
+    .await
+    .expect("the purchase should be recorded");
+
+    let used = "SELECT COUNT(*) FROM collection_items
+                WHERE purchase_condition = 'PRE_OWNED' AND model_condition = 'VERY_GOOD'
+                  AND box_condition = 'NO_BOX' AND notes = 'One buffer is missing'";
+    assert_eq!(number(&pool, used).await, 1);
+    let plain = "SELECT COUNT(*) FROM collection_items
+                 WHERE purchase_condition IS NULL AND model_condition IS NULL
+                   AND box_condition IS NULL AND notes IS NULL";
+    assert_eq!(number(&pool, plain).await, 1);
+}
+
+fn preorder(deposit_amount: i64) -> PurchaseItemArgs {
+    PurchaseItemArgs::RailwayModel(Box::new(RailwayModelPurchaseArgs {
+        // No rate is needed until it is received
+        price_currency: "CHF".to_string(),
+        preorder: Some(PreorderTermsArgs {
+            deposit_amount,
+            expected_date: NaiveDate::from_ymd_opt(2030, 5, 1),
+        }),
+        ..model()
+    }))
+}
+
+#[sqlx::test(
+    migrations = "./migrations",
+    fixtures("../../../fixtures/test_purchases.sql")
+)]
+async fn it_should_record_a_preorder_with_the_rest_of_a_purchase(pool: SqlitePool) {
+    let state = AppState::for_test(pool.clone());
+
+    record_purchase_inner(&state, purchase(vec![preorder(1000), track(1)]))
+        .await
+        .expect("the purchase should be recorded");
+
+    let preorders = "SELECT COUNT(*) FROM purchase_infos
+                     WHERE purchase_type = 'PREORDER' AND purchased_price_amount IS NULL
+                       AND deposit_amount = 1000 AND deposit_currency = 'CHF'
+                       AND preorder_total_amount = 5000 AND preorder_total_currency = 'CHF'
+                       AND expected_date = '2030-05-01'";
+    assert_eq!(number(&pool, preorders).await, 1);
+}
+
+#[sqlx::test(
+    migrations = "./migrations",
+    fixtures("../../../fixtures/test_purchases.sql")
+)]
+async fn it_should_refuse_a_deposit_above_the_total(pool: SqlitePool) {
+    let state = AppState::for_test(pool.clone());
+    let nothing = counts(&pool).await;
+
+    let result = record_purchase_inner(&state, purchase(vec![track(1), preorder(5001)])).await;
+
+    assert!(
+        matches!(result, Err(CommandError::BusinessRule { .. })),
+        "{result:?}"
+    );
+    assert_eq!(counts(&pool).await, nothing);
+}
+
+#[sqlx::test(
+    migrations = "./migrations",
+    fixtures("../../../fixtures/test_purchases.sql")
+)]
 async fn it_should_find_a_new_model_with_the_search(pool: SqlitePool) {
     let state = AppState::for_test(pool);
     record_purchase_inner(
@@ -428,6 +515,11 @@ fn it_should_not_read_a_malformed_date() {
 #[rstest]
 #[case::price("price_amount", None, |item: &mut RailwayModelPurchaseArgs| item.price_amount = -1)]
 #[case::currency("price_currency", None, |item: &mut RailwayModelPurchaseArgs| item.price_currency = "EU".into())]
+#[case::purchase_condition("purchase_condition", None, |item: &mut RailwayModelPurchaseArgs| item.purchase_condition = Some("STOLEN".into()))]
+#[case::model_condition("model_condition", None, |item: &mut RailwayModelPurchaseArgs| item.model_condition = Some("SHINY".into()))]
+#[case::box_condition("box_condition", None, |item: &mut RailwayModelPurchaseArgs| item.box_condition = Some("A_BAG".into()))]
+#[case::notes("notes", None, |item: &mut RailwayModelPurchaseArgs| item.notes = Some("a".repeat(2001)))]
+#[case::deposit("preorder.deposit_amount", None, |item: &mut RailwayModelPurchaseArgs| item.preorder = Some(PreorderTermsArgs { deposit_amount: -1, expected_date: None }))]
 #[case::category("railway_model.category", Some("error_invalid_category"), |item: &mut RailwayModelPurchaseArgs| item.railway_model.category = "NOT_A_CATEGORY".into())]
 #[case::scale("railway_model.scale", Some("error_invalid_scale"), |item: &mut RailwayModelPurchaseArgs| item.railway_model.scale = "NOSCALE".into())]
 #[case::power_method("railway_model.power_method", Some("error_invalid_power_method"), |item: &mut RailwayModelPurchaseArgs| item.railway_model.power_method = "STEAM".into())]

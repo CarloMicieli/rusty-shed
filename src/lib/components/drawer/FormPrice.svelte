@@ -9,12 +9,21 @@
     placeholder?: string;
     disabled?: boolean;
     error?: string;
+    /** Announces the error, for one that appears while the form is being filled in */
+    isLive?: boolean;
     required?: boolean;
     inputClass?: string;
     onchange?: (value: number | null) => void;
   }
 
-  let { label, value = $bindable<number | null>(null), error, required, ...rest }: Props = $props();
+  let {
+    label,
+    value = $bindable<number | null>(null),
+    error,
+    isLive = false,
+    required,
+    ...rest
+  }: Props = $props();
   const componentId = $props.id();
   const fieldId = $derived(rest.id ?? `drawer-price-${componentId}`);
   // The input has its own message for a text that can't be read
@@ -34,6 +43,8 @@
     aria-describedby={shownError ? `${fieldId}-error` : undefined}
   />
   {#if shownError}
-    <p id={`${fieldId}-error`} class="text-xs text-destructive">{shownError}</p>
+    <p id={`${fieldId}-error`} class="text-xs text-destructive" role={isLive ? 'alert' : undefined}>
+      {shownError}
+    </p>
   {/if}
 </div>

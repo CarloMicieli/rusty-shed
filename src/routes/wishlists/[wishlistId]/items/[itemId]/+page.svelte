@@ -170,6 +170,7 @@
       {wishlistId}
       wishlistItemId={itemId}
       itemName={model?.description ?? itemId}
+      initialNotes={wishlistItem.notes}
       initialPriceAmount={wishlistItem.desiredPrice
         ? Number(wishlistItem.desiredPrice.amount)
         : null}

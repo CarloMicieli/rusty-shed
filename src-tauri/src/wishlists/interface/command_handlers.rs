@@ -181,7 +181,11 @@ pub async fn purchase_wishlist_item_inner(
     let cmd = build_purchase_wishlist_command(input)?;
     let quote = state
         .pricing()
-        .quote([cmd.purchase_price.currency], cmd.purchase_date)
+        .quote(
+            // An unknown price is never converted
+            (cmd.purchase_price.amount > 0).then_some(cmd.purchase_price.currency),
+            cmd.purchase_date,
+        )
         .await?;
     let seller_id = cmd.seller_id.clone();
     let mut unit_of_work = state.unit_of_work().await?;
@@ -826,6 +830,60 @@ mod tests {
                     .fetch_one(&pool)
                     .await?;
             assert_eq!(saved, stored);
+        }
+        Ok(())
+    }
+
+    #[sqlx::test(
+        migrations = "./migrations",
+        fixtures("../../../fixtures/test_wishlists.sql")
+    )]
+    async fn it_should_buy_a_model_without_a_price(pool: SqlitePool) -> Result<()> {
+        let state = app_state(pool.clone());
+        let bought = [
+            (
+                "trn:wishlist-item:2af7578c-8857-4894-8c93-0be4b579ff25",
+                None,
+                Some("Fixture item notes"),
+            ),
+            (
+                "trn:wishlist-item:d3aae962-b6da-45a2-addd-9f58dee5951b",
+                Some(String::new()),
+                None,
+            ),
+        ];
+
+        for (item_id, notes, stored) in bought {
+            let args = PurchaseWishlistArgs {
+                wishlist_id: "trn:wishlist:58fb6f1d-d838-44b5-b65c-21e5388ca4c9".to_string(),
+                wishlist_item_id: item_id.to_string(),
+                price_amount: 0,
+                // No rate is needed without a price
+                price_currency: "CHF".to_string(),
+                purchase_date: chrono::NaiveDate::from_ymd_opt(2025, 12, 27).expect("valid date"),
+                seller_id: None,
+                purchase_condition: None,
+                model_condition: None,
+                box_condition: None,
+                notes,
+            };
+            purchase_wishlist_item_inner(&state, args).await?;
+
+            let price: Option<i64> = sqlx::query_scalar(
+                "SELECT purchased_price_amount FROM wishlist_items WHERE id = ?",
+            )
+            .bind(item_id)
+            .fetch_one(&pool)
+            .await?;
+            assert_eq!(price, None);
+            let (price, notes): (Option<i64>, Option<String>) = sqlx::query_as(
+                "SELECT pi.purchased_price_amount, ci.notes FROM collection_items ci
+                 JOIN purchase_infos pi ON pi.collection_item_id = ci.id
+                 ORDER BY ci.rowid DESC LIMIT 1",
+            )
+            .fetch_one(&pool)
+            .await?;
+            assert_eq!((price, notes.as_deref()), (None, stored));
         }
         Ok(())
     }

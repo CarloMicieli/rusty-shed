@@ -247,6 +247,60 @@ describe('PurchaseDrawer', () => {
     ]);
   });
 
+  it('keeps the details of a model closed until they are asked for', async () => {
+    await open();
+    await fillModel();
+    expect(screen.queryByLabelText('Notes (optional)')).not.toBeInTheDocument();
+
+    await click(/^More details/);
+    await select('Purchase Condition (optional)', 'Pre-owned');
+    await select('Box Condition (optional)', 'No Box');
+    await type('Notes (optional)', 'One buffer is missing');
+    await click('More details');
+    expect(screen.getByRole('button', { name: /^More details/ })).toHaveTextContent(
+      'Pre-owned · No Box · One buffer is missing'
+    );
+
+    await click('Save purchase');
+    await waitFor(() => expect(commands.recordPurchase).toHaveBeenCalledOnce());
+    const args = commands.recordPurchase.mock.calls[0][0] as RecordPurchaseArgs_Deserialize;
+    expect(args.items).toMatchObject([
+      {
+        purchaseCondition: 'PRE_OWNED',
+        modelCondition: null,
+        boxCondition: 'NO_BOX',
+        notes: 'One buffer is missing',
+        preorder: null
+      }
+    ]);
+  });
+
+  it('records a preorder, and shows a deposit that is too high', async () => {
+    await open();
+    await fillModel();
+    await click(/^More details/);
+    await click('Preorder');
+    await type('Total Preorder Price', '90.00');
+    await type('Deposit Amount', '100.00');
+    await click('More details');
+    await click('Save purchase');
+
+    // The section opens again for the message
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      "The deposit can't be higher than the total price."
+    );
+    expect(commands.recordPurchase).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.getByLabelText('Deposit Amount')).toHaveFocus());
+
+    await type('Deposit Amount', '10.00');
+    await click('Save purchase');
+    await waitFor(() => expect(commands.recordPurchase).toHaveBeenCalledOnce());
+    const args = commands.recordPurchase.mock.calls[0][0] as RecordPurchaseArgs_Deserialize;
+    expect(args.items).toMatchObject([
+      { priceAmount: 9000, preorder: { depositAmount: 1000, expectedDate: null } }
+    ]);
+  });
+
   it('adds a manufacturer that was typed, which the next item can have, too', async () => {
     commands.createManufacturer.mockResolvedValue({
       id: 'trn:manufacturer:small-maker',

@@ -9,6 +9,7 @@ import {
   modelConditionSchema,
   boxConditionSchema
 } from '#lib/schemas/common.ts';
+import { exceedsTotal } from '#lib/utils/preorder.ts';
 import { serviceLevelSchema } from '#lib/schemas/railway-model.ts';
 
 // ---------------------------------------------------------------------------
@@ -74,10 +75,10 @@ export function isDepositAboveTotal(
   >
 ): boolean {
   const { purchaseType, priceCurrency, depositAmount, preorderTotalAmount } = purchase;
-  if (purchaseType !== 'PREORDER' || !depositAmount || !preorderTotalAmount) return false;
+  if (purchaseType !== 'PREORDER') return false;
   const depositCurrency = purchase.depositCurrency ?? priceCurrency;
   const totalCurrency = purchase.preorderTotalCurrency ?? priceCurrency;
-  return depositCurrency === totalCurrency && depositAmount > preorderTotalAmount;
+  return depositCurrency === totalCurrency && exceedsTotal(depositAmount, preorderTotalAmount);
 }
 
 const purchaseFields = z.object({

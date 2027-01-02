@@ -14,6 +14,7 @@ import {
   catalogueExtrasFor,
   type CatalogueModel
 } from '#lib/utils/catalogue-extras.ts';
+import { exceedsTotal } from '#lib/utils/preorder.ts';
 import { MAX_COUNT, purchaseDateSchema } from './common';
 
 export const PURCHASE_KINDS = [
@@ -50,6 +51,14 @@ export interface PurchaseItemForm {
   catalogue: CatalogueModel | null;
   /** Those of the catalogue, when they differ from what the other models share */
   own: Pick<PurchaseForm, 'scale' | 'powerMethod'> | null;
+  purchaseCondition: string | null;
+  modelCondition: string | null;
+  boxCondition: string | null;
+  notes: string;
+  /** A model that has not arrived yet: its price is the one to pay in the end */
+  isPreorder: boolean;
+  deposit: number | null;
+  expectedDate: string | null;
 }
 
 export interface PurchaseForm {
@@ -77,7 +86,14 @@ export function newPurchaseItem(kind: PurchaseKind = 'RAILWAY_MODEL'): PurchaseI
     category: '',
     epoch: null,
     catalogue: null,
-    own: null
+    own: null,
+    purchaseCondition: null,
+    modelCondition: null,
+    boxCondition: null,
+    notes: '',
+    isPreorder: false,
+    deposit: null,
+    expectedDate: null
   };
 }
 
@@ -130,6 +146,12 @@ const purchaseItemSchema = z.custom<PurchaseItemForm>().superRefine((item, conte
     if (!item.epoch) issue('epoch', m.purchase_validation_epoch());
     if (item.price !== null && !(item.price >= 0)) {
       issue('price', m.track_purchase_validation_price());
+    }
+    if (item.isPreorder) {
+      if (Number.isNaN(item.deposit)) issue('deposit', m.input_invalid_amount());
+      if (exceedsTotal(item.deposit, item.price)) {
+        issue('deposit', m.add_model_deposit_above_total());
+      }
     }
     return;
   }
@@ -204,7 +226,14 @@ function toItemArgs(
         },
         // Zero means that the price is not known
         priceAmount: item.price ?? 0,
-        priceCurrency: currency
+        priceCurrency: currency,
+        purchaseCondition: item.purchaseCondition,
+        modelCondition: item.modelCondition,
+        boxCondition: item.boxCondition,
+        notes: item.notes.trim() || null,
+        preorder: item.isPreorder
+          ? { depositAmount: item.deposit ?? 0, expectedDate: item.expectedDate }
+          : null
       };
     case 'DECODER':
       return { type: item.kind, decoderId: item.productId, quantity, unitPrice };

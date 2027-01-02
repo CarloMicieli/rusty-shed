@@ -1,7 +1,8 @@
 use crate::catalog::application::{SaveRailwayModel, SaveRailwayModelInput};
 use crate::catalog::domain::railway_model::RailwayModelUowExt;
 use crate::collecting::domain::{
-    CollectionId, CollectionItemId, CollectionUowExt, NewCollectionItem, PurchaseInfoId,
+    BoxCondition, CollectionId, CollectionItemId, CollectionUowExt, ModelCondition,
+    NewCollectionItem, PreOrderInfo, PurchaseCondition, PurchaseInfoId,
 };
 use crate::core::domain::domain_error::DomainError;
 use crate::core::domain::{IdProvider, Language, MonetaryAmount};
@@ -22,7 +23,27 @@ pub struct RecordAcquisitionInput {
 #[derive(Debug, Clone)]
 pub struct AcquisitionItemInput {
     pub railway_model: SaveRailwayModelInput,
+    /// Zero when it is not known; the total price of a pre-order.
     pub price: MonetaryAmount,
+    pub details: AcquisitionDetails,
+}
+
+/// What can be told about a single model, all of it optional.
+#[derive(Debug, Clone, Default)]
+pub struct AcquisitionDetails {
+    pub purchase_condition: Option<PurchaseCondition>,
+    pub model_condition: Option<ModelCondition>,
+    pub box_condition: Option<BoxCondition>,
+    pub notes: Option<String>,
+    /// Set when the model has not arrived yet.
+    pub preorder: Option<PreorderTerms>,
+}
+
+/// The terms of a pre-order, besides its total price.
+#[derive(Debug, Clone)]
+pub struct PreorderTerms {
+    pub deposit: MonetaryAmount,
+    pub expected_date: Option<NaiveDate>,
 }
 
 /// Use case: record a batch acquisition (one or more catalog items + collection items).
@@ -60,8 +81,20 @@ impl RecordAcquisition {
 
         let today = chrono::Local::now().date_naive();
         let mut ids: Vec<CollectionItemId> = Vec::with_capacity(input.items.len());
+        let mut preorders = Vec::new();
 
         for item in input.items {
+            let AcquisitionDetails {
+                purchase_condition,
+                model_condition,
+                box_condition,
+                notes,
+                preorder,
+            } = item.details;
+            if let Some(terms) = &preorder {
+                PreOrderInfo::validate_deposit(&terms.deposit, &item.price)?;
+            }
+
             // 1. Create the catalog entry, or complete the one that is there
             let model_id = SaveRailwayModel::execute(unit_of_work, item.railway_model)
                 .await?
@@ -82,6 +115,10 @@ impl RecordAcquisition {
             let collection_item_id = collection_item_id_provider.next_id();
             let purchase_info_id = purchase_info_id_provider.next_id();
 
+            if let Some(terms) = preorder {
+                preorders.push((collection_item_id.clone(), terms, item.price.clone()));
+            }
+
             let new_item = NewCollectionItem {
                 collection_item_id: collection_item_id.clone(),
                 purchase_info_id,
@@ -90,10 +127,10 @@ impl RecordAcquisition {
                 seller_id: input.seller_id.clone(),
                 added_date: today,
                 purchase_date: input.purchase_date,
-                purchase_condition: None,
-                model_condition: None,
-                box_condition: None,
-                notes: None,
+                purchase_condition,
+                model_condition,
+                box_condition,
+                notes,
             };
 
             collection.add_item(new_item);
@@ -105,6 +142,29 @@ impl RecordAcquisition {
             .collections_repository()
             .save(&mut collection)
             .await?;
+
+        // 5. A pre-order replaces the purchase that was just saved
+        for (
+            id,
+            PreorderTerms {
+                deposit,
+                expected_date,
+            },
+            total,
+        ) in preorders
+        {
+            unit_of_work
+                .collections_repository()
+                .convert_to_preorder(
+                    &id,
+                    deposit.amount,
+                    deposit.currency.to_code(),
+                    total.amount,
+                    total.currency.to_code(),
+                    expected_date,
+                )
+                .await?;
+        }
 
         Ok(ids)
     }
@@ -174,6 +234,7 @@ mod tests {
                     availability_status: None,
                 },
                 price: MonetaryAmount::new(12_500, Currency::EUR),
+                details: AcquisitionDetails::default(),
             }],
         }
     }

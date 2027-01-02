@@ -3,7 +3,8 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
 import PurchaseDialog from '#lib/features/wishlists/components/PurchaseDialog.svelte';
 
 // ── Paraglide messages ───────────────────────────────────────────────────────
-vi.mock('#lib/paraglide/messages.js', () => ({
+vi.mock('#lib/paraglide/messages.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('#lib/paraglide/messages.js')>()),
   common_close: () => 'Close',
   drawer_discard_title: () => 'Unsaved Changes',
   drawer_discard_description: () => 'Discard them?',
@@ -28,30 +29,8 @@ vi.mock('#lib/paraglide/messages.js', () => ({
   seller_options_others: () => 'All other sellers',
   seller_option_favourite: () => 'favourite',
   placeholder_date: () => 'Select date',
-  purchase_dialog_purchase_condition_label: () => 'Purchase Condition',
-  purchase_dialog_purchase_condition_placeholder: () => 'Select condition…',
-  purchase_dialog_purchase_condition_new: () => 'New',
-  purchase_dialog_purchase_condition_pre_owned: () => 'Pre-Owned',
-  purchase_dialog_model_condition_label: () => 'Model Condition',
-  purchase_dialog_model_condition_placeholder: () => 'Select grade…',
-  purchase_dialog_model_condition_mint: () => 'Mint',
-  purchase_dialog_model_condition_near_mint: () => 'Near Mint',
-  purchase_dialog_model_condition_excellent: () => 'Excellent',
-  purchase_dialog_model_condition_very_good: () => 'Very Good',
-  purchase_dialog_model_condition_good: () => 'Good',
-  purchase_dialog_model_condition_fair: () => 'Fair',
-  purchase_dialog_model_condition_poor: () => 'Poor',
-  purchase_dialog_model_condition_for_parts: () => 'For Parts',
-  purchase_dialog_box_condition_label: () => 'Box Condition',
-  purchase_dialog_box_condition_placeholder: () => 'Select box condition…',
-  purchase_dialog_box_condition_original_mint: () => 'Original – Mint',
-  purchase_dialog_box_condition_original_good: () => 'Original – Good',
-  purchase_dialog_box_condition_original_worn: () => 'Original – Worn',
-  purchase_dialog_box_condition_replacement_box: () => 'Replacement Box',
-  purchase_dialog_box_condition_no_box: () => 'No Box',
   purchase_dialog_submit: () => 'Record purchase',
   purchase_dialog_cancel: () => 'Cancel',
-  purchase_dialog_error_price_required: () => 'Price is required',
   purchase_dialog_error_future_date_forbidden: () => 'Purchase date cannot be in the future',
   purchase_dialog_error_save_failed: () => 'Failed to save purchase. Please try again.'
 }));
@@ -108,7 +87,7 @@ describe('PurchaseDialog.svelte', () => {
 
   it('asks before the price that was typed is lost', async () => {
     render(PurchaseDialog, { props: { ...baseProps, initialPriceAmount: 1000 } });
-    const price = await screen.findByLabelText('Price Paid');
+    const price = await screen.findByLabelText('Price Paid (optional)');
     await fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(baseProps.onClose).toHaveBeenCalledOnce();
 
@@ -159,11 +138,11 @@ describe('PurchaseDialog.svelte', () => {
   it('renders price input, date input, and condition selects after loading', async () => {
     render(PurchaseDialog, { props: baseProps });
     await waitFor(() => {
-      expect(screen.getByLabelText('Price Paid')).toBeInTheDocument();
+      expect(screen.getByLabelText('Price Paid (optional)')).toBeInTheDocument();
       expect(screen.getByLabelText('Purchase Date')).toBeInTheDocument();
-      expect(screen.getByLabelText('Purchase Condition')).toBeInTheDocument();
-      expect(screen.getByLabelText('Model Condition')).toBeInTheDocument();
-      expect(screen.getByLabelText('Box Condition')).toBeInTheDocument();
+      expect(screen.getByLabelText('Purchase Condition (optional)')).toBeInTheDocument();
+      expect(screen.getByLabelText('Model Condition (optional)')).toBeInTheDocument();
+      expect(screen.getByLabelText('Box Condition (optional)')).toBeInTheDocument();
     });
   });
 
@@ -192,23 +171,33 @@ describe('PurchaseDialog.svelte', () => {
     );
   });
 
-  it('shows validation error when price is empty on submit', async () => {
+  it('can do without a price, as the other purchases', async () => {
+    mockPurchaseWishlistItem.mockResolvedValue(null);
     render(PurchaseDialog, { props: baseProps });
-    // Wait for form to load
-    await waitFor(() => expect(screen.getByLabelText('Price Paid')).toBeInTheDocument());
-
-    // Submit form directly (not via button click, which doesn't trigger submit in happy-dom)
+    await screen.findByLabelText('Price Paid (optional)');
     const form = document.querySelector('form') as HTMLFormElement;
-    await fireEvent.submit(form);
-
-    await waitFor(() => {
-      expect(screen.getByText('Price is required')).toBeInTheDocument();
-    });
-    const price = screen.getByLabelText('Price Paid');
-    expect(price).toHaveAccessibleDescription('Price is required');
-    await waitFor(() => expect(price).toHaveFocus());
-    // Otherwise the web view shows its own message, in the language of the system
+    // Otherwise the web view shows its own messages, in the language of the system
     expect(form).toHaveAttribute('novalidate');
+    await fireEvent.submit(form);
+    await waitFor(() =>
+      expect(mockPurchaseWishlistItem).toHaveBeenCalledWith(
+        expect.objectContaining({ priceAmount: 0, notes: '' })
+      )
+    );
+  });
+
+  it('starts from the notes of the wishlist', async () => {
+    mockPurchaseWishlistItem.mockResolvedValue(null);
+    render(PurchaseDialog, { props: { ...baseProps, initialNotes: 'With sound' } });
+    const notes = await screen.findByLabelText('Notes (optional)');
+    expect(notes).toHaveValue('With sound');
+    await fireEvent.input(notes, { target: { value: 'With sound, used' } });
+    await fireEvent.submit(document.querySelector('form') as HTMLFormElement);
+    await waitFor(() =>
+      expect(mockPurchaseWishlistItem).toHaveBeenCalledWith(
+        expect.objectContaining({ notes: 'With sound, used' })
+      )
+    );
   });
 
   it('calls onClose when Cancel button is clicked', async () => {
@@ -233,7 +222,7 @@ describe('PurchaseDialog.svelte', () => {
   it('closes only the open list on Escape', async () => {
     const onClose = vi.fn();
     render(PurchaseDialog, { props: { ...baseProps, onClose } });
-    const trigger = await screen.findByLabelText('Purchase Condition');
+    const trigger = await screen.findByLabelText('Purchase Condition (optional)');
     await fireEvent.click(trigger);
     await waitFor(() => expect(trigger).toHaveAttribute('data-state', 'open'));
 
@@ -246,20 +235,18 @@ describe('PurchaseDialog.svelte', () => {
     render(PurchaseDialog, { props: baseProps });
     await waitFor(() => {
       // The three select triggers are identifiable by their labels
-      expect(screen.getByLabelText('Purchase Condition')).toBeInTheDocument();
-      expect(screen.getByLabelText('Model Condition')).toBeInTheDocument();
-      expect(screen.getByLabelText('Box Condition')).toBeInTheDocument();
+      expect(screen.getByLabelText('Purchase Condition (optional)')).toBeInTheDocument();
+      expect(screen.getByLabelText('Model Condition (optional)')).toBeInTheDocument();
+      expect(screen.getByLabelText('Box Condition (optional)')).toBeInTheDocument();
       // Placeholders are shown in the triggers when nothing is selected
-      expect(screen.getByText('Select condition…')).toBeInTheDocument();
-      expect(screen.getByText('Select grade…')).toBeInTheDocument();
-      expect(screen.getByText('Select box condition…')).toBeInTheDocument();
+      expect(screen.getAllByText('-- Select --')).toHaveLength(3);
     });
   });
 
   it('prefills price from initialPriceAmount prop', async () => {
     render(PurchaseDialog, { props: { ...baseProps, initialPriceAmount: 4999 } });
     await waitFor(() => {
-      const input = screen.getByLabelText('Price Paid') as HTMLInputElement;
+      const input = screen.getByLabelText('Price Paid (optional)') as HTMLInputElement;
       expect(input.value).not.toBe('');
     });
   });
@@ -270,10 +257,10 @@ describe('PurchaseDialog.svelte', () => {
       props: { ...baseProps, onSuccess: vi.fn(), onClose: vi.fn() }
     });
 
-    await waitFor(() => expect(screen.getByLabelText('Price Paid')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByLabelText('Price Paid (optional)')).toBeInTheDocument());
 
     // Set the price input value via native DOM + input event + blur (triggers value binding in CurrencyInput)
-    const priceInput = screen.getByLabelText('Price Paid') as HTMLInputElement;
+    const priceInput = screen.getByLabelText('Price Paid (optional)') as HTMLInputElement;
     priceInput.value = '49.99';
     await fireEvent.input(priceInput);
     await fireEvent.blur(priceInput);
@@ -291,7 +278,7 @@ describe('PurchaseDialog.svelte', () => {
     const onSuccess = vi.fn();
     render(PurchaseDialog, { props: { ...baseProps, initialPriceAmount: 4999, onSuccess } });
 
-    await screen.findByLabelText('Price Paid');
+    await screen.findByLabelText('Price Paid (optional)');
     await fireEvent.submit(document.querySelector('form') as HTMLFormElement);
 
     await waitFor(() => expect(onSuccess).toHaveBeenCalledOnce());
@@ -301,7 +288,7 @@ describe('PurchaseDialog.svelte', () => {
   it('does not save a price that cannot be read', async () => {
     render(PurchaseDialog, { props: baseProps });
 
-    const priceInput = (await screen.findByLabelText('Price Paid')) as HTMLInputElement;
+    const priceInput = (await screen.findByLabelText('Price Paid (optional)')) as HTMLInputElement;
     await fireEvent.input(priceInput, { target: { value: '1.23.45' } });
     await fireEvent.blur(priceInput);
     await fireEvent.submit(document.querySelector('form') as HTMLFormElement);
@@ -317,9 +304,9 @@ describe('PurchaseDialog.svelte', () => {
     const onSuccess = vi.fn();
     render(PurchaseDialog, { props: { ...baseProps, onSuccess } });
 
-    await waitFor(() => expect(screen.getByLabelText('Price Paid')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByLabelText('Price Paid (optional)')).toBeInTheDocument());
 
-    const priceInput = screen.getByLabelText('Price Paid') as HTMLInputElement;
+    const priceInput = screen.getByLabelText('Price Paid (optional)') as HTMLInputElement;
     priceInput.value = '49.99';
     await fireEvent.input(priceInput);
     await fireEvent.blur(priceInput);

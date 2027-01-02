@@ -9,9 +9,9 @@
   import * as m from '#lib/paraglide/messages.js';
   import { purchaseFailureMessage } from '#lib/services/purchase-errors.ts';
   import { regionalManager } from '#lib/state/regional.svelte.ts';
+  import { exceedsTotal } from '#lib/utils/preorder.ts';
   import { toaster } from '#lib/toaster.ts';
   import { getCollectionContext } from '../CollectionState.svelte';
-  import { isDepositAboveTotal } from '../schemas/collection-form';
 
   interface Props {
     itemId: string;
@@ -40,16 +40,7 @@
   let isSaving = $state(false);
   let errorMessage = $state<string | null>(null);
 
-  const isDepositTooHigh = $derived(
-    isDepositAboveTotal({
-      purchaseType: 'PREORDER',
-      priceCurrency: values.currency,
-      depositAmount: values.deposit,
-      depositCurrency: null,
-      preorderTotalAmount: values.total,
-      preorderTotalCurrency: null
-    })
-  );
+  const isDepositTooHigh = $derived(exceedsTotal(values.deposit, values.total));
   const symbol = $derived(regionalManager.getCurrencySymbol(values.currency));
 
   async function save(event: SubmitEvent) {

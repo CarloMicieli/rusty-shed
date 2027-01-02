@@ -95,6 +95,16 @@ describe('purchaseErrors', () => {
     expect(paths(form([model({ price: 0 })]))).toEqual([]);
   });
 
+  it('compares the deposit of a preorder with its price', () => {
+    const preorder = { isPreorder: true, price: 9000 };
+    expect(paths(form([model({ ...preorder, deposit: 9001 })]))).toEqual(['items.0.deposit']);
+    expect(paths(form([model({ ...preorder, deposit: NaN })]))).toEqual(['items.0.deposit']);
+    expect(paths(form([model({ ...preorder, deposit: 9000 })]))).toEqual([]);
+    // The total may not be known yet
+    expect(paths(form([model({ ...preorder, price: null, deposit: 9000 })]))).toEqual([]);
+    expect(paths(form([model({ price: 9000, deposit: NaN })]))).toEqual([]);
+  });
+
   it.each<[PurchaseKind, string[]]>([
     ['DECODER', ['price', 'productId', 'quantity']],
     ['PUBLICATION', ['price', 'productId']],
@@ -161,13 +171,37 @@ describe('toRecordPurchaseArgs', () => {
           rollingStocks: []
         },
         priceAmount: 20000,
-        priceCurrency: 'GBP'
+        priceCurrency: 'GBP',
+        purchaseCondition: null,
+        modelCondition: null,
+        boxCondition: null,
+        notes: null,
+        preorder: null
       },
       // Without a price
       expect.objectContaining({
         railwayModel: expect.objectContaining({ productCode: '37858' }) as unknown,
         priceAmount: 0
       })
+    ]);
+  });
+
+  it('sends what was told of each model', () => {
+    const conditions = {
+      purchaseCondition: 'PRE_OWNED',
+      modelCondition: 'GOOD',
+      boxCondition: 'NO_BOX'
+    };
+    const items = [
+      model({ ...conditions, notes: ' One buffer is missing ', deposit: 500 }),
+      model({ isPreorder: true, price: 9000, deposit: 500, expectedDate: '2030-05-01' }),
+      model({ isPreorder: true })
+    ];
+    expect(toRecordPurchaseArgs(form(items)).items).toMatchObject([
+      // What was typed for a preorder is not sent once it is a purchase
+      { ...conditions, notes: 'One buffer is missing', preorder: null },
+      { priceAmount: 9000, preorder: { depositAmount: 500, expectedDate: '2030-05-01' } },
+      { priceAmount: 0, preorder: { depositAmount: 0, expectedDate: null } }
     ]);
   });
 
