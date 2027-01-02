@@ -32,6 +32,7 @@ describe('ManufacturerLogo', () => {
     render(ManufacturerLogo, { manufacturerId: ACME, label: 'ACME' });
 
     expect(logo()?.querySelector('svg')).toHaveAttribute('viewBox', '0 0 280 136');
+    expect(logo()?.querySelector('svg')?.style.height).toMatch(/^98\.\d+%$/);
     expect(logo()?.querySelector('use')).toHaveAttribute('href', '#logo-acme');
     expect(screen.getByRole('img', { name: 'ACME' })).toBe(logo());
   });
@@ -75,6 +76,9 @@ describe('where a model is shown', () => {
 
     expect(logo() !== null).toBe(hasLogo);
     expect(screen.queryByText('ACME') === null).toBe(hasLogo);
+    // Only a name needs a separator before the product code
+    expect(screen.queryByText('·') === null).toBe(hasLogo);
+    expect(screen.getByText('60100')).toBeInTheDocument();
   });
 
   it.each([

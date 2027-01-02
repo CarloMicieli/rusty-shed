@@ -1,12 +1,12 @@
 <script lang="ts">
-  import type { LogoReference } from '#lib/utils/logo-reference.ts';
+  import { logoHeight, type LogoReference } from '#lib/utils/logo-reference.ts';
   import { cn } from '#lib/utils.js';
 
   interface Props {
     logo: LogoReference;
     /** The name that the logo stands for. Without it, the logo is decorative. */
     label: string | null | undefined;
-    /** Sets the height; the width follows the logo */
+    /** Sets the height of the space; a wide logo is lower, to look as big as the others */
     class?: string;
     'data-testid'?: string;
   }
@@ -22,7 +22,12 @@
   aria-hidden={label ? undefined : 'true'}
   data-testid={testId}
 >
-  <svg viewBox="0 0 {logo.width} {logo.height}" class="h-full w-auto max-w-full" focusable="false">
+  <svg
+    viewBox="0 0 {logo.width} {logo.height}"
+    class="w-auto max-w-full"
+    style:height="{logoHeight(logo)}%"
+    focusable="false"
+  >
     <use href="#{logo.symbolId}" />
   </svg>
 </span>
