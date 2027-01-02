@@ -13,8 +13,10 @@ export function sceneryOption(product: SceneryProductView): SelectOption {
   return { value: id, label: `${sceneryTitle(product)} · ${manufacturerName} ${productCode}` };
 }
 
-export function sceneryScaleLabel(scale: SceneryScale): string {
-  return scale === 'NEUTRAL' ? m.scenery_scale_neutral() : SCALE_DISPLAY_MAP[scale];
+/** Short is without the ratio, for where there is little space */
+export function sceneryScaleLabel(scale: SceneryScale, short = false): string {
+  if (scale === 'NEUTRAL') return m.scenery_scale_neutral();
+  return short ? scale : SCALE_DISPLAY_MAP[scale];
 }
 
 /** Neutral comes first, being the choice no other product has */

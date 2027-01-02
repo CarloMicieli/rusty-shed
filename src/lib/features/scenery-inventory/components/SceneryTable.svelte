@@ -7,6 +7,7 @@
   import type { SceneryInventoryItemView } from '#lib/bindings.ts';
   import ActionMenu from '#lib/components/ActionMenu.svelte';
   import ModelThumbnail from '#lib/components/ModelThumbnail.svelte';
+  import { ProductMaker } from '#lib/features/accessories/index.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { loadSceneryImage } from '#lib/state/images.ts';
   import { sceneryCategoryLabel } from '../utils/scenery-categories';
@@ -26,8 +27,22 @@
     'border-b border-border px-3 py-2 text-left text-xs font-medium text-muted-foreground';
   const cellClass = 'border-b border-border px-3 py-2 align-middle';
   const linkClass =
-    'min-h-11 cursor-pointer rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-9';
+    'min-h-11 min-w-11 cursor-pointer rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-9';
 </script>
+
+{#snippet quantity(item: SceneryInventoryItemView, title: string)}
+  <button
+    type="button"
+    class="{linkClass} text-right font-mono text-foreground tabular-nums @2xl:text-left @2xl:text-lg"
+    aria-label={`${m.scenery_quantity_edit()}: ${title}, ${item.quantity}`}
+    onclick={() => onEditQuantity(item)}
+  >
+    <span class="text-muted-foreground @2xl:hidden">×</span>
+    <span class="font-semibold underline decoration-border underline-offset-4">
+      {item.quantity}
+    </span>
+  </button>
+{/snippet}
 
 <!-- Columns follow the space the table gets, not the window, as the sidebar varies -->
 <div class="@container w-full">
@@ -37,8 +52,8 @@
         <th scope="col" class={headClass}>{m.scenery_product()}</th>
         <th scope="col" class="{headClass} hidden @2xl:table-cell">{m.scenery_category()}</th>
         <th scope="col" class="{headClass} hidden @2xl:table-cell">{m.scenery_scale()}</th>
-        <th scope="col" class="{headClass} w-24">{m.scenery_stock()}</th>
-        <th scope="col" class="{headClass} w-16">
+        <th scope="col" class="{headClass} hidden w-24 @2xl:table-cell">{m.scenery_stock()}</th>
+        <th scope="col" class="{headClass} w-14 @2xl:w-16">
           <span class="sr-only">{m.track_inventory_actions()}</span>
         </th>
       </tr>
@@ -49,8 +64,11 @@
         {const title = $derived(sceneryTitle(product))}
         {const category = $derived(product.category && sceneryCategoryLabel(product.category))}
         <tr class="hover:bg-muted/50">
-          <!-- Long words may break, or they would push the table past a phone screen -->
-          <th scope="row" class="{cellClass} text-left font-normal wrap-anywhere">
+          <!-- Takes the space that is left, and cuts what does not fit instead of widening the table -->
+          <th
+            scope="row"
+            class="{cellClass} w-full max-w-0 text-left font-normal wrap-anywhere @2xl:w-auto @2xl:max-w-none"
+          >
             <div class="flex items-center gap-3">
               <ModelThumbnail
                 modelId={product.id}
@@ -58,33 +76,29 @@
                 icon={Trees}
                 class="w-11 shrink-0 @md:w-16"
               />
-              <div class="min-w-0">
-                <button type="button" class={linkClass} onclick={() => onShow(item)}>
+              <div class="min-w-0 flex-1">
+                <button type="button" class="{linkClass} text-left" onclick={() => onShow(item)}>
                   <span class="line-clamp-2 text-base font-medium text-foreground">{title}</span>
                 </button>
-                <span class="line-clamp-1 text-muted-foreground">
-                  {product.manufacturerName}
-                  <span class="font-mono">{product.productCode}</span>
-                </span>
-                <span class="line-clamp-1 text-muted-foreground @2xl:hidden">
-                  {[category, sceneryScaleLabel(product.scale)].filter(Boolean).join(' · ')}
-                </span>
+                <ProductMaker
+                  manufacturerId={product.manufacturerId}
+                  manufacturerName={product.manufacturerName}
+                  productCode={product.productCode}
+                />
+                <div class="flex items-center justify-between gap-2 @2xl:hidden">
+                  <span class="line-clamp-1 text-muted-foreground">
+                    {[category, sceneryScaleLabel(product.scale, true)].filter(Boolean).join(' · ')}
+                  </span>
+                  <!-- The margins keep the line low around a button that is big enough to touch -->
+                  <span class="-my-3 shrink-0">{@render quantity(item, title)}</span>
+                </div>
               </div>
             </div>
           </th>
           <td class="{cellClass} hidden @2xl:table-cell">{category ?? '—'}</td>
           <td class="{cellClass} hidden @2xl:table-cell">{sceneryScaleLabel(product.scale)}</td>
-          <td class={cellClass}>
-            <button
-              type="button"
-              class="{linkClass} font-mono text-lg font-semibold text-foreground tabular-nums underline decoration-border underline-offset-4"
-              aria-label={`${m.scenery_quantity_edit()}: ${title}, ${item.quantity}`}
-              onclick={() => onEditQuantity(item)}
-            >
-              {item.quantity}
-            </button>
-          </td>
-          <td class="{cellClass} text-right">
+          <td class="{cellClass} hidden @2xl:table-cell">{@render quantity(item, title)}</td>
+          <td class="{cellClass} pl-0 text-right @2xl:pl-3">
             <ActionMenu
               label={`${m.track_inventory_actions()}: ${title}`}
               actions={[

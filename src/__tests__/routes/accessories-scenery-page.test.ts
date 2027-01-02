@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 
 const commands = vi.hoisted(() => ({
@@ -79,6 +79,13 @@ const listItem = (id: string, name: string) => ({
   totalQuantity: 7
 });
 
+/** Hides the columns of the wide table, as the styles are not loaded here */
+function narrowTable() {
+  const style = document.createElement('style');
+  style.textContent = 'td.hidden, th.hidden { display: none; }';
+  document.head.append(style);
+}
+
 async function renderPage() {
   render(SceneryPage);
   await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument());
@@ -107,6 +114,8 @@ async function openNewProduct() {
   await within(drawer).findByLabelText(/Product code/);
   return within(drawer);
 }
+
+beforeAll(narrowTable);
 
 describe('routes/accessories/scenery/+page.svelte', () => {
   beforeEach(() => {

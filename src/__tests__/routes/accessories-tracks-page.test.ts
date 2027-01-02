@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 
 const commands = vi.hoisted(() => ({
@@ -67,6 +67,13 @@ const listItem = (id: string, name: string) => ({
   total_quantity: 7
 });
 
+/** Hides the columns of the wide table, as the styles are not loaded here */
+function narrowTable() {
+  const style = document.createElement('style');
+  style.textContent = 'td.hidden, th.hidden { display: none; }';
+  document.head.append(style);
+}
+
 async function renderPage() {
   render(RailwayTracksPage);
   await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument());
@@ -85,6 +92,8 @@ async function chooseManufacturer(dialog: ReturnType<typeof within>, name: strin
   await fireEvent.click(dialog.getByLabelText(/Manufacturer/));
   await fireEvent.click(await screen.findByRole('button', { name }));
 }
+
+beforeAll(narrowTable);
 
 describe('routes/accessories/tracks/+page.svelte', () => {
   beforeEach(() => {
@@ -128,7 +137,9 @@ describe('routes/accessories/tracks/+page.svelte', () => {
       expect.stringContaining('Enough in stock'),
       expect.stringContaining('42410')
     ]);
-    expect(screen.getByText('Short by 8')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Edit quantities: Straight 42425' })
+    ).toHaveTextContent(/^2\s*\/10\s*·\s*8 missing$/);
   });
 
   it('lists the newest purchase first, on the day it was made', async () => {

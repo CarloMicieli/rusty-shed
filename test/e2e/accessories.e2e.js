@@ -22,7 +22,11 @@ async function addFirst(button, product, quantity) {
   await drawer.waitForExist({ reverse: true });
 }
 
-/** Changes a quantity in its dialog, and checks that it stays */
+/**
+ * Changes a quantity in its dialog, and checks that it stays.
+ *
+ * The button is the one in the column of wide tables. Narrow ones have another in the product.
+ */
 async function changeQuantity(button, title, quantity) {
   // The first field is the quantity; for the tracks, how many are needed comes next
   const field = '(//*[@role="dialog"]//input[@type="number"])[1]';
@@ -76,7 +80,8 @@ describe('Accessories', () => {
     await press(buttonIn(drawer, 'Add purchase'));
     await drawer.waitForExist({ reverse: true });
 
-    const quantity = '//main//button[starts-with(@aria-label, "Edit quantities: E2E straight")]';
+    const quantity =
+      '//main//td//button[starts-with(@aria-label, "Edit quantities: E2E straight")]';
     // Those of the purchase come on top of the first one
     await expect($(quantity)).toHaveText('5');
     await changeQuantity(quantity, 'Edit quantities', 6);
@@ -132,7 +137,7 @@ describe('Accessories', () => {
     await goTo('/accessories/scenery');
     await addFirst('Add first product', 'E2E station', 2);
 
-    const quantity = '//main//button[starts-with(@aria-label, "Change stock: E2E station")]';
+    const quantity = '//main//td//button[starts-with(@aria-label, "Change stock: E2E station")]';
     await expect($(quantity)).toHaveText('2');
     await changeQuantity(quantity, 'Change stock', 3);
   });

@@ -517,7 +517,7 @@
   "track_inventory_detail_empty_items": "No items in this inventory yet",
   "track_inventory_detail_add_purchase": "Add purchase",
   "track_inventory_detail_add_first_piece": "Add first piece",
-  "track_inventory_item_shortage": "Short by {count}",
+  "track_inventory_item_shortage": "{count} missing",
   "track_inventory_rename_button": "Rename",
   "track_inventory_delete_confirm_title": "Delete inventory?",
   "track_inventory_delete_confirm_message": "This will permanently delete this inventory and all its data. This cannot be undone.",
