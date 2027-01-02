@@ -489,6 +489,8 @@
   "wishlist_item_card_move": "Sposta",
   "wishlist_item_card_purchase": "Acquista",
   "wishlist_item_card_high_priority": "Alta priorità",
+  "wishlist_item_card_normal_priority": "Priorità normale",
+  "wishlist_item_card_low_priority": "Bassa priorità",
   "wishlist_table_row_move_title": "Sposta in un'altra lista",
   "wishlist_table_row_remove_title": "Rimuovi dalla lista",
   "track_product_field_description_placeholder": "es. Binario rettilineo 111.06mm",

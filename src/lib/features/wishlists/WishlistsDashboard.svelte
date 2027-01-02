@@ -1,6 +1,5 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { MediaQuery } from 'svelte/reactivity';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
@@ -9,7 +8,7 @@
   import PackagePlus from '@lucide/svelte/icons/package-plus';
   import Plus from '@lucide/svelte/icons/plus';
   import Rows3 from '@lucide/svelte/icons/rows-3';
-  import type { WishlistItemView, WishlistPreview } from '#lib/bindings.ts';
+  import type { WishlistItemView, WishlistPreview, WishlistPriority } from '#lib/bindings.ts';
   import * as m from '#lib/paraglide/messages.js';
   import DisclosureSection from '#lib/components/DisclosureSection.svelte';
   import EmptyState from '#lib/components/EmptyState.svelte';
@@ -22,6 +21,7 @@
   import MoveModelModal from './components/MoveModelModal.svelte';
   import PurchaseDialog from './components/PurchaseDialog.svelte';
   import WishlistItems from './components/WishlistItems.svelte';
+  import WishlistPrioritySplit from './components/WishlistPrioritySplit.svelte';
   import WishlistTableView from './components/WishlistTableView.svelte';
   import WishlistTabs from './components/WishlistTabs.svelte';
   import WishlistTotals from './components/WishlistTotals.svelte';
@@ -43,8 +43,6 @@
 
   const { onPurchased }: Props = $props();
   const wishlistState = getWishlistContext();
-  // The table needs more width than a phone has, so phones always get the compact rows
-  const fitsTable = new MediaQuery('min-width: 768px');
 
   const wishlists = $derived(wishlistState.wishlists);
   const activeWishlist = $derived(wishlistState.activeWishlist);
@@ -105,6 +103,15 @@
     if (item) dialog = { kind, item };
   }
 
+  function handlePriorityChange(itemId: string, priority: WishlistPriority) {
+    const wishlistId = activeWishlistId;
+    if (!wishlistId) return;
+    void announceChange(() =>
+      // The price and the notes are left out, as null would clear them
+      wishlistState.updateItem({ wishlistId, itemId, priority })
+    );
+  }
+
   const getModelName = ({ railwayModel, railwayModelId }: WishlistItemView) =>
     railwayModel.description || railwayModelId;
 
@@ -150,16 +157,17 @@
   }
 </script>
 
-{#snippet ItemList(list: WishlistItemView[])}
+{#snippet ItemList(list: WishlistItemView[], byPriority: boolean)}
   {const handlers = $derived({
     onRemove: (id: string) => openItemDialog('remove', id),
     onMove: otherTargets.length > 0 ? (id: string) => openItemDialog('move', id) : undefined,
-    onPurchase: (id: string) => openItemDialog('purchase', id)
+    onPurchase: (id: string) => openItemDialog('purchase', id),
+    onPriorityChange: handlePriorityChange
   })}
-  {#if viewMode === 'table' && fitsTable.current}
+  {#if viewMode === 'table'}
     <WishlistTableView items={list} {activeWishlistId} {...handlers} />
   {:else}
-    <WishlistItems items={list} wishlistId={activeWishlistId ?? ''} {...handlers} />
+    <WishlistItems items={list} wishlistId={activeWishlistId ?? ''} {byPriority} {...handlers} />
   {/if}
 {/snippet}
 
@@ -167,7 +175,7 @@
   <button
     type="button"
     class={[
-      'flex size-8 cursor-pointer items-center justify-center rounded transition-colors',
+      'flex size-10 cursor-pointer items-center justify-center rounded transition-colors md:size-8',
       viewMode === mode ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground'
     ]}
     onclick={() => setViewMode(mode)}
@@ -239,11 +247,12 @@
         {#if groups.open.length > 0}
           <WishlistTotals items={groups.open} />
         {/if}
-        <div class="ml-auto hidden gap-1 rounded-lg border border-border p-0.5 md:flex">
+        <div class="ml-auto flex shrink-0 gap-1 rounded-lg border border-border p-0.5">
           {@render ViewButton('grid', m.wishlist_view_grid(), LayoutGrid)}
           {@render ViewButton('table', m.wishlist_view_table(), Rows3)}
         </div>
       </div>
+      <WishlistPrioritySplit items={groups.open} />
 
       {#if items.length === 0}
         <!-- After a failed load, nobody knows whether the list is empty -->
@@ -259,7 +268,7 @@
       {:else if groups.open.length === 0}
         <p class="py-6 text-center text-sm text-muted-foreground">{m.wishlists_all_closed()}</p>
       {:else}
-        {@render ItemList(groups.open)}
+        {@render ItemList(groups.open, true)}
       {/if}
 
       {#if groups.closed.length > 0}
@@ -268,7 +277,7 @@
           summary={String(groups.closed.length)}
           class="border-t border-border pt-2"
         >
-          {@render ItemList(groups.closed)}
+          {@render ItemList(groups.closed, false)}
         </DisclosureSection>
       {/if}
     {:else if wishlists.length === 0 && !wishlistState.error}

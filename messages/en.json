@@ -502,6 +502,8 @@
   "wishlist_item_card_move": "Move",
   "wishlist_item_card_purchase": "Purchase",
   "wishlist_item_card_high_priority": "High Priority",
+  "wishlist_item_card_normal_priority": "Normal Priority",
+  "wishlist_item_card_low_priority": "Low Priority",
   "wishlist_table_row_move_title": "Move to another list",
   "wishlist_table_row_remove_title": "Remove from list",
   "track_product_field_description_placeholder": "e.g. Straight Track 111.06mm",

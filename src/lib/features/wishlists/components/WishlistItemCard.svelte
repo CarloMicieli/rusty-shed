@@ -3,14 +3,16 @@
   import ShoppingCart from '@lucide/svelte/icons/shopping-cart';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import { resolve } from '$app/paths';
-  import type { WishlistItemView } from '#lib/bindings.ts';
+  import type { WishlistItemView, WishlistPriority } from '#lib/bindings.ts';
   import ActionMenu, { type MenuAction } from '#lib/components/ActionMenu.svelte';
   import ModelThumbnail from '#lib/components/ModelThumbnail.svelte';
   import { Badge } from '#lib/components/ui/badge/index.ts';
   import { Button } from '#lib/components/ui/button/index.ts';
   import * as m from '#lib/paraglide/messages.js';
   import { regionalManager } from '#lib/state/regional.svelte.ts';
+  import { priorityChoice } from '../utils/priority';
   import { formatItemPrice, isOpenItem } from '../utils/wishlist-items';
+  import PriorityBadge from './PriorityBadge.svelte';
 
   interface Props {
     item: WishlistItemView;
@@ -18,9 +20,10 @@
     onRemove?: (itemId: string) => void;
     onMove?: (itemId: string) => void;
     onPurchase?: (itemId: string) => void;
+    onPriorityChange?: (itemId: string, priority: WishlistPriority) => void;
   }
 
-  const { item, wishlistId, onRemove, onMove, onPurchase }: Props = $props();
+  const { item, wishlistId, onRemove, onMove, onPurchase, onPriorityChange }: Props = $props();
 
   const model = $derived(item.railwayModel);
 
@@ -48,6 +51,12 @@
         return null;
     }
   });
+
+  const choice = $derived(
+    isOpen && onPriorityChange
+      ? priorityChoice(item.priority, (priority) => onPriorityChange(item.id, priority))
+      : undefined
+  );
 
   const actions = $derived.by(() => {
     const list: MenuAction[] = [];
@@ -96,10 +105,10 @@
       </h3>
     </div>
 
-    {#if (isOpen && item.priority === 'HIGH') || statusLabel}
+    {#if isOpen || statusLabel}
       <div class="flex flex-wrap gap-1.5">
-        {#if isOpen && item.priority === 'HIGH'}
-          <Badge variant="default">{m.wishlist_item_card_high_priority()}</Badge>
+        {#if isOpen}
+          <PriorityBadge priority={item.priority} />
         {/if}
         {#if statusLabel}
           <Badge variant="outline">{statusLabel}</Badge>
@@ -126,8 +135,8 @@
           {m.wishlist_item_card_purchase()}
         </Button>
       {/if}
-      {#if actions.length > 0}
-        <ActionMenu label={m.wishlists_item_actions()} {actions} class="relative z-10" />
+      {#if actions.length > 0 || choice}
+        <ActionMenu label={m.wishlists_item_actions()} {actions} {choice} class="relative z-10" />
       {/if}
     </div>
   </div>

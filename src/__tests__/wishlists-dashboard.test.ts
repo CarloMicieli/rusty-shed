@@ -15,6 +15,7 @@ const mockWishlistState = vi.hoisted(() => ({
   deleteWishlist: vi.fn().mockResolvedValue({ ok: true, data: null }),
   renameWishlist: vi.fn().mockResolvedValue({ ok: true, data: null }),
   setDefaultWishlist: vi.fn().mockResolvedValue({ ok: true, data: null }),
+  updateItem: vi.fn().mockResolvedValue({ ok: true, data: null }),
   removeItem: vi.fn().mockResolvedValue({ ok: true, data: null }),
   moveItemToList: vi.fn().mockResolvedValue({ ok: true, data: null }),
   retry: vi.fn().mockResolvedValue(undefined),
@@ -198,7 +199,11 @@ describe('WishlistsDashboard', () => {
     const item = (id: string, status: string, amount: number | null) => ({
       id,
       railwayModelId: `model-${id}`,
-      railwayModel: { description: id === 'untitled' ? '' : `Model ${id}` },
+      railwayModel: {
+        manufacturer: 'Roco',
+        productCode: id,
+        description: id === 'untitled' ? '' : `Model ${id}`
+      },
       priority: 'NORMAL',
       status,
       desiredPrice: amount === null ? null : { amount, currency: 'EUR' },
@@ -220,7 +225,8 @@ describe('WishlistsDashboard', () => {
       ];
       render(WishlistsDashboard);
 
-      expect(screen.getByText(/430[.,]00/)).toBeInTheDocument();
+      // In the total, and in the split by priority
+      expect(screen.getAllByText(/430[.,]00/)).toHaveLength(2);
       expect(screen.getByText('wishlists_closed_section')).toBeInTheDocument();
     });
 
@@ -237,6 +243,20 @@ describe('WishlistsDashboard', () => {
         screen.getByRole('button', { name: 'wishlists_remove_item_confirm_action' })
       );
       expect(mockWishlistState.removeItem).toHaveBeenCalledWith('wishlist-1', id);
+    });
+
+    it('changes only the priority of an item', async () => {
+      mockWishlistState.wishlistItems = [item('a', 'WANTED', 25000)];
+      render(WishlistsDashboard);
+      mockGridView.mock.calls[0][1].onPriorityChange('a', 'HIGH');
+
+      await waitFor(() =>
+        expect(mockWishlistState.updateItem).toHaveBeenCalledWith({
+          wishlistId: 'wishlist-1',
+          itemId: 'a',
+          priority: 'HIGH'
+        })
+      );
     });
 
     it('counts on the tab only the models still to buy', () => {
