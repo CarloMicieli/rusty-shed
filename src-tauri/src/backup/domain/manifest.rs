@@ -95,6 +95,7 @@ impl DataContainerDto {
             formation_categories: self.formation_categories.len() as u32,
             train_formations: self.train_formations.len() as u32,
             wishlists: self.wishlists.len() as u32,
+            wishlist_items: self.wishlists.iter().map(|w| w.items.len() as u32).sum(),
             decoders: self.decoders.len() as u32,
             decoder_purchases: self.decoder_purchases.len() as u32,
             digital_rolling_stocks: self.digital_rolling_stocks.len() as u32,

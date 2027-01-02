@@ -518,6 +518,29 @@ impl DuplicateChecker {
             .await
     }
 
+    /// Check for wishlist items already present, by id, in any list.
+    ///
+    /// Those known here under another id must have been given the local one before.
+    pub async fn check_wishlist_items(
+        &self,
+        wishlists: &[WishlistRecord],
+    ) -> Result<DuplicateCheckResult, sqlx::Error> {
+        let mut result = DuplicateCheckResult::default();
+        for item in wishlists.iter().flat_map(|wishlist| &wishlist.items) {
+            let exists: bool =
+                sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM wishlist_items WHERE id = ?)")
+                    .bind(&item.id)
+                    .fetch_one(&self.pool)
+                    .await?;
+            let ids = match exists {
+                true => &mut result.duplicate_ids,
+                false => &mut result.new_ids,
+            };
+            ids.push(item.id.clone());
+        }
+        Ok(result)
+    }
+
     /// Check for duplicate prototypes by id, or by company, class, sub-series and category.
     pub async fn check_prototypes(
         &self,

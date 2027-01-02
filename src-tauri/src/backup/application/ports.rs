@@ -27,6 +27,7 @@ pub struct AllDuplicates {
     pub prototype_dupes: DuplicateCheckResult,
     pub livery_dupes: DuplicateCheckResult,
     pub wishlist_dupes: DuplicateCheckResult,
+    pub wishlist_item_dupes: DuplicateCheckResult,
     pub decoder_dupes: DuplicateCheckResult,
     pub decoder_purchase_dupes: DuplicateCheckResult,
     pub digital_roster_dupes: DuplicateCheckResult,

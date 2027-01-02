@@ -7,7 +7,7 @@ use crate::backup::application::ports::{
 use crate::backup::domain::{
     BackupError, BudgetYearRecord, CollectionItemRecord, DataContainerDto, ImageFailure,
     ImportIssueReason, ImportRecordType, LocalizedTextRecord, MaintenanceCardRecord, MoneyRecord,
-    PurchaseRecord, RailwayModelRecord, RecordCounts, SpareProductRecord,
+    PurchaseRecord, RailwayModelRecord, RecordCounts, SpareProductRecord, WishlistItemRecord,
 };
 use crate::backup::infrastructure::ArchiveExtractor;
 use crate::backup::infrastructure::DuplicateChecker;
@@ -65,6 +65,7 @@ struct NewIdSets {
     prototype_ids: HashSet<String>,
     livery_ids: HashSet<String>,
     wishlist_ids: HashSet<String>,
+    wishlist_item_ids: HashSet<String>,
     decoder_ids: HashSet<String>,
     decoder_purchase_ids: HashSet<String>,
     digital_roster_ids: HashSet<String>,
@@ -323,6 +324,12 @@ fn build_new_id_sets(duplicates: &AllDuplicates) -> NewIdSets {
         prototype_ids: duplicates.prototype_dupes.new_ids.iter().cloned().collect(),
         livery_ids: duplicates.livery_dupes.new_ids.iter().cloned().collect(),
         wishlist_ids: duplicates.wishlist_dupes.new_ids.iter().cloned().collect(),
+        wishlist_item_ids: duplicates
+            .wishlist_item_dupes
+            .new_ids
+            .iter()
+            .cloned()
+            .collect(),
         decoder_ids: duplicates.decoder_dupes.new_ids.iter().cloned().collect(),
         decoder_purchase_ids: duplicates
             .decoder_purchase_dupes
@@ -2138,14 +2145,17 @@ impl SqliteImportRepository {
         Ok(added)
     }
 
-    /// Two wishlists can't have the same name, so one whose name is taken gets a number.
+    /// Adds the lists and the items that are not here yet, and returns how many they are.
+    ///
+    /// Two wishlists can't have the same name, so a new one whose name is taken gets a number.
     async fn persist_wishlists(
         tx: &mut Transaction<'_, Sqlite>,
         data: &DataContainerDto,
         new_ids: &NewIdSets,
         log: &mut IssueLog,
-    ) -> Result<u32, BackupError> {
+    ) -> Result<(u32, u32), BackupError> {
         let mut added = 0u32;
+        let mut added_items = 0u32;
         let mut names: TakenNames = sqlx::query_scalar::<_, String>("SELECT name FROM wishlists")
             .fetch_all(&mut **tx)
             .await
@@ -2153,83 +2163,140 @@ impl SqliteImportRepository {
             .into_iter()
             .collect();
 
-        for wishlist in data
-            .wishlists
-            .iter()
-            .filter(|w| new_ids.wishlist_ids.contains(&w.id))
-        {
-            let label = names.take(&wishlist.name);
-            // Only one wishlist can be the default: one already stored keeps its place.
-            let result = sqlx::query(
-                "INSERT INTO wishlists \
-                 (id, name, notes, is_default, version, created_at, updated_at) \
-                 VALUES (?, ?, ?, \
-                         ? AND NOT EXISTS (SELECT 1 FROM wishlists WHERE is_default = 1), \
-                         0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
-            )
-            .bind(&wishlist.id)
-            .bind(&label)
-            .bind(&wishlist.notes)
-            .bind(wishlist.is_default)
-            .execute(&mut **tx)
-            .await;
-            if !log.saved(ImportRecordType::Wishlists, &label, result)? {
-                continue;
-            }
-            added += 1;
-
-            for item in &wishlist.items {
-                let item_label = format!("{label}: {}", log.model(&item.railway_model_id));
+        for wishlist in &data.wishlists {
+            let is_new = new_ids.wishlist_ids.contains(&wishlist.id);
+            let label = if is_new {
+                names.take(&wishlist.name)
+            } else {
+                wishlist.name.clone()
+            };
+            if is_new {
+                // Only one wishlist can be the default: one already stored keeps its place.
                 let result = sqlx::query(
-                    "INSERT INTO wishlist_items \
-                     (id, wishlist_id, railway_model_id, priority, status, \
-                      desired_price_amount, desired_price_currency, \
-                      added_date, removed_date, notes, \
-                      purchased_at, purchased_price_amount, purchased_price_currency) \
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)",
+                    "INSERT INTO wishlists \
+                     (id, name, notes, is_default, version, created_at, updated_at) \
+                     VALUES (?, ?, ?, \
+                             ? AND NOT EXISTS (SELECT 1 FROM wishlists WHERE is_default = 1), \
+                             0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
                 )
-                .bind(&item.id)
                 .bind(&wishlist.id)
-                .bind(&item.railway_model_id)
-                .bind(&item.priority)
-                .bind(&item.status)
-                .bind(item.desired_price.as_ref().map(|p| p.amount as i64))
-                .bind(item.desired_price.as_ref().map(|p| p.currency.as_str()))
-                .bind(&item.added_date)
-                .bind(&item.removed_date)
-                .bind(&item.notes)
-                .bind(item.purchased_price.as_ref().map(|p| p.amount as i64))
-                .bind(item.purchased_price.as_ref().map(|p| p.currency.as_str()))
+                .bind(&label)
+                .bind(&wishlist.notes)
+                .bind(wishlist.is_default)
                 .execute(&mut **tx)
                 .await;
-                if !log.saved(ImportRecordType::WishlistItems, &item_label, result)? {
+                if !log.saved(ImportRecordType::Wishlists, &label, result)? {
                     continue;
                 }
+                added += 1;
+            }
 
-                for tracked in &item.tracked_prices {
-                    let result = sqlx::query(
-                        "INSERT INTO wishlist_item_prices \
-                         (id, wishlist_item_id, seller_id, price_amount, price_currency, observed_on) \
-                         VALUES (?, ?, ?, ?, ?, ?)",
-                    )
-                    .bind(&tracked.id)
-                    .bind(&item.id)
-                    .bind(&tracked.seller_id)
-                    .bind(tracked.price.amount as i64)
-                    .bind(&tracked.price.currency)
-                    .bind(&tracked.observed_on)
-                    .execute(&mut **tx)
-                    .await;
-                    log.saved(
-                        ImportRecordType::WishlistPrices,
-                        &format!("{item_label} ({})", tracked.observed_on),
-                        result,
-                    )?;
+            let mut is_changed = false;
+            for item in &wishlist.items {
+                let item_label = format!("{label}: {}", log.model(&item.railway_model_id));
+                if new_ids.wishlist_item_ids.contains(&item.id) {
+                    if !Self::insert_wishlist_item(tx, &wishlist.id, item, &item_label, log).await?
+                    {
+                        continue;
+                    }
+                    added_items += 1;
+                    is_changed = true;
                 }
+                is_changed |= Self::insert_missing_prices(tx, item, &item_label, log).await?;
+            }
+
+            if is_changed && !is_new {
+                sqlx::query("UPDATE wishlists SET updated_at = CURRENT_TIMESTAMP WHERE id = ?")
+                    .bind(&wishlist.id)
+                    .execute(&mut **tx)
+                    .await
+                    .map_err(|e| BackupError::DatabaseError(e.to_string()))?;
             }
         }
 
-        Ok(added)
+        Ok((added, added_items))
+    }
+
+    /// Tells whether the item was added.
+    async fn insert_wishlist_item(
+        tx: &mut Transaction<'_, Sqlite>,
+        wishlist_id: &str,
+        item: &WishlistItemRecord,
+        label: &str,
+        log: &mut IssueLog,
+    ) -> Result<bool, BackupError> {
+        let result = sqlx::query(
+            "INSERT INTO wishlist_items \
+             (id, wishlist_id, railway_model_id, priority, status, \
+              desired_price_amount, desired_price_currency, \
+              added_date, removed_date, notes, \
+              purchased_at, purchased_price_amount, purchased_price_currency) \
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)",
+        )
+        .bind(&item.id)
+        .bind(wishlist_id)
+        .bind(&item.railway_model_id)
+        .bind(&item.priority)
+        .bind(&item.status)
+        .bind(item.desired_price.as_ref().map(|p| p.amount as i64))
+        .bind(item.desired_price.as_ref().map(|p| p.currency.as_str()))
+        .bind(&item.added_date)
+        .bind(&item.removed_date)
+        .bind(&item.notes)
+        .bind(item.purchased_price.as_ref().map(|p| p.amount as i64))
+        .bind(item.purchased_price.as_ref().map(|p| p.currency.as_str()))
+        .execute(&mut **tx)
+        .await;
+        log.saved(ImportRecordType::WishlistItems, label, result)
+    }
+
+    /// Adds the tracked prices an item does not have yet, by id or by seller, day and price, and
+    /// tells whether there were any.
+    async fn insert_missing_prices(
+        tx: &mut Transaction<'_, Sqlite>,
+        item: &WishlistItemRecord,
+        label: &str,
+        log: &mut IssueLog,
+    ) -> Result<bool, BackupError> {
+        let mut is_changed = false;
+        for tracked in &item.tracked_prices {
+            let is_here: bool = sqlx::query_scalar(
+                "SELECT EXISTS (SELECT 1 FROM wishlist_item_prices \
+                 WHERE id = ?1 OR (wishlist_item_id = ?2 AND seller_id = ?3 \
+                 AND price_amount = ?4 AND price_currency = ?5 AND observed_on = ?6))",
+            )
+            .bind(&tracked.id)
+            .bind(&item.id)
+            .bind(&tracked.seller_id)
+            .bind(tracked.price.amount as i64)
+            .bind(&tracked.price.currency)
+            .bind(&tracked.observed_on)
+            .fetch_one(&mut **tx)
+            .await
+            .map_err(|e| BackupError::DatabaseError(e.to_string()))?;
+            if is_here {
+                continue;
+            }
+            let result = sqlx::query(
+                "INSERT INTO wishlist_item_prices \
+                 (id, wishlist_item_id, seller_id, price_amount, price_currency, observed_on) \
+                 VALUES (?, ?, ?, ?, ?, ?)",
+            )
+            .bind(&tracked.id)
+            .bind(&item.id)
+            .bind(&tracked.seller_id)
+            .bind(tracked.price.amount as i64)
+            .bind(&tracked.price.currency)
+            .bind(&tracked.observed_on)
+            .execute(&mut **tx)
+            .await;
+            is_changed |= log.saved(
+                ImportRecordType::WishlistPrices,
+                &format!("{label} ({})", tracked.observed_on),
+                result,
+            )?;
+        }
+        Ok(is_changed)
     }
 
     async fn persist_decoders(
@@ -2594,12 +2661,18 @@ impl SqliteImportRepository {
             added,
         );
 
-        let added = Self::persist_wishlists(tx, data, new_ids, &mut acc.log).await?;
+        let (added, added_items) = Self::persist_wishlists(tx, data, new_ids, &mut acc.log).await?;
         acc.record(
             |counts| &mut counts.wishlists,
             ImportRecordType::Wishlists,
             data.wishlists.len(),
             added,
+        );
+        acc.record(
+            |counts| &mut counts.wishlist_items,
+            ImportRecordType::WishlistItems,
+            data.wishlists.iter().map(|w| w.items.len()).sum(),
+            added_items,
         );
 
         let added = Self::persist_digital_roster(tx, data, new_ids, &mut acc.log).await?;
@@ -2723,6 +2796,7 @@ impl ImportRepository for SqliteImportRepository {
             prototype_dupes,
             livery_dupes,
             wishlist_dupes,
+            wishlist_item_dupes,
             decoder_dupes,
             decoder_purchase_dupes,
             mut digital_roster_dupes,
@@ -2746,6 +2820,7 @@ impl ImportRepository for SqliteImportRepository {
             checker.check_prototypes(&data.prototypes),
             checker.check_liveries(&data.liveries),
             checker.check_wishlists(&data.wishlists),
+            checker.check_wishlist_items(&data.wishlists),
             checker.check_decoders(&data.decoders),
             checker.check_decoder_purchases(&data.decoder_purchases),
             checker.check_digital_roster(&data.digital_rolling_stocks),
@@ -2783,6 +2858,7 @@ impl ImportRepository for SqliteImportRepository {
             prototype_dupes,
             livery_dupes,
             wishlist_dupes,
+            wishlist_item_dupes,
             decoder_dupes,
             decoder_purchase_dupes,
             digital_roster_dupes,
@@ -3502,6 +3578,7 @@ mod tests {
         duplicates.track_product_dupes.new_ids = vec!["trn:track:001".to_string()];
         duplicates.track_inventory_dupes.new_ids = vec!["trn:track-inventory:001".to_string()];
         duplicates.wishlist_dupes.new_ids = vec!["trn:wishlist:001".to_string()];
+        duplicates.wishlist_item_dupes.new_ids = vec!["trn:wishlist-item:001".to_string()];
 
         let media_dir = tempfile::tempdir().expect("temp dir should be created");
         let result = repo
@@ -3856,6 +3933,7 @@ mod tests {
         duplicates.prototype_dupes.new_ids = vec!["trn:prototype:e2e:001".to_string()];
         duplicates.livery_dupes.new_ids = vec!["trn:livery:e2e:001".to_string()];
         duplicates.wishlist_dupes.new_ids = vec!["trn:wishlist:e2e:001".to_string()];
+        duplicates.wishlist_item_dupes.new_ids = vec!["trn:wishlist-item:e2e:001".to_string()];
         duplicates.decoder_dupes.new_ids = vec!["trn:decoder:e2e:001".to_string()];
         duplicates.digital_roster_dupes.new_ids =
             vec!["trn:owned-rolling-stock:e2e:001".to_string()];
