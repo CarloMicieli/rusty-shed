@@ -34,7 +34,6 @@ const mockCollectionState = vi.hoisted(() => ({
   visibleItems: [] as unknown[],
   items: [],
   summary: null,
-  availableTags: [] as string[],
   availableScaleIds: [] as string[],
   availableCompanies: [] as string[],
   availableCategories: [] as string[],
@@ -47,8 +46,6 @@ const mockCollectionState = vi.hoisted(() => ({
   fetchCollection: vi.fn().mockResolvedValue(undefined),
   setFilter: vi.fn(),
   setQuery: vi.fn(),
-  setScale: vi.fn(),
-  toggleTag: vi.fn(),
   toggleScale: vi.fn(),
   toggleCompany: vi.fn(),
   toggleCategory: vi.fn(),
@@ -121,7 +118,6 @@ describe('routes/collection/+page.svelte', () => {
     mockCollectionState.filteredItems = [];
     mockCollectionState.visibleItems = [];
     mockCollectionState.summary = null;
-    mockCollectionState.availableTags = [];
     mockCollectionState.availableScaleIds = [];
     mockCollectionState.availableCompanies = [];
     mockCollectionState.availableCategories = [];

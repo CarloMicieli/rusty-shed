@@ -34,9 +34,7 @@ use crate::wishlists::interface::command_args::{
     AddRailwayModelToWishListArgs, RemoveWishlistPriceArgs, TrackWishlistPriceArgs,
     UpdateWishlistItemArgs, WishlistItem,
 };
-use crate::wishlists::interface::{
-    AddToWishlistArgs, CreateWishlistArgs, MoveWishlistItemArgs, RenameWishlistArgs,
-};
+use crate::wishlists::interface::{CreateWishlistArgs, MoveWishlistItemArgs, RenameWishlistArgs};
 use garde::Validate;
 use tracing::info;
 // SimplifiedRailwayModelArgs is referenced via the command args; no direct import needed here.
@@ -107,20 +105,6 @@ pub async fn set_default_wishlist_inner(state: &AppState, id: String) -> Result<
     SetDefaultWishlistUseCase::execute(&mut unit_of_work, cmd).await?;
     unit_of_work.commit().await?;
     Ok(())
-}
-
-pub async fn add_to_wishlist_inner(
-    state: &AppState,
-    input: AddToWishlistArgs,
-) -> Result<WishlistItem, CommandError> {
-    info!("Adding item to wishlist: {:?}", input);
-    input.validate().map_err(CommandError::from)?;
-    let mut unit_of_work = state.unit_of_work().await?;
-    let id_provider = RuntimeIdProvider::new();
-    let cmd = AddToWishlistInput::try_from(input).map_err(CommandError::from)?;
-    let item = AddToWishlistUseCase::execute(&mut unit_of_work, id_provider, cmd).await?;
-    unit_of_work.commit().await?;
-    Ok(item.into())
 }
 
 pub async fn remove_from_wishlist_inner(
@@ -350,16 +334,6 @@ pub async fn set_default_wishlist(
     id: String,
 ) -> Result<(), CommandError> {
     set_default_wishlist_inner(&state, id).await
-}
-
-/// Tauri command to add an item to a wishlist.
-#[tauri::command]
-#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-pub async fn add_to_wishlist(
-    state: tauri::State<'_, AppState>,
-    input: AddToWishlistArgs,
-) -> Result<WishlistItem, CommandError> {
-    add_to_wishlist_inner(&state, input).await
 }
 
 /// Tauri command to remove an item from a wishlist.
@@ -690,40 +664,6 @@ mod tests {
         let lists = get_wishlists_inner(&state).await?;
         let target = lists.iter().find(|w| w.id.to_string() == id).unwrap();
         assert!(target.is_default);
-        Ok(())
-    }
-
-    // --- add_to_wishlist ---
-
-    #[sqlx::test(
-        migrations = "./migrations",
-        fixtures("../../../fixtures/test_wishlist.sql")
-    )]
-    async fn it_should_append_an_item_to_the_wishlist(pool: SqlitePool) -> Result<()> {
-        let state = app_state(pool);
-        let args = AddToWishlistArgs {
-            wishlist_id: "trn:wishlist:58fb6f1d-d838-44b5-b65c-21e5388ca4c9".to_string(),
-            railway_model_id: "trn:railway-model:acme:60100".to_string(),
-            priority: None,
-            status: None,
-            desired_price_amount: Some(9900),
-            desired_price_currency: Some("EUR".to_string()),
-            notes: None,
-            added_date: None,
-        };
-        let item = add_to_wishlist_inner(&state, args).await?;
-        assert_eq!(
-            item.railway_model_id.to_string(),
-            "trn:railway-model:acme:60100"
-        );
-        assert_eq!(item.added_date, chrono::Local::now().date_naive());
-
-        // Verify count increased
-        let id = WishlistId::try_from("trn:wishlist:58fb6f1d-d838-44b5-b65c-21e5388ca4c9")?;
-        let view = get_wishlist_by_id_inner(&state, &id, Language::English)
-            .await?
-            .unwrap();
-        assert_eq!(view.items.unwrap().len(), 2);
         Ok(())
     }
 

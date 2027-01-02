@@ -1,7 +1,6 @@
 import { getLocale } from '#lib/paraglide/runtime.js';
 import { createContext } from 'svelte';
 import scales from '#lib/data/constants/scales.json';
-import { FIXED_TAG_META, sortAvailableTags, tagIcon } from '#lib/config/tags.ts';
 import { SvelteSet } from 'svelte/reactivity';
 import type {
   AddRailwayModelResult,
@@ -29,13 +28,10 @@ export type StatusFilter = 'active' | 'preordered' | 'sold';
 
 export type FilterState = {
   query: string;
-  /** @deprecated use `scales` multi-select instead */
-  scale: string | null;
   scales: SvelteSet<string>;
   companies: SvelteSet<string>;
   categories: SvelteSet<string>;
   epochs: SvelteSet<string>;
-  tags: SvelteSet<string>;
   /** Empty shows every status */
   statuses: SvelteSet<StatusFilter>;
 };
@@ -69,12 +65,10 @@ export class CollectionState {
   #error = $state.raw<NormalizedError | null>(null);
   #filters = $state<Omit<FilterState, 'statuses'>>({
     query: '',
-    scale: null,
     scales: new SvelteSet(),
     companies: new SvelteSet(),
     categories: new SvelteSet(),
-    epochs: new SvelteSet(),
-    tags: new SvelteSet()
+    epochs: new SvelteSet()
   });
   /** Null until the user chooses, and again after the filters are cleared */
   #chosenStatuses = $state<SvelteSet<StatusFilter> | null>(null);
@@ -97,14 +91,6 @@ export class CollectionState {
     this.#statuses.size === this.#defaultStatuses.size &&
       [...this.#statuses].every((status) => this.#defaultStatuses.has(status))
   );
-
-  availableTags = $derived.by(() => {
-    const dynamic = new SvelteSet<string>();
-    // Note: CollectionItemView doesn't have tags field in bindings
-    // This will need to be updated when the backend adds tag support
-    const combined = new SvelteSet<string>([...Object.keys(FIXED_TAG_META), ...dynamic]);
-    return sortAvailableTags([...combined]);
-  });
 
   /** Unique Scale values present in the current collection, sorted alphabetically */
   availableScaleIds = $derived.by((): string[] => {
@@ -172,7 +158,6 @@ export class CollectionState {
       f.companies.size > 0 ||
       f.categories.size > 0 ||
       f.epochs.size > 0 ||
-      f.tags.size > 0 ||
       !this.#hasDefaultStatuses
     );
   }
@@ -343,30 +328,11 @@ export class CollectionState {
     this.#filters.query = query;
   };
 
-  toggleTag = (tag: string) => {
-    const next = new SvelteSet(this.#filters.tags);
-    if (next.has(tag)) next.delete(tag);
-    else next.add(tag);
-    this.#filters.tags = next;
-  };
-
-  setScale = (scale: string | null) => {
-    // Legacy single-select: sync to multi-select `scales` set
-    if (scale === null) {
-      this.#filters.scales = new SvelteSet();
-    } else {
-      this.#filters.scales = new SvelteSet([scale]);
-    }
-    this.#filters.scale = scale;
-  };
-
   toggleScale = (scale: string) => {
     const next = new SvelteSet(this.#filters.scales);
     if (next.has(scale)) next.delete(scale);
     else next.add(scale);
     this.#filters.scales = next;
-    // Keep legacy field in sync (null = all, first value otherwise)
-    this.#filters.scale = next.size === 0 ? null : [...next][0];
   };
 
   toggleCompany = (company: string) => {
@@ -393,12 +359,10 @@ export class CollectionState {
   clearFilters = () => {
     this.#filters = {
       query: '',
-      scale: null,
       scales: new SvelteSet(),
       companies: new SvelteSet(),
       categories: new SvelteSet(),
-      epochs: new SvelteSet(),
-      tags: new SvelteSet()
+      epochs: new SvelteSet()
     };
     this.#chosenStatuses = null;
   };
@@ -448,5 +412,3 @@ export function createCollectionState() {
 }
 
 export const [getCollectionContext, setCollectionContext] = createContext<CollectionState>();
-
-export { tagIcon };

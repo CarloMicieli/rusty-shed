@@ -9,5 +9,5 @@
   const moduleLabel = $derived(getModuleLabel(page.url.pathname));
 </script>
 
-<svelte:head><title>Signal Failure | {m.app_name()}</title></svelte:head>
+<svelte:head><title>{m.error_page_head_title()}</title></svelte:head>
 <SignalFailureView {errorId} {moduleLabel} />

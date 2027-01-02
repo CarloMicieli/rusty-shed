@@ -322,32 +322,6 @@ describe('WishlistState', () => {
     });
   });
 
-  describe('addItem', () => {
-    it('adds the item once it is saved', async () => {
-      const realItem = makeView('real-id', 'model-42');
-      mockInvoke
-        .mockResolvedValueOnce(realItem)
-        .mockResolvedValueOnce({ id: 'w1', items: [makeView('real-id')] })
-        .mockResolvedValueOnce([makePreview('w1')]);
-
-      const state = createWishlistState();
-      state.itemsByWishlist['w1'] = [];
-      const result = await state.addItem('w1', 'model-42');
-
-      expect(state.itemsByWishlist['w1']).toHaveLength(1);
-      expect(result).toMatchObject({ ok: true });
-    });
-
-    it('adds no item on failure', async () => {
-      mockInvoke.mockRejectedValueOnce({ Unknown: 'Not allowed' });
-
-      const state = createWishlistState();
-      await state.addItem('w1', 'model-42');
-
-      expect(state.itemsByWishlist['w1'] ?? []).toHaveLength(0);
-    });
-  });
-
   describe('removeItem', () => {
     it('removes the item once it is saved', async () => {
       const previews = [makePreview('w1')];

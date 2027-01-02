@@ -3,16 +3,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const invoke = vi.hoisted(() => vi.fn());
 vi.mock('@tauri-apps/api/core', () => ({ invoke }));
 
-import type { AddMaintenanceArgs, LogMaintenanceArgs } from '#lib/bindings.ts';
+import type { LogMaintenanceArgs } from '#lib/bindings.ts';
 import * as service from '#lib/features/maintenance/services/MaintenanceService.ts';
 
-const event: AddMaintenanceArgs = {
-  maintenanceCardId: 'mc-99',
-  datePerformed: '2026-02-15',
-  maintenanceType: null,
-  notes: null,
-  nextMaintenanceDate: null
-};
 const log: LogMaintenanceArgs = {
   ownedRollingStockId: 'rs-42',
   datePerformed: '2026-02-15',
@@ -32,7 +25,6 @@ const calls: Call[] = [
     'add_maintenance_card',
     { ownedRollingStockId: 'rs-42' }
   ],
-  ['addEvent', () => service.addEvent(event), 'add_maintenance_event', { input: event }],
   ['deleteEvent', () => service.deleteEvent('e1'), 'delete_maintenance_event', { eventId: 'e1' }],
   ['logMaintenance', () => service.logMaintenance(log), 'log_maintenance', { input: log }],
   ['getSpareProducts', () => service.getSpareProducts(), 'get_spare_products', undefined]

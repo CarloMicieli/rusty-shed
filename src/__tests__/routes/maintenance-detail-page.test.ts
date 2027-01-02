@@ -27,8 +27,7 @@ vi.mock('#lib/features/collecting/CollectionState.svelte.ts', () => ({
 vi.mock('#lib/features/maintenance/MaintenanceDetailState.svelte.ts', () => ({
   default: function MockMaintenanceDetailState() {
     return mockState;
-  },
-  setMaintenanceDetailState: vi.fn()
+  }
 }));
 vi.mock('#lib/state/regional.svelte.ts', () => ({
   regionalManager: { formatDate: (date: string) => `<${date}>` }

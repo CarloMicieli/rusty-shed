@@ -32,31 +32,6 @@ pub enum BodyShellType {
     MetalDieCast,
 }
 
-/// Garde validator for `BodyShellType`.
-#[allow(dead_code)]
-pub fn validate_body_shell_type(value: &str, _ctx: &()) -> garde::Result {
-    if value.parse::<BodyShellType>().is_ok() {
-        Ok(())
-    } else {
-        Err(garde::Error::new("error_invalid_body_shell_type"))
-    }
-}
-
-/// Garde validator for `Option<String>` that must parse as `BodyShellType` when present.
-#[allow(dead_code)]
-pub fn validate_opt_body_shell_type(value: &Option<String>, _ctx: &()) -> garde::Result {
-    match value {
-        Some(s) => {
-            if s.parse::<BodyShellType>().is_ok() {
-                Ok(())
-            } else {
-                Err(garde::Error::new("error_invalid_body_shell_type"))
-            }
-        }
-        None => Ok(()),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -92,24 +67,5 @@ mod tests {
     #[case(BodyShellType::MetalDieCast, "METAL_DIE_CAST")]
     fn it_should_display_variants(#[case] input: BodyShellType, #[case] expected: &str) {
         assert_eq!(expected, input.to_string());
-    }
-
-    mod validator_tests {
-        use super::*;
-        use rstest::rstest;
-
-        #[rstest]
-        #[case("PLASTIC")]
-        #[case("METAL_DIE_CAST")]
-        fn it_should_accept_every_valid_body_shell_type(#[case] s: &str) {
-            assert!(validate_body_shell_type(s, &()).is_ok());
-            assert!(validate_body_shell_type(&s.to_lowercase(), &()).is_ok());
-        }
-
-        #[test]
-        fn it_should_reject_an_invalid_body_shell_type() {
-            let err = validate_body_shell_type("BAD", &()).unwrap_err();
-            assert!(err.to_string().contains("error_invalid_body_shell_type"));
-        }
     }
 }

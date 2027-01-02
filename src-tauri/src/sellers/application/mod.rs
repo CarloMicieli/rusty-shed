@@ -8,6 +8,7 @@ pub mod merge_seller;
 pub mod ports;
 pub mod seller_view;
 pub mod set_seller_favourite;
+#[cfg(test)]
 pub mod testing;
 pub mod update_seller;
 

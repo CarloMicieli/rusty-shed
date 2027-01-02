@@ -237,9 +237,6 @@ fn build_image_warnings(
 /// Errors that can occur during preview generation
 #[derive(Debug, thiserror::Error)]
 pub enum PreviewImportError {
-    #[error("Failed to load schema: {0}")]
-    SchemaLoad(String),
-
     #[error("Schema validation failed: {0}")]
     SchemaValidation(String),
 
@@ -411,8 +408,8 @@ mod tests {
 
     #[test]
     fn it_should_display_a_preview_error() {
-        let err = PreviewImportError::SchemaLoad("test error".to_string());
-        assert_eq!(err.to_string(), "Failed to load schema: test error");
+        let err = PreviewImportError::SchemaValidation("test error".to_string());
+        assert_eq!(err.to_string(), "Schema validation failed: test error");
 
         let err = PreviewImportError::Deserialization("bad json".to_string());
         assert_eq!(err.to_string(), "Manifest deserialization failed: bad json");

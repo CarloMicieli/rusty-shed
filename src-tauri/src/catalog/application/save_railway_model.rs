@@ -112,7 +112,7 @@ impl SaveRailwayModel {
             });
         }
 
-        // Create new aggregate (reuse AddRailwayModel style)
+        // Create new aggregate
         let mut rolling_stocks = Vec::with_capacity(input.rolling_stocks.len());
         for rolling_stock in input.rolling_stocks {
             rolling_stocks.push(resolve_rolling_stock(unit_of_work, rolling_stock).await?);

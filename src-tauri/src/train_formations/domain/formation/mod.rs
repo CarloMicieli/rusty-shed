@@ -3,7 +3,6 @@ pub mod formation_element;
 pub mod formation_source;
 pub mod matching;
 pub mod place_details;
-pub mod repositories;
 pub mod train_formation;
 pub mod train_formation_event;
 pub mod train_route;

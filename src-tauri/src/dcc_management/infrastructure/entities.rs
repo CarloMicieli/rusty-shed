@@ -24,12 +24,6 @@ pub struct DecoderRow {
     pub decoder_interface: DccInterface,
 }
 
-#[derive(sqlx::FromRow)]
-pub struct ManufacturerNameRow {
-    pub id: ManufacturerId,
-    pub name: String,
-}
-
 /// Full projection row used by the "all digital rolling stocks" view query.
 ///
 /// This struct is `pub(crate)` so that `mappers` can convert it to the

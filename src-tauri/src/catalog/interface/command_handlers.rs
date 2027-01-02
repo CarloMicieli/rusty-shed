@@ -1,6 +1,6 @@
 use crate::catalog::application::{
-    AddRailwayModel, AddRollingStockToModel, AddRollingStockToModelInput, DeleteRollingStock,
-    GetCouplerTypes, GetCouplerTypesInput, GetRailwayModelTranslations, GetRailwayModelViewById,
+    AddRollingStockToModel, AddRollingStockToModelInput, DeleteRollingStock, GetCouplerTypes,
+    GetCouplerTypesInput, GetRailwayModelTranslations, GetRailwayModelViewById,
     SetRollingStockCoupler, UpdateRailwayModelClassification, UpdateRailwayModelDeliveryDate,
     UpdateRailwayModelText, UpdateRailwayModelTexts, UpdateRailwayModelTotalLength,
     UpdateRollingStock, UpdateRollingStockDcc, UpdateRollingStockIdentification,
@@ -11,8 +11,8 @@ use crate::catalog::domain::railway_model::RailwayModelView;
 use crate::catalog::domain::railway_model::railway_model_translation::RailwayModelTranslations;
 use crate::catalog::domain::railway_model::{CouplerType, CouplingSocket};
 use crate::catalog::interface::{
-    AddRollingStockResult, AddRollingStockToModelArgs, CreateRailwayModelArgs,
-    DeleteRollingStockArgs, SetRollingStockCouplerArgs, UpdateRailwayModelClassificationArgs,
+    AddRollingStockResult, AddRollingStockToModelArgs, DeleteRollingStockArgs,
+    SetRollingStockCouplerArgs, UpdateRailwayModelClassificationArgs,
     UpdateRailwayModelDeliveryDateArgs, UpdateRailwayModelTextArgs, UpdateRailwayModelTextsArgs,
     UpdateRailwayModelTotalLengthArgs, UpdateRollingStockArgs, UpdateRollingStockDccArgs,
     UpdateRollingStockIdentificationArgs, UpdateRollingStockPrototypeArgs,
@@ -51,30 +51,6 @@ pub async fn get_railway_model_by_id(
     lang: Language,
 ) -> Result<Option<RailwayModelView>, CommandError> {
     get_railway_model_by_id_inner(&state, railway_model_id, lang).await
-}
-
-/// Create a new railway model along with its associated rolling stocks.
-pub async fn create_railway_model_inner(
-    state: &AppState,
-    args: CreateRailwayModelArgs,
-) -> Result<RailwayModelId, CommandError> {
-    info!("Creating railway model: {:?}", args);
-    args.validate().map_err(CommandError::from)?;
-    let mut uow = state.unit_of_work().await?;
-    let railway_model_input = args.into();
-    let railway_model_id = AddRailwayModel::execute(&mut uow, railway_model_input).await?;
-    uow.commit().await?;
-    Ok(railway_model_id)
-}
-
-/// Tauri command to create a new railway model.
-#[tauri::command]
-#[tracing::instrument(level = "info", skip_all, fields(error.type = tracing::field::Empty, error.message = tracing::field::Empty))]
-pub async fn create_railway_model(
-    state: tauri::State<'_, AppState>,
-    args: CreateRailwayModelArgs,
-) -> Result<RailwayModelId, CommandError> {
-    create_railway_model_inner(&state, args).await
 }
 
 /// Update a single free-text field (description or details) of a railway model.
@@ -517,84 +493,6 @@ mod tests {
 
     fn app_state(pool: SqlitePool) -> AppState {
         AppState::for_test(pool)
-    }
-
-    // ── create_railway_model_inner ─────────────────────────────────────────
-
-    /// Validation is enforced before any database access: an empty manufacturer_id
-    /// must immediately return a `ValidationError`, not a `DatabaseError`.
-    #[sqlx::test(migrations = "./migrations")]
-    async fn it_should_return_a_validation_error_for_an_empty_manufacturer_id(pool: SqlitePool) {
-        let state = app_state(pool);
-        let args = CreateRailwayModelArgs {
-            manufacturer_id: String::new(),
-            product_code: "60100".to_string(),
-            description: LocalizedText::in_language(Language::English, "Some locomotive"),
-            details: LocalizedText::default(),
-            power_method: "DC".to_string(),
-            scale: "H0".to_string(),
-            epoch: "VI".to_string(),
-            category: "LOCOMOTIVES".to_string(),
-            delivery_date: None,
-            availability_status: None,
-            rolling_stocks: vec![],
-        };
-        let result = create_railway_model_inner(&state, args).await;
-        assert!(
-            matches!(result, Err(CommandError::ValidationError { .. })),
-            "Expected ValidationError, got: {:?}",
-            result
-        );
-    }
-
-    /// An invalid scale string must be caught by validation before the DB is touched.
-    #[sqlx::test(migrations = "./migrations")]
-    async fn it_should_return_a_validation_error_for_an_invalid_scale(pool: SqlitePool) {
-        let state = app_state(pool);
-        let args = CreateRailwayModelArgs {
-            manufacturer_id: "trn:manufacturer:acme".to_string(),
-            product_code: "60100".to_string(),
-            description: LocalizedText::in_language(Language::English, "Some locomotive"),
-            details: LocalizedText::default(),
-            power_method: "DC".to_string(),
-            scale: "INVALID_SCALE".to_string(),
-            epoch: "VI".to_string(),
-            category: "LOCOMOTIVES".to_string(),
-            delivery_date: None,
-            availability_status: None,
-            rolling_stocks: vec![],
-        };
-        let result = create_railway_model_inner(&state, args).await;
-        assert!(
-            matches!(result, Err(CommandError::ValidationError { .. })),
-            "Expected ValidationError, got: {:?}",
-            result
-        );
-    }
-
-    /// An empty rolling_stocks list must fail validation (at least one required).
-    #[sqlx::test(migrations = "./migrations")]
-    async fn it_should_return_a_validation_error_for_empty_rolling_stocks(pool: SqlitePool) {
-        let state = app_state(pool);
-        let args = CreateRailwayModelArgs {
-            manufacturer_id: "trn:manufacturer:acme".to_string(),
-            product_code: "60100".to_string(),
-            description: LocalizedText::in_language(Language::English, "Some locomotive"),
-            details: LocalizedText::default(),
-            power_method: "DC".to_string(),
-            scale: "H0".to_string(),
-            epoch: "VI".to_string(),
-            category: "LOCOMOTIVES".to_string(),
-            delivery_date: None,
-            availability_status: None,
-            rolling_stocks: vec![],
-        };
-        let result = create_railway_model_inner(&state, args).await;
-        assert!(
-            matches!(result, Err(CommandError::ValidationError { .. })),
-            "Expected ValidationError, got: {:?}",
-            result
-        );
     }
 
     #[sqlx::test(migrations = "./migrations")]

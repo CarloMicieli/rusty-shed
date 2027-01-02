@@ -272,8 +272,3 @@ export function normalizeError(error: unknown): NormalizedError {
     retryable: false
   };
 }
-
-/** Whether the backend refused the change because it clashes with another record */
-export function isConflict(error: unknown): boolean {
-  return normalizeError(error).kind === 'conflict';
-}

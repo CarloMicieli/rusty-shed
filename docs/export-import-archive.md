@@ -126,7 +126,7 @@ The relevant entity groups are:
 
 - `id` fields are the manifest's unique identifiers and are normally URN-style strings such as `trn:manufacturer:marklin`.
 - Cross-record references use `*Id` fields, for example `manufacturerId`, `railwayModelId`, and `collectionItemId`.
-- Foreign-key references are validated separately after JSON Schema validation. A reference must exist in the corresponding exported array.
+- The JSON Schema does not check references. The import checks each one as it saves a record: see [Import behavior](#import-behavior).
 - Localized text uses an object with at least one of the keys `en`, `it`, `de` and `fr`:
 
   ```json
@@ -191,7 +191,7 @@ The importer:
 2. Extracts `manifest.json` from the archive root.
 3. Parses the manifest as JSON.
 4. Validates it against the embedded copy of `manifest_schema.json`.
-5. Runs a referential-integrity pass to verify entity references.
+5. Saves the records, and reports those that refer to something missing.
 6. Reports missing or invalid media as import warnings or failures, according to the operation.
 7. Imports media into the application media directory.
 
@@ -211,7 +211,7 @@ A spare product is already present when one has the same id, or the same manufac
 
 A publication is already present when one has the same id, the same ISBN, or the same magazine, issue number and year. Magazines are matched by name, so imported issues join the magazine that is already there. The status and purchase of a publication that is already present are never changed, and its cover is imported only when it has none.
 
-Schema validation guarantees structural correctness. It does not, by itself, prove that all cross-record references exist; both validation stages are required.
+Schema validation guarantees structural correctness, not that the records an entry refers to exist. A missing reference never refuses the whole archive: the record is skipped, or imported without a link that is not essential, and the report tells which.
 
 ### Prototypes and liveries
 

@@ -4,14 +4,6 @@ use std::path::PathBuf;
 use crate::backup::domain::{ExportEntitySelection, ExportError};
 use crate::media::infrastructure::image_layout::{ImageFolder, has_image_extension};
 
-/// Represents a media file to be included in export
-#[derive(Debug, Clone)]
-pub struct MediaFile {
-    pub source_path: PathBuf,
-    pub relative_path: String,
-    pub size_bytes: u64,
-}
-
 /// Collect media files for export.
 ///
 /// For MVP: returns every image in the folders of the images. Their names start with the kind
@@ -41,12 +33,6 @@ pub async fn collect_media_files(
         }
     }
     Ok(image_files)
-}
-
-/// Detect orphaned images (not referenced by any record).
-/// MVP stub — returns empty list.
-pub async fn detect_orphaned_images() -> Result<Vec<MediaFile>, ExportError> {
-    Ok(Vec::new())
 }
 
 #[cfg(test)]

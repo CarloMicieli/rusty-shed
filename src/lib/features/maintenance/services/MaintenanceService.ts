@@ -1,6 +1,5 @@
 import {
   commands,
-  type AddMaintenanceArgs,
   type CollectionItemView,
   type LogMaintenanceArgs,
   type MaintenanceCardId,
@@ -26,11 +25,6 @@ export function createCard(
   ownedRollingStockId: OwnedRollingStockId
 ): Promise<SafeResult<MaintenanceCardId>> {
   return safeCmd(() => commands.addMaintenanceCard(ownedRollingStockId));
-}
-
-/** Adds a service to a card and updates its next due date */
-export function addEvent(args: AddMaintenanceArgs): Promise<SafeResult<null>> {
-  return safeCmd(() => commands.addMaintenanceEvent(args));
 }
 
 export function deleteEvent(eventId: string): Promise<SafeResult<null>> {

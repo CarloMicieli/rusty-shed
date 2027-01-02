@@ -26,8 +26,6 @@ export { default as EmptyState } from './EmptyState.svelte';
 export { default as SettingsForm } from './SettingsForm.svelte';
 
 // Re-export shadcn-svelte UI components
-export * as Accordion from './ui/accordion';
-export * as Form from './ui/form';
 export * as Dialog from './ui/dialog';
 export * as Select from './ui/select';
 export { Toaster } from './ui/sonner';

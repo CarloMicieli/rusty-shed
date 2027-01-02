@@ -120,30 +120,6 @@ export function getErrorMessage(error: NormalizedError): string {
 }
 
 /**
- * Check if an error is a validation error.
- */
-export function isValidationError(error: NormalizedError): error is NormalizedError & {
-  kind: 'validation';
-  fields: Record<string, string>;
-} {
-  return error.kind === 'validation';
-}
-
-/**
- * Check if an error is a not found error.
- */
-export function isNotFoundError(error: NormalizedError): boolean {
-  return error.kind === 'not_found';
-}
-
-/**
- * Check if an error is a database error.
- */
-export function isDatabaseError(error: NormalizedError): boolean {
-  return error.kind === 'database';
-}
-
-/**
  * Check if an error is retryable.
  */
 export function isRetryableError(error: NormalizedError): boolean {

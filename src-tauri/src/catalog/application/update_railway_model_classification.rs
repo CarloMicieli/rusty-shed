@@ -2,7 +2,6 @@ use crate::catalog::domain::railway_model::{
     AvailabilityStatus, Category, Epoch, PowerMethod, RailwayModelId, RailwayModelUowExt,
 };
 use crate::catalog::domain::scale::Scale;
-#[allow(unused)]
 use crate::core::domain::Language;
 use crate::core::domain::domain_error::DomainError;
 

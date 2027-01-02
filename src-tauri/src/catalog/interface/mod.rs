@@ -7,7 +7,6 @@ pub mod railway_companies;
 pub use command_args::AddRailwayModelResult;
 pub use command_args::AddRollingStockResult;
 pub use command_args::AddRollingStockToModelArgs;
-pub use command_args::CreateRailwayModelArgs;
 pub use command_args::DeleteRollingStockArgs;
 pub use command_args::RollingStockLengthArgs;
 pub use command_args::RollingStockPrototypeArgs;

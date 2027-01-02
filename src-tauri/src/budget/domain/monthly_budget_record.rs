@@ -35,21 +35,6 @@ pub struct MonthlyBudgetRecord {
 }
 
 impl MonthlyBudgetRecord {
-    const MONTH_NAMES: [&'static str; 12] = [
-        "January",
-        "February",
-        "March",
-        "April",
-        "May",
-        "June",
-        "July",
-        "August",
-        "September",
-        "October",
-        "November",
-        "December",
-    ];
-
     /// Total available budget for this month (before spending).
     pub fn available(&self) -> i64 {
         self.base_budget + self.extra_budget + self.rollover_in
@@ -67,28 +52,6 @@ impl MonthlyBudgetRecord {
             return 0.0;
         }
         ((self.remaining() as f64) / (available as f64)) * 100.0
-    }
-
-    /// Percentage of budget spent (0-100).
-    pub fn spent_percentage(&self) -> f64 {
-        100.0 - self.remaining_percentage()
-    }
-
-    /// Check if over budget (spent more than available).
-    pub fn is_over_budget(&self) -> bool {
-        self.remaining() < 0
-    }
-
-    /// Format the month name for display.
-    pub fn month_name(&self) -> &'static str {
-        if !(1..=12).contains(&self.month) {
-            return "Invalid";
-        }
-
-        Self::MONTH_NAMES
-            .get((self.month - 1) as usize)
-            .copied()
-            .unwrap_or("Invalid")
     }
 }
 
@@ -170,7 +133,7 @@ mod tests {
     }
 
     #[test]
-    fn it_should_detect_an_over_budget_month() {
+    fn it_should_have_a_negative_remainder_when_over_budget() {
         let record = MonthlyBudgetRecord {
             year: 2026,
             month: 1,
@@ -186,29 +149,7 @@ mod tests {
             status: MonthStatus::Completed,
             currency: Currency::USD,
         };
-        assert!(record.is_over_budget());
         assert_eq!(record.remaining(), -2000);
-    }
-
-    #[test]
-    fn it_should_report_a_spent_percentage_above_100_when_over_budget() {
-        let record = MonthlyBudgetRecord {
-            year: 2026,
-            month: 1,
-            base_budget: 10000,
-            extra_budget: 0,
-            actual_spend: 12000,
-            accessories_spend: 0,
-            decoders_spend: 0,
-            spare_parts_spend: 0,
-            publications_spend: 0,
-            rollover_in: 0,
-            rollover_out: 0,
-            status: MonthStatus::Completed,
-            currency: Currency::USD,
-        };
-
-        assert_eq!(record.spent_percentage(), 120.0);
     }
 
     #[test]
@@ -230,70 +171,5 @@ mod tests {
         };
 
         assert_eq!(record.remaining_percentage(), 0.0);
-        assert_eq!(record.spent_percentage(), 100.0);
-    }
-
-    #[test]
-    fn it_should_map_every_month_name() {
-        let expected = [
-            "January",
-            "February",
-            "March",
-            "April",
-            "May",
-            "June",
-            "July",
-            "August",
-            "September",
-            "October",
-            "November",
-            "December",
-        ];
-
-        for (idx, month_name) in expected.iter().enumerate() {
-            let record = MonthlyBudgetRecord {
-                year: 2026,
-                month: (idx + 1) as u8,
-                base_budget: 0,
-                extra_budget: 0,
-                actual_spend: 0,
-                accessories_spend: 0,
-                decoders_spend: 0,
-                spare_parts_spend: 0,
-                publications_spend: 0,
-                rollover_in: 0,
-                rollover_out: 0,
-                status: MonthStatus::Projected,
-                currency: Currency::USD,
-            };
-            assert_eq!(record.month_name(), *month_name);
-        }
-    }
-
-    #[test]
-    fn it_should_handle_invalid_month_values() {
-        let zero_month = MonthlyBudgetRecord {
-            year: 2026,
-            month: 0,
-            base_budget: 0,
-            extra_budget: 0,
-            actual_spend: 0,
-            accessories_spend: 0,
-            decoders_spend: 0,
-            spare_parts_spend: 0,
-            publications_spend: 0,
-            rollover_in: 0,
-            rollover_out: 0,
-            status: MonthStatus::Projected,
-            currency: Currency::USD,
-        };
-
-        let thirteenth_month = MonthlyBudgetRecord {
-            month: 13,
-            ..zero_month.clone()
-        };
-
-        assert_eq!(zero_month.month_name(), "Invalid");
-        assert_eq!(thirteenth_month.month_name(), "Invalid");
     }
 }

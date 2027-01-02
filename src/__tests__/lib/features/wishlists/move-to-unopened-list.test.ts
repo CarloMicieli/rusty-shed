@@ -5,6 +5,7 @@ vi.mock('#lib/toaster.ts', () => ({
   toaster: { success: vi.fn(), error: vi.fn(), loading: vi.fn() }
 }));
 import { createWishlistState } from '#lib/features/wishlists/WishlistState.svelte.ts';
+import type { AddRailwayModelToWishListArgs } from '#lib/bindings.ts';
 
 const item = (id: string) => ({
   id,
@@ -119,11 +120,12 @@ it('shows every item of a list opened after a model was added to it', async () =
   const backend = invoke.getMockImplementation()!;
   const saved = [item('b1'), item('b2'), item('b3')];
   invoke.mockImplementation(async (cmd: string, args: { id: string }) => {
-    if (cmd === 'add_to_wishlist') return saved[2];
+    if (cmd === 'add_railway_model_to_wish_list')
+      return { modelAlreadyExisted: false, filledDetails: [] };
     if (cmd === 'get_wishlist_by_id' && args.id === 'b') return { id: 'b', items: saved };
     return backend(cmd, args);
   });
-  await s.addItem('b', 'm-b3');
+  await s.addRailwayModelToWishlist({ wishlistId: 'b' } as AddRailwayModelToWishListArgs);
   await s.selectWishlist('b');
   expect(ids(s)).toEqual(['b1', 'b2', 'b3']);
 });

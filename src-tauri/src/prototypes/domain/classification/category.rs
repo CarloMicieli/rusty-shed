@@ -424,15 +424,6 @@ pub fn parse_type(
         .map_err(DomainError::validation)
 }
 
-/// Garde validator for `RollingStockCategory` (required string).
-#[allow(dead_code)]
-pub fn validate_rolling_stock_category(value: &str, _ctx: &()) -> garde::Result {
-    value
-        .parse::<RollingStockCategory>()
-        .map(|_| ())
-        .map_err(|_| garde::Error::new("error_invalid_rolling_stock_category"))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

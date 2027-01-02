@@ -1,10 +1,6 @@
 use crate::accessories::application::railway_tracks::CreateTrackProductInput;
-use crate::accessories::domain::railway_tracks::{
-    TrackCode, TrackId, TrackProduct, TrackProductUowExt, TrackType,
-};
-use crate::catalog::domain::manufacturer::ManufacturerId;
+use crate::accessories::domain::railway_tracks::{TrackId, TrackProduct, TrackProductUowExt};
 use crate::core::domain::domain_error::{DomainError, RefusalReason};
-use crate::core::domain::length::Length;
 use crate::core::domain::metadata::Metadata;
 
 /// Use case for creating a new track product in the catalog.

@@ -59,12 +59,3 @@ export const boxConditionSchema = z.enum([
   'REPLACEMENT_BOX',
   'NO_BOX'
 ]);
-
-/** Seller type — bindings.ts `SellerType` */
-export const sellerTypeSchema = z.enum([
-  'SHOP',
-  'PRIVATE',
-  'MANUFACTURER',
-  'MARKETPLACE',
-  'DISTRIBUTOR'
-]);

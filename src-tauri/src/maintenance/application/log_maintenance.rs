@@ -1,4 +1,4 @@
-use super::add_maintenance_event::{ServiceInput, record_service};
+use super::record_service::{ServiceInput, record_service};
 use super::spare_parts::load;
 use crate::collecting::domain::OwnedRollingStockId;
 use crate::core::domain::IdProvider;

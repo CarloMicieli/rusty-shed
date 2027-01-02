@@ -1,19 +1,12 @@
-use crate::catalog::domain::railway_model::RailwayModelId;
 use crate::catalog::interface::SimplifiedRailwayModelArgs;
-use crate::collecting::application::AddCollectionItemInput;
 use crate::collecting::domain::box_condition::validate_opt_box_condition;
 use crate::collecting::domain::model_condition::validate_opt_model_condition;
 use crate::collecting::domain::purchase_condition::validate_opt_purchase_condition;
 use crate::collecting::domain::validate_collection_item_id;
-use crate::collecting::domain::{BoxCondition, ModelCondition, PurchaseCondition};
 use crate::core::domain::currency::{validate_currency_code, validate_opt_currency_code};
-use crate::core::domain::domain_error::DomainError;
 use crate::core::domain::validation::{
-    ValidationContext, validate_not_future_date, validate_not_future_iso_date,
-    validate_opt_not_future_date,
+    validate_not_future_date, validate_not_future_iso_date, validate_opt_not_future_date,
 };
-use crate::core::domain::{Currency, MonetaryAmount};
-use crate::sellers::domain::seller_id::SellerId;
 use chrono::NaiveDate;
 use garde::Validate;
 use serde::Deserialize;
@@ -149,111 +142,9 @@ pub struct SaleArgs {
     pub buyer_id: Option<String>,
 }
 
-/// Arguments structure for adding an item to the collection.
-#[derive(Debug, Clone, Deserialize, specta::Type, Validate)]
-#[garde(allow_unvalidated)]
-#[serde(rename_all = "camelCase")]
-pub struct AddCollectionItemArgs {
-    /// The railway model ID of the item to add.
-    #[garde(
-        length(min = 1),
-        custom(crate::catalog::domain::railway_model::validate_railway_model_id)
-    )]
-    pub railway_model_id: String,
-    /// The category and rolling stock are determined from the referenced railway model.
-    /// The price amount in the smallest currency unit (e.g., cents); 0 means no price recorded. Must be >= 0.
-    #[garde(range(min = 0))]
-    pub price_amount: i64,
-    /// The currency code for the price (e.g., "USD"). Must be 3 characters (ISO 4217).
-    #[garde(length(min = 3, max = 3), ascii, custom(validate_currency_code))]
-    pub price_currency: String,
-    /// The seller ID (optional).
-    #[garde(custom(crate::sellers::domain::seller_id::validate_opt_seller_trn))]
-    pub seller_id: Option<String>,
-    /// The date the item was added to the collection (YYYY-MM-DD).
-    pub added_date: NaiveDate,
-    /// The date the item was purchased (YYYY-MM-DD).
-    #[garde(custom(validate_not_future_date))]
-    pub purchase_date: NaiveDate,
-    /// The purchase condition (optional). Valid values: NEW, PRE_OWNED.
-    #[garde(custom(validate_opt_purchase_condition))]
-    pub purchase_condition: Option<String>,
-    /// The model condition (optional). Valid values: MINT, NEAR_MINT, EXCELLENT, etc.
-    #[garde(custom(validate_opt_model_condition))]
-    pub model_condition: Option<String>,
-    /// The box condition (optional). Valid values: ORIGINAL_MINT, ORIGINAL_GOOD, etc.
-    #[garde(custom(validate_opt_box_condition))]
-    pub box_condition: Option<String>,
-    /// Additional notes about the item (optional).
-    #[garde(length(max = 2000))]
-    pub notes: Option<String>,
-}
-
-impl TryFrom<AddCollectionItemArgs> for AddCollectionItemInput {
-    type Error = DomainError;
-
-    fn try_from(input: AddCollectionItemArgs) -> Result<Self, Self::Error> {
-        let mut ctx = ValidationContext::default();
-
-        let railway_model_id =
-            ctx.validate_try_from::<RailwayModelId>("railway_model_id", input.railway_model_id);
-
-        // category and rolling stock are derived from the RailwayModel; no validation here.
-
-        // Currency and Price
-        let currency = ctx.collect("price_currency", Currency::from_code(&input.price_currency));
-        if input.price_amount < 0 {
-            ctx.push_error(
-                "price_amount",
-                "invalid_range",
-                "price_amount cannot be negative",
-            );
-        }
-
-        let seller_id = ctx.validate_opt_try_from::<SellerId>("seller_id", input.seller_id);
-
-        // Enums
-        let purchase_condition = ctx.validate_opt_parse::<PurchaseCondition>(
-            "purchase_condition",
-            input.purchase_condition,
-        );
-        let model_condition =
-            ctx.validate_opt_parse::<ModelCondition>("model_condition", input.model_condition);
-        let box_condition =
-            ctx.validate_opt_parse::<BoxCondition>("box_condition", input.box_condition);
-
-        // Check for errors before unwrapping
-        ctx.finish()?;
-
-        let Some(railway_model_id) = railway_model_id else {
-            return Err(DomainError::validation(
-                "railway_model_id is required after validation",
-            ));
-        };
-        let Some(currency) = currency else {
-            return Err(DomainError::validation(
-                "currency is required after validation",
-            ));
-        };
-
-        Ok(AddCollectionItemInput {
-            railway_model_id,
-            price: MonetaryAmount::new(input.price_amount, currency),
-            seller_id,
-            added_date: input.added_date,
-            purchase_date: input.purchase_date,
-            purchase_condition,
-            model_condition,
-            box_condition,
-            notes: input.notes,
-        })
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use pretty_assertions::assert_eq;
 
     fn valid_sell_args() -> SellCollectionItemArgs {
         SellCollectionItemArgs {
@@ -305,26 +196,6 @@ mod tests {
             ..valid_sell_args()
         };
         assert!(args.validate().is_err());
-    }
-
-    #[test]
-    fn it_should_add_collection_item_try_from_valid() {
-        let input = AddCollectionItemArgs {
-            railway_model_id: "trn:railway-model:acme:60100".to_string(),
-            price_amount: 1234,
-            price_currency: "USD".to_string(),
-            seller_id: Some("trn:seller:model-train-shop".to_string()),
-            added_date: NaiveDate::from_ymd_opt(2025, 1, 1).unwrap(),
-            purchase_date: NaiveDate::from_ymd_opt(2025, 1, 1).unwrap(),
-            purchase_condition: Some("NEW".to_string()),
-            model_condition: Some("MINT".to_string()),
-            box_condition: Some("ORIGINAL_MINT".to_string()),
-            notes: Some("Inserted by test".to_string()),
-        };
-
-        let cmd = AddCollectionItemInput::try_from(input).expect("conversion should succeed");
-        assert_eq!(cmd.price.amount, 1234);
-        assert_eq!(cmd.price.currency.to_code(), "USD");
     }
 }
 
@@ -404,33 +275,31 @@ mod garde_tests {
 
     // ── helpers ──────────────────────────────────────────────────────────────
 
-    fn valid_add_collection_item() -> AddCollectionItemArgs {
-        AddCollectionItemArgs {
-            railway_model_id: "trn:railway-model:acme:60100".to_string(),
-            price_amount: 1000,
-            price_currency: "EUR".to_string(),
-            seller_id: None,
-            added_date: NaiveDate::from_ymd_opt(2025, 1, 1).unwrap(),
-            purchase_date: NaiveDate::from_ymd_opt(2025, 1, 1).unwrap(),
-            purchase_condition: None,
-            model_condition: None,
-            box_condition: None,
-            notes: None,
-        }
+    fn valid_model_to_collection() -> AddRailwayModelToCollectionArgs {
+        serde_json::from_value(serde_json::json!({
+            "railwayModel": {
+                "manufacturerId": "trn:manufacturer:acme", "productCode": "60100",
+                "description": { "en": "Steam locomotive" }, "category": "LOCOMOTIVES",
+                "scale": "H0", "epoch": "IV", "powerMethod": "DC", "rollingStocks": [],
+            },
+            "priceAmount": 1000, "priceCurrency": "EUR",
+            "addedDate": "2025-01-01", "purchaseDate": "2025-01-01",
+        }))
+        .expect("the other fields are optional")
     }
 
-    // ── AddCollectionItemArgs ────────────────────────────────────────────────
+    // ── AddRailwayModelToCollectionArgs ─────────────────────────────────────
 
     #[test]
-    fn it_should_accept_a_valid_collection_item() {
-        assert!(valid_add_collection_item().validate().is_ok());
+    fn it_should_accept_a_valid_model_to_collection() {
+        assert!(valid_model_to_collection().validate().is_ok());
     }
 
     #[test]
     fn it_should_reject_a_future_purchase_date() {
-        let args = AddCollectionItemArgs {
+        let args = AddRailwayModelToCollectionArgs {
             purchase_date: NaiveDate::from_ymd_opt(2099, 12, 31).unwrap(),
-            ..valid_add_collection_item()
+            ..valid_model_to_collection()
         };
         let errors = args.validate().unwrap_err().into_inner();
         assert_eq!(errors.len(), 1);
@@ -439,9 +308,9 @@ mod garde_tests {
 
     #[test]
     fn it_should_reject_a_negative_price() {
-        let args = AddCollectionItemArgs {
+        let args = AddRailwayModelToCollectionArgs {
             price_amount: -100,
-            ..valid_add_collection_item()
+            ..valid_model_to_collection()
         };
         let report = args.validate().unwrap_err();
         let errors: Vec<_> = report.into_inner();
@@ -453,9 +322,9 @@ mod garde_tests {
 
     #[test]
     fn it_should_reject_a_bad_currency() {
-        let args = AddCollectionItemArgs {
+        let args = AddRailwayModelToCollectionArgs {
             price_currency: "EU".to_string(),
-            ..valid_add_collection_item()
+            ..valid_model_to_collection()
         };
         let report = args.validate().unwrap_err();
         let errors: Vec<_> = report.into_inner();
@@ -469,9 +338,9 @@ mod garde_tests {
 
     #[test]
     fn it_should_reject_an_invalid_purchase_condition() {
-        let args = AddCollectionItemArgs {
+        let args = AddRailwayModelToCollectionArgs {
             purchase_condition: Some("BROKEN".to_string()),
-            ..valid_add_collection_item()
+            ..valid_model_to_collection()
         };
         let report = args.validate().unwrap_err();
         let errors: Vec<_> = report.into_inner();
@@ -485,9 +354,9 @@ mod garde_tests {
 
     #[test]
     fn it_should_reject_an_invalid_model_condition() {
-        let args = AddCollectionItemArgs {
+        let args = AddRailwayModelToCollectionArgs {
             model_condition: Some("PERFECT".to_string()),
-            ..valid_add_collection_item()
+            ..valid_model_to_collection()
         };
         let report = args.validate().unwrap_err();
         let errors: Vec<_> = report.into_inner();
@@ -501,9 +370,9 @@ mod garde_tests {
 
     #[test]
     fn it_should_reject_an_invalid_box_condition() {
-        let args = AddCollectionItemArgs {
+        let args = AddRailwayModelToCollectionArgs {
             box_condition: Some("SMASHED".to_string()),
-            ..valid_add_collection_item()
+            ..valid_model_to_collection()
         };
         let report = args.validate().unwrap_err();
         let errors: Vec<_> = report.into_inner();

@@ -9,8 +9,8 @@ import {
   modelConditionSchema,
   boxConditionSchema
 } from '#lib/schemas/common.ts';
-import { exceedsTotal } from '#lib/utils/preorder.ts';
 import { serviceLevelSchema } from '#lib/schemas/railway-model.ts';
+import { exceedsTotal } from '#lib/utils/preorder.ts';
 
 // ---------------------------------------------------------------------------
 // Helper: nullable field that is required on submit.
@@ -122,5 +122,3 @@ export const addCollectionSchema = z.object({
   catalogue: z.custom<CatalogueExtras>().nullable().default(null),
   purchase: purchaseSchema
 });
-
-export type AddCollectionFormData = z.infer<typeof addCollectionSchema>;

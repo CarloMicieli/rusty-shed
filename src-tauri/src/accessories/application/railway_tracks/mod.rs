@@ -1,6 +1,3 @@
-#![allow(dead_code)]
-#![allow(unused_imports)]
-
 mod add_item;
 mod add_purchase;
 mod choose_inventory;

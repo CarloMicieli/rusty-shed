@@ -76,16 +76,6 @@ impl ImportPreview {
     pub fn can_import(&self) -> bool {
         self.errors.is_empty()
     }
-
-    /// Get the count of blocking errors.
-    pub fn error_count(&self) -> usize {
-        self.errors.len()
-    }
-
-    /// Get the count of warnings.
-    pub fn warning_count(&self) -> usize {
-        self.warnings.len()
-    }
 }
 
 impl Default for ImportPreview {
@@ -97,7 +87,6 @@ impl Default for ImportPreview {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use pretty_assertions::assert_eq;
 
     #[test]
     fn it_should_allow_the_import_without_errors() {
@@ -112,17 +101,5 @@ mod tests {
             .errors
             .push(ValidationError::new("test", "code", "msg"));
         assert!(!preview.can_import());
-    }
-
-    #[test]
-    fn it_should_count_preview_warnings() {
-        let mut preview = ImportPreview::new();
-        preview
-            .warnings
-            .push(ImportWarning::missing_image("test.jpg"));
-        preview
-            .warnings
-            .push(ImportWarning::missing_image("test2.jpg"));
-        assert_eq!(preview.warning_count(), 2);
     }
 }
