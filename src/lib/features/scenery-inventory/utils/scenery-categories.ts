@@ -4,6 +4,7 @@ import type {
   SceneryInventoryItemView
 } from '#lib/bindings.ts';
 import * as m from '#lib/paraglide/messages.js';
+import { getLocale } from '#lib/paraglide/runtime.js';
 import type { Facet } from '#lib/state/facet-filters.svelte.ts';
 import type { SelectOption } from '#lib/types/select-option.ts';
 import { SCENERY_CATEGORIES } from '../services/scenery-categories';
@@ -61,14 +62,43 @@ export function sceneryCategoryLabel(category: SceneryCategory): string {
   return CATEGORIES[category]();
 }
 
+export function sceneryGroupLabel(group: SceneryCategoryGroup): string {
+  return GROUPS[group]();
+}
+
+/** Sorts by label, in the language of the app rather than that of the system */
+function byLabel<T>(values: readonly T[], label: (value: T) => string): T[] {
+  const { compare } = new Intl.Collator(getLocale(), { sensitivity: 'base' });
+  return values.toSorted((a, b) => compare(label(a), label(b)));
+}
+
+/** The groups in alphabetical order */
+export function sceneryGroups(): SceneryCategoryGroup[] {
+  return byLabel(
+    SCENERY_CATEGORIES.map(({ group }) => group),
+    sceneryGroupLabel
+  );
+}
+
+/** The categories in alphabetical order, whatever their group */
+function sceneryCategories(): SceneryCategory[] {
+  return byLabel(
+    SCENERY_CATEGORIES.flatMap(({ categories }) => [...categories]),
+    sceneryCategoryLabel
+  );
+}
+
 /** Every category, under its group */
 export function sceneryCategoryOptions(): SelectOption[] {
-  return SCENERY_CATEGORIES.flatMap(({ group, categories }) =>
-    categories.map((value) => ({
-      value,
-      label: sceneryCategoryLabel(value),
-      group: GROUPS[group]()
-    }))
+  const categories = sceneryCategories();
+  return sceneryGroups().flatMap((group) =>
+    categories
+      .filter((category) => groupOf(category) === group)
+      .map((value) => ({
+        value,
+        label: sceneryCategoryLabel(value),
+        group: sceneryGroupLabel(group)
+      }))
   );
 }
 
@@ -85,8 +115,8 @@ export const SCENERY_FACETS: readonly Facet<SceneryInventoryItemView>[] = [
     id: 'group',
     title: m.scenery_category_group,
     valueOf: ({ product }) => (product.category ? groupOf(product.category) : null),
-    label: (value) => GROUPS[value as SceneryCategoryGroup](),
-    order: SCENERY_CATEGORIES.map(({ group }) => group)
+    label: (value) => sceneryGroupLabel(value as SceneryCategoryGroup),
+    order: sceneryGroups
   },
   {
     id: 'category',
@@ -94,6 +124,6 @@ export const SCENERY_FACETS: readonly Facet<SceneryInventoryItemView>[] = [
     valueOf: ({ product }) => product.category ?? NONE,
     label: (value) =>
       value === NONE ? m.scenery_category_none() : sceneryCategoryLabel(value as SceneryCategory),
-    order: [...SCENERY_CATEGORIES.flatMap(({ categories }) => [...categories]), NONE]
+    order: () => [...sceneryCategories(), NONE]
   }
 ];
