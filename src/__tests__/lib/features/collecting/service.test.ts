@@ -252,7 +252,7 @@ describe('CollectionState (Read-Only)', () => {
     });
 
     it('should filter by scale', () => {
-      collectionService.setScale('N');
+      collectionService.toggleScale('N');
 
       expect(collectionService.filteredItems).toHaveLength(1);
       expect(collectionService.filteredItems[0].railwayModel.scale).toBe('N');
@@ -260,7 +260,7 @@ describe('CollectionState (Read-Only)', () => {
 
     it('should combine multiple filters', () => {
       collectionService.setQuery('Roco');
-      collectionService.setScale('H0');
+      collectionService.toggleScale('H0');
 
       expect(collectionService.filteredItems).toHaveLength(1);
       expect(collectionService.filteredItems[0].id).toBe('1');
@@ -268,13 +268,12 @@ describe('CollectionState (Read-Only)', () => {
 
     it('should clear all filters', () => {
       collectionService.setQuery('test');
-      collectionService.setScale('H0');
+      collectionService.toggleScale('H0');
 
       collectionService.clearFilters();
 
       expect(collectionService.filters.query).toBe('');
-      expect(collectionService.filters.scale).toBeNull();
-      expect(collectionService.filters.tags.size).toBe(0);
+      expect(collectionService.filters.scales.size).toBe(0);
       expect(collectionService.filteredItems).toHaveLength(3);
     });
   });

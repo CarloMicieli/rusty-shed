@@ -128,13 +128,3 @@ export interface SidebarNavigationProps {
    */
   onToggle?: () => void;
 }
-
-/**
- * Props for BottomNavigation component
- */
-export interface BottomNavigationProps {
-  /**
-   * Optional CSS class to apply to the navigation root
-   */
-  class?: string;
-}

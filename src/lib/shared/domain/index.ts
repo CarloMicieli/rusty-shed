@@ -6,10 +6,4 @@
 
 // Error handling
 export type { NormalizedError, SafeResult, ErrorKind } from './errors';
-export {
-  getErrorMessage,
-  isValidationError,
-  isNotFoundError,
-  isDatabaseError,
-  isRetryableError
-} from './errors';
+export { getErrorMessage, isRetryableError } from './errors';

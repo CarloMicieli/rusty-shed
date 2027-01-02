@@ -20,5 +20,3 @@ export const quickAddFormSchema = z.object({
     })
     .optional()
 });
-
-export type QuickAddFormValues = z.infer<typeof quickAddFormSchema>;

@@ -46,5 +46,3 @@ export const maintenanceSchema = z
       });
     }
   });
-
-export type MaintenanceFormData = z.infer<typeof maintenanceSchema>;

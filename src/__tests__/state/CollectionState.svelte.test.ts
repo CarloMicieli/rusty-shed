@@ -278,7 +278,7 @@ describe('CollectionState', () => {
       const state = createCollectionState();
       await state.fetchCollection();
 
-      flushSync(() => state.setScale('N'));
+      flushSync(() => state.toggleScale('N'));
 
       expect(state.filteredItems).toHaveLength(1);
       expect(state.filteredItems[0].id).toBe('2');
@@ -374,7 +374,7 @@ describe('CollectionState', () => {
       await state.fetchCollection();
 
       flushSync(() => {
-        state.setScale('H0');
+        state.toggleScale('H0');
         state.setQuery('roco');
       });
 
@@ -527,65 +527,31 @@ describe('CollectionState', () => {
   });
 
   describe('filter management', () => {
-    it('setScale updates scale filter', () => {
-      const state = createCollectionState();
-      flushSync(() => state.setScale('N'));
-      expect(state.filters.scale).toBe('N');
-    });
-
-    it('setScale(null) clears scale filter', () => {
-      const state = createCollectionState();
-      flushSync(() => {
-        state.setScale('N');
-        state.setScale(null);
-      });
-      expect(state.filters.scale).toBeNull();
-    });
-
     it('setQuery updates query filter', () => {
       const state = createCollectionState();
       flushSync(() => state.setQuery('Roco'));
       expect(state.filters.query).toBe('Roco');
     });
 
-    it('toggleTag adds tag when not present', () => {
-      const state = createCollectionState();
-      flushSync(() => state.toggleTag('FEATURED'));
-      expect(state.filters.tags.has('FEATURED')).toBe(true);
-    });
-
-    it('toggleTag removes tag when already present', () => {
-      const state = createCollectionState();
-      flushSync(() => {
-        state.toggleTag('FEATURED');
-        state.toggleTag('FEATURED');
-      });
-      expect(state.filters.tags.has('FEATURED')).toBe(false);
-    });
-
     it('clearFilters resets all filters', () => {
       const state = createCollectionState();
       flushSync(() => {
-        state.setScale('H0');
+        state.toggleScale('H0');
         state.setQuery('Roco');
-        state.toggleTag('FEATURED');
         state.clearFilters();
       });
-      expect(state.filters.scale).toBeNull();
+      expect(state.filters.scales.size).toBe(0);
       expect(state.filters.query).toBe('');
-      expect(state.filters.tags.size).toBe(0);
     });
 
-    it('toggleScale syncs legacy scale field and clears when removed', () => {
+    it('toggleScale adds the scale and removes it again', () => {
       const state = createCollectionState();
 
       flushSync(() => state.toggleScale('H0'));
       expect(state.filters.scales.has('H0')).toBe(true);
-      expect(state.filters.scale).toBe('H0');
 
       flushSync(() => state.toggleScale('H0'));
       expect(state.filters.scales.size).toBe(0);
-      expect(state.filters.scale).toBeNull();
     });
 
     it('hasActiveFilters toggles true and false as filters change', () => {

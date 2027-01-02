@@ -7,4 +7,4 @@
 // Infrastructure Services
 export { safeCmd } from './safe-cmd';
 export { logged } from './logged';
-export { normalizeError, isConflict } from './TauriAdapter';
+export { normalizeError } from './TauriAdapter';
