@@ -1,3 +1,4 @@
+import type { YearChoices } from '#lib/utils/year-choices.ts';
 import type {
   BudgetBootstrapDto,
   BudgetConfigDto,
@@ -91,14 +92,10 @@ export function toBudgetYear(
 
 const RECENT_YEARS = 6;
 
-/** The years to choose from, newest first */
-export interface YearChoices {
-  /** This year and the five before it, with or without purchases */
-  recent: number[];
-  /** The years before those, only if they have purchases */
-  older: number[];
-}
-
+/**
+ * This year and the five before it, with or without purchases, and the years before those only if
+ * they have purchases
+ */
 export function yearChoices(currentYear: number, spendingYears: number[]): YearChoices {
   const recent = Array.from({ length: RECENT_YEARS }, (_, index) => currentYear - index);
   const older = spendingYears.filter((year) => year <= currentYear - RECENT_YEARS);

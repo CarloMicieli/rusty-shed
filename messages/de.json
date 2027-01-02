@@ -963,6 +963,7 @@
   "module_label_signal_box": "Stellwerk",
   "maintenance_no_events": "Noch keine Wartungen erfasst.",
   "track_purchase_total": "Gesamt",
+  "track_purchase_total_year": "Gesamt {year}",
   "toolbar_bold": "Fett",
   "toolbar_italic": "Kursiv",
   "toolbar_bullet_list": "Aufzählung",

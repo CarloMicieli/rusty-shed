@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs';
 import { $, browser, expect } from '@wdio/globals';
 import {
   buttonIn,
+  chooseAction,
+  dialog,
   fill,
   goTo,
   invoke,
@@ -88,10 +90,13 @@ describe('Accessories', () => {
   });
 
   it('edits the price of one piece, with a seller added from the form', async () => {
-    const drawer = await openDialog(
-      '//main//button[starts-with(@aria-label, "Edit purchase: E2E straight")]',
-      'Edit track purchase'
+    // The comma comes before the day of the purchase: the product in the inventory has none
+    await chooseAction(
+      '//main//button[starts-with(@aria-label, "More actions: E2E straight,")]',
+      'Edit purchase'
     );
+    const drawer = dialog('Edit track purchase');
+    await drawer.waitForExist();
     await expect($('#track-purchase-price')).toHaveValue('3.00');
     const seller = await openDialog(
       '//*[@role="dialog"]//button[@aria-label="Add seller"]',

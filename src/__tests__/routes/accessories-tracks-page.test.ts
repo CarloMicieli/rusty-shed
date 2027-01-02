@@ -440,7 +440,7 @@ describe('routes/accessories/tracks/+page.svelte', () => {
 
   it('opens a purchase for editing with its values filled in', async () => {
     await renderPage();
-    await fireEvent.click(screen.getByRole('button', { name: /^Edit purchase: Straight 42410/ }));
+    await chooseAction(/^More actions: Straight 42410,/, 'Edit purchase');
     const drawer = within(await screen.findByRole('dialog', { name: 'Edit track purchase' }));
 
     expect(await drawer.findByLabelText('Quantity *')).toHaveValue(4);
@@ -464,7 +464,7 @@ describe('routes/accessories/tracks/+page.svelte', () => {
 
   it('asks before it deletes a purchase', async () => {
     await renderPage();
-    await fireEvent.click(screen.getByRole('button', { name: /^Delete purchase: Straight 42410/ }));
+    await chooseAction(/^More actions: Straight 42410,/, 'Delete purchase');
     const dialog = await screen.findByRole('alertdialog');
     expect(commands.deleteRailwayTrackPurchase).not.toHaveBeenCalled();
     await fireEvent.click(within(dialog).getByRole('button', { name: 'Delete purchase' }));
@@ -480,7 +480,7 @@ describe('routes/accessories/tracks/+page.svelte', () => {
 
   it('keeps the purchase when the deletion is cancelled', async () => {
     await renderPage();
-    await fireEvent.click(screen.getByRole('button', { name: /^Delete purchase: Straight 42410/ }));
+    await chooseAction(/^More actions: Straight 42410,/, 'Delete purchase');
     const dialog = await screen.findByRole('alertdialog');
     await fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     expect(commands.deleteRailwayTrackPurchase).not.toHaveBeenCalled();
@@ -489,7 +489,7 @@ describe('routes/accessories/tracks/+page.svelte', () => {
   it('reports a purchase that could not be deleted', async () => {
     commands.deleteRailwayTrackPurchase.mockRejectedValue(new Error('locked'));
     await renderPage();
-    await fireEvent.click(screen.getByRole('button', { name: /^Delete purchase: Straight 42410/ }));
+    await chooseAction(/^More actions: Straight 42410,/, 'Delete purchase');
     const dialog = await screen.findByRole('alertdialog');
     await fireEvent.click(within(dialog).getByRole('button', { name: 'Delete purchase' }));
     await waitFor(() =>

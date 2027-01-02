@@ -4,7 +4,7 @@
   import { Button } from '#lib/components/index.ts';
   import { regionalManager } from '#lib/state/regional.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
-  import { purchaseTotals } from '../utils/purchases';
+  import { formatPurchaseTotal } from '../utils/purchases';
   import type { PurchaseRow } from '../utils/purchases';
 
   interface Props {
@@ -18,11 +18,7 @@
 
   // ISO dates sort correctly as text
   const sorted = $derived([...purchases].sort((a, b) => b.date.localeCompare(a.date)));
-  const total = $derived(
-    purchaseTotals(purchases)
-      .map(({ amount, currency }) => regionalManager.formatCurrencyWith(amount, currency))
-      .join(' + ')
-  );
+  const total = $derived(formatPurchaseTotal(purchases));
 </script>
 
 <section aria-labelledby={headingId}>

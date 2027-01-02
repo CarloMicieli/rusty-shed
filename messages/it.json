@@ -1036,6 +1036,7 @@
   "toolbar_italic": "Corsivo",
   "toolbar_ordered_list": "Elenco numerato",
   "track_purchase_total": "Totale",
+  "track_purchase_total_year": "Totale {year}",
   "wishlist_add_item_drawer_discard_cancel": "Continua a modificare",
   "wishlist_add_item_drawer_discard_confirm": "Scarta",
   "wishlist_add_item_drawer_discard_description": "Hai modifiche non salvate. Scartarle?",

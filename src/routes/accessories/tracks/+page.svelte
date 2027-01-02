@@ -10,7 +10,7 @@
     AccessoriesHeader,
     CreateInventoryDialog,
     InventoryTabs,
-    PurchaseHistory,
+    PurchasesByYear,
     RenameInventoryDialog
   } from '#lib/features/accessories/index.ts';
   import type {
@@ -73,6 +73,7 @@
       title: trackTitle(purchase.track_product),
       quantity: purchase.quantity,
       date: purchase.purchase_date,
+      sellerId: purchase.seller_id,
       sellerName: purchase.seller_name,
       price: purchase.price
     };
@@ -268,11 +269,14 @@
       {/if}
 
       <div class="pt-6">
-        <PurchaseHistory
-          purchases={inventory.purchases.map(toRow)}
-          onEdit={(id) => openPurchase(tracks.findPurchase(id))}
-          onDelete={(id) => confirmDeletePurchase(tracks.findPurchase(id))}
-        />
+        <!-- Another inventory starts at its own latest year -->
+        {#key activeId}
+          <PurchasesByYear
+            purchases={inventory.purchases.map(toRow)}
+            onEdit={(id) => openPurchase(tracks.findPurchase(id))}
+            onDelete={(id) => confirmDeletePurchase(tracks.findPurchase(id))}
+          />
+        {/key}
       </div>
     {/if}
   </div>

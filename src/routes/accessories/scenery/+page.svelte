@@ -11,7 +11,7 @@
     AccessoriesHeader,
     CreateInventoryDialog,
     InventoryTabs,
-    PurchaseHistory,
+    PurchasesByYear,
     RenameInventoryDialog
   } from '#lib/features/accessories/index.ts';
   import AddSceneryDrawer from '#lib/features/scenery-inventory/components/AddSceneryDrawer.svelte';
@@ -66,6 +66,7 @@
       title: sceneryTitle(purchase.product),
       quantity: purchase.quantity,
       date: purchase.purchaseDate,
+      sellerId: purchase.sellerId,
       sellerName: purchase.sellerName,
       price: purchase.price
     };
@@ -261,11 +262,14 @@
       {/if}
 
       <div class="pt-6">
-        <PurchaseHistory
-          purchases={inventory.purchases.map(toRow)}
-          onEdit={editPurchase}
-          onDelete={confirmDeletePurchase}
-        />
+        <!-- Another inventory starts at its own latest year -->
+        {#key activeId}
+          <PurchasesByYear
+            purchases={inventory.purchases.map(toRow)}
+            onEdit={editPurchase}
+            onDelete={confirmDeletePurchase}
+          />
+        {/key}
       </div>
     {/if}
   </div>

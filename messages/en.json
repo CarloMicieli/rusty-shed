@@ -978,6 +978,7 @@
   "module_label_signal_box": "Signal Box",
   "maintenance_no_events": "No events logged yet.",
   "track_purchase_total": "Total",
+  "track_purchase_total_year": "Total {year}",
   "toolbar_bold": "Bold",
   "toolbar_italic": "Italic",
   "toolbar_bullet_list": "Bullet list",
