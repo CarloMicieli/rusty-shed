@@ -19,6 +19,10 @@ pub struct AllDuplicates {
     pub track_inventory_dupes: DuplicateCheckResult,
     pub scenery_product_dupes: DuplicateCheckResult,
     pub scenery_inventory_dupes: DuplicateCheckResult,
+    /// The products in the track and scenery inventories
+    pub inventory_item_dupes: DuplicateCheckResult,
+    /// The purchases of the track and scenery inventories
+    pub inventory_purchase_dupes: DuplicateCheckResult,
     pub spare_product_dupes: DuplicateCheckResult,
     pub maintenance_card_dupes: DuplicateCheckResult,
     pub publication_dupes: DuplicateCheckResult,

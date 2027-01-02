@@ -26,6 +26,8 @@ const none: RecordCounts = {
   trainFormations: 0,
   wishlists: 0,
   wishlistItems: 0,
+  inventoryItems: 0,
+  inventoryPurchases: 0,
   decoders: 0,
   decoderPurchases: 0,
   digitalRollingStocks: 0,

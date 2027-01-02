@@ -9,6 +9,7 @@ pub mod duplicate_checker;
 pub mod file_picker;
 mod import_issues;
 pub mod local_ids;
+mod local_inventories;
 mod local_vehicles;
 mod local_wishlists;
 pub mod manifest_builder;

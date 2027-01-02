@@ -16,6 +16,10 @@ pub struct RecordCounts {
     pub track_inventories: u32,
     pub scenery_products: u32,
     pub scenery_inventories: u32,
+    /// The products in the track and scenery inventories.
+    pub inventory_items: u32,
+    /// The purchases of the track and scenery inventories.
+    pub inventory_purchases: u32,
     pub spare_products: u32,
     pub publications: u32,
     pub prototypes: u32,
@@ -50,6 +54,8 @@ impl RecordCounts {
             + self.track_inventories
             + self.scenery_products
             + self.scenery_inventories
+            + self.inventory_items
+            + self.inventory_purchases
             + self.spare_products
             + self.publications
             + self.prototypes
@@ -78,6 +84,8 @@ impl RecordCounts {
         self.track_inventories += other.track_inventories;
         self.scenery_products += other.scenery_products;
         self.scenery_inventories += other.scenery_inventories;
+        self.inventory_items += other.inventory_items;
+        self.inventory_purchases += other.inventory_purchases;
         self.spare_products += other.spare_products;
         self.publications += other.publications;
         self.prototypes += other.prototypes;
@@ -113,6 +121,8 @@ mod tests {
             track_inventories: 8,
             scenery_products: 9,
             scenery_inventories: 10,
+            inventory_items: 0,
+            inventory_purchases: 0,
             spare_products: 11,
             publications: 0,
             prototypes: 0,
