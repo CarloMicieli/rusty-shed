@@ -1377,7 +1377,9 @@
             "POLICE_ACCESSORIES",
             "DECORATION",
             "DECORATION_SCENES",
-            "GOODS"
+            "GOODS",
+            "PAINTS",
+            "GLUES"
           ],
           "description": "What kind of product it is"
         },
