@@ -3,7 +3,7 @@
   import { defaults, superForm } from 'sveltekit-superforms';
   import { zod4 as zod } from 'sveltekit-superforms/adapters';
   import type { Currency, PublicationArgs, PublicationView } from '#lib/bindings.ts';
-  import { Button, Textarea } from '#lib/components/index.ts';
+  import { Button } from '#lib/components/index.ts';
   import {
     DrawerFooter,
     DrawerForm,
@@ -14,7 +14,7 @@
     FormSelect
   } from '#lib/components/drawer/index.ts';
   import FilterChip from '#lib/components/FilterChip.svelte';
-  import TextReference from '#lib/components/TextReference.svelte';
+  import LocalizedFields from '#lib/components/LocalizedFields.svelte';
   import { regionalManager } from '#lib/state/regional.svelte.ts';
   import * as m from '#lib/paraglide/messages.js';
   import {
@@ -90,14 +90,6 @@
     reset({
       data: publicationForm(item, { language: localeState.activeLocale, ...initial })
     });
-  });
-
-  /** The description in another language, when there is none in the one in use */
-  const reference = $derived.by(() => {
-    const description = item?.description;
-    return description && description.lang !== localeState.activeLocale
-      ? { lang: description.lang, text: description.value }
-      : null;
   });
 
   const findSeries = (name: string) =>
@@ -371,21 +363,13 @@
       />
     </div>
 
-    <div class="space-y-2">
-      <label
-        for="publication-description"
-        class="text-[10px] font-bold text-muted-foreground uppercase"
-      >
-        {m.publications_description()}
-      </label>
-      <Textarea
-        id="publication-description"
-        class="min-h-28 rounded-sm bg-background"
-        bind:value={() => $form.description, (value) => ($form.description = value ?? '')}
-        disabled={isSaving}
-      />
-      {#if reference}<TextReference {reference} />{/if}
-    </div>
+    <LocalizedFields
+      id="publication-description"
+      label={m.publications_description()}
+      bind:value={$form.descriptions}
+      disabled={isSaving}
+      multiline
+    />
 
     <!-- The status of an existing publication is changed in its details -->
     {#if !publication}

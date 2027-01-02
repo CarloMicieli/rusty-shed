@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type {
+  LocalizedText,
   Ownership,
   PublicationArgs,
   PublicationPeriod,
@@ -8,8 +9,8 @@ import type {
 } from '#lib/bindings.ts';
 import { toIsbn13 } from '../utils/isbn';
 import * as m from '#lib/paraglide/messages.js';
-import { getLocale } from '#lib/paraglide/runtime.js';
 import { currencySchema, purchaseDateSchema } from '#lib/schemas/common.ts';
+import { localizedText } from '#lib/utils/localized-text.ts';
 import { preferredCurrency } from '#lib/utils/preferred-currency.ts';
 
 const MAX_PAGES = 2_147_483_647;
@@ -24,8 +25,13 @@ export function publicationSchema() {
       /** The price printed on it, in minor units */
       coverPrice: z.number().nullable().default(null),
       coverCurrency: currencySchema,
-      /** In the language of the interface only */
-      description: z.string(),
+      /** The description in every language; a blank text removes that language */
+      descriptions: z.object({
+        en: z.string().nullable(),
+        it: z.string().nullable(),
+        de: z.string().nullable(),
+        fr: z.string().nullable()
+      }),
       title: z.string(),
       authors: z.array(z.string()),
       publisher: z.string(),
@@ -141,6 +147,17 @@ function periodFields(period: PublicationPeriod): Partial<PublicationForm> {
   }
 }
 
+/** Empty texts rather than null, so that typing and erasing leaves the form unchanged */
+function descriptionFields(text?: LocalizedText): PublicationForm['descriptions'] {
+  const { en, it, de, fr } = localizedText(text);
+  return { en: en ?? '', it: it ?? '', de: de ?? '', fr: fr ?? '' };
+}
+
+function trimmedTexts({ en, it, de, fr }: PublicationForm['descriptions']) {
+  const trimmed = (text: string | null) => text?.trim() || null;
+  return { en: trimmed(en), it: trimmed(it), de: trimmed(de), fr: trimmed(fr) };
+}
+
 /** @param defaults What a new publication starts with */
 export function publicationForm(
   view: PublicationView | null,
@@ -152,7 +169,7 @@ export function publicationForm(
     pages: null,
     coverPrice: null,
     coverCurrency: preferredCurrency(),
-    description: '',
+    descriptions: descriptionFields(),
     title: '',
     authors: [''],
     publisher: '',
@@ -184,8 +201,7 @@ export function publicationForm(
     pages,
     coverPrice: coverPrice?.amount ?? null,
     coverCurrency: coverPrice?.currency ?? empty.coverCurrency,
-    // A text in another language is not a draft for this one
-    description: view.description?.lang === getLocale() ? view.description.value : ''
+    descriptions: descriptionFields(view.descriptions)
   };
   if (details.type === 'BOOK') {
     return {
@@ -227,7 +243,7 @@ export function toPublicationArgs(form: PublicationForm): PublicationArgs {
     pages: form.pages,
     coverPrice:
       form.coverPrice === null ? null : { amount: form.coverPrice, currency: form.coverCurrency },
-    description: { lang: getLocale(), value: form.description.trim() },
+    descriptions: trimmedTexts(form.descriptions),
     details:
       form.type === 'BOOK'
         ? {

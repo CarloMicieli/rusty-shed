@@ -1,6 +1,6 @@
 use super::inputs::{PublicationDetailsInput, PublicationInput};
-use crate::core::domain::LocalizedField;
 use crate::core::domain::domain_error::{DomainError, RefusalReason};
+use crate::core::domain::{Language, LocalizedText};
 use crate::publications::domain::{
     Book, MagazineIssue, MagazineSeries, MagazineSeriesId, Ownership, Publication,
     PublicationDetails, PublicationEntry, PublicationId, PublicationPurchase,
@@ -37,7 +37,13 @@ impl CreatePublicationUseCase {
             Publication::new(id, &input.language, input.pages, input.cover_price, details)?;
         ensure_unique(repo.as_mut(), &publication).await?;
         repo.insert(&publication).await?;
-        save_description(repo.as_mut(), &publication.id, &input.description).await?;
+        save_descriptions(
+            repo.as_mut(),
+            &publication.id,
+            &LocalizedText::default(),
+            &input.descriptions,
+        )
+        .await?;
         if ownership.is_some() {
             repo.set_ownership(&publication.id, ownership.as_ref())
                 .await?;
@@ -63,11 +69,10 @@ impl UpdatePublicationUseCase {
         let current = repo
             .find_by_id(&id)
             .await?
-            .ok_or_else(|| publication_not_found(&id))?
-            .publication;
+            .ok_or_else(|| publication_not_found(&id))?;
 
         let details = resolve_details(repo.as_mut(), input.details).await?;
-        if details.type_code() != current.details.type_code() {
+        if details.type_code() != current.publication.details.type_code() {
             return Err(DomainError::business_rule(
                 RefusalReason::Other,
                 "The type of a publication cannot change",
@@ -77,7 +82,13 @@ impl UpdatePublicationUseCase {
             Publication::new(id, &input.language, input.pages, input.cover_price, details)?;
         ensure_unique(repo.as_mut(), &publication).await?;
         repo.update(&publication).await?;
-        save_description(repo.as_mut(), &publication.id, &input.description).await?;
+        save_descriptions(
+            repo.as_mut(),
+            &publication.id,
+            &current.description,
+            &input.descriptions,
+        )
+        .await?;
         repo.delete_empty_series().await
     }
 }
@@ -243,14 +254,21 @@ async fn load(
         .ok_or_else(|| publication_not_found(id))
 }
 
-/// Writes the description in its language, and leaves those in the other ones alone.
-async fn save_description(
+/// Writes the description in the languages where it changed; a blank text removes it.
+async fn save_descriptions(
     repo: &mut dyn PublicationRepository,
     id: &PublicationId,
-    LocalizedField { lang, value }: &LocalizedField,
+    current: &LocalizedText,
+    descriptions: &LocalizedText,
 ) -> Result<(), DomainError> {
-    let text = Some(value.trim()).filter(|text| !text.is_empty());
-    repo.set_description(id, *lang, text).await
+    let descriptions = descriptions.trimmed();
+    for language in Language::ALL {
+        let text = descriptions.get(language);
+        if text != current.get(language) {
+            repo.set_description(id, language, text).await?;
+        }
+    }
+    Ok(())
 }
 
 async fn resolve_details(
@@ -337,7 +355,6 @@ mod tests {
     use super::*;
     use crate::app_uow::testing::MockAppUow;
     use crate::core::domain::identifiers::Identifier;
-    use crate::core::domain::{Language, LocalizedText};
     use crate::publications::domain::MockPublicationRepository;
     use pretty_assertions::assert_eq;
 
@@ -346,9 +363,10 @@ mod tests {
             language: "en".to_string(),
             pages: None,
             cover_price: None,
-            description: LocalizedField {
-                lang: Language::English,
-                value: " Engines ".to_string(),
+            descriptions: LocalizedText {
+                en: Some(" Engines ".to_string()),
+                it: Some(" ".to_string()),
+                ..Default::default()
             },
             details: PublicationDetailsInput::Book {
                 title: "Steam".to_string(),
@@ -390,6 +408,33 @@ mod tests {
             .unwrap();
 
         assert_eq!(id.as_ref(), "trn:publication:steam-2");
+    }
+
+    #[tokio::test]
+    async fn it_should_write_only_the_descriptions_that_changed() {
+        let mut repo = MockPublicationRepository::new();
+        repo.expect_find_by_id().returning(|id| {
+            Ok(Some(PublicationEntry {
+                description: LocalizedText {
+                    en: Some("Engines".to_string()),
+                    it: Some("Locomotive".to_string()),
+                    ..Default::default()
+                },
+                ..entry(id)
+            }))
+        });
+        repo.expect_update().returning(|_| Ok(()));
+        repo.expect_delete_empty_series().returning(|| Ok(()));
+        repo.expect_set_description()
+            .withf(|_, language, text| *language == Language::Italian && text.is_none())
+            .times(1)
+            .returning(|_, _, _| Ok(()));
+        let mut uow = MockAppUow::new().with_publications(repo);
+
+        let id = PublicationId::new_from_parts(&["steam"]);
+        UpdatePublicationUseCase::execute(&mut uow, id, input(None))
+            .await
+            .unwrap();
     }
 
     #[tokio::test]

@@ -16,7 +16,7 @@ const args = {
   language: 'en',
   pages: null,
   coverPrice: null,
-  description: { lang: 'en' as const, value: '' },
+  descriptions: { en: null, it: null, de: null, fr: null },
   details: {
     type: 'BOOK' as const,
     title: 'Diesel',

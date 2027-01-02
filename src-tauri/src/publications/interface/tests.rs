@@ -6,7 +6,7 @@ use super::query_handlers::*;
 use crate::core::domain::currency::Currency;
 use crate::core::domain::domain_error::{DomainError, RefusalReason};
 use crate::core::domain::monetary_amount::MonetaryAmount;
-use crate::core::domain::{Language, LocalizedField};
+use crate::core::domain::{Language, LocalizedField, LocalizedText};
 use crate::core::infrastructure::error::CommandError;
 use crate::media::domain::ImageKind;
 use crate::media::interface::command_handlers::{
@@ -35,7 +35,7 @@ fn book(title: &str, isbn: Option<&str>) -> PublicationArgs {
         language: "en".to_string(),
         pages: Some(192),
         cover_price: Some(MonetaryAmount::new(2_500, Currency::GBP)),
-        description: text(Language::English, "From Rocket to Mallard"),
+        descriptions: LocalizedText::in_language(Language::English, "From Rocket to Mallard"),
         details: PublicationDetailsArgs::Book(BookArgs {
             title: title.to_string(),
             authors: vec!["Zoe Smith".to_string(), "Adam Brown".to_string()],
@@ -52,7 +52,7 @@ fn issue(series: &str, number: &str, year: i32) -> PublicationArgs {
         language: "en".to_string(),
         pages: None,
         cover_price: None,
-        description: text(Language::English, ""),
+        descriptions: LocalizedText::default(),
         details: PublicationDetailsArgs::Magazine(MagazineIssueArgs {
             series_name: series.to_string(),
             publisher: None,
@@ -219,41 +219,55 @@ async fn it_should_change_metadata_but_not_id_type_or_ownership(pool: SqlitePool
 }
 
 #[sqlx::test(migrations = "./migrations")]
-async fn it_should_edit_the_description_of_one_language_only(pool: SqlitePool) {
+async fn it_should_edit_the_description_in_every_language(pool: SqlitePool) {
     let state = AppState::for_test(pool);
-    let id = add(&state, book("Steam", None), None).await.unwrap();
-    let english = text(Language::English, "From Rocket to Mallard");
-    let italian = text(Language::Italian, "Le vaporiere");
-    assert_eq!(
-        find_in(&state, &id, Language::Italian).await.description,
-        Some(english.clone())
-    );
-
-    let describe = |lang, value| PublicationArgs {
-        description: text(lang, value),
+    let texts = |en: Option<&str>, it: Option<&str>, de: Option<&str>| LocalizedText {
+        en: en.map(str::to_string),
+        it: it.map(str::to_string),
+        de: de.map(str::to_string),
+        fr: None,
+    };
+    let describe = |descriptions| PublicationArgs {
+        descriptions,
         ..book("Steam", None)
     };
-    update_publication_inner(
-        &state,
-        id.clone(),
-        describe(Language::Italian, " Le vaporiere\n"),
-    )
-    .await
-    .unwrap();
+    let added = texts(Some("Engines"), Some(" Le vaporiere\n"), Some(" "));
+    let id = add(&state, describe(added), None).await.unwrap();
+
+    let english = text(Language::English, "Engines");
+    let italian = text(Language::Italian, "Le vaporiere");
     for (lang, expected) in [
         (Language::English, &english),
         (Language::Italian, &italian),
         (Language::German, &english),
     ] {
-        let found = find_in(&state, &id, lang).await.description;
-        assert_eq!(found.as_ref(), Some(expected));
+        let found = find_in(&state, &id, lang).await;
+        assert_eq!(found.description.as_ref(), Some(expected));
+        assert_eq!(
+            found.descriptions,
+            texts(Some("Engines"), Some("Le vaporiere"), None)
+        );
     }
 
-    // A blank text is no text
-    update_publication_inner(&state, id.clone(), describe(Language::English, " "))
+    // One save adds, changes and removes
+    let edited = texts(Some(" "), Some("Locomotive"), Some("Dampfloks"));
+    update_publication_inner(&state, id.clone(), describe(edited))
         .await
         .unwrap();
-    assert_eq!(find(&state, &id).await.description, Some(italian));
+    let view = find(&state, &id).await;
+    assert_eq!(
+        view.descriptions,
+        texts(None, Some("Locomotive"), Some("Dampfloks"))
+    );
+    assert_eq!(view.description, Some(text(Language::German, "Dampfloks")));
+
+    // Clears more than one language
+    update_publication_inner(&state, id.clone(), describe(texts(None, Some(""), None)))
+        .await
+        .unwrap();
+    let view = find(&state, &id).await;
+    assert_eq!(view.descriptions, LocalizedText::default());
+    assert_eq!(view.description, None);
 }
 
 #[sqlx::test(migrations = "./migrations")]
