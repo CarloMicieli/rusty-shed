@@ -26,7 +26,6 @@ export const maintenanceSchema = z
       .nullable()
       .refine((type) => Boolean(type), { error: () => m.maintenance_add_event_type_required() }),
     notes: z.string().default(''),
-    initialCondition: z.string().default(''),
     nextMaintenanceDate: z.string().nullable().default(null),
     /** Empty when the service does not touch the stock */
     spareProductId: z.string().default(''),

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/svelte';
-import { commands, type MaintenanceCardView_Serialize } from '#lib/bindings.ts';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/svelte';
+import { commands } from '#lib/bindings.ts';
 import LogMaintenanceDrawer from '#lib/features/maintenance/components/LogMaintenanceDrawer.svelte';
 
 vi.mock('#lib/bindings.ts', () => ({
@@ -15,6 +15,7 @@ vi.mock('#lib/bindings.ts', () => ({
         }
       ]
     }),
+    logMaintenance: vi.fn().mockResolvedValue('card-1'),
     getMaintenanceCards: vi.fn().mockResolvedValue([]),
     getSpareProducts: vi.fn().mockResolvedValue([])
   }
@@ -42,19 +43,21 @@ describe('LogMaintenanceDrawer preselection', () => {
     expect(screen.queryByText(LABEL)).not.toBeInTheDocument();
   });
 
-  it('reuses the card of a vehicle whose service is not due yet', async () => {
-    vi.mocked(commands.getMaintenanceCards).mockResolvedValueOnce([
-      {
-        id: 'card-1',
-        ownedRollingStockId: 'owned-1',
-        nextMaintenanceDate: '2999-01-01'
-      } as MaintenanceCardView_Serialize
-    ]);
-    render(LogMaintenanceDrawer, {
-      props: { open: true, initialLocoId: 'owned-1', onClose: vi.fn() }
-    });
+  it('logs for the vehicle and not for its card, so that there is never a second one', async () => {
+    const onClose = vi.fn();
+    render(LogMaintenanceDrawer, { props: { open: true, initialLocoId: 'owned-1', onClose } });
+    await screen.findByText(LABEL);
+    const type = screen.getByLabelText('Maintenance Type *');
+    await fireEvent.pointerDown(type, { button: 0, pointerType: 'mouse' });
+    await fireEvent.click(type);
+    const option = await screen.findByRole('option', { name: 'Lubrication' });
+    await fireEvent.pointerUp(option);
+    await fireEvent.click(option);
+    await fireEvent.click(screen.getByRole('button', { name: 'Log event' }));
 
-    // Without its card, saving would try to create a second one and fail
-    expect(await screen.findByText('Active Card Linked')).toBeInTheDocument();
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    const [args] = vi.mocked(commands.logMaintenance).mock.calls[0];
+    expect(args.ownedRollingStockId).toBe('owned-1');
+    expect(args).not.toHaveProperty('maintenanceCardId');
   });
 });

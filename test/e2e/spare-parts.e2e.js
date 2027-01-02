@@ -1,5 +1,15 @@
 import { $, browser, expect } from '@wdio/globals';
-import { addLocomotive, buttonIn, dialog, goTo, invoke, pick, press, startApp } from './support.js';
+import {
+  addLocomotive,
+  buttonIn,
+  dialog,
+  goTo,
+  invoke,
+  pick,
+  press,
+  select,
+  startApp
+} from './support.js';
 
 /** A locomotive in the collection, with its maintenance card */
 async function addVehicle() {
@@ -74,7 +84,7 @@ describe('Spare parts', () => {
     await goTo('/maintenance');
     await press($('//main//div[div/h1]//button[normalize-space()="Log service"]'));
     await pick('loco-select', 'E2E 001');
-    await $('#maintenance-type').selectByAttribute('value', 'COUPLER_CHANGE');
+    await select('maintenance-type', 'Coupler Change');
     await pick('spare-product', 'Close couplers');
     await $('#spare-pieces').setValue(String(pieces));
   }

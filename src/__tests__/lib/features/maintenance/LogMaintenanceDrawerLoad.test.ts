@@ -31,23 +31,28 @@ beforeEach(() => {
   commands.getCollection.mockResolvedValue(collection);
 });
 
-it.each([
-  ['cards', () => commands.getMaintenanceCards.mockRejectedValueOnce(new Error('locked'))],
-  ['vehicles', () => commands.getCollection.mockRejectedValueOnce(new Error('locked'))]
-])('offers to try again when the %s cannot be loaded', async (_name, fail) => {
-  fail();
+it('offers to try again when the vehicles cannot be loaded', async () => {
+  commands.getCollection.mockRejectedValueOnce(new Error('locked'));
   render(LogMaintenanceDrawer, {
     props: { open: true, initialLocoId: 'loco-1', onClose: vi.fn() }
   });
 
   expect(await screen.findByText(m.scenery_error_load_form())).toBeInTheDocument();
-  // Nothing says that the vehicle has no card yet
-  expect(screen.queryByText(m.log_maintenance_init_card_section())).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: m.log_maintenance_log_button() })).toBeDisabled();
 
   await fireEvent.click(screen.getByRole('button', { name: m.maintenance_error_retry() }));
 
-  expect(await screen.findByText(m.log_maintenance_status_active_card())).toBeInTheDocument();
+  expect(await screen.findByText(/E\.656/)).toBeInTheDocument();
   expect(screen.queryByText(m.scenery_error_load_form())).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: m.log_maintenance_log_button() })).toBeEnabled();
+});
+
+it('does not need the cards, as the service finds or creates its own', async () => {
+  commands.getMaintenanceCards.mockRejectedValue(new Error('locked'));
+  render(LogMaintenanceDrawer, {
+    props: { open: true, initialLocoId: 'loco-1', onClose: vi.fn() }
+  });
+
+  expect(await screen.findByText(/E\.656/)).toBeInTheDocument();
   expect(screen.getByRole('button', { name: m.log_maintenance_log_button() })).toBeEnabled();
 });

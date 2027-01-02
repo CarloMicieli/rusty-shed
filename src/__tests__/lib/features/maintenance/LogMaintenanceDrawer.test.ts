@@ -19,15 +19,21 @@ import { makeSpareProduct, stockError } from '../spare-parts/fixtures';
 
 const close = makeSpareProduct('close', { name: 'Close couplers', stock: 3 });
 
-async function openDrawer(type = 'COUPLER_CHANGE') {
+async function openDrawer(type: string | null = 'Coupler Change') {
   const onClose = vi.fn();
   const onSuccess = vi.fn();
   render(LogMaintenanceDrawer, {
     props: { open: true, initialLocoId: 'owned-1', onClose, onSuccess }
   });
-  await fireEvent.change(await screen.findByLabelText('Maintenance Type *'), {
-    target: { value: type }
-  });
+  await screen.findByLabelText('Select rolling stock *');
+  if (type) {
+    const trigger = screen.getByLabelText('Maintenance Type *');
+    await fireEvent.pointerDown(trigger, { button: 0, pointerType: 'mouse' });
+    await fireEvent.click(trigger);
+    const option = await screen.findByRole('option', { name: type });
+    await fireEvent.pointerUp(option);
+    await fireEvent.click(option);
+  }
   return { onClose, onSuccess };
 }
 
@@ -141,8 +147,31 @@ describe('LogMaintenanceDrawer', () => {
     );
   });
 
+  it('asks what was done before the rest, in the same way for every vehicle', async () => {
+    await openDrawer(null);
+    const fields = ['loco-select', 'maintenance-type', 'date-performed', 'event-notes'];
+    const ids = [...document.querySelectorAll('form label')].map((label) =>
+      label.getAttribute('for')
+    );
+    expect(ids).toEqual([...fields, 'next-maintenance-date']);
+    expect(commands.getMaintenanceCards).not.toHaveBeenCalled();
+  });
+
+  it('saves the notes as they are typed', async () => {
+    await openDrawer('Lubrication');
+    await fireEvent.input(screen.getByLabelText('Notes (optional)'), {
+      target: { value: ' New oil ' }
+    });
+    await fireEvent.click(logButton());
+    await waitFor(() =>
+      expect(commands.logMaintenance).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ maintenanceType: 'LUBRICATION', notes: 'New oil' })
+      )
+    );
+  });
+
   it('asks for the type of the service', async () => {
-    await openDrawer('');
+    await openDrawer(null);
     await fireEvent.click(logButton());
     expect(await screen.findByText('Select a maintenance type')).toBeInTheDocument();
     const type = screen.getByLabelText('Maintenance Type *');
@@ -152,7 +181,7 @@ describe('LogMaintenanceDrawer', () => {
   });
 
   it('uses the date control of the other forms, without messages of the web view', async () => {
-    await openDrawer('LUBRICATION');
+    await openDrawer('Lubrication');
 
     expect(document.querySelector('form')).toHaveAttribute('novalidate');
     expect(document.querySelector('input[type="date"]')).not.toBeInTheDocument();
@@ -162,7 +191,7 @@ describe('LogMaintenanceDrawer', () => {
   });
 
   it('can leave out the next date again', async () => {
-    await openDrawer('LUBRICATION');
+    await openDrawer('Lubrication');
     const next = screen.getByLabelText('Next Maintenance Date');
     expect(screen.queryByRole('button', { name: 'Clear the date' })).not.toBeInTheDocument();
     await fireEvent.click(next);
@@ -188,7 +217,7 @@ describe('LogMaintenanceDrawer', () => {
   });
 
   it('offers no spare part for the other services', async () => {
-    await openDrawer('LUBRICATION');
+    await openDrawer('Lubrication');
     await waitFor(() => expect(commands.getSpareProducts).toHaveBeenCalled());
     expect(screen.queryByLabelText('Spare part used')).not.toBeInTheDocument();
   });

@@ -47,22 +47,6 @@ export function getCollectionItems(): Promise<SafeResult<CollectionItemView[]>> 
   return safeCmd(async () => (await commands.getCollection(getLocale())).items);
 }
 
-export interface ServiceFormData {
-  items: CollectionItemView[];
-  cards: MaintenanceCardView[];
-}
-
-/** The models with every card, as a vehicle can be serviced ahead of its date */
-export function getServiceFormData(): Promise<SafeResult<ServiceFormData>> {
-  return safeCmd(async () => {
-    const [collection, cards] = await Promise.all([
-      commands.getCollection(getLocale()),
-      commands.getMaintenanceCards()
-    ]);
-    return { items: collection.items, cards };
-  });
-}
-
 export function getSpareProducts(): Promise<SafeResult<SpareProductView[]>> {
   return safeCmd(() => commands.getSpareProducts());
 }
