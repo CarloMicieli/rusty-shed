@@ -36,6 +36,16 @@ pub(super) async fn count_user_records(pool: &SqlitePool) -> anyhow::Result<Reco
         track_inventories: count("SELECT COUNT(*) FROM track_inventories").await?,
         scenery_products: count("SELECT COUNT(*) FROM scenery_products").await?,
         scenery_inventories: count("SELECT COUNT(*) FROM scenery_inventories").await?,
+        inventory_items: count(
+            "SELECT (SELECT COUNT(*) FROM track_inventory_items) \
+                  + (SELECT COUNT(*) FROM scenery_inventory_items)",
+        )
+        .await?,
+        inventory_purchases: count(
+            "SELECT (SELECT COUNT(*) FROM track_purchases) \
+                  + (SELECT COUNT(*) FROM scenery_purchases)",
+        )
+        .await?,
         spare_products: count("SELECT COUNT(*) FROM spare_products").await?,
         publications: count("SELECT COUNT(*) FROM publications").await?,
         prototypes: count_added(added_by_the_user!("prototypes")).await?,

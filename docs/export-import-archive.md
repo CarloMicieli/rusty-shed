@@ -206,6 +206,8 @@ The vehicles of a collection item that is already present under another id are m
 
 A wishlist that is already present keeps its data, and gains the items that are missing. An item is already present when one has the same id, in any list, or the same model in that list, counting the copies. It keeps its data and its list, and gains the tracked prices that are missing.
 
+A track or scenery inventory that is already present, by id, keeps its data, and gains the products and purchases that are missing. A product that is new to the inventory takes the quantity of the archive and, for tracks, the required quantity. The stock of a product that is already there grows only by the purchases that are added: a quantity changed by hand can't be told from an old one, so the local one stays. This also goes for a product that was used up and has only its purchases left. Inventories with the same name but another id stay separate.
+
 The images of a railway model are imported only when it has none here, whether the model is new or already present. They get new names in this installation.
 
 A track product that is already present gains the `scale` and the `powerMethod` that it doesn't have here, and the `details` in each language that has none. A value or a text is never replaced.

@@ -2815,6 +2815,160 @@ mod roundtrip {
         let _ = tokio::fs::remove_file(&archive_path).await;
     }
 
+    /// An archive with the same inventory of tracks and of scenery: the stock and the purchases
+    /// of products `A`, `B` and `C`.
+    fn inventory_data(stock: &[(&str, i64)], purchases: &[(&str, &str, i64)]) -> DataContainerDto {
+        let bought = |kind: &str, product: &str| -> Vec<_> {
+            purchases
+                .iter()
+                .map(|(id, code, quantity)| {
+                    serde_json::json!({
+                        "id": format!("trn:{kind}-purchase:{id}"), product: format!("{kind}-{code}"),
+                        "quantity": quantity, "price": { "amount": 500, "currency": "EUR" },
+                        "purchaseDate": "2026-01-10"
+                    })
+                })
+                .collect()
+        };
+        let codes = ["A", "B", "C"];
+        archive_data(serde_json::json!({
+            "trackProducts": codes.map(|code| serde_json::json!({
+                "trackId": format!("track-{code}"), "manufacturerId": "trn:manufacturer:acme",
+                "productCode": code, "description": { "en": "Track" }, "withRoadbed": false
+            })),
+            "sceneryProducts": codes.map(|code| serde_json::json!({
+                "id": format!("scenery-{code}"), "manufacturerId": "trn:manufacturer:acme",
+                "productCode": code, "scale": "H0"
+            })),
+            "trackInventories": [{
+                "id": "trn:track-inventory:main", "name": "Layout",
+                "items": stock.iter().map(|(code, quantity)| serde_json::json!({
+                    "trackId": format!("track-{code}"), "quantity": quantity, "required": 9
+                })).collect::<Vec<_>>(),
+                "purchases": bought("track", "trackId")
+            }],
+            "sceneryInventories": [{
+                "id": "trn:scenery-inventory:main", "name": "Layout",
+                "items": stock.iter().map(|(code, quantity)| serde_json::json!({
+                    "sceneryId": format!("scenery-{code}"), "quantity": quantity
+                })).collect::<Vec<_>>(),
+                "purchases": bought("scenery", "sceneryId")
+            }]
+        }))
+    }
+
+    /// The stock of each product and the number of purchases, which both inventories must have.
+    async fn inventory_contents(pool: &sqlx::SqlitePool) -> (String, i64) {
+        let track: (String, i64) = sqlx::query_as(
+            "SELECT COALESCE(GROUP_CONCAT(SUBSTR(track_id, 7) || quantity, ' ' ORDER BY track_id), ''), \
+             (SELECT COUNT(*) FROM track_purchases) FROM track_inventory_items",
+        )
+        .fetch_one(pool)
+        .await
+        .expect("query the tracks");
+        let scenery: (String, i64) = sqlx::query_as(
+            "SELECT COALESCE(GROUP_CONCAT(SUBSTR(scenery_id, 9) || quantity, ' ' ORDER BY scenery_id), ''), \
+             (SELECT COUNT(*) FROM scenery_purchases) FROM scenery_inventory_items",
+        )
+        .fetch_one(pool)
+        .await
+        .expect("query the scenery");
+        assert_eq!(track, scenery);
+        track
+    }
+
+    async fn run_sql(pool: &sqlx::SqlitePool, statements: &[&'static str]) {
+        for statement in statements {
+            sqlx::query(*statement)
+                .execute(pool)
+                .await
+                .expect("change the inventory");
+        }
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_add_what_an_inventory_that_is_already_here_lacks(pool: sqlx::SqlitePool) {
+        import_data(&pool, inventory_data(&[("A", 3)], &[("1", "A", 3)])).await;
+        // Changed by hand since: the quantity here stays
+        run_sql(
+            &pool,
+            &[
+                "UPDATE track_inventory_items SET quantity = 5, required = 1",
+                "UPDATE scenery_inventory_items SET quantity = 5",
+            ],
+        )
+        .await;
+        let data = inventory_data(
+            &[("A", 7), ("B", 2)],
+            &[("1", "A", 3), ("2", "A", 4), ("3", "B", 2), ("4", "C", 6)],
+        );
+
+        let result = import_as_previewed(&pool, data.clone()).await;
+
+        assert_eq!(result.issues, []);
+        assert_eq!(result.added.track_inventories, 0);
+        assert_eq!(result.added.scenery_inventories, 0);
+        assert_eq!(result.added.inventory_items, 2);
+        assert_eq!(result.added.inventory_purchases, 6);
+        // B takes the stock of the backup, where C was used up
+        let expected = ("A9 B2".to_string(), 4);
+        assert_eq!(inventory_contents(&pool).await, expected);
+        let required: Vec<i64> =
+            sqlx::query_scalar("SELECT required FROM track_inventory_items ORDER BY track_id")
+                .fetch_all(&pool)
+                .await
+                .expect("query the required quantities");
+        assert_eq!(required, [1, 9]);
+
+        let again = import_as_previewed(&pool, data).await;
+        assert_eq!(again.issues, []);
+        assert_eq!(again.added.total(), 0);
+        assert_eq!(inventory_contents(&pool).await, expected);
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_not_bring_back_the_pieces_used_since_the_backup(pool: sqlx::SqlitePool) {
+        let data = inventory_data(&[("A", 3)], &[("1", "A", 3)]);
+        import_data(&pool, data.clone()).await;
+        run_sql(
+            &pool,
+            &[
+                "DELETE FROM track_inventory_items",
+                "DELETE FROM scenery_inventory_items",
+            ],
+        )
+        .await;
+
+        import_as_previewed(&pool, data).await;
+        assert_eq!(inventory_contents(&pool).await, (String::new(), 1));
+
+        // A purchase made later still counts
+        let data = inventory_data(&[("A", 7)], &[("1", "A", 3), ("2", "A", 4)]);
+        import_as_previewed(&pool, data).await;
+        assert_eq!(inventory_contents(&pool).await, ("A4".to_string(), 2));
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_not_count_twice_a_purchase_whose_product_was_corrected(
+        pool: sqlx::SqlitePool,
+    ) {
+        let data = inventory_data(&[("A", 3)], &[("1", "A", 3)]);
+        import_data(&pool, data.clone()).await;
+        run_sql(
+            &pool,
+            &[
+                "UPDATE track_inventory_items SET track_id = 'track-B'",
+                "UPDATE track_purchases SET track_id = 'track-B'",
+                "UPDATE scenery_inventory_items SET scenery_id = 'scenery-B'",
+                "UPDATE scenery_purchases SET scenery_id = 'scenery-B'",
+            ],
+        )
+        .await;
+
+        import_as_previewed(&pool, data).await;
+        assert_eq!(inventory_contents(&pool).await, ("B3".to_string(), 1));
+    }
+
     /// 100 couplers bought, 4 of them used by a service and 6 by a vehicle no longer here.
     async fn seed_spare_parts(pool: &sqlx::SqlitePool) {
         for sql in [
@@ -4026,6 +4180,10 @@ mod roundtrip {
                 counts.train_formations,
                 counts.wishlists,
                 counts.wishlist_items,
+                counts.track_inventories,
+                counts.scenery_inventories,
+                counts.inventory_items,
+                counts.inventory_purchases,
             ]
         };
         let promised = [
@@ -4036,6 +4194,10 @@ mod roundtrip {
             &preview.train_formation_dupes,
             &preview.wishlist_dupes,
             &preview.wishlist_item_dupes,
+            &preview.track_inventory_dupes,
+            &preview.scenery_inventory_dupes,
+            &preview.inventory_item_dupes,
+            &preview.inventory_purchase_dupes,
         ];
         assert_eq!(
             promised.map(|dupes| dupes.new_count() as u32),

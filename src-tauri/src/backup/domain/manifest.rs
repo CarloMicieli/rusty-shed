@@ -88,6 +88,26 @@ impl DataContainerDto {
             track_inventories: self.track_inventories.len() as u32,
             scenery_products: self.scenery_products.len() as u32,
             scenery_inventories: self.scenery_inventories.len() as u32,
+            inventory_items: (self
+                .track_inventories
+                .iter()
+                .map(|inventory| inventory.items.len())
+                .sum::<usize>()
+                + self
+                    .scenery_inventories
+                    .iter()
+                    .map(|inventory| inventory.stocked_items().count())
+                    .sum::<usize>()) as u32,
+            inventory_purchases: (self
+                .track_inventories
+                .iter()
+                .map(|inventory| inventory.purchases.len())
+                .sum::<usize>()
+                + self
+                    .scenery_inventories
+                    .iter()
+                    .map(|inventory| inventory.purchases.len())
+                    .sum::<usize>()) as u32,
             spare_products: self.spare_products.len() as u32,
             publications: self.publications.len() as u32,
             prototypes: self.prototypes.len() as u32,
@@ -587,6 +607,13 @@ pub struct SceneryInventoryRecord {
     pub items: Vec<SceneryInventoryItemRecord>,
     #[serde(default)]
     pub purchases: Vec<SceneryPurchaseRecord>,
+}
+
+impl SceneryInventoryRecord {
+    /// The items to import: here a product without stock is not in the inventory.
+    pub fn stocked_items(&self) -> impl Iterator<Item = &SceneryInventoryItemRecord> {
+        self.items.iter().filter(|item| item.quantity > 0)
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]

@@ -6144,6 +6144,10 @@ export type RecordCounts = {
 	trackInventories: number,
 	sceneryProducts: number,
 	sceneryInventories: number,
+	/**  The products in the track and scenery inventories. */
+	inventoryItems: number,
+	/**  The purchases of the track and scenery inventories. */
+	inventoryPurchases: number,
 	spareProducts: number,
 	publications: number,
 	prototypes: number,

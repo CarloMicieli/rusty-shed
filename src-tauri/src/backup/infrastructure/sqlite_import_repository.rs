@@ -14,6 +14,10 @@ use crate::backup::infrastructure::ArchiveExtractor;
 use crate::backup::infrastructure::DuplicateChecker;
 use crate::backup::infrastructure::import_issues::IssueLog;
 use crate::backup::infrastructure::local_ids::{LocalizedData, use_local_ids};
+use crate::backup::infrastructure::local_inventories::{
+    InventoryContentDupes, check_inventory_contents, local_scenery_ids,
+    persist_scenery_inventories, persist_track_inventories,
+};
 use crate::backup::infrastructure::replace_data::replace_data;
 use crate::backup::infrastructure::schema_mapper::{
     schema_box_condition_to_db, schema_category_to_db, schema_maintenance_type_to_db,
@@ -1281,88 +1285,6 @@ impl SqliteImportRepository {
         Ok(())
     }
 
-    async fn persist_track_inventories(
-        tx: &mut Transaction<'_, Sqlite>,
-        data: &DataContainerDto,
-        new_ids: &NewIdSets,
-        log: &mut IssueLog,
-    ) -> Result<u32, BackupError> {
-        let mut added = 0u32;
-
-        for inventory in data
-            .track_inventories
-            .iter()
-            .filter(|inv| new_ids.track_inventory_ids.contains(&inv.id))
-        {
-            let label = inventory.name.clone();
-            let result = sqlx::query(
-                "INSERT INTO track_inventories \
-                 (id, name, description, created_at, updated_at, version) \
-                 VALUES (?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0)",
-            )
-            .bind(&inventory.id)
-            .bind(&inventory.name)
-            .bind(&inventory.description)
-            .execute(&mut **tx)
-            .await;
-            if !log.saved(ImportRecordType::TrackInventories, &label, result)? {
-                continue;
-            }
-            added += 1;
-
-            for item in &inventory.items {
-                let result = sqlx::query(
-                    "INSERT INTO track_inventory_items \
-                     (inventory_id, track_id, quantity, required) \
-                     VALUES (?, ?, ?, ?) \
-                     ON CONFLICT (inventory_id, track_id) \
-                     DO UPDATE SET quantity = quantity + excluded.quantity, \
-                                   required = MAX(required, excluded.required)",
-                )
-                .bind(&inventory.id)
-                .bind(&item.track_id)
-                .bind(item.quantity)
-                .bind(item.required)
-                .execute(&mut **tx)
-                .await;
-                log.saved(
-                    ImportRecordType::InventoryItems,
-                    &format!("{label}: {}", item.track_id),
-                    result,
-                )?;
-            }
-
-            for purchase in &inventory.purchases {
-                let result = sqlx::query(
-                    "INSERT INTO track_purchases \
-                     (id, inventory_id, track_id, quantity, \
-                      price_amount, price_currency, seller_id, purchase_date, created_at) \
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)",
-                )
-                .bind(&purchase.id)
-                .bind(&inventory.id)
-                .bind(&purchase.track_id)
-                .bind(purchase.quantity)
-                .bind(purchase.price.amount as i64)
-                .bind(&purchase.price.currency)
-                .bind(&purchase.seller_id)
-                .bind(&purchase.purchase_date)
-                .execute(&mut **tx)
-                .await;
-                log.saved(
-                    ImportRecordType::InventoryPurchases,
-                    &format!(
-                        "{label}: {} ({})",
-                        purchase.track_id, purchase.purchase_date
-                    ),
-                    result,
-                )?;
-            }
-        }
-
-        Ok(added)
-    }
-
     async fn persist_scenery_products(
         tx: &mut Transaction<'_, Sqlite>,
         data: &DataContainerDto,
@@ -1426,33 +1348,6 @@ impl SqliteImportRepository {
         Ok(added)
     }
 
-    /// The ids of the scenery products here, by their id in the archive.
-    ///
-    /// A product already present may have got another id here.
-    async fn local_scenery_ids<'d>(
-        tx: &mut Transaction<'_, Sqlite>,
-        data: &'d DataContainerDto,
-    ) -> Result<HashMap<&'d str, String>, BackupError> {
-        let mut local_ids = HashMap::new();
-        for product in &data.scenery_products {
-            let local_id: Option<String> = sqlx::query_scalar(
-                "SELECT id FROM scenery_products \
-                 WHERE id = ?1 OR (manufacturer_id = ?2 AND product_code = ?3) \
-                 ORDER BY product_code = ?3 AND manufacturer_id = ?2 DESC LIMIT 1",
-            )
-            .bind(&product.id)
-            .bind(&product.manufacturer_id)
-            .bind(&product.product_code)
-            .fetch_optional(&mut **tx)
-            .await
-            .map_err(|e| map_db_error(e, "scenery product"))?;
-            if let Some(local_id) = local_id {
-                local_ids.insert(product.id.as_str(), local_id);
-            }
-        }
-        Ok(local_ids)
-    }
-
     /// The images of the track and scenery products and publications, new or already present.
     async fn product_images(
         tx: &mut Transaction<'_, Sqlite>,
@@ -1469,7 +1364,9 @@ impl SqliteImportRepository {
                 },
             })
         });
-        let local_ids = Self::local_scenery_ids(tx, data).await?;
+        let local_ids = local_scenery_ids(tx, data)
+            .await
+            .map_err(|e| map_db_error(e, "scenery product"))?;
         let scenery = data.scenery_products.iter().filter_map(|product| {
             Some(PendingImage {
                 source: product.image.clone()?,
@@ -1492,86 +1389,6 @@ impl SqliteImportRepository {
             })
         });
         Ok(tracks.chain(scenery).chain(publications).collect())
-    }
-
-    async fn persist_scenery_inventories(
-        tx: &mut Transaction<'_, Sqlite>,
-        data: &DataContainerDto,
-        new_ids: &NewIdSets,
-        log: &mut IssueLog,
-    ) -> Result<u32, BackupError> {
-        let local_ids = Self::local_scenery_ids(tx, data).await?;
-        let local_id = |id: &str| local_ids.get(id).cloned().unwrap_or_else(|| id.to_string());
-
-        let mut added = 0u32;
-
-        for inventory in data
-            .scenery_inventories
-            .iter()
-            .filter(|inventory| new_ids.scenery_inventory_ids.contains(&inventory.id))
-        {
-            let label = inventory.name.clone();
-            let result = sqlx::query(
-                "INSERT INTO scenery_inventories (id, name, description) VALUES (?, ?, ?)",
-            )
-            .bind(&inventory.id)
-            .bind(&inventory.name)
-            .bind(&inventory.description)
-            .execute(&mut **tx)
-            .await;
-            if !log.saved(ImportRecordType::SceneryInventories, &label, result)? {
-                continue;
-            }
-            added += 1;
-
-            for item in inventory.items.iter().filter(|item| item.quantity > 0) {
-                let result = sqlx::query(
-                    "INSERT INTO scenery_inventory_items (inventory_id, scenery_id, quantity) \
-                     VALUES (?, ?, ?) \
-                     ON CONFLICT (inventory_id, scenery_id) \
-                     DO UPDATE SET quantity = quantity + excluded.quantity",
-                )
-                .bind(&inventory.id)
-                .bind(local_id(&item.scenery_id))
-                .bind(item.quantity)
-                .execute(&mut **tx)
-                .await;
-                log.saved(
-                    ImportRecordType::InventoryItems,
-                    &format!("{label}: {}", item.scenery_id),
-                    result,
-                )?;
-            }
-
-            for purchase in &inventory.purchases {
-                let result = sqlx::query(
-                    "INSERT INTO scenery_purchases \
-                     (id, inventory_id, scenery_id, quantity, price_amount, price_currency, \
-                      seller_id, purchase_date) \
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                )
-                .bind(&purchase.id)
-                .bind(&inventory.id)
-                .bind(local_id(&purchase.scenery_id))
-                .bind(purchase.quantity)
-                .bind(purchase.price.amount as i64)
-                .bind(&purchase.price.currency)
-                .bind(&purchase.seller_id)
-                .bind(&purchase.purchase_date)
-                .execute(&mut **tx)
-                .await;
-                log.saved(
-                    ImportRecordType::InventoryPurchases,
-                    &format!(
-                        "{label}: {} ({})",
-                        purchase.scenery_id, purchase.purchase_date
-                    ),
-                    result,
-                )?;
-            }
-        }
-
-        Ok(added)
     }
 
     /// Adds the spare products, and to those already here the purchases and the uses they lack.
@@ -2628,12 +2445,13 @@ impl SqliteImportRepository {
             added,
         );
 
-        let added = Self::persist_track_inventories(tx, data, new_ids, &mut acc.log).await?;
+        let track =
+            persist_track_inventories(tx, data, &new_ids.track_inventory_ids, &mut acc.log).await?;
         acc.record(
             |counts| &mut counts.track_inventories,
             ImportRecordType::TrackInventories,
             data.track_inventories.len(),
-            added,
+            track.inventories,
         );
 
         let added = Self::persist_scenery_products(tx, data, new_ids, &mut acc.log).await?;
@@ -2644,12 +2462,28 @@ impl SqliteImportRepository {
             added,
         );
 
-        let added = Self::persist_scenery_inventories(tx, data, new_ids, &mut acc.log).await?;
+        let scenery =
+            persist_scenery_inventories(tx, data, &new_ids.scenery_inventory_ids, &mut acc.log)
+                .await?;
         acc.record(
             |counts| &mut counts.scenery_inventories,
             ImportRecordType::SceneryInventories,
             data.scenery_inventories.len(),
-            added,
+            scenery.inventories,
+        );
+        // Before the spare products, whose purchases are not among these
+        let totals = data.record_counts();
+        acc.record(
+            |counts| &mut counts.inventory_items,
+            ImportRecordType::InventoryItems,
+            totals.inventory_items as usize,
+            track.items + scenery.items,
+        );
+        acc.record(
+            |counts| &mut counts.inventory_purchases,
+            ImportRecordType::InventoryPurchases,
+            totals.inventory_purchases as usize,
+            track.purchases + scenery.purchases,
         );
 
         let added = persist_publications(tx, data, &new_ids.publication_ids, &mut acc.log).await?;
@@ -2819,6 +2653,15 @@ impl ImportRepository for SqliteImportRepository {
             let mut conn = self.pool.acquire().await.map_err(db_error)?;
             use_local_ids(&mut conn, data).await.map_err(db_error)?
         };
+        let InventoryContentDupes {
+            items: inventory_item_dupes,
+            purchases: inventory_purchase_dupes,
+        } = {
+            let mut conn = self.pool.acquire().await.map_err(db_error)?;
+            check_inventory_contents(&mut conn, &data)
+                .await
+                .map_err(db_error)?
+        };
         let checker = DuplicateChecker::new(self.pool.clone());
 
         // All checks are independent reads — run them concurrently
@@ -2894,6 +2737,8 @@ impl ImportRepository for SqliteImportRepository {
             track_inventory_dupes,
             scenery_product_dupes,
             scenery_inventory_dupes,
+            inventory_item_dupes,
+            inventory_purchase_dupes,
             spare_product_dupes,
             maintenance_card_dupes,
             publication_dupes,
