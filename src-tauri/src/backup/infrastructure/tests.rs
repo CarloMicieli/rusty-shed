@@ -1496,6 +1496,125 @@ mod roundtrip {
         assert_eq!(wishlist_names(&local).await, expected);
     }
 
+    fn wish(id: &str, model: &str) -> serde_json::Value {
+        serde_json::json!({
+            "id": format!("trn:wishlist-item:{id}"),
+            "railwayModelId": format!("trn:railway-model:acme:{model}"),
+            "priority": "NORMAL", "status": "WANTED", "addedDate": "2026-01-10"
+        })
+    }
+
+    fn asked(id: &str, amount: i64) -> serde_json::Value {
+        serde_json::json!({
+            "id": format!("trn:tracked-price:{id}"), "sellerId": "trn:seller:shop",
+            "price": { "amount": amount, "currency": "EUR" }, "observedOn": "2026-02-01"
+        })
+    }
+
+    /// An archive with a wishlist, and a model for each code.
+    fn wishlist_data(id: &str, models: &[&str], items: &[serde_json::Value]) -> DataContainerDto {
+        let models: Vec<_> = models
+            .iter()
+            .map(|code| model(code, code, "LOCOMOTIVES", &["E 656"]))
+            .collect();
+        archive_data(serde_json::json!({
+            "railwayModels": models,
+            "sellers": [{ "id": "trn:seller:shop", "name": "Shop", "sellerType": "shop" }],
+            "wishlists": [{
+                "id": format!("trn:wishlist:{id}"), "name": "Lista 2027", "isDefault": false,
+                "items": items
+            }]
+        }))
+    }
+
+    /// The items of every wishlist: their list, id, and how many prices they have.
+    async fn wishes(pool: &sqlx::SqlitePool) -> Vec<(String, String, i64)> {
+        sqlx::query_as(
+            "SELECT REPLACE(wishlist_id, 'trn:wishlist:', ''), \
+             REPLACE(id, 'trn:wishlist-item:', ''), \
+             (SELECT COUNT(*) FROM wishlist_item_prices WHERE wishlist_item_id = wishlist_items.id) \
+             FROM wishlist_items ORDER BY id",
+        )
+        .fetch_all(pool)
+        .await
+        .expect("query wishlist items")
+    }
+
+    fn wish_row(list: &str, id: &str, prices: i64) -> (String, String, i64) {
+        (list.to_string(), id.to_string(), prices)
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_add_the_new_items_of_a_wishlist_that_is_already_here(
+        pool: sqlx::SqlitePool,
+    ) {
+        import_data(&pool, wishlist_data("list", &["1"], &[wish("a", "1")])).await;
+        let mut known = wish("a", "1");
+        known["priority"] = "HIGH".into();
+        known["trackedPrices"] = serde_json::json!([asked("a", 1000)]);
+        let mut added = wish("b", "2");
+        added["trackedPrices"] = serde_json::json!([asked("b", 2000)]);
+        let data = wishlist_data("list", &["1", "2"], &[known, added]);
+
+        let result = import_as_previewed(&pool, data.clone()).await;
+
+        assert_eq!(result.issues, []);
+        assert_eq!(result.added.railway_models, 1);
+        assert_eq!((result.added.wishlists, result.skipped.wishlists), (0, 1));
+        let expected = [wish_row("list", "a", 1), wish_row("list", "b", 1)];
+        assert_eq!(wishes(&pool).await, expected);
+        // What the item has here is kept
+        let priority: String = sqlx::query_scalar(
+            "SELECT priority FROM wishlist_items WHERE id = 'trn:wishlist-item:a'",
+        )
+        .fetch_one(&pool)
+        .await
+        .expect("query the priority");
+        assert_eq!(priority, "NORMAL");
+
+        let again = import_as_previewed(&pool, data).await;
+        assert_eq!(again.issues, []);
+        assert_eq!(wishes(&pool).await, expected);
+    }
+
+    /// The same list made on two devices: each copy of a model counts once.
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_merge_a_wishlist_known_by_name(pool: sqlx::SqlitePool) {
+        import_data(&pool, wishlist_data("here", &["1"], &[wish("a", "1")])).await;
+        let mut known = wish("x", "1");
+        known["trackedPrices"] = serde_json::json!([asked("x", 1000)]);
+        let items = [known, wish("y", "1"), wish("z", "2")];
+        let data = wishlist_data("there", &["1", "2"], &items);
+
+        let expected = [
+            wish_row("here", "a", 1),
+            wish_row("here", "y", 0),
+            wish_row("here", "z", 0),
+        ];
+        for _ in 0..2 {
+            let result = import_as_previewed(&pool, data.clone()).await;
+            assert_eq!(result.issues, []);
+            assert_eq!(wishes(&pool).await, expected);
+        }
+        assert_eq!(wishlist_names(&pool).await, [("Lista 2027".to_string(), 3)]);
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn it_should_leave_an_item_in_the_wishlist_it_was_moved_to(pool: sqlx::SqlitePool) {
+        let data = wishlist_data("list", &["1"], &[wish("a", "1")]);
+        import_data(&pool, data.clone()).await;
+        add_wishlist(&pool, "trn:wishlist:other", "Other").await;
+        sqlx::query("UPDATE wishlist_items SET wishlist_id = 'trn:wishlist:other'")
+            .execute(&pool)
+            .await
+            .expect("move the item");
+
+        let result = import_as_previewed(&pool, data).await;
+
+        assert_eq!(result.issues, []);
+        assert_eq!(wishes(&pool).await, [wish_row("other", "a", 0)]);
+    }
+
     /// Track products and decoders of a manufacturer known under another id.
     #[sqlx::test(migrations = "./migrations")]
     async fn it_should_link_imported_tracks_and_decoders_to_local_records(pool: sqlx::SqlitePool) {
@@ -3800,6 +3919,8 @@ mod roundtrip {
                 counts.digital_rolling_stocks,
                 counts.maintenance_cards,
                 counts.train_formations,
+                counts.wishlists,
+                counts.wishlist_items,
             ]
         };
         let promised = [
@@ -3808,6 +3929,8 @@ mod roundtrip {
             &preview.digital_roster_dupes,
             &preview.maintenance_card_dupes,
             &preview.train_formation_dupes,
+            &preview.wishlist_dupes,
+            &preview.wishlist_item_dupes,
         ];
         assert_eq!(
             promised.map(|dupes| dupes.new_count() as u32),
